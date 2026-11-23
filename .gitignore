@@ -1,0 +1,48 @@
+# ==========================================
+# Godot 4
+# ==========================================
+.godot/
+
+# Godot-specific ignores (legacy / temp)
+.import/
+*.translation
+
+# Mono / C# (.NET)
+.mono/
+data_*/
+mono_crash.*.json
+bin/
+obj/
+
+# Export / Build outputs
+builds/
+exports/
+export/
+# export_presets.cfg  # 서명 키/인증 정보가 포함될 경우 주석 해제
+
+# ==========================================
+# IDEs & Editors
+# ==========================================
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.csproj.user
+
+# ==========================================
+# OS & Temp files
+# ==========================================
+Thumbs.db
+ehthumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+*.bak
+*.log
