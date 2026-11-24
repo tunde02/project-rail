@@ -33,12 +33,16 @@
 
 ---
 
-## 4. 과학자 & 태엽 소녀 캐릭터 시트
-- **과학자**: 헝클어진 회색 머리, 이마에 올린 둥근 황동 고글, 기운 자국이 있는 긴 갈색 실험복, 공구 벨트. 무뚝뚝하지만 어딘가 다정한 인상(GDD 5.2).
-- **태엽 소녀**: 도자기처럼 매끈한 얼굴, 짧은 흑갈색 단발, 등의 큰 황동 태엽 열쇠, 손목·팔꿈치 관절 이음매, 단순한 원피스와 앞치마. 키는 과학자 어깨 아래.
-- **표정 변화**: 아래 줄 왼쪽은 감정이 없는 무표정(빛 없는 회색 눈), 오른쪽은 첫 감정 「기쁨」을 얻은 순간(옅은 미소, 호박색으로 빛나는 눈). 감정이 늘수록 눈빛과 표정 폭이 넓어지는 방향의 기준점이다.
+## 4. 과학자 & 태엽 소녀 캐릭터 시트 (v2)
+- **과학자**: 20대 초반의 마르고 키 큰 청년. 위로 삐죽삐죽 솟구친 잿빛 머리(끝으로 갈수록 옅은 청록), 날카로운 붉은빛 눈, 한쪽 입꼬리를 올린 자신만만한 미소. 소매를 걷은 크림색 실험 가운(약품 얼룩, 주머니의 펜·시험관), 짙은 조끼와 끈 넥타이. 손에는 플라스크나 수첩. "과학이면 뭐든 해낸다"는 천재의 자신감에 시니컬한 말투를 얹은 인물(GDD 5.2).
+  - v1에서 바꾼 이유: 황동 고글과 가죽 코트 때문에 과학자보다 비행기 조종사처럼 보였고, 나이도 많아 보였다.
+- **태엽 소녀**: 도자기처럼 하얀 얼굴, 턱선 길이의 층진 애시 블론드 단발(끝이 살짝 뻗친 잔머리, 정수리 바보털, 눈을 살짝 가리는 앞머리), 왼쪽 옆머리의 작은 검은 리본, 동그란 얇은 황동 테 안경, 옅은 청회색 눈. 등의 큰 황동 태엽 열쇠와 손목·팔꿈치 관절 이음매, 원피스와 앞치마. 키는 과학자 어깨 아래.
+- **표정 변화**: 아래 줄 왼쪽은 감정이 없는 무표정(안경 너머 빛 없는 청회색 눈), 오른쪽은 첫 감정 「기쁨」을 얻은 순간(옅은 미소, 안경 너머 호박빛으로 빛나는 눈). 감정이 늘수록 눈빛과 표정 폭이 넓어지는 방향의 기준점이다.
+- **다음 시안에서 맞출 것**: 원피스는 남색에 흰 옷깃으로 지시했지만 회보라 원피스에 같은 색 옷깃으로 나왔다. 측면 전신의 눈이 호박색이라, 감정이 없는 상태의 청회색과 맞지 않는다. 단발은 기준 이미지보다 둥글고 덜 삐죽하다.
 
-![과학자와 태엽 소녀 캐릭터 시트](./moodboard/char_1_scientist_girl.jpg)
+![과학자와 태엽 소녀 캐릭터 시트 v2](./moodboard/char_2_scientist_girl.jpg)
+
+- v1 시트(`char_1_scientist_girl.jpg`, 고글 쓴 중년 과학자와 흑갈색 단발 소녀)는 비교용으로만 남겨 둔다. 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 다음 재생성 때 v2로 맞춘다.
 
 ---
 
@@ -53,7 +57,7 @@
 칸 하나를 화면 가득 채우고 앞벽을 통째로 없앤 인형의 집 구도다. 구역 상세 뷰(Pan & Zoom)에서 확대했을 때의 기준 화면으로 쓴다.
 - **공방 칸**: 청록 작업등. 왼쪽부터 톱니 깎는 선반 기계와 톱니 선반, 공구 벽과 작업대, 오른쪽 3분의 1에 **감정 조율 장치**(유리 돔 안의 빛나는 심장 모양 코어, 황동 링, 바늘만 있는 다이얼, 감정 재료 서랍장). 과학자가 렌치를 들고 서 있고 태엽 소녀가 의자에 앉아 무표정하게 장치를 바라본다. 감정 해금 장면의 무대가 되는 칸이다.
 - **객차 칸**: 호박색 가스등, 마주 보는 칸막이 좌석 3쌍, 짐 선반, 커튼 창. 승객 4명이 졸고, 생각에 잠기고, 책을 읽고, 차를 받는다. 태엽 소녀가 승객에게 차를 건넨다(승무원 생활 애니메이션의 예).
-- **정해야 할 것**: 두 시안 모두 차체 겉면이 회색 강철인데, 위 전체 시안에서는 객차가 갈색 목재였다. 기본 스킨(황혼 스팀펑크)의 차체 색을 칸마다 다르게 둘지 하나로 맞출지 본 작업 전에 정한다.
+- **차체 색은 칸마다 다르게 둔다** (2026-11-24 결정): 구역마다 차체 겉면의 색·재질을 달리해 바깥에서도 어느 칸이 무슨 구역인지 알 수 있게 한다(예: 객차는 갈색 목재, 공방은 녹청 금속). 스킨은 칸별 색 조합을 통째로 바꾸는 단위다. 위 확대 단면 두 장은 둘 다 회색 강철로 나와 다음 재생성 때 구역별 색으로 맞춘다.
 
 ![공방 칸 확대 단면](./moodboard/interior_2_workshop.jpg)
 
@@ -83,3 +87,7 @@
    - 구도 지시의 핵심: `A single ... train car fills 88% to 92% of the frame width ... shown in full open dollhouse cross-section with the entire front wall completely removed so the whole interior is completely unobstructed from floor to ceiling and wall to wall. The cut-open cross-section thickness of the riveted roof, ... floor, and left and right end walls clearly frames the open room.` 이렇게 칸 하나만 화면 가득 지시하면 단면이 제대로 나온다.
    - 공방 칸 소품: `Occupying the right one-third of the car interior as the large focal centerpiece is an ornate steampunk Emotion-Tuning Apparatus: a tall clear glass dome containing a small softly glowing heart-shaped core, encircled by concentric brass rings, slender curving glass and copper tubes, blank analog gauges with needles only (absolutely no numbers or markings), and a cabinet of small neatly arranged drawers for emotion materials beneath it.`
    - 전체 프롬프트는 길어서 핵심 문단만 남겼다. 재생성할 때는 위 두 문단과 5-1절 묘사를 합쳐 쓴다.
+4. **`docs/moodboard/char_2_scientist_girl.jpg`** (캐릭터 시트 v2)
+   - 레퍼런스: `biome_2_noir.jpg`, `biome_1_twilight.jpg`, `char_1_scientist_girl.jpg`(시트 구성·배치만). 태엽 소녀의 헤어스타일은 사용자가 준 참고 그림의 특징을 글로만 옮겼고, 그림 자체는 넣지 않았다.
+   - 과학자 지시의 핵심: `Early 20s young man, tall and lean build ... Wildly spiky hair shooting upward in jagged tufts, faded ash-grey transitioning to pale muted teal-green at the tips ... Sharp reddish-crimson eyes ... confident, slightly cocky one-sided smirk ... Cream-white lab coat with sleeves rolled up ... dark vest, collared shirt, and a loose ribbon string tie ... Strictly NO goggles ..., NO brown leather coat, NO aviator gear`
+   - 태엽 소녀 지시의 핵심: `Chin-length layered bob in faded ash-blonde, with lightly flicked-out natural ends, a few stray wisps, a single short ahoge cowlick ..., and diagonal side-swept bangs slightly grazing over her eyes. A small black ribbon ... on the left side of her hair ... Thin round brass-rimmed glasses over pale blue-grey eyes.`
