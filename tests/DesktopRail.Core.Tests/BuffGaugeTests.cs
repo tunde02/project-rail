@@ -54,7 +54,7 @@ public class BuffGaugeTests
     public void BuffSet_UsesGddStrokeCaps()
     {
         var set = new BuffSet();
-        set.Add(new[] { 100, 100, 50, 15 }, now: 0);
+        set.Add(new[] { 100, 100, 100, 50 }, now: 0);
         foreach (var group in new[] { KeyGroup.Fuel, KeyGroup.Engine, KeyGroup.Inn, KeyGroup.Workshop })
             Assert.Equal(1.5, set[group].Multiplier(0), Tolerance);
     }

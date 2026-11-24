@@ -62,6 +62,9 @@ public partial class Main : Node2D
     private bool _devStrokes;   // `-- --dev-strokes`로 실행하면 초당 입력 수를 표준 출력에 남긴다(검증용)
     private int[] _devTotals = new int[4];
     private double _devTimer;
+    private bool _devDiag;      // `--dev-diag`: 3초마다 창·스타일·키보드 등록 상태를 출력
+    private bool _devCycle;     // `--dev-cycle`: 4초마다 창 상태를 기본 바 → 확장 → 접기로 바꾼다
+    private double _diagTimer, _cycleTimer;
 
     public override void _Ready()
     {
@@ -71,7 +74,10 @@ public partial class Main : Node2D
             GetTree().Quit();
             return;
         }
-        _devStrokes = OS.GetCmdlineUserArgs().Contains("--dev-strokes");
+        string[] userArgs = OS.GetCmdlineUserArgs();
+        _devStrokes = userArgs.Contains("--dev-strokes");
+        _devDiag = userArgs.Contains("--dev-diag");
+        _devCycle = userArgs.Contains("--dev-cycle");
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         GetTree().AutoAcceptQuit = false;
@@ -132,6 +138,20 @@ public partial class Main : Node2D
 
         UpdateClickThrough();
         if (_devStrokes) DevPrintStrokes(strokes, delta);
+        if (_devDiag && (_diagTimer += delta) >= 3)
+        {
+            _diagTimer = 0;
+            Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
+            string levels = string.Join("/", Enumerable.Range(1, 4).Select(g => _buffs[(KeyGroup)g].Level(now).ToString("0.00")));
+            GD.Print($"diag t={now:0} state={_state} godot=({DisplayServer.WindowGetPosition()},{DisplayServer.WindowGetSize()}) " +
+                     $"{WindowStyles.Describe(NativeHandle())} clickThrough={_clickThrough} mouseLocal={local} levels={levels} " +
+                     $"{_listener?.Describe() ?? "listener=none"}");
+        }
+        if (_devCycle && (_cycleTimer += delta) >= 4)
+        {
+            _cycleTimer = 0;
+            ApplyState(_state switch { DockState.Docked => DockState.Expanded, DockState.Expanded => DockState.Collapsed, _ => DockState.Docked });
+        }
 
         // 게이지 표시는 초당 5번이면 충분하다(유휴 시 CPU 사용을 낮추기 위해)
         _redrawTimer += delta;
@@ -201,14 +221,24 @@ public partial class Main : Node2D
         Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
         bool overInteractive = _trainRect.HasPoint(local);
         bool wanted = !overInteractive;
-        if (!force && wanted == _clickThrough) return;
+        // 실제 스타일을 매 프레임 확인한다. Godot가 창 메시지를 처리하며 확장 스타일을 다시 쓸 수 있어서,
+        // 값이 바뀔 때만 걸면 클릭 투과가 조용히 풀린다(사람 확인 2-1).
+        bool restored = WindowStyles.SetClickThrough(NativeHandle(), wanted);
+        if (restored && (_devDiag || _devStrokes))
+            GD.Print($"style: overlay style was stripped and restored (state={_state})");
+        if (_devDiag && (force || wanted != _clickThrough))
+            GD.Print($"clickThrough -> {wanted} mouseLocal={local}");
         _clickThrough = wanted;
-        WindowStyles.SetClickThrough(NativeHandle(), wanted);
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        if (_devDiag)
+        {
+            GD.Print($"click {mb.ButtonIndex} at {mb.Position} state={_state} handle={_handleRect} {WindowStyles.Describe(NativeHandle())}");
+            GetTree().CreateTimer(0.5).Timeout += () => GD.Print($"after click 0.5s: state={_state} {WindowStyles.Describe(NativeHandle())}");
+        }
         if (_state == DockState.Collapsed)
         {
             ApplyState(DockState.Docked);

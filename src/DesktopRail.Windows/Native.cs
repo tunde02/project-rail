@@ -196,6 +196,15 @@ internal static class Native
     public const uint GW_HWNDNEXT = 2;
     public const int DWMWA_CLOAKED = 14;
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint GetRegisteredRawInputDevices([Out] RAWINPUTDEVICE[]? pRawInputDevices, ref uint puiNumDevices, uint cbSize);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 

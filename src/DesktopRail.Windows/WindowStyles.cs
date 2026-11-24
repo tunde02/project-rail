@@ -32,13 +32,24 @@ public static class WindowStyles
     /// 클릭 투과를 켜거나 끈다. 켜면 이 창 위의 클릭이 뒤 창으로 간다. 그리기에는 영향이 없다.
     /// Godot의 WindowSetMousePassthrough는 Windows에서 영역 밖을 그리지 않으므로 대신 쓴다.
     /// </summary>
-    public static void SetClickThrough(IntPtr hwnd, bool enabled)
+    /// <returns>오버레이 스타일(LAYERED·NOACTIVATE·TOOLWINDOW)이 누군가에 의해 빠져 있어 다시 걸었으면 true.</returns>
+    public static bool SetClickThrough(IntPtr hwnd, bool enabled)
     {
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == IntPtr.Zero) return false;
         long ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
+        bool restored = false;
+        const long overlay = Native.WS_EX_LAYERED | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW;
+        if ((ex & overlay) != overlay)
+        {
+            // Godot가 창 메시지를 처리하며 확장 스타일을 다시 썼다. 오버레이 스타일부터 되살린다.
+            ApplyOverlayStyle(hwnd);
+            ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
+            restored = true;
+        }
         long wanted = enabled ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
         if (wanted != ex)
             Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, new IntPtr(wanted));
+        return restored;
     }
 
     /// <summary>
@@ -58,6 +69,14 @@ public static class WindowStyles
             return Native.SetForegroundWindow(h) ? h : IntPtr.Zero;
         }
         return IntPtr.Zero;
+    }
+
+    /// <summary>진단용: 실제 창 영역과 확장 스타일.</summary>
+    public static string Describe(IntPtr hwnd)
+    {
+        Native.GetWindowRect(hwnd, out var r);
+        long ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
+        return $"native=({r.Left},{r.Top})-({r.Right},{r.Bottom}) ex=0x{ex:X} layered={(ex & Native.WS_EX_LAYERED) != 0} transparent={(ex & Native.WS_EX_TRANSPARENT) != 0}";
     }
 
     public static bool HasOverlayStyle(IntPtr hwnd)

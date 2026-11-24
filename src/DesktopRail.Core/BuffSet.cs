@@ -1,9 +1,9 @@
 namespace DesktopRail.Core;
 
-/// <summary>네 그룹의 버프 게이지 묶음. 상한까지 필요한 입력 수는 GDD 4.4.5(100·100·50·15타).</summary>
+/// <summary>네 그룹의 버프 게이지 묶음. 상한까지 필요한 입력 수는 GDD 4.4.5(100·100·100·50타).</summary>
 public sealed class BuffSet
 {
-    public static readonly int[] StrokesToFull = { 100, 100, 50, 15 };
+    public static readonly int[] StrokesToFull = { 100, 100, 100, 50 };
 
     private readonly BuffGauge[] _gauges;
 

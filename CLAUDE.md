@@ -1,6 +1,6 @@
 # project-rail (DesktopRail: Clockwork)
 
-스팀펑크 도트 데스크탑 방치형 + 서사 어드벤처. Godot 4(Compatibility) + C# 예정. 지금은 Phase 0(기획·비주얼 기준) 막바지이고 게임 코드는 아직 없다.
+스팀펑크 도트 데스크탑 방치형 + 서사 어드벤처. Godot 4.7(Compatibility) + C#. Phase 0(기획·비주얼) 막바지와 Phase 1(데스크탑 오버레이 프로토타입)을 함께 진행 중이다.
 
 ## 문서 지도
 - `docs/GDD.md`: 기준 문서(Single Source of Truth). 설계 결정과 그 근거는 여기에 쓴다.
@@ -14,7 +14,7 @@
 ## 프로토타입 (Phase 1)
 - 구조: `game/`(Godot 4.7.2 .NET), `src/DesktopRail.Core`(순수 로직), `src/DesktopRail.Windows`(P/Invoke), `tests/`(xUnit), `tools/KeyProbe`(키 감지 확인 콘솔). 솔루션은 `DesktopRail.slnx`.
 - Godot는 winget(`GodotEngine.GodotEngine.Mono`)으로 설치했다. 실행 파일은 `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*\Godot_v4.7.2-stable_mono_win64\`에 있다.
-- 빌드·검증: `dotnet test DesktopRail.slnx`, `dotnet build game/DesktopRail.Game.csproj`, `dotnet run --project tools/KeyProbe -- --selftest`. 게임은 `Godot_v4.7.2-stable_mono_win64.exe --path game -- --dev-strokes`로 띄우면 초당 입력 수를 표준 출력에 남긴다.
+- 빌드·검증: `dotnet test DesktopRail.slnx`, `dotnet build game/DesktopRail.Game.csproj`, `dotnet run --project tools/KeyProbe -- --selftest`. 진단은 `Godot_v4.7.2-stable_mono_win64_console.exe --path game -- --dev-strokes --dev-diag`(옵션은 PHASE1_TECH.md 9절).
 - 자동 검증에서 가상 키는 어떤 앱도 반응하지 않는 F13만 쓴다. 사용자의 마우스를 움직이거나 다른 키를 보내지 않는다.
 - Windows 동작(클릭 투과, 포커스, 확장 스타일)은 Godot 문서와 다를 수 있으니 실측으로 확인하고 PHASE1_TECH.md에 결과를 남긴다.
 

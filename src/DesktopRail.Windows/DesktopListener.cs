@@ -136,6 +136,20 @@ public sealed class DesktopListener : IDisposable
 
     private void MarkLayoutChanged() => Interlocked.Exchange(ref _layoutChanged, 1);
 
+    /// <summary>진단용: 이 프로세스의 키보드 Raw Input 등록이 아직 우리 창을 가리키는지와 마지막 키 이벤트 뒤 경과 시간.</summary>
+    public string Describe()
+    {
+        uint count = 0;
+        uint size = (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>();
+        Native.GetRegisteredRawInputDevices(null, ref count, size);
+        var devices = new Native.RAWINPUTDEVICE[Math.Max(count, 1)];
+        if (count > 0) Native.GetRegisteredRawInputDevices(devices, ref count, size);
+        var kb = devices.Take((int)count).FirstOrDefault(d => d.usUsagePage == 1 && d.usUsage == 6);
+        string reg = kb.usUsage == 0 ? "keyboard=none"
+            : $"keyboard target={(kb.hwndTarget == _hwnd ? "ours" : $"0x{kb.hwndTarget:X}")} flags=0x{kb.dwFlags:X}";
+        return $"{reg} devices={count} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
+    }
+
     private unsafe void HandleRawInput(IntPtr hRawInput)
     {
         uint headerSize = (uint)sizeof(Native.RAWINPUTHEADER);
