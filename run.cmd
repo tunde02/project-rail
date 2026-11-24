@@ -1,0 +1,18 @@
+@echo off
+setlocal
+for /d %%D in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*") do (
+    if exist "%%D\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe" (
+        set "GODOT=%%D\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+    )
+)
+if not defined GODOT (
+    echo Godot 4.7.2 .NET not found.
+    pause
+    exit /b 1
+)
+
+set "ARGS=--dev-strokes --dev-diag"
+if /i "%~1"=="fast" set "ARGS=%ARGS% --dev-fast --dev-rich"
+if /i "%~1"=="rich" set "ARGS=%ARGS% --dev-rich"
+
+"%GODOT%" --path "%~dp0game" -- %ARGS% %2 %3 %4

@@ -198,16 +198,20 @@ public sealed class ExteriorView
     private static void DrawClouds(CanvasItem canvas, float x, float y, float w, float h, float offset, float scale)
     {
         float spacing = 220f * scale;
-        float shift = offset % spacing;
+        int baseTile = Mathf.FloorToInt(offset / spacing);
+        float shift = offset - baseTile * spacing;
         var cloudMain = new Color(0.92f, 0.72f, 0.54f, 0.30f);
         var cloudShade = new Color(0.30f, 0.20f, 0.34f, 0.32f);
 
-        for (float cx = x - shift - spacing; cx < x + w + spacing; cx += spacing)
+        int count = Mathf.CeilToInt(w / spacing) + 3;
+        for (int i = -1; i <= count; i++)
         {
-            int seed = Mathf.Abs(Mathf.RoundToInt((cx + shift) / spacing));
-            float cy = y + ((seed * 37) % 5) * (h * 0.16f);
-            float cw = (70f + (seed % 3) * 26f) * scale;
-            float ch = (14f + (seed % 2) * 6f) * scale;
+            float cx = x + i * spacing - shift;
+            int worldIdx = baseTile + i;
+            int seed = Math.Abs(worldIdx * 73 + 19);
+            float cy = y + (seed % 5) * (h * 0.16f);
+            float cw = (70f + ((seed / 5) % 3) * 26f) * scale;
+            float ch = (14f + ((seed / 15) % 2) * 6f) * scale;
             canvas.DrawRect(new Rect2(cx, cy + 4f * scale, cw, ch), cloudShade);
             canvas.DrawRect(new Rect2(cx + 8f * scale, cy, cw - 16f * scale, ch), cloudMain);
             canvas.DrawRect(new Rect2(cx + cw * 0.25f, cy - 6f * scale, cw * 0.42f, 8f * scale), cloudMain);

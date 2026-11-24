@@ -32,7 +32,7 @@ public partial class Main : Node2D
     private const int HandleHitDp = 36;
     private const int FontDp = 11;
     private const int AutoHideGap = 2;
-    private const float HoverFadeOpacity = 0.24f;
+    private const float HoverFadeOpacity = 0.40f;
 
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
@@ -313,8 +313,8 @@ public partial class Main : Node2D
             float handle = Px(HandleDp);
             _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
 
-            float btnW = Px(56), btnH = Px(20);
-            _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(6), btnW, btnH);
+            float btnW = Px(58), btnH = Px(22);
+            _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(5), btnW, btnH);
             _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
 
             if (state == DockState.Expanded)
@@ -348,9 +348,10 @@ public partial class Main : Node2D
         ApplyState(DockState.Docked);
     }
 
-    private void SwitchToExteriorView(bool expanded)
+    private void SwitchToExteriorView(bool expanded, bool hideHud = true)
     {
         _view = ActiveView.ExteriorView;
+        _hideHudInExterior = hideHud;
         ApplyState(expanded ? DockState.Expanded : DockState.Docked);
     }
 
@@ -512,7 +513,7 @@ public partial class Main : Node2D
                 if (_view == ActiveView.ExteriorView)
                     SwitchToNormalBar();
                 else
-                    SwitchToExteriorView(expanded: _state == DockState.Expanded);
+                    SwitchToExteriorView(expanded: true, hideHud: true);
                 return;
             }
             if (HandleHitRect().HasPoint(mb.Position))
