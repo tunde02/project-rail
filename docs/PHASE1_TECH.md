@@ -157,7 +157,7 @@ tools/KeyProbe/                전역 키보드 감지 확인용 콘솔 도구
 - `--dev-log`: 입력 기록을 켠 채 시작한다(쓸 때마다 경로를 출력)
 - `--dev-steal-raw`: 5초 뒤 키보드 Raw Input 등록을 Godot처럼 덮어써, 다시 등록되는지 본다
 - `--dev-multi`: 단일 인스턴스 규칙을 건너뛴다(다른 인스턴스가 켜져 있을 때 시험용)
-- Godot는 출력을 `%APPDATA%\Godotpp_userdata\DesktopRail\logs\`에도 남긴다. 사람 확인 중 일어난 일을 나중에 분석할 수 있다.
+- Godot는 출력을 `%APPDATA%\Godot\app_userdata\DesktopRail\logs\`에도 남긴다. 사람 확인 중 일어난 일을 나중에 분석할 수 있다.
 
 ## 10. 교차 검토 기록 (Gemini 4 Neon high, 2026-11-24)
 | # | 심각도 | 지적 | 처리 |
