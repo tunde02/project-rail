@@ -1,0 +1,170 @@
+namespace DesktopRail.Core;
+
+/// <summary>열차의 4대 핵심 구역. 키보드 그룹(1~4)과 1:1 대응한다(GDD 4.1).</summary>
+public enum ZoneType
+{
+    Fuel = 0,
+    Engine = 1,
+    Inn = 2,
+    Workshop = 3,
+}
+
+/// <summary>열차 운행 상태(GDD 4.2, 4.4.5).</summary>
+public enum TrainMotionState
+{
+    Running,
+    DockedAtStation,
+    StayingAtStation,
+    StalledOutOfFuel,
+}
+
+/// <summary>
+/// GDD 4.4절 및 tools/economy_sim.py와 동일한 경제·운행 규칙 상수와 공식.
+/// 수치가 바뀌면 economy_sim.py와 GDD 4.4.11을 함께 맞춘다.
+/// </summary>
+public static class EconomyRules
+{
+    public const double BaseStopMinutes = 15.0;     // 1레벨 속도로 거리 1.0 주행 시간(분)
+    public const double FirstStopDistance = 0.67;   // 오프닝 첫 역 거리(약 10분)
+    public const double DwellSeconds = 60.0;        // 정류장 자동 정차 시간(1분)
+
+    public static readonly double[] SectionDistances = { 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 };
+    public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
+
+    public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
+    public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
+    public const double LoadPerExtraCar = 0.2;      // 기본 3칸(연료·여관·공방) 초과 칸당 소비 +20%
+    public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
+    public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
+    public const double TankHours = 8.0;            // 연료 탱크 용량: 1레벨 소비의 8시간분 × 하중
+    public const double RestartMinutes = 30.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 30분분)
+
+    public const double EngineStep = 0.05;          // 기관실 속도 배율 = 1 + 0.05(L-1)
+
+    public const double BaseSeats = 4.0;
+    public const double BaseOccupancy = 0.75;
+    public const double UnitFare = 5.0;
+    public const double StopBonusBase = 5.0;        // 거리 1.0당 금화 5, 구간마다 ×2
+
+    public const double GearsPerMin = 0.5;
+    public const double StoreHours = 24.0;          // 공방 창고: 버프 제외 생산의 24시간분
+
+    public const double StoryCrewBonus = 0.2;
+    public const double GeneralCrewBonus = 0.05;
+
+    public const double UpgradeGrowth = 1.2;
+    public const double EngineUpgradeGrowth = 1.45;
+    public const double CarBaseCoin = 2000.0;
+    public const double CarBaseGear = 300.0;
+    public const double CarCostGrowth = 3.5;
+    public const int CarUnlockLevel = 10;
+
+    public static readonly double[] StationPriceMultipliers = { 1.0, 0.8, 1.2, 0.9, 1.3, 1.1 };
+
+    public static KeyGroup ToKeyGroup(ZoneType zone) => (KeyGroup)((int)zone + 1);
+
+    public static double UpgradeBaseCoin(ZoneType zone) => zone switch
+    {
+        ZoneType.Fuel => 30.0,
+        ZoneType.Engine => 60.0,
+        ZoneType.Inn => 40.0,
+        ZoneType.Workshop => 30.0,
+        _ => throw new ArgumentOutOfRangeException(nameof(zone)),
+    };
+
+    public static double UpgradeBaseGear(ZoneType zone) => zone switch
+    {
+        ZoneType.Fuel => 5.0,
+        ZoneType.Engine => 10.0,
+        ZoneType.Inn => 5.0,
+        ZoneType.Workshop => 0.0,
+        _ => throw new ArgumentOutOfRangeException(nameof(zone)),
+    };
+
+    /// <summary>구역별 시설 배율(GDD 4.4.5). 여관·공방은 5레벨마다 ×1.5 마일스톤.</summary>
+    public static double FacilityMultiplier(ZoneType zone, int level)
+    {
+        if (level < 1) throw new ArgumentOutOfRangeException(nameof(level));
+        return zone switch
+        {
+            ZoneType.Fuel => 1.0 + FuelStep * (level - 1),
+            ZoneType.Engine => 1.0 + EngineStep * (level - 1),
+            ZoneType.Inn or ZoneType.Workshop => (1.0 + 0.25 * (level - 1)) * Math.Pow(1.5, level / 5),
+            _ => throw new ArgumentOutOfRangeException(nameof(zone)),
+        };
+    }
+
+    /// <summary>구간 k(0~6)에서의 구역별 최대 레벨(GDD 4.4.6).</summary>
+    public static int MaxLevel(ZoneType zone, int section)
+    {
+        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        return zone == ZoneType.Engine ? 7 + 3 * k : 13 + 2 * k;
+    }
+
+    /// <summary>구간 k(0~6)에서의 구역당 최대 칸 수(GDD 4.4.6). 기관실은 항상 1칸 고정.</summary>
+    public static int MaxCars(ZoneType zone, int section)
+    {
+        if (zone == ZoneType.Engine) return 1;
+        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        return 2 + k / 2;
+    }
+
+    /// <summary>시설 업그레이드 비용(금화, 톱니). carIndex는 0부터 시작.</summary>
+    public static (double Coins, double Gears) UpgradeCost(ZoneType zone, int carIndex, int currentLevel)
+    {
+        if (carIndex < 0) throw new ArgumentOutOfRangeException(nameof(carIndex));
+        if (currentLevel < 1) throw new ArgumentOutOfRangeException(nameof(currentLevel));
+        double growth = zone == ZoneType.Engine ? EngineUpgradeGrowth : UpgradeGrowth;
+        double factor = Math.Pow(growth, currentLevel - 1) * Math.Pow(CarCostGrowth, carIndex);
+        return (UpgradeBaseCoin(zone) * factor, UpgradeBaseGear(zone) * factor);
+    }
+
+    /// <summary>새 칸 증설 비용(금화, 톱니). currentCarCount는 현재 해당 구역 칸 수(1 이상).</summary>
+    public static (double Coins, double Gears) AddCarCost(int currentCarCount)
+    {
+        if (currentCarCount < 1) throw new ArgumentOutOfRangeException(nameof(currentCarCount));
+        double factor = Math.Pow(CarCostGrowth, currentCarCount - 1);
+        return (CarBaseCoin * factor, CarBaseGear * factor);
+    }
+
+    /// <summary>역별 탑승률 배율(구간 평균 1.0 = 탑승률 75%, GDD 4.4.5).</summary>
+    public static double StationOccupancyMultiplier(int section, int stationIndex)
+    {
+        int k = Math.Clamp(section, 0, SectionStationCounts.Length - 1);
+        int count = SectionStationCounts[k];
+        double[] pattern = count switch
+        {
+            3 => new[] { 1.0, 0.8, 1.2 },
+            4 => new[] { 1.1, 0.8, 1.2, 0.9 },
+            5 => new[] { 1.0, 0.8, 1.2, 0.9, 1.1 },
+            _ => new[] { 1.0, 0.8, 1.2, 0.9, 1.15, 0.95 },
+        };
+        int idx = ((stationIndex % pattern.Length) + pattern.Length) % pattern.Length;
+        return pattern[idx];
+    }
+
+    /// <summary>역별 연료 매입 단가(금화/연료 1).</summary>
+    public static double FuelBuyPrice(int stationIndex)
+    {
+        int idx = ((stationIndex % StationPriceMultipliers.Length) + StationPriceMultipliers.Length) % StationPriceMultipliers.Length;
+        return FuelBuyBasePrice * StationPriceMultipliers[idx];
+    }
+
+    /// <summary>구간·역 인덱스별 표시 이름(0구간 황혼의 구름 고가선 외 확장 가능).</summary>
+    public static string StationName(int section, int stationIndex)
+    {
+        int k = Math.Clamp(section, 0, SectionStationCounts.Length - 1);
+        int count = SectionStationCounts[k];
+        int idx = ((stationIndex % count) + count) % count;
+        if (k == 0)
+        {
+            return idx switch
+            {
+                0 => "벙커 외곽 간이역",
+                1 => "노을빛 아치 정류장",
+                _ => "황동 종탑 중앙역",
+            };
+        }
+        return $"{k + 1}구간 {idx + 1}번 정류장";
+    }
+}

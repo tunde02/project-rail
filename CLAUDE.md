@@ -10,6 +10,7 @@
 - `docs/MOODBOARD.md` + `docs/moodboard/`: 본편 3대 바이옴 시안
 - `docs/BIOME_PROPOSALS.md`: 확장 바이옴 4종 제안과 이미지 생성 프롬프트(부록)
 - `docs/PHASE1_TECH.md`: Phase 1 데스크탑 오버레이 프로토타입 기술 설계, 검증 결과, 교차 검토 기록
+- `docs/PHASE2_TECH.md`: Phase 2 코어 루프(경제·운행) & 2가지 뷰(외부 주행·구역 상세) 기술 설계
 - `tools/economy_sim.py`: 경제 시뮬레이터
 
 ## 프로토타입 (Phase 1)
