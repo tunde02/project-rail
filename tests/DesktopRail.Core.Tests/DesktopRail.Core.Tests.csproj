@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\src\DesktopRail.Core\DesktopRail.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\game\data\story_ch0.json" Link="data\story_ch0.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

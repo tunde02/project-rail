@@ -31,6 +31,27 @@ public static class EconomyRules
     public static readonly double[] SectionDistances = { 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 };
     public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
 
+    // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
+    public static readonly int[] SectionCoreStoryCounts = { 4, 7, 8, 9, 8, 9, 7 }; // 총 52개 (0구간 4×4=28정차 확정)
+    public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
+    public const int StoryCycleMultiplier = 2;
+    public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
+    public static readonly double[] EmotionTunerGears = { 120.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 };
+
+    public const int MaxStoryCrewPerCar = 2;
+    public const int MaxGeneralCrewPerCar = 1;
+    public const double CrewBaseCoinCost = 100.0;
+    public const double CrewCostGrowth = 1.6;
+    public const double FirstCrewElapsedSeconds = 3600.0; // 누적 실행 1시간(GDD 4.4.6)
+    public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
+
+    public const double OfflineProductionRate = 0.5;          // 버프 제외 생산량의 50%
+    public const double OfflineMaxHours = 12.0;
+    public const double OfflineMaxSeconds = OfflineMaxHours * 3600.0; // 43,200초
+    public const double OfflineReportMinSeconds = 300.0;      // 오프라인 정산 비모달 HUD 배지 표시 기준 5분(오너 결정 4)
+    public const double LockGraceSeconds = 3600.0;            // 화면 잠금 60분 이하는 실행 중 간주
+    public const double AlertCooldownSeconds = 600.0;         // 일반 도착 알림 최소 간격 10분(GDD 4.4.1)
+
     public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
     public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
     public const double LoadPerExtraCar = 0.2;      // 기본 3칸(연료·여관·공방) 초과 칸당 소비 +20%
@@ -166,5 +187,40 @@ public static class EconomyRules
             };
         }
         return $"{k + 1}구간 {idx + 1}번 정류장";
+    }
+
+    /// <summary>
+    /// 구간의 마지막 핵심 사연이 끝나는 정차 수(오너 결정: 마지막 사연 뒤 일반 정차 대기 없음).
+    /// 공식: (핵심 사연 수 × 2 − 1) × 사연 길이. 0구간(4×4) = 28정차.
+    /// </summary>
+    public static int RequiredSectionStops(int section)
+    {
+        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        return (SectionCoreStoryCounts[k] * StoryCycleMultiplier - 1) * SectionStoryLengths[k];
+    }
+
+    /// <summary>구간 중간 전조·승무원 합류 시점 정차 수(economy_sim.py L456 일치, 0구간 = 16정차).</summary>
+    public static int MidSectionForeshadowStop(int section)
+    {
+        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        return (int)Math.Ceiling(SectionCoreStoryCounts[k] / 2.0) * SectionStoryLengths[k] * StoryCycleMultiplier;
+    }
+
+    /// <summary>
+    /// 사연 승무원 일회성 배치 비용(GDD 4.4.6 + 오너 결정: 첫 승무원 settledCount=0만 0G 무료).
+    /// 0(1번째) = 0G, 1(2번째) = 160G, 2(3번째) = 256G.
+    /// </summary>
+    public static double CrewPlacementCost(int settledStoryCrewCount)
+    {
+        if (settledStoryCrewCount < 0) throw new ArgumentOutOfRangeException(nameof(settledStoryCrewCount));
+        if (settledStoryCrewCount == 0) return 0.0;
+        return CrewBaseCoinCost * Math.Pow(CrewCostGrowth, settledStoryCrewCount);
+    }
+
+    /// <summary>구간 k(0~6)의 감정 조율 장치 필요 톱니(GDD 4.4.11).</summary>
+    public static double EmotionTunerCost(int section)
+    {
+        int k = Math.Clamp(section, 0, EmotionTunerGears.Length - 1);
+        return EmotionTunerGears[k];
     }
 }

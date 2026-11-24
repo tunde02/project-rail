@@ -12,7 +12,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인 순서:
-1. `dotnet test DesktopRail.slnx` → 46개 통과
+1. `dotnet test DesktopRail.slnx` → 77개 통과 (Phase 1·2 54개 + Phase 3A 23개)
 2. `dotnet build game/DesktopRail.Game.csproj` → 오류 0
 3. `dotnet run --project tools/KeyProbe -- --selftest` → `PASS`
 4. `python tools/economy_sim.py` → 출력 표가 GDD 4.4.11과 같음

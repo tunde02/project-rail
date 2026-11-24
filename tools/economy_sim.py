@@ -43,8 +43,16 @@ FIRST_STOP_DIST = 0.67  # 오프닝 첫 역만 짧게(약 10분)
 SECTION_DIST = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5]  # 본편 7구간(k = 0~6)
 STORY_LEN = [4, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
+TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 28정차)
+LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차 = 28정차
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
+
+
+def section_stops_needed(story_count, story_len):
+    if TRAILING_GENERAL_GAP:
+        return story_count * story_len * STORY_CYCLE
+    return (story_count * STORY_CYCLE - 1) * story_len
 
 # ---- 생산 (GDD 4.4.5) ----
 FUEL_PER_MIN = 1.0  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비량
@@ -61,8 +69,9 @@ GEARS_PER_MIN = 0.5
 STORE_HOURS = 24  # 공방 창고: 버프 없는 생산량의 24시간분
 CREW_BONUS = 0.2
 CREW_PER_CAR = 2
-CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1)
+CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1) (첫 승무원은 FIRST_CREW_FREE로 0G, 순번은 1로 카운트)
 CREW_COST_GROWTH = 1.6
+FIRST_CREW_FREE = True  # 오너 결정(2026-11-25): 첫 승무원만 무료(0G) 즉시 배치
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 
 # ---- 비용 (GDD 4.4.6) ----
@@ -306,7 +315,7 @@ class Train:
 
     def place_crew(self):
         while self.crew_pending:
-            cost = CREW_COST * CREW_COST_GROWTH ** self.crew_total
+            cost = 0.0 if (FIRST_CREW_FREE and self.crew_total == 0) else CREW_COST * CREW_COST_GROWTH ** self.crew_total
             open_zones = [z for z in CREW_ORDER if any(c < CREW_PER_CAR for c in self.crew[z])]
             if not open_zones or self.coins < cost:
                 return
@@ -460,7 +469,7 @@ def run(buffs, policy, stories=None, tuner=None):
         if stories is None:
             reserve, ready = False, online >= TARGET_HOURS[k] * 60
         else:
-            reserve = stops >= stories[k] * STORY_LEN[k] * STORY_CYCLE
+            reserve = stops >= section_stops_needed(stories[k], STORY_LEN[k])
             ready = reserve and t.gears >= tuner[k]
         t.shop(reserve)
         sec["purchases"] += t.purchases - before
@@ -505,26 +514,42 @@ def run(buffs, policy, stories=None, tuner=None):
 def calibrate():
     buffs, policy = SCENARIOS[CALIBRATE_ON[0]], CALIBRATE_ON[1]
     forced = run(buffs, policy)
-    stories = [max(1, round(r["stops"] / (STORY_LEN[i] * STORY_CYCLE))) for i, r in enumerate(forced)]
+    if TRAILING_GENERAL_GAP:
+        stories = [max(1, round(r["stops"] / (STORY_LEN[i] * STORY_CYCLE))) for i, r in enumerate(forced)]
+    else:
+        stories = [max(1, round((r["stops"] / STORY_LEN[i] + 1) / STORY_CYCLE)) for i, r in enumerate(forced)]
+    for idx, val in LOCKED_STORIES.items():
+        stories[idx] = val
     tuner = [round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10 for r in forced]
     for _ in range(80):
         rec = run(buffs, policy, stories, tuner)
         if len(rec) < len(stories):
-            stories[len(rec)] = max(1, stories[len(rec)] - 1)
-            continue
+            if len(rec) not in LOCKED_STORIES:
+                stories[len(rec)] = max(1, stories[len(rec)] - 1)
+                continue
+            break
         changed = False
         new_tuner = [round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10 for r in rec]
         if any(abs(a - b) > 0.1 * b for a, b in zip(new_tuner, tuner)):
             tuner, changed = new_tuner, True
         for i, r in enumerate(rec):
+            if i in LOCKED_STORIES:
+                continue
             err = r["hour"] - TARGET_HOURS[i]
             if abs(err) > 0.75:
                 prev = rec[i - 1]["hour"] if i else 0
                 per_story = (r["hour"] - prev) / stories[i]
                 step = max(1, round(abs(err) / per_story))
-                stories[i] = max(1, stories[i] - step if err > 0 else stories[i] + step)
-                changed = True
-                break
+                cand = max(1, stories[i] - step if err > 0 else stories[i] + step)
+                if cand == stories[i]:
+                    continue
+                test_s = list(stories)
+                test_s[i] = cand
+                test_rec = run(buffs, policy, test_s, tuner)
+                if len(test_rec) > i and abs(test_rec[i]["hour"] - TARGET_HOURS[i]) < abs(err):
+                    stories[i] = cand
+                    changed = True
+                    break
         if not changed:
             break
     return stories, tuner
@@ -554,7 +579,7 @@ def main():
     print("| 감정 | 목표 | 핵심 사연 수 × 길이 | 구간 정차 수 | 역당 방문 | 감정 조율 장치 톱니 |")
     print("|---|---|---|---|---|---|")
     for i, e in enumerate(EMOTIONS):
-        n = stories[i] * STORY_LEN[i] * STORY_CYCLE
+        n = section_stops_needed(stories[i], STORY_LEN[i])
         print(f"| {e} | {TARGET_HOURS[i]}h | {stories[i]} × {STORY_LEN[i]} | {n} | {n / SECTION_STATIONS[i]:.0f}회 | {tuner[i]:,} |")
     for policy in POLICIES:
         for name, buffs in SCENARIOS.items():

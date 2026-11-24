@@ -1,0 +1,213 @@
+namespace DesktopRail.Core.Story;
+
+/// <summary>서사 출력 및 일지 카테고리.</summary>
+public enum NarrativeKind
+{
+    Cutscene,
+    Bubble,
+    Foreshadow,
+    Tutorial,
+    PassengerStory,
+    Ambient,
+}
+
+/// <summary>컷신/튜토리얼 화면 표시 규칙(오너 결정 4, 교차 검토 H3·M7).</summary>
+public enum CutsceneDisplayMode
+{
+    /// <summary>오프닝·튜토리얼 전용: 기본 바(18%)에서 비포커스 자동 확장으로 강제 표시.</summary>
+    Forced,
+    /// <summary>클라이맥스 등 일반 컷신: 알림 배지만 표시하고 게임 흐름을 방해하지 않음.</summary>
+    Notification,
+}
+
+/// <summary>JSON 이벤트 트리거 종류.</summary>
+public enum StoryTriggerType
+{
+    OnGameStart,
+    OnElapsedSeconds,
+    OnStationArrival,
+    OnFuelStall,
+    ManualOnly,
+}
+
+/// <summary>JSON 이벤트/사연 효과 종류.</summary>
+public enum StoryEffectType
+{
+    SetFlag,
+    AddCrew,
+    GrantMemoryFragments,
+    GrantMaterial,
+}
+
+/// <summary>대사 한 줄 정의(L7 스키마 정규화).</summary>
+public sealed record DialogueLine
+{
+    public string Speaker { get; init; } = "narrator";
+    public string? SpeakerName { get; init; }
+    public string? Mood { get; init; }
+    public string Text { get; init; } = "";
+    public double? DurationSec { get; init; }
+}
+
+/// <summary>승무원 정의(JSON).</summary>
+public sealed record CrewDef
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Role { get; init; } = "";
+    public ZoneType PreferredZone { get; init; } = ZoneType.Engine;
+    public string Summary { get; init; } = "";
+}
+
+/// <summary>구간 감정 조율 정의(JSON). 경제 수치(TunerGearCost)는 생략 시 EconomyRules 단일 권위값 사용(M1).</summary>
+public sealed record EmotionDef
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public double? TunerGearCost { get; init; }
+    public List<string> RequiredStoryIds { get; init; } = new();
+    public List<string> RequiredMaterials { get; init; } = new();
+    public int? MinSectionStops { get; init; }
+    public string ClimaxEventId { get; init; } = "";
+    public string? RewardCrewId { get; init; }
+    public string GirlStateAfter { get; init; } = "";
+}
+
+/// <summary>이벤트 트리거 조건(JSON). MaxSectionStops·SkipRetroactiveOnRestore로 복원 소급 발동 방지(M3).</summary>
+public sealed record StoryTriggerDef
+{
+    public StoryTriggerType Type { get; init; } = StoryTriggerType.ManualOnly;
+    public int? Section { get; init; }
+    public int? MinSectionStops { get; init; }
+    public int? MaxSectionStops { get; init; }
+    public double? MinElapsedSeconds { get; init; }
+    public int? MinStallCount { get; init; }
+    public List<string> RequiredFlags { get; init; } = new();
+    public List<string> RequiredCompletedStories { get; init; } = new();
+    public bool SkipRetroactiveOnRestore { get; init; }
+}
+
+/// <summary>이벤트/사연 단계 효과(JSON).</summary>
+public sealed record StoryEffectDef
+{
+    public StoryEffectType Type { get; init; }
+    public string? TargetId { get; init; }
+    public int Amount { get; init; }
+}
+
+/// <summary>단발·컷신·전조·튜토리얼 이벤트 정의(JSON).</summary>
+public sealed record StoryEventDef
+{
+    public string Id { get; init; } = "";
+    public NarrativeKind Kind { get; init; } = NarrativeKind.Bubble;
+    public CutsceneDisplayMode DisplayMode { get; init; } = CutsceneDisplayMode.Notification;
+    public string Title { get; init; } = "";
+    public int Priority { get; init; } = 50;
+    public bool Once { get; init; } = true;
+    public bool BypassAlertCooldown { get; init; }
+    public StoryTriggerDef Trigger { get; init; } = new();
+    public string? GirlStateAfter { get; init; }
+    public List<DialogueLine> Lines { get; init; } = new();
+    public List<StoryEffectDef> Effects { get; init; } = new();
+}
+
+/// <summary>핵심 승객 사연의 한 정차 단계(JSON).</summary>
+public sealed record PassengerStoryStepDef
+{
+    public int StepIndex { get; init; }
+    public bool IsFarewell { get; init; }
+    public bool BypassAlertCooldown { get; init; }
+    public List<DialogueLine> Lines { get; init; } = new();
+    public List<StoryEffectDef> Effects { get; init; } = new();
+}
+
+/// <summary>핵심 승객 사연 정의(JSON).</summary>
+public sealed record PassengerStoryDef
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string PassengerName { get; init; } = "";
+    public string PassengerRole { get; init; } = "";
+    public int StartAtSectionStop { get; init; }
+    public int Priority { get; init; } = 50;
+    public List<PassengerStoryStepDef> Steps { get; init; } = new();
+}
+
+/// <summary>일반 정차 앰비언트 대사 항목(역/소녀 상태 태그 지원).</summary>
+public sealed record AmbientLineDef
+{
+    public int? StationIndex { get; init; }
+    public List<string> GirlStates { get; init; } = new();
+    public DialogueLine Line { get; init; } = new();
+}
+
+/// <summary>일반 정차 앰비언트 풀 정의(JSON).</summary>
+public sealed record AmbientPoolDef
+{
+    public string Id { get; init; } = "";
+    public List<AmbientLineDef> Entries { get; init; } = new();
+}
+
+/// <summary>한 구간(챕터)의 전체 대본 루트(JSON).</summary>
+public sealed record StoryChapterData
+{
+    public int SchemaVersion { get; init; } = 1;
+    public string ChapterId { get; init; } = "";
+    public int Section { get; init; }
+    public string Title { get; init; } = "";
+    public bool IsDraft { get; init; }
+    public string InitialGirlState { get; init; } = "emotionless";
+    public List<CrewDef> CrewDefs { get; init; } = new();
+    public EmotionDef? Emotion { get; init; }
+    public List<StoryEventDef> Events { get; init; } = new();
+    public List<PassengerStoryDef> PassengerStories { get; init; } = new();
+    public List<AmbientPoolDef> AmbientPools { get; init; } = new();
+}
+
+/// <summary>UI에 전달되는 출력 항목(컷신 큐 또는 말풍선 큐).</summary>
+public sealed record NarrativePresentation(
+    string EntryId,
+    string SourceId,
+    NarrativeKind Kind,
+    CutsceneDisplayMode DisplayMode,
+    string Title,
+    IReadOnlyList<DialogueLine> Lines,
+    bool PlayAlertSound,
+    double OccurredAtElapsedSeconds,
+    int Priority);
+
+/// <summary>공방 감정 조율 장치 UI 조회 DTO.</summary>
+public sealed record EmotionTunerStatus(
+    string EmotionId,
+    string EmotionName,
+    int CompletedStories,
+    int RequiredStories,
+    int CollectedMaterials,
+    int RequiredMaterials,
+    int CurrentSectionStops,
+    int RequiredSectionStops,
+    double RequiredGears,
+    double CurrentGears,
+    bool IsUnlocked,
+    bool CanUnlock,
+    string? BlockReason);
+
+/// <summary>감정 조율 실패 사유.</summary>
+public enum EmotionUnlockFailure
+{
+    None,
+    UnknownEmotion,
+    WrongSection,
+    AlreadyUnlocked,
+    StoriesIncomplete,
+    MaterialsMissing,
+    InsufficientSectionStops,
+    InsufficientGears,
+}
+
+/// <summary>감정 조율 실행 결과(ClimaxCutscene은 정보용이며 재생은 컷신 큐 단일 경로, M7).</summary>
+public readonly record struct EmotionUnlockResult(
+    bool Succeeded,
+    EmotionUnlockFailure Failure,
+    NarrativePresentation? ClimaxCutscene,
+    bool SectionAdvanced);
