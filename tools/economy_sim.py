@@ -101,9 +101,10 @@ DECOR_COIN = [500, 3000, 10000, 20000, 40000, 50000, 90000]  # 구간별 장식�
 DECOR_GEAR = [100, 350, 700, 1200, 2400, 2800, 4800]  # 구간별 장식품 1개 가격(톱니)
 
 # ---- 가상 입력 패턴 (GDD 4.4.5 키보드 버프를 시간에 따라 바뀌게 검증) ----
-CAP_STROKES = (100, 100, 100, 50)  # 그룹별 상한까지 필요한 입력 수 (GDD 4.4.5)
+CAP_STROKES = (20, 20, 20, 10)  # 그룹별 상한까지 필요한 입력 수 (GDD 4.4.5)
 BUFF_MAX = 0.5
-HOLD_MIN = 5  # 마지막 입력 뒤 5분 유지, 그다음 1분에 걸쳐 0으로
+HOLD_SEC = 5.0  # 마지막 입력 뒤 5초 유지
+FADE_SEC = 3.0  # 이어서 3초에 걸쳐 0으로 선형 감소
 # 활동: (타자 구간 평균 길이(분), 타자 중 분당 타수, 쉼 평균 길이(분), 그룹 1~4 비율)
 ACTIVITIES = {
     "코딩": (3, 120, 4, (0.33, 0.27, 0.25, 0.15)),  # 짧게 치고 오래 생각한다. 기호·숫자가 많다
@@ -118,8 +119,33 @@ DAY_TEMPLATES = {  # 하루 실행 시간 중 활동 비중. 30~90분 덩어리�
 }
 
 
+def _gauge_level_at(level, idle):
+    if idle <= HOLD_SEC:
+        return level
+    if idle >= HOLD_SEC + FADE_SEC:
+        return 0.0
+    return level * (1.0 - (idle - HOLD_SEC) / FADE_SEC)
+
+
+def _gauge_integral(level, idle_start, dt):
+    """마지막 입력 시점 게이지(level)와 구간 시작 경과시간(idle_start)에 대해 dt초 동안의 게이지 면적."""
+    if level <= 0.0 or dt <= 0.0:
+        return 0.0
+    t0, t1 = idle_start, idle_start + dt
+    area = 0.0
+    a0, a1 = max(t0, 0.0), min(t1, HOLD_SEC)
+    if a1 > a0:
+        area += level * (a1 - a0)
+    b0, b1 = max(t0, HOLD_SEC), min(t1, HOLD_SEC + FADE_SEC)
+    if b1 > b0:
+        v0 = level * (1.0 - (b0 - HOLD_SEC) / FADE_SEC)
+        v1 = level * (1.0 - (b1 - HOLD_SEC) / FADE_SEC)
+        area += 0.5 * (v0 + v1) * (b1 - b0)
+    return area
+
+
 class InputPattern:
-    """하루마다 다른 가상 입력 기록을 만들고, 분마다 그룹별 버프를 돌려준다(같은 이름·날이면 늘 같은 기록)."""
+    """하루마다 다른 가상 입력 기록을 만들고, 실제 BuffGauge(5초 유지·3초 감소)를 분 내 초 단위로 적분해 분당 평균 버프를 돌려준다."""
 
     def __init__(self, name):
         self.name = name
@@ -142,17 +168,27 @@ class InputPattern:
                         strokes.append((0, 0, 0, 0))
                     if bout and rng.random() < 1 / (bout if typing else pause):
                         typing = not typing
-            gauge, idle, out = [0.0] * 4, [99] * 4, []
+            lvl, last, t_min, out = [0.0] * 4, [-1e9] * 4, 0.0, []
             for row in strokes[:ONLINE_HOURS * 60]:
+                t_end = t_min + 60.0
+                row_b = []
                 for g in range(4):
-                    if row[g] > 0:
-                        gauge[g] = min(1.0, gauge[g] + row[g] / CAP_STROKES[g])
-                        idle[g] = 0
+                    cnt = int(round(row[g]))
+                    if cnt <= 0:
+                        area = _gauge_integral(lvl[g], t_min - last[g], 60.0)
                     else:
-                        idle[g] += 1
-                        if idle[g] > HOLD_MIN:
-                            gauge[g] = 0.0
-                out.append(tuple(1 + BUFF_MAX * x for x in gauge))
+                        step = 60.0 / cnt
+                        cur_t, area = t_min, 0.0
+                        for i in range(cnt):
+                            st = t_min + (i + rng.uniform(0.15, 0.85)) * step
+                            area += _gauge_integral(lvl[g], cur_t - last[g], st - cur_t)
+                            lvl[g] = min(1.0, _gauge_level_at(lvl[g], st - last[g]) + 1.0 / CAP_STROKES[g])
+                            last[g] = st
+                            cur_t = st
+                        area += _gauge_integral(lvl[g], cur_t - last[g], t_end - cur_t)
+                    row_b.append(1.0 + BUFF_MAX * (area / 60.0))
+                out.append(tuple(row_b))
+                t_min = t_end
             self.days[n] = out
         return self.days[n]
 
@@ -165,7 +201,8 @@ class InputPattern:
 
 
 # ---- 시나리오 (그룹 1, 2, 3, 4) ----
-SCENARIOS = {"방치": (1.0, 1.0, 1.0, 1.0), "평균": (1.25, 1.25, 1.3, 1.25), "적극": (1.5, 1.5, 1.5, 1.5)}
+# 평균 사용자 버프는 5초 유지·3초 감소 기준 개발자(×1.12/1.12/1.12/1.08)·사무직(×1.16/1.16/1.16/1.01)의 중간값
+SCENARIOS = {"방치": (1.0, 1.0, 1.0, 1.0), "평균": (1.14, 1.14, 1.14, 1.05), "적극": (1.5, 1.5, 1.5, 1.5)}
 POLICIES = ["최저가", "효율"] + (["연료 미룸"] if "--stress" in sys.argv else [])  # 연료 미룸: 연료실은 살 것이 그것뿐일 때만
 CALIBRATE_ON = ("평균", "최저가")
 ZONES = ["fuel", "engine", "inn", "workshop"]
