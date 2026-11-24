@@ -45,6 +45,7 @@ public partial class Main : Node2D
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
     private static readonly string[] GroupNames = { "연료실", "기관실", "여관", "공방" };
+    private static readonly string[] GroupRoles = { "연료 생산 가속 (그룹 1)", "주행 속도 가속 (그룹 2)", "승객 운임·만족도 (그룹 3)", "톱니 제작 가속 (그룹 4)" };
     private static readonly Color[] GroupColors =
     {
         new(0.85f, 0.45f, 0.20f), new(0.85f, 0.70f, 0.30f), new(0.55f, 0.75f, 0.85f), new(0.70f, 0.55f, 0.85f),
@@ -64,6 +65,8 @@ public partial class Main : Node2D
     private float _scale = 1f;
     private Rect2 _trainRect;   // 창 안 좌표
     private Rect2 _handleRect;
+    private Rect2 _expandedRect;       // Expanded 상태일 때 열차 위에 펼쳐지는 구역 상세 패널 자리표시자
+    private Rect2 _expandedCloseRect;  // 확장 패널 우측 상단 축소 버튼
     private bool _clickThrough;
 
     private InputMinuteLog? _log;
@@ -274,6 +277,8 @@ public partial class Main : Node2D
         {
             _trainRect = new Rect2(0, 0, collapsed, collapsed);
             _handleRect = _trainRect;
+            _expandedRect = new Rect2();
+            _expandedCloseRect = new Rect2();
         }
         else
         {
@@ -281,6 +286,21 @@ public partial class Main : Node2D
             _trainRect = new Rect2(Px(MarginDp), win.Size.Y - train.Y - Px(8), train.X, train.Y);
             float handle = Px(HandleDp);
             _handleRect = new Rect2(_trainRect.End.X - handle - Px(4), _trainRect.Position.Y + Px(4), handle, handle);
+
+            if (state == DockState.Expanded)
+            {
+                float panelW = Mathf.Min(win.Size.X - Px(MarginDp) * 2, Px(860));
+                float topPad = Px(12);
+                float gap = Px(8);
+                float panelH = Mathf.Max(Px(140), _trainRect.Position.Y - topPad - gap);
+                _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
+                _expandedCloseRect = new Rect2(_expandedRect.End.X - handle - Px(8), _expandedRect.Position.Y + Px(8), handle, handle);
+            }
+            else
+            {
+                _expandedRect = new Rect2();
+                _expandedCloseRect = new Rect2();
+            }
         }
 
         ApplyOverlayStyle();
@@ -305,7 +325,7 @@ public partial class Main : Node2D
     private void UpdateClickThrough(bool force = false)
     {
         Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
-        bool overInteractive = _trainRect.HasPoint(local);
+        bool overInteractive = _trainRect.HasPoint(local) || (_state == DockState.Expanded && _expandedRect.HasPoint(local));
         bool wanted = !overInteractive;
         // 실제 스타일을 매 프레임 확인한다. Godot가 창 메시지를 처리하며 확장 스타일을 다시 쓸 수 있어서,
         // 값이 바뀔 때만 걸면 클릭 투과가 조용히 풀린다(사람 확인 2-1).
@@ -330,6 +350,11 @@ public partial class Main : Node2D
             ApplyState(DockState.Docked);
             return;
         }
+        if (_state == DockState.Expanded && mb.ButtonIndex == MouseButton.Left && ExpandedCloseHitRect().HasPoint(mb.Position))
+        {
+            ApplyState(DockState.Docked);
+            return;
+        }
         if (!HandleHitRect().HasPoint(mb.Position)) return;
         if (mb.ButtonIndex == MouseButton.Left)
             ApplyState(_state == DockState.Docked ? DockState.Expanded : DockState.Docked);
@@ -341,6 +366,12 @@ public partial class Main : Node2D
     {
         float grow = (Px(HandleHitDp) - _handleRect.Size.X) / 2f;
         return _handleRect.Grow(grow).Intersection(_trainRect);
+    }
+
+    private Rect2 ExpandedCloseHitRect()
+    {
+        float grow = (Px(HandleHitDp) - _expandedCloseRect.Size.X) / 2f;
+        return _expandedCloseRect.Grow(grow).Intersection(_expandedRect);
     }
 
     // ---- 그리기(자리표시자) ----
@@ -372,9 +403,79 @@ public partial class Main : Node2D
         DrawLine(c + new Vector2(-w, h * a), c + new Vector2(0, -h * a), dark, Mathf.Max(1, Px(2)));
         DrawLine(c + new Vector2(0, -h * a), c + new Vector2(w, h * a), dark, Mathf.Max(1, Px(2)));
 
+        if (_state == DockState.Expanded)
+            DrawExpandedPanel(brass, dark);
+
         if (_listenerError != null)
             DrawString(ThemeDB.FallbackFont, _trainRect.Position + new Vector2(inset, -Px(6)), $"키보드 감지 실패: {_listenerError}",
                 HorizontalAlignment.Left, -1, Px(FontDp + 1), new Color(1, 0.4f, 0.4f));
+    }
+
+    /// <summary>확장(Expanded) 상태에서 열차 위로 펼쳐지는 구역 상세 뷰 자리표시자 패널.</summary>
+    private void DrawExpandedPanel(Color brass, Color dark)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        var font = ThemeDB.FallbackFont;
+        var panelBg = new Color(0.08f, 0.07f, 0.12f, 0.90f);
+        var cardBg = new Color(0.13f, 0.12f, 0.18f, 0.92f);
+        float borderW = Mathf.Max(1, Px(2));
+
+        DrawRect(_expandedRect, panelBg);
+        DrawRect(_expandedRect, brass, filled: false, width: borderW);
+
+        // 상단 헤더
+        float headerH = Px(38);
+        DrawLine(_expandedRect.Position + new Vector2(0, headerH),
+            new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + headerH),
+            new Color(brass.R, brass.G, brass.B, 0.45f), Mathf.Max(1, Px(1)));
+        DrawString(font, _expandedRect.Position + new Vector2(Px(14), Px(25)),
+            "DesktopRail — 확장 구역 뷰 (Phase 2 상세 뷰 자리표시자)",
+            HorizontalAlignment.Left, _expandedRect.Size.X - Px(60), Px(FontDp + 2), new Color(0.95f, 0.88f, 0.72f));
+
+        // 우측 상단 축소 버튼 (v)
+        DrawRect(_expandedCloseRect, brass);
+        var c = _expandedCloseRect.GetCenter();
+        float w = Px(6), h = Px(3);
+        DrawLine(c + new Vector2(-w, -h), c + new Vector2(0, h), dark, borderW);
+        DrawLine(c + new Vector2(0, h), c + new Vector2(w, -h), dark, borderW);
+
+        // 4개 구역 카드 (2x2 그리드)
+        float pad = Px(14);
+        float gap = Px(12);
+        var content = new Rect2(
+            _expandedRect.Position.X + pad,
+            _expandedRect.Position.Y + headerH + pad,
+            _expandedRect.Size.X - pad * 2,
+            _expandedRect.Size.Y - headerH - pad * 2);
+        float cardW = (content.Size.X - gap) / 2f;
+        float cardH = (content.Size.Y - gap) / 2f;
+
+        for (int g = 0; g < 4; g++)
+        {
+            int col = g % 2, row = g / 2;
+            var card = new Rect2(content.Position.X + col * (cardW + gap), content.Position.Y + row * (cardH + gap), cardW, cardH);
+            Color accent = GroupColors[g];
+            DrawRect(card, cardBg);
+            DrawRect(card, new Color(accent.R, accent.G, accent.B, 0.55f), filled: false, width: Mathf.Max(1, Px(1.5f)));
+            DrawRect(new Rect2(card.Position, new Vector2(card.Size.X, Px(4))), accent);
+
+            var group = (KeyGroup)(g + 1);
+            double lvl = _buffs[group].Level(now);
+            double mult = _buffs[group].Multiplier(now);
+
+            DrawString(font, card.Position + new Vector2(Px(12), Px(26)),
+                $"{GroupNames[g]}   ×{mult:0.00}",
+                HorizontalAlignment.Left, card.Size.X - Px(24), Px(FontDp + 2), Colors.White);
+            DrawString(font, card.Position + new Vector2(Px(12), Px(44)),
+                GroupRoles[g],
+                HorizontalAlignment.Left, card.Size.X - Px(24), Px(FontDp), new Color(0.78f, 0.78f, 0.84f));
+
+            // 실시간 버프 진행 바
+            float barY = card.End.Y - Px(22);
+            var barBg = new Rect2(card.Position.X + Px(12), barY, card.Size.X - Px(24), Px(10));
+            DrawRect(barBg, new Color(1, 1, 1, 0.08f));
+            DrawRect(new Rect2(barBg.Position, new Vector2((float)(barBg.Size.X * lvl), barBg.Size.Y)), accent);
+        }
     }
 
     private void DrawGaugeBars(Rect2 area, bool compact)
