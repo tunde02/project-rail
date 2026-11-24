@@ -322,7 +322,7 @@ class Train:
         cap = self.tank_cap()
         if not AUTO_BUY or self.tank >= cap * AUTO_BUY_BELOW:
             return
-        price = FUEL_BUY_PRICE * STATION_PRICE[station % len(STATION_PRICE)]
+        price = FUEL_BUY_PRICE * STATION_PRICE[(station % SECTION_STATIONS[self.section]) % len(STATION_PRICE)]
         opts = self.options(False)
         spare = self.coins - (opts[0][0] if opts else 0)
         amount = min(cap * AUTO_BUY_TO - self.tank, max(0.0, spare) / price)

@@ -24,7 +24,7 @@ public sealed class ExteriorView
     private readonly List<SteamPuff> _puffs = new(40);
     private readonly Random _rng = new(42);
 
-    private float _scroll;
+    private double _scroll;
     private float _wheelPhase;
     private float _puffTimer;
     private float _animTime;
@@ -62,7 +62,7 @@ public sealed class ExteriorView
             _speedFactor = Mathf.Max(0f, _speedFactor - dt * 2.5f);
         }
 
-        // 목표 속도 계수: 정차/정지는 0, 도착 직전(0.90~1.0)은 부드럽게 감속, 출발 시 3.5초간 묵직하게 가속
+        // 목표 속도 계수: 정차/정지는 0, 도착 직전(0.90~1.0)은 부드럽게 감속, 출발 시 3.2초간 묵직하게 가속
         float targetFactor;
         if (motion != TrainMotionState.Running)
         {
@@ -195,20 +195,20 @@ public sealed class ExteriorView
         }
     }
 
-    private static void DrawClouds(CanvasItem canvas, float x, float y, float w, float h, float offset, float scale)
+    private static void DrawClouds(CanvasItem canvas, float x, float y, float w, float h, double offset, float scale)
     {
-        float spacing = 220f * scale;
-        int baseTile = Mathf.FloorToInt(offset / spacing);
-        float shift = offset - baseTile * spacing;
+        double spacing = 220.0 * scale;
+        long baseTile = (long)Math.Floor(offset / spacing);
+        float shift = (float)(offset - baseTile * spacing);
         var cloudMain = new Color(0.92f, 0.72f, 0.54f, 0.30f);
         var cloudShade = new Color(0.30f, 0.20f, 0.34f, 0.32f);
 
-        int count = Mathf.CeilToInt(w / spacing) + 3;
+        int count = Mathf.CeilToInt(w / (float)spacing) + 3;
         for (int i = -1; i <= count; i++)
         {
-            float cx = x + i * spacing - shift;
-            int worldIdx = baseTile + i;
-            int seed = Math.Abs(worldIdx * 73 + 19);
+            float cx = x + i * (float)spacing - shift;
+            long worldIdx = baseTile + i;
+            int seed = (int)(Math.Abs(worldIdx * 73L + 19L) % 10000L);
             float cy = y + (seed % 5) * (h * 0.16f);
             float cw = (70f + ((seed / 5) % 3) * 26f) * scale;
             float ch = (14f + ((seed / 15) % 2) * 6f) * scale;
@@ -218,14 +218,14 @@ public sealed class ExteriorView
         }
     }
 
-    private static void DrawSkyline(CanvasItem canvas, float x, float baseY, float w, float offset, float scale)
+    private static void DrawSkyline(CanvasItem canvas, float x, float baseY, float w, double offset, float scale)
     {
-        float tile = 180f * scale;
-        float shift = offset % tile;
+        double tile = 180.0 * scale;
+        float shift = (float)(offset - Math.Floor(offset / tile) * tile);
         var sil = new Color(0.16f, 0.13f, 0.23f, 0.72f);
         var lamp = new Color(0.95f, 0.74f, 0.36f, 0.80f);
 
-        for (float sx = x - shift - tile; sx < x + w + tile; sx += tile)
+        for (float sx = x - shift - (float)tile; sx < x + w + (float)tile; sx += (float)tile)
         {
             canvas.DrawRect(new Rect2(sx + 10f * scale, baseY - 34f * scale, 28f * scale, 34f * scale), sil);
             canvas.DrawRect(new Rect2(sx + 18f * scale, baseY - 52f * scale, 8f * scale, 18f * scale), sil);
@@ -300,7 +300,7 @@ public sealed class ExteriorView
             HorizontalAlignment.Center, sign.Size.X - 12f * scale, Mathf.RoundToInt(10.5f * scale), new Color(0.96f, 0.90f, 0.76f));
     }
 
-    private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, float scroll, float scale)
+    private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale)
     {
         var stoneDark = new Color(0.18f, 0.15f, 0.22f, 1.0f);
         var stoneMid = new Color(0.28f, 0.22f, 0.28f, 1.0f);
@@ -312,18 +312,18 @@ public sealed class ExteriorView
         canvas.DrawRect(new Rect2(x, railY + 4f * scale, w, 7f * scale), stoneMid);
         canvas.DrawRect(new Rect2(x, railY + 11f * scale, w, Mathf.Max(12f * scale, h - 11f * scale)), stoneDark);
 
-        float tieStep = 14f * scale;
-        float tieShift = scroll % tieStep;
-        for (float tx = x - tieShift; tx < x + w; tx += tieStep)
+        double tieStep = 14.0 * scale;
+        float tieShift = (float)(scroll - Math.Floor(scroll / tieStep) * tieStep);
+        for (float tx = x - tieShift; tx < x + w; tx += (float)tieStep)
             canvas.DrawRect(new Rect2(tx, railY + 1f * scale, 6f * scale, 3f * scale), sleeper);
 
-        float archSpan = 96f * scale;
-        float archShift = scroll % archSpan;
+        double archSpan = 96.0 * scale;
+        float archShift = (float)(scroll - Math.Floor(scroll / archSpan) * archSpan);
         float archH = Mathf.Max(10f * scale, h - 14f * scale);
-        for (float ax = x - archShift - archSpan; ax < x + w + archSpan; ax += archSpan)
+        for (float ax = x - archShift - (float)archSpan; ax < x + w + (float)archSpan; ax += (float)archSpan)
         {
-            canvas.DrawRect(new Rect2(ax + 16f * scale, railY + 14f * scale, archSpan - 32f * scale, archH), archVoid);
-            canvas.DrawRect(new Rect2(ax + 24f * scale, railY + 11f * scale, archSpan - 48f * scale, 4f * scale), archVoid);
+            canvas.DrawRect(new Rect2(ax + 16f * scale, railY + 14f * scale, (float)archSpan - 32f * scale, archH), archVoid);
+            canvas.DrawRect(new Rect2(ax + 24f * scale, railY + 11f * scale, (float)archSpan - 48f * scale, 4f * scale), archVoid);
         }
     }
 

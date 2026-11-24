@@ -26,6 +26,8 @@ public sealed class InteriorView
     private Vector2 _lastDragPos;
     private float _dragDistance;
 
+    public bool IsDragging => _dragging;
+
     private ZoneType _selectedZone = ZoneType.Workshop;
     private int _selectedIndex;
     private string? _feedbackText;
@@ -43,12 +45,12 @@ public sealed class InteriorView
         {
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed && _viewportRect.HasPoint(mb.Position))
             {
-                _zoom = Mathf.Clamp(_zoom * 1.12f, 0.65f, 1.85f);
+                ApplyZoom(_zoom * 1.12f, mb.Position.X);
                 return true;
             }
             if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed && _viewportRect.HasPoint(mb.Position))
             {
-                _zoom = Mathf.Clamp(_zoom / 1.12f, 0.65f, 1.85f);
+                ApplyZoom(_zoom / 1.12f, mb.Position.X);
                 return true;
             }
             if (mb.ButtonIndex == MouseButton.Left)
@@ -123,6 +125,11 @@ public sealed class InteriorView
         }
         else if (e is InputEventMouseMotion mm && _dragging)
         {
+            if ((mm.ButtonMask & MouseButtonMask.Left) == 0)
+            {
+                _dragging = false;
+                return false;
+            }
             Vector2 delta = mm.Position - _lastDragPos;
             _lastDragPos = mm.Position;
             _dragDistance += delta.Length();
@@ -130,6 +137,15 @@ public sealed class InteriorView
             return true;
         }
         return false;
+    }
+
+    private void ApplyZoom(float newZoom, float cursorX)
+    {
+        float clamped = Mathf.Clamp(newZoom, 0.65f, 1.85f);
+        float ratio = clamped / _zoom;
+        float relX = cursorX - _viewportRect.GetCenter().X;
+        _panX = relX - (relX - _panX) * ratio;
+        _zoom = clamped;
     }
 
     public void Draw(CanvasItem canvas, Rect2 panelRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
@@ -177,7 +193,7 @@ public sealed class InteriorView
 
             bool selected = zone == _selectedZone && idx == _selectedIndex;
             float buffLvl = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
-            DrawCarCutaway(canvas, rect, _viewportRect, zone, idx, car, buffLvl, selected, sim, scale, font, brass);
+            DrawCarCutaway(canvas, rect, _viewportRect, zone, idx, car, buffLvl, selected, sim, scale, _zoom, font, brass);
         }
 
         // Pan/Zoom 안내 + 리셋 버튼
@@ -197,11 +213,12 @@ public sealed class InteriorView
     }
 
     private static void DrawCarCutaway(CanvasItem canvas, Rect2 rect, Rect2 clip, ZoneType zone, int idx, TrainCar car,
-        float buffLvl, bool selected, TrainSimulation sim, float scale, Font font, Color brass)
+        float buffLvl, bool selected, TrainSimulation sim, float scale, float zoom, Font font, Color brass)
     {
         var r = rect.Intersection(clip);
         if (r.Size.X < 10f || r.Size.Y < 10f) return;
 
+        float zs = scale * zoom;
         (Color wall, Color lightTint, Color exteriorShell) = zone switch
         {
             ZoneType.Workshop => (new Color(0.10f, 0.22f, 0.24f, 0.96f), new Color(0.35f, 0.90f, 0.88f, 0.20f + buffLvl * 0.15f), new Color(0.20f, 0.45f, 0.45f)),
@@ -216,51 +233,59 @@ public sealed class InteriorView
         canvas.DrawRect(new Rect2(r.Position.X, r.End.Y - 7f * scale, r.Size.X, 7f * scale), exteriorShell);
 
         // 실내 조명 글로우
-        canvas.DrawRect(new Rect2(r.Position.X + 4f * scale, r.Position.Y + 8f * scale, r.Size.X - 8f * scale, r.Size.Y - 16f * scale), lightTint);
+        canvas.DrawRect(new Rect2(r.Position.X + 4f * scale, r.Position.Y + 8f * scale, Math.Max(0f, r.Size.X - 8f * scale), Math.Max(0f, r.Size.Y - 16f * scale)), lightTint);
 
-        // 구역별 내부 설비 도트 디테일 (충분히 넓게 보일 때)
-        if (r.Size.X > 60f * scale)
+        // 구역별 내부 설비: 잘린 사각형(r)이 아니라 원본 rect + zoom 좌표로 배치하고, 뷰포트 안에 들어온 요소만 그린다
+        float floorY = rect.End.Y - 10f * scale;
+        void DrawClippedRect(Rect2 item, Color col, bool filled = true, float width = -1f)
         {
-            float floorY = r.End.Y - 10f * scale;
-            switch (zone)
-            {
-                case ZoneType.Workshop:
-                    // 작업대 + 감정 조율 장치 유리 돔 & 심장 코어
-                    canvas.DrawRect(new Rect2(r.Position.X + 12f * scale, floorY - 22f * scale, r.Size.X * 0.36f, 22f * scale), new Color(0.36f, 0.24f, 0.16f));
-                    var dome = new Vector2(r.End.X - r.Size.X * 0.26f, floorY - 26f * scale);
-                    canvas.DrawCircle(dome, 16f * scale, new Color(0.45f, 0.88f, 0.92f, 0.28f));
-                    canvas.DrawCircle(dome, 6f * scale, new Color(0.98f, 0.72f, 0.35f, 0.85f));
-                    canvas.DrawArc(dome, 16f * scale, 0, Mathf.Tau, 16, brass, Mathf.Max(1f, 1.5f * scale));
-                    break;
-                case ZoneType.Inn:
-                    // 창문 2개 + 마주 보는 부스 좌석
-                    for (int k = 0; k < 2; k++)
-                    {
-                        float wx = r.Position.X + 16f * scale + k * (r.Size.X * 0.44f);
-                        canvas.DrawRect(new Rect2(wx, r.Position.Y + 28f * scale, r.Size.X * 0.32f, 26f * scale), new Color(0.28f, 0.22f, 0.36f, 0.85f));
-                        canvas.DrawRect(new Rect2(wx, floorY - 16f * scale, r.Size.X * 0.32f, 16f * scale), new Color(0.62f, 0.28f, 0.22f));
-                    }
-                    break;
-                case ZoneType.Fuel:
-                    // 타오르는 화로 + 연료 탱크 수위
-                    canvas.DrawRect(new Rect2(r.Position.X + 12f * scale, floorY - 28f * scale, r.Size.X * 0.38f, 28f * scale), new Color(0.18f, 0.12f, 0.12f));
-                    canvas.DrawRect(new Rect2(r.Position.X + 18f * scale, floorY - 18f * scale, r.Size.X * 0.26f, 14f * scale), new Color(0.98f, 0.50f, 0.18f));
-                    var tank = new Rect2(r.End.X - r.Size.X * 0.34f, r.Position.Y + 28f * scale, r.Size.X * 0.24f, floorY - (r.Position.Y + 28f * scale));
-                    canvas.DrawRect(tank, new Color(0.12f, 0.10f, 0.12f));
-                    float fillH = tank.Size.Y * (float)sim.TankRatio;
-                    canvas.DrawRect(new Rect2(tank.Position.X, tank.End.Y - fillH, tank.Size.X, fillH), new Color(0.86f, 0.44f, 0.18f));
-                    canvas.DrawRect(tank, brass, filled: false, width: Mathf.Max(1f, scale));
-                    break;
-                case ZoneType.Engine:
-                    // 증기 보일러 + 압력 다이얼
-                    canvas.DrawRect(new Rect2(r.Position.X + 14f * scale, floorY - 34f * scale, r.Size.X * 0.52f, 34f * scale), new Color(0.26f, 0.24f, 0.28f));
-                    var dial = new Vector2(r.End.X - r.Size.X * 0.22f, r.Position.Y + 42f * scale);
-                    canvas.DrawCircle(dial, 12f * scale, new Color(0.92f, 0.88f, 0.78f));
-                    canvas.DrawArc(dial, 12f * scale, 0, Mathf.Tau, 14, brass, Mathf.Max(1f, 1.5f * scale));
+            var clipped = item.Intersection(clip);
+            if (clipped.Size.X >= 1f && clipped.Size.Y >= 1f)
+                canvas.DrawRect(clipped, col, filled, width);
+        }
+
+        switch (zone)
+        {
+            case ZoneType.Workshop:
+                DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 22f * zs, rect.Size.X * 0.36f, 22f * zs), new Color(0.36f, 0.24f, 0.16f));
+                var dome = new Vector2(rect.End.X - rect.Size.X * 0.26f, floorY - 26f * zs);
+                float domeR = 16f * zs;
+                if (dome.X - domeR >= clip.Position.X && dome.X + domeR <= clip.End.X)
+                {
+                    canvas.DrawCircle(dome, domeR, new Color(0.45f, 0.88f, 0.92f, 0.28f));
+                    canvas.DrawCircle(dome, 6f * zs, new Color(0.98f, 0.72f, 0.35f, 0.85f));
+                    canvas.DrawArc(dome, domeR, 0, Mathf.Tau, 16, brass, Mathf.Max(1f, 1.5f * scale));
+                }
+                break;
+            case ZoneType.Inn:
+                for (int k = 0; k < 2; k++)
+                {
+                    float wx = rect.Position.X + 16f * zs + k * (rect.Size.X * 0.44f);
+                    DrawClippedRect(new Rect2(wx, rect.Position.Y + 28f * zs, rect.Size.X * 0.32f, 26f * zs), new Color(0.28f, 0.22f, 0.36f, 0.85f));
+                    DrawClippedRect(new Rect2(wx, floorY - 16f * zs, rect.Size.X * 0.32f, 16f * zs), new Color(0.62f, 0.28f, 0.22f));
+                }
+                break;
+            case ZoneType.Fuel:
+                DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 28f * zs, rect.Size.X * 0.38f, 28f * zs), new Color(0.18f, 0.12f, 0.12f));
+                DrawClippedRect(new Rect2(rect.Position.X + 18f * zs, floorY - 18f * zs, rect.Size.X * 0.26f, 14f * zs), new Color(0.98f, 0.50f, 0.18f));
+                var tank = new Rect2(rect.End.X - rect.Size.X * 0.34f, rect.Position.Y + 28f * zs, rect.Size.X * 0.24f, Math.Max(12f * scale, floorY - (rect.Position.Y + 28f * zs)));
+                DrawClippedRect(tank, new Color(0.12f, 0.10f, 0.12f));
+                float fillH = tank.Size.Y * (float)sim.TankRatio;
+                DrawClippedRect(new Rect2(tank.Position.X, tank.End.Y - fillH, tank.Size.X, fillH), new Color(0.86f, 0.44f, 0.18f));
+                DrawClippedRect(tank, brass, filled: false, width: Mathf.Max(1f, scale));
+                break;
+            case ZoneType.Engine:
+                DrawClippedRect(new Rect2(rect.Position.X + 14f * zs, floorY - 34f * zs, rect.Size.X * 0.52f, 34f * zs), new Color(0.26f, 0.24f, 0.28f));
+                var dial = new Vector2(rect.End.X - rect.Size.X * 0.22f, rect.Position.Y + 42f * zs);
+                float dialR = 12f * zs;
+                if (dial.X - dialR >= clip.Position.X && dial.X + dialR <= clip.End.X)
+                {
+                    canvas.DrawCircle(dial, dialR, new Color(0.92f, 0.88f, 0.78f));
+                    canvas.DrawArc(dial, dialR, 0, Mathf.Tau, 14, brass, Mathf.Max(1f, 1.5f * scale));
                     float ang = -Mathf.Pi * 0.75f + Mathf.Clamp((float)(sim.CurrentSpeedMultiplier - 1.0) * 0.7f, 0f, 1.5f) * Mathf.Pi;
-                    canvas.DrawLine(dial, dial + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 9f * scale, new Color(0.85f, 0.22f, 0.18f), Mathf.Max(1.5f, 1.5f * scale));
-                    break;
-            }
+                    canvas.DrawLine(dial, dial + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * (9f * zs), new Color(0.85f, 0.22f, 0.18f), Mathf.Max(1.5f, 1.5f * scale));
+                }
+                break;
         }
 
         // 테두리 (선택된 칸은 밝은 황동 강조)
@@ -268,9 +293,12 @@ public sealed class InteriorView
         canvas.DrawRect(r, border, filled: false, width: selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale));
 
         // 칸 제목 + 레벨
-        string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
-        canvas.DrawString(font, r.Position + new Vector2(8f * scale, 22f * scale), title,
-            HorizontalAlignment.Left, r.Size.X - 16f * scale, Mathf.RoundToInt(11 * scale), Colors.White);
+        if (r.Size.X >= 48f * scale)
+        {
+            string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
+            canvas.DrawString(font, r.Position + new Vector2(8f * scale, 22f * scale), title,
+                HorizontalAlignment.Left, r.Size.X - 16f * scale, Mathf.RoundToInt(11 * scale), Colors.White);
+        }
     }
 
     private void DrawManagementFooter(CanvasItem canvas, Rect2 footer, TrainSimulation sim, BuffSet buffs, double now, float scale, Font font, Color brass, Color dark)
@@ -286,7 +314,7 @@ public sealed class InteriorView
         {
             ZoneType.Fuel => $"연료 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (탱크 {sim.FuelTank:0}/{sim.TankCapacity:0})",
             ZoneType.Engine => $"주행 속도 ×{sim.SpeedMultiplier(buff):0.00} (소비 {sim.FuelBurnPerMin(buff):0.00}/분, 하중 ×{sim.LoadMultiplier:0.0})",
-            ZoneType.Inn => $"총 좌석 {EconomyRules.BaseSeats * EconomyRules.FacilityMultiplier(ZoneType.Inn, car.Level):0.0}석 (구간 버프 ×{buff:0.00})",
+            ZoneType.Inn => $"이 칸 좌석 {EconomyRules.BaseSeats * EconomyRules.FacilityMultiplier(ZoneType.Inn, car.Level) * car.CrewMultiplier:0.0}석 (구간 버프 ×{buff:0.00})",
             _ => $"톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (창고 {sim.Gears:0}/{sim.GearStorageCapacity:0})",
         };
 

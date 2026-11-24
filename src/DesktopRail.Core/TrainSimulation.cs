@@ -92,9 +92,13 @@ public sealed class TrainSimulation
 
     public double LegProgressRatio => Math.Clamp(DistanceProgress / CurrentLegDistance, 0.0, 1.0);
 
-    public string CurrentStationName => EconomyRules.StationName(Section, CurrentStationIndex);
+    public int NextStationIndex => IsFirstStop
+        ? 0
+        : (CurrentStationIndex + 1) % EconomyRules.SectionStationCounts[Section];
 
-    public string NextStationName => EconomyRules.StationName(Section, CurrentStationIndex + 1);
+    public string CurrentStationName => IsFirstStop ? "지하 벙커 출발지" : EconomyRules.StationName(Section, CurrentStationIndex);
+
+    public string NextStationName => EconomyRules.StationName(Section, NextStationIndex);
 
     public double CurrentFuelBuyPrice => EconomyRules.FuelBuyPrice(CurrentStationIndex);
 
@@ -136,13 +140,25 @@ public sealed class TrainSimulation
 
     public double RestartFuelThreshold => CurrentFuelBurnPerMin * EconomyRules.RestartMinutes;
 
-    /// <summary>시뮬레이션을 dtSeconds만큼 진행한다. groupMultipliers는 길이 4(그룹 1~4, 각 1.0~1.5).</summary>
+    /// <summary>시뮬레이션을 dtSeconds만큼 진행한다. 큰 delta가 들어와도 1초 고정 스텝으로 나눠 정차·이동 유실을 막는다.</summary>
     public void Tick(double dtSeconds, double[] groupMultipliers)
     {
         if (dtSeconds <= 0) return;
         if (groupMultipliers.Length != 4) throw new ArgumentException("groupMultipliers must have length 4.", nameof(groupMultipliers));
 
         _lastBuffs = (double[])groupMultipliers.Clone();
+        const double maxStep = 1.0;
+        double remaining = dtSeconds;
+        while (remaining > 0)
+        {
+            double step = Math.Min(remaining, maxStep);
+            remaining -= step;
+            StepSingle(step, groupMultipliers);
+        }
+    }
+
+    private void StepSingle(double dtSeconds, double[] groupMultipliers)
+    {
         ElapsedSeconds += dtSeconds;
 
         double dtMin = dtSeconds / 60.0;
@@ -173,7 +189,7 @@ public sealed class TrainSimulation
 
             case TrainMotionState.StalledOutOfFuel:
                 double restartNeed = FuelBurnPerMin(groupMultipliers[1]) * EconomyRules.RestartMinutes;
-                if (FuelTank + producedFuel >= restartNeed)
+                if (FuelTank + producedFuel + 1e-9 >= restartNeed)
                     MotionState = TrainMotionState.Running;
                 break;
 
@@ -210,7 +226,7 @@ public sealed class TrainSimulation
     private void ArriveAtStation()
     {
         double legDist = CurrentLegDistance;
-        int arrivalStation = IsFirstStop ? 0 : (CurrentStationIndex + 1) % EconomyRules.SectionStationCounts[Section];
+        int arrivalStation = NextStationIndex;
 
         double seats = SumZone(ZoneType.Inn) * EconomyRules.BaseSeats;
         double occRate = EconomyRules.BaseOccupancy * EconomyRules.StationOccupancyMultiplier(Section, arrivalStation);

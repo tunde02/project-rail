@@ -135,4 +135,34 @@ public class TrainSimulationTests
         Assert.Equal(50.0, bought, Tol);
         Assert.Equal(beforeCoins - 100.0, sim.Coins, Tol);
     }
+
+    [Fact]
+    public void FirstLeg_NextStationNameMatchesActualArrivalStation()
+    {
+        var sim = new TrainSimulation();
+        string expectedFirst = EconomyRules.StationName(0, 0);
+        Assert.Equal(expectedFirst, sim.NextStationName);
+
+        sim.Tick(604.0, NoBuff);
+        Assert.Equal(expectedFirst, sim.CurrentStationName);
+        Assert.Equal(expectedFirst, sim.LastArrival!.StationName);
+        Assert.Equal(EconomyRules.StationName(0, 1), sim.NextStationName);
+    }
+
+    [Fact]
+    public void LargeDeltaTick_ProcessesMultipleStationsWithoutDroppingFares()
+    {
+        var simSingle = new TrainSimulation();
+        var simLarge = new TrainSimulation();
+
+        // 1시간(3600초) 동안 첫 역(10.05분) + 정차(1분) + 2역(15분) + 정차(1분) + 3역(15분) + 정차(1분) = 총 3회 이상 정차
+        for (int s = 0; s < 3600; s++)
+            simSingle.Tick(1.0, NoBuff);
+        simLarge.Tick(3600.0, NoBuff);
+
+        Assert.Equal(simSingle.TotalStops, simLarge.TotalStops);
+        Assert.True(simLarge.TotalStops >= 3);
+        Assert.Equal(simSingle.Coins, simLarge.Coins, 1e-3);
+        Assert.Equal(simSingle.Gears, simLarge.Gears, 1e-3);
+    }
 }

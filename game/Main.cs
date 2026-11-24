@@ -11,7 +11,7 @@ namespace DesktopRail.Game;
 
 /// <summary>
 /// Phase 2 루트 노드(docs/PHASE2_TECH.md).
-/// - 일반 뷰(NormalBar): 기본 불투명(1.0), HUD 바깥에 커서를 올리면 창 전체가 반투명(0.24) + 클릭 투과.
+/// - 일반 뷰(NormalBar): 기본 불투명(1.0), HUD 바깥에 커서를 올리면 창 전체가 반투명(0.40) + 클릭 투과.
 /// - 외부 주행 뷰(ExteriorView): 커서를 올려도 불투명 유지, 우클릭 시 뷰 전용 메뉴, 휠클릭 시 일반 뷰 복귀.
 /// - 구역 상세 뷰(InteriorView): 확장 상태에서 4구역 단면 + Pan/Zoom + 업그레이드·칸 증설·연료 구매.
 /// </summary>
@@ -329,7 +329,9 @@ public partial class Main : Node2D
                 float panelW = Mathf.Min(win.Size.X - Px(MarginDp) * 2, Px(920));
                 float topPad = Px(10);
                 float gap = Px(8);
-                float panelH = Mathf.Max(Px(200), _hudRect.Position.Y - topPad - gap);
+                float availableH = _hudRect.Position.Y - topPad - gap;
+                float panelH = Mathf.Max(Px(80), availableH);
+                if (panelH > availableH && availableH > 0) panelH = availableH;
                 _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
                 _expandedCloseRect = new Rect2(_expandedRect.End.X - handle - Px(8), _expandedRect.Position.Y + Px(8), handle, handle);
                 _tabInteriorRect = new Rect2(_expandedRect.Position.X + Px(12), _expandedRect.Position.Y + Px(8), Px(96), Px(24));
@@ -377,9 +379,9 @@ public partial class Main : Node2D
     private void ApplyOverlayStyle() => WindowStyles.ApplyOverlayStyle(NativeHandle());
 
     /// <summary>
-    /// 일반 뷰(NormalBar): 기본 불투명(1.0). 커서가 창 안(HUD 바깥)에 올라오면 창 전체가 반투명(0.24)해지고 클릭을 뒤 앱으로 통과시킨다.
+    /// 일반 뷰(NormalBar): 기본 불투명(1.0). 커서가 창 안(HUD 바깥)에 올라오면 창 전체가 반투명(0.40)해지고 클릭을 뒤 앱으로 통과시킨다.
     /// 외부 주행 뷰(ExteriorView): 커서를 올려도 반투명해지지 않으며, 우클릭 메뉴·휠클릭 전환을 위해 클릭을 받는다.
-    /// 구역 상세 뷰(InteriorView): 불투명 유지, 패널·HUD 영역만 클릭을 받고 바깥은 통과시킨다.
+    /// 구역 상세 뷰(InteriorView): 불투명 유지, 패널·HUD 영역만 클릭을 받고 바깥은 통과시킨다(드래그 중에는 투과 잠금).
     /// </summary>
     private void UpdateHoverOpacityAndClickThrough(float dt, bool force = false)
     {
@@ -403,7 +405,7 @@ public partial class Main : Node2D
         else if (_view == ActiveView.InteriorView && _state == DockState.Expanded)
         {
             targetOpacity = 1.0f;
-            clickThrough = !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local));
+            clickThrough = !_interior.IsDragging && !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local));
         }
         else
         {
@@ -800,6 +802,7 @@ public partial class Main : Node2D
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
         _viewMenu.IdPressed += OnViewMenu;
+        _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
     }
 
     private PopupMenu BuildHeightSubmenu(string name)
@@ -902,7 +905,7 @@ public partial class Main : Node2D
                 SwitchToInteriorView();
                 break;
             case ViewMenuId.ToggleSize:
-                SwitchToExteriorView(expanded: _state != DockState.Expanded);
+                SwitchToExteriorView(expanded: _state != DockState.Expanded, hideHud: _hideHudInExterior);
                 break;
             case ViewMenuId.ToggleStay:
                 _sim.ToggleStay();
