@@ -6,8 +6,8 @@ namespace DesktopRail.Core;
 /// </summary>
 public sealed class BuffGauge
 {
-    public const double DefaultHoldSeconds = 300; // 5분 유지
-    public const double DefaultFadeSeconds = 60;  // 이어서 1분에 걸쳐 0으로
+    public const double DefaultHoldSeconds = 5;   // 5초 유지
+    public const double DefaultFadeSeconds = 3;   // 이어서 3초에 걸쳐 0으로
     public const double MaxBonus = 0.5;           // 버프 배율 상한 1.5
 
     private readonly double _hold;

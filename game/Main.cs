@@ -23,12 +23,24 @@ public partial class Main : Node2D
     private const float DockedHeightRatio = 0.18f;
     private const float ExpandedHeightRatio = 0.55f;
     private const int CollapsedDp = 64;
-    private static readonly Vector2 TrainDp = new(420, 72);
+    private static readonly Vector2 TrainDp = new(420, 88);
     private const int MarginDp = 24;
     private const int HandleDp = 22;
     private const int HandleHitDp = 40; // 손잡이를 누르는 영역은 그림보다 넓게(22dp는 빗나가기 쉬웠다, 사람 확인 3-1)
     private const int FontDp = 11;
     private const int AutoHideGap = 2; // 작업표시줄 자동 숨김일 때 하단에 남기는 여백(px)
+
+    // 오디오 스펙트럼 스타일 버프 비주얼라이저 설정
+    private const int BarsPerGroup = 5;
+    private const int CompactBarsPerGroup = 3;
+    private const int SegmentCount = 12;
+    private static readonly float[] BarShape = { 0.72f, 0.90f, 1.00f, 0.90f, 0.72f };
+    private readonly float[,] _barDisplay = new float[4, BarsPerGroup];
+    private readonly float[,] _barPulse = new float[4, BarsPerGroup];
+    private readonly float[,] _barPeak = new float[4, BarsPerGroup];
+    private readonly float[,] _barPeakHold = new float[4, BarsPerGroup];
+    private readonly Random _rng = new();
+    private bool _visualizerActive;
 
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
@@ -157,13 +169,83 @@ public partial class Main : Node2D
             ApplyState(_state switch { DockState.Docked => DockState.Expanded, DockState.Expanded => DockState.Collapsed, _ => DockState.Docked });
         }
 
-        // 게이지 표시는 초당 5번이면 충분하다(유휴 시 CPU 사용을 낮추기 위해)
-        _redrawTimer += delta;
-        if (_redrawTimer >= 0.2)
+        // 스펙트럼 비주얼라이저 갱신: 움직이는 동안에는 매 프레임(30fps) 그려 동적으로 반응하고,
+        // 완전히 멈춘 유휴 상태에서만 낮은 주기로 그려 CPU 사용을 낮게 유지한다.
+        UpdateVisualizer(strokes, now, (float)delta);
+        if (_visualizerActive)
         {
             _redrawTimer = 0;
             QueueRedraw();
         }
+        else if ((_redrawTimer += delta) >= 0.5)
+        {
+            _redrawTimer = 0;
+            QueueRedraw();
+        }
+    }
+
+    private void UpdateVisualizer(int[] strokes, double now, float dt)
+    {
+        bool anyActive = false;
+        float pulseDecay = Mathf.Exp(-dt * 9.5f);
+        float riseRate = 1f - Mathf.Exp(-dt * 32f);
+        float fallRate = 1f - Mathf.Exp(-dt * 7.5f);
+
+        for (int g = 0; g < 4; g++)
+        {
+            var group = (KeyGroup)(g + 1);
+            float baseLevel = (float)_buffs[group].Level(now);
+
+            // 입력이 들어올 때마다 구역 내 스펙트럼 막대들에 타격 펄스를 흩뿌린다
+            if (strokes[g] > 0)
+            {
+                float kick = Mathf.Clamp(0.24f + 0.12f * strokes[g], 0.24f, 0.65f);
+                int center = _rng.Next(BarsPerGroup);
+                for (int b = 0; b < BarsPerGroup; b++)
+                {
+                    float distWeight = 1f - 0.18f * Math.Abs(b - center);
+                    float jitter = 0.75f + (float)_rng.NextDouble() * 0.50f;
+                    _barPulse[g, b] = Mathf.Min(1f, _barPulse[g, b] + kick * distWeight * jitter);
+                }
+            }
+
+            for (int b = 0; b < BarsPerGroup; b++)
+            {
+                _barPulse[g, b] *= pulseDecay;
+                if (_barPulse[g, b] < 0.002f) _barPulse[g, b] = 0f;
+
+                // 버프가 유지되는 동안에도 막대가 미세하게 숨 쉬듯 흔들리게 한다
+                float wave = baseLevel > 0.005f
+                    ? (0.045f * baseLevel) * (0.5f + 0.5f * Mathf.Sin((float)(now * (7.0 + b * 1.9 + g * 1.3) + b * 1.4)))
+                    : 0f;
+
+                float target = Mathf.Clamp(baseLevel * BarShape[b] + _barPulse[g, b] + wave, 0f, 1f);
+                float cur = _barDisplay[g, b];
+                cur += (target - cur) * (target > cur ? riseRate : fallRate);
+                if (cur < 0.002f && target == 0f) cur = 0f;
+                _barDisplay[g, b] = cur;
+
+                // 피크 홀드 캡: 최고점에서 잠깐 머문 뒤 부드럽게 낙하
+                if (cur >= _barPeak[g, b])
+                {
+                    _barPeak[g, b] = cur;
+                    _barPeakHold[g, b] = 0.22f;
+                }
+                else if (_barPeakHold[g, b] > 0f)
+                {
+                    _barPeakHold[g, b] -= dt;
+                }
+                else
+                {
+                    _barPeak[g, b] = Mathf.Max(cur, _barPeak[g, b] - dt * 0.9f);
+                    if (_barPeak[g, b] < 0.002f) _barPeak[g, b] = 0f;
+                }
+
+                if (baseLevel > 0.001f || cur > 0.002f || _barPeak[g, b] > 0.002f || _barPulse[g, b] > 0.002f)
+                    anyActive = true;
+            }
+        }
+        _visualizerActive = anyActive;
     }
 
     // ---- 창 상태 ----
@@ -273,14 +355,14 @@ public partial class Main : Node2D
 
         if (_state == DockState.Collapsed)
         {
-            float pad = Px(10);
-            DrawGaugeBars(new Rect2(pad, pad * 1.4f, _trainRect.Size.X - pad * 2, _trainRect.Size.Y - pad * 2.8f), compact: true);
+            float pad = Px(8);
+            DrawGaugeBars(new Rect2(pad, pad, _trainRect.Size.X - pad * 2, _trainRect.Size.Y - pad * 2), compact: true);
             return;
         }
 
         float inset = Px(10);
-        DrawGaugeBars(new Rect2(_trainRect.Position + new Vector2(inset, inset),
-            new Vector2(_trainRect.Size.X - _handleRect.Size.X - inset * 3, _trainRect.Size.Y - inset * 2)), compact: false);
+        DrawGaugeBars(new Rect2(_trainRect.Position + new Vector2(inset, Px(8)),
+            new Vector2(_trainRect.Size.X - _handleRect.Size.X - inset * 3, _trainRect.Size.Y - Px(14))), compact: false);
 
         // 손잡이: 왼쪽 클릭 = 확장/기본 바, 오른쪽 클릭 = 접기
         DrawRect(_handleRect, brass);
@@ -299,25 +381,65 @@ public partial class Main : Node2D
     {
         double now = _clock.Elapsed.TotalSeconds;
         var font = ThemeDB.FallbackFont;
-        int fontSize = Px(FontDp);
-        float rowH = area.Size.Y / 4f;
-        float labelW = compact ? 0 : Px(52);
-        float valueW = compact ? 0 : Px(44);
-        for (int i = 0; i < 4; i++)
+        int fontSize = Px(FontDp - 1);
+        float groupGap = compact ? Px(3) : Px(8);
+        float colW = (area.Size.X - groupGap * 3) / 4f;
+        float labelH = compact ? 0f : Px(15);
+        float specH = Mathf.Max(Px(16), area.Size.Y - labelH);
+        int barCount = compact ? CompactBarsPerGroup : BarsPerGroup;
+        int segs = compact ? 8 : SegmentCount;
+        float barGap = Mathf.Max(1f, Px(2));
+        float segGap = Mathf.Max(1f, Px(1.5f));
+        float segH = (specH - segGap * (segs - 1)) / segs;
+
+        for (int g = 0; g < 4; g++)
         {
-            var group = (KeyGroup)(i + 1);
-            double level = _buffs[group].Level(now);
-            float y = area.Position.Y + rowH * i;
-            float barX = area.Position.X + labelW;
-            float barW = area.Size.X - labelW - valueW;
-            var back = new Rect2(barX, y + 2, barW, rowH - 4);
-            DrawRect(back, new Color(1, 1, 1, 0.08f));
-            DrawRect(new Rect2(back.Position, new Vector2((float)(barW * level), back.Size.Y)), GroupColors[i]);
+            var group = (KeyGroup)(g + 1);
+            float colX = area.Position.X + g * (colW + groupGap);
+            float barW = (colW - barGap * (barCount - 1)) / barCount;
+            Color baseCol = GroupColors[g];
+            Color brightCol = baseCol.Lightened(0.45f);
+            Color dimCol = new(baseCol.R, baseCol.G, baseCol.B, 0.12f);
+            Color peakCol = new(1f, 0.96f, 0.85f, 0.95f);
+
+            for (int b = 0; b < barCount; b++)
+            {
+                // 접힘 상태(3막대)는 5막대 중 양끝과 가운데(0, 2, 4)를 샘플링
+                int srcBar = compact ? b * 2 : b;
+                float val = _barDisplay[g, srcBar];
+                float peak = _barPeak[g, srcBar];
+                int litSegs = val > 0.005f ? Mathf.Clamp(Mathf.CeilToInt(val * segs), 1, segs) : 0;
+                int peakSeg = peak > 0.01f ? Mathf.Clamp(Mathf.CeilToInt(peak * segs) - 1, 0, segs - 1) : -1;
+                float bx = colX + b * (barW + barGap);
+
+                for (int s = 0; s < segs; s++)
+                {
+                    float sy = area.Position.Y + specH - (s + 1) * segH - s * segGap;
+                    var segRect = new Rect2(bx, sy, barW, segH);
+                    if (s < litSegs)
+                    {
+                        float t = (float)s / (segs - 1);
+                        DrawRect(segRect, baseCol.Lerp(brightCol, t * 0.75f));
+                    }
+                    else
+                    {
+                        DrawRect(segRect, dimCol);
+                    }
+                }
+
+                // 피크 홀드 캡
+                if (peakSeg >= 0)
+                {
+                    float py = area.Position.Y + specH - (peakSeg + 1) * segH - peakSeg * segGap;
+                    DrawRect(new Rect2(bx, py, barW, Mathf.Max(1.5f, segH * 0.55f)), peakCol);
+                }
+            }
+
             if (!compact)
             {
-                DrawString(font, new Vector2(area.Position.X, y + rowH - 3), GroupNames[i], HorizontalAlignment.Left, -1, fontSize, Colors.White);
-                DrawString(font, new Vector2(barX + barW + 4, y + rowH - 3), $"×{_buffs[group].Multiplier(now):0.00}",
-                    HorizontalAlignment.Left, -1, fontSize, Colors.White);
+                float textY = area.Position.Y + specH + labelH - Px(2);
+                string label = $"{GroupNames[g]} ×{_buffs[group].Multiplier(now):0.00}";
+                DrawString(font, new Vector2(colX, textY), label, HorizontalAlignment.Left, colW + Px(4), fontSize, Colors.White);
             }
         }
     }

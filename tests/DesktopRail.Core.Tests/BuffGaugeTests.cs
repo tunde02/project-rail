@@ -19,13 +19,13 @@ public class BuffGaugeTests
     }
 
     [Fact]
-    public void HoldsFiveMinutes_ThenFadesLinearlyOverOneMinute()
+    public void HoldsFiveSeconds_ThenFadesLinearlyOverThreeSeconds()
     {
         var g = new BuffGauge(15);
         g.AddStrokes(15, now: 0);
-        Assert.Equal(1.0, g.Level(300), Tolerance);  // 5분 동안 그대로
-        Assert.Equal(0.5, g.Level(330), Tolerance);  // 감소 30초째: 절반
-        Assert.Equal(0.0, g.Level(360), Tolerance);  // 6분에 0
+        Assert.Equal(1.0, g.Level(5), Tolerance);     // 5초 동안 그대로
+        Assert.Equal(0.5, g.Level(6.5), Tolerance);   // 감소 1.5초째: 절반
+        Assert.Equal(0.0, g.Level(8), Tolerance);     // 8초에 0
         Assert.Equal(0.0, g.Level(10_000), Tolerance);
     }
 
@@ -34,10 +34,10 @@ public class BuffGaugeTests
     {
         var g = new BuffGauge(100);
         g.AddStrokes(100, now: 0);
-        g.AddStrokes(10, now: 330); // 감소 중 0.5에서 +0.1
-        Assert.Equal(0.6, g.Level(330), Tolerance);
-        Assert.Equal(0.6, g.Level(630), Tolerance); // 유지 시간이 다시 시작
-        Assert.Equal(0.3, g.Level(660), Tolerance);
+        g.AddStrokes(10, now: 6.5); // 감소 중 0.5에서 +0.1
+        Assert.Equal(0.6, g.Level(6.5), Tolerance);
+        Assert.Equal(0.6, g.Level(11.5), Tolerance);  // 유지 시간(5초)이 다시 시작
+        Assert.Equal(0.3, g.Level(13.0), Tolerance);  // 감소 1.5초째: 절반
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public class BuffGaugeTests
     {
         var g = new BuffGauge(100);
         g.AddStrokes(100, now: 0);
-        for (int t = 240; t <= 3600; t += 240) // 4분마다 1타: 생각하며 코딩하는 경우
+        for (double t = 4; t <= 60; t += 4) // 4초마다 1타: 유지 시간 안에 계속 입력
             g.AddStrokes(1, now: t);
-        Assert.Equal(1.0, g.Level(3600 + 300), Tolerance);
+        Assert.Equal(1.0, g.Level(60 + 5), Tolerance);
     }
 
     [Fact]
