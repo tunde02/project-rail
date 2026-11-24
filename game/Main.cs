@@ -26,6 +26,7 @@ public partial class Main : Node2D
     private static readonly Vector2 TrainDp = new(420, 72);
     private const int MarginDp = 24;
     private const int HandleDp = 22;
+    private const int HandleHitDp = 40; // 손잡이를 누르는 영역은 그림보다 넓게(22dp는 빗나가기 쉬웠다, 사람 확인 3-1)
     private const int FontDp = 11;
     private const int AutoHideGap = 2; // 작업표시줄 자동 숨김일 때 하단에 남기는 여백(px)
 
@@ -68,7 +69,7 @@ public partial class Main : Node2D
 
     public override void _Ready()
     {
-        if (!AcquireSingleInstance())
+        if (!OS.GetCmdlineUserArgs().Contains("--dev-multi") && !AcquireSingleInstance()) // --dev-multi: 검증용으로 단일 인스턴스 규칙을 건너뛴다
         {
             GD.Print("DesktopRail이 이미 실행 중이다. 이 인스턴스는 종료한다.");
             GetTree().Quit();
@@ -78,6 +79,9 @@ public partial class Main : Node2D
         _devStrokes = userArgs.Contains("--dev-strokes");
         _devDiag = userArgs.Contains("--dev-diag");
         _devCycle = userArgs.Contains("--dev-cycle");
+        if (userArgs.Contains("--dev-log")) ToggleInputLog(); // 입력 기록을 켠 채 시작(검증용)
+        if (userArgs.Contains("--dev-steal-raw")) // 5초 뒤 Godot처럼 키보드 Raw Input 등록을 덮어써 본다(검증용)
+            GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         GetTree().AutoAcceptQuit = false;
@@ -244,11 +248,17 @@ public partial class Main : Node2D
             ApplyState(DockState.Docked);
             return;
         }
-        if (!_handleRect.HasPoint(mb.Position)) return;
+        if (!HandleHitRect().HasPoint(mb.Position)) return;
         if (mb.ButtonIndex == MouseButton.Left)
             ApplyState(_state == DockState.Docked ? DockState.Expanded : DockState.Docked);
         else if (mb.ButtonIndex == MouseButton.Right)
             ApplyState(DockState.Collapsed);
+    }
+
+    private Rect2 HandleHitRect()
+    {
+        float grow = (Px(HandleHitDp) - _handleRect.Size.X) / 2f;
+        return _handleRect.Grow(grow).Intersection(_trainRect);
     }
 
     // ---- 그리기(자리표시자) ----
@@ -393,6 +403,7 @@ public partial class Main : Node2D
             return;
         }
         _log = new InputMinuteLog();
+        GD.Print($"input log: on, folder {ProjectSettings.GlobalizePath("user://input_log")}");
     }
 
     /// <summary>기록이 속한 날짜의 파일에 한 줄 덧붙인다(자정을 넘기면 다음 날 파일로). 시각은 현지 시각.</summary>
@@ -405,6 +416,7 @@ public partial class Main : Node2D
         using var w = new StreamWriter(path, append: true);
         if (isNew) w.WriteLine(InputMinuteLog.CsvHeader);
         w.WriteLine(record.ToCsv());
+        GD.Print($"input log: wrote {record.ToCsv()} -> {path}");
     }
 
     private void DevPrintStrokes(int[] strokes, double delta)

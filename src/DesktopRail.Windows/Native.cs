@@ -15,6 +15,13 @@ internal static class Native
     public const int WM_POWERBROADCAST = 0x0218;
     public const int WM_WTSSESSION_CHANGE = 0x02B1;
     public const int WM_APP_STOP = 0x8000 + 1;
+    public const int WM_TIMER = 0x0113;
+
+    [DllImport("user32.dll")]
+    public static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr nIDEvent, uint uElapse, IntPtr lpTimerFunc);
+
+    [DllImport("user32.dll")]
+    public static extern bool KillTimer(IntPtr hWnd, UIntPtr uIDEvent);
 
     public const int SPI_SETWORKAREA = 0x002F;
     public const int PBT_APMRESUMEAUTOMATIC = 0x0012;

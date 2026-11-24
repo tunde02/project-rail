@@ -30,6 +30,8 @@ public sealed class DesktopListener : IDisposable
     private IntPtr _hwnd;
     private Exception? _startError;
     private int _layoutChanged;
+    private int _reRegistrations;
+    private const int RegistrationTimerId = 1;
 
     public DesktopListener(StrokeCounter counter) => _counter = counter;
 
@@ -92,21 +94,66 @@ public sealed class DesktopListener : IDisposable
         if (_hwnd == IntPtr.Zero)
             throw new InvalidOperationException($"CreateWindowEx 실패: {Marshal.GetLastWin32Error()}");
 
+        if (!RegisterKeyboard())
+            throw new InvalidOperationException($"RegisterRawInputDevices 실패: {Marshal.GetLastWin32Error()}");
+
+        Native.WTSRegisterSessionNotification(_hwnd, Native.NOTIFY_FOR_THIS_SESSION); // 실패해도 키보드 감지는 계속한다
+        Native.SetTimer(_hwnd, (UIntPtr)RegistrationTimerId, 1000, IntPtr.Zero);
+        _sinceLastEvent.Start();
+    }
+
+    private bool RegisterKeyboard()
+    {
         var device = new[]
         {
             new Native.RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x06, dwFlags = Native.RIDEV_INPUTSINK, hwndTarget = _hwnd },
         };
-        if (!Native.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>()))
-            throw new InvalidOperationException($"RegisterRawInputDevices 실패: {Marshal.GetLastWin32Error()}");
-
-        Native.WTSRegisterSessionNotification(_hwnd, Native.NOTIFY_FOR_THIS_SESSION); // 실패해도 키보드 감지는 계속한다
-        _sinceLastEvent.Start();
+        return Native.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>());
     }
+
+    /// <summary>
+    /// Raw Input 등록은 프로세스 안에서 장치 종류마다 하나뿐이다. Godot가 실행 도중 키보드를 자기 방식(포커스 창 대상,
+    /// INPUTSINK 없음)으로 다시 등록하면 우리 등록이 덮어써져 백그라운드 입력이 끊긴다(사람 확인 1-5에서 실측).
+    /// 1초마다 확인해 덮어써졌으면 다시 등록한다. 이 창은 Godot가 키보드를 쓰지 않으므로 되찾아도 문제가 없다.
+    /// </summary>
+    private void EnsureKeyboardRegistration()
+    {
+        var kb = FindKeyboardRegistration();
+        if (kb is { } d && d.hwndTarget == _hwnd && (d.dwFlags & Native.RIDEV_INPUTSINK) != 0) return;
+        if (RegisterKeyboard())
+            Interlocked.Increment(ref _reRegistrations);
+    }
+
+    private static Native.RAWINPUTDEVICE? FindKeyboardRegistration()
+    {
+        uint count = 0;
+        uint size = (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>();
+        Native.GetRegisteredRawInputDevices(null, ref count, size);
+        if (count == 0) return null;
+        var devices = new Native.RAWINPUTDEVICE[count];
+        if (Native.GetRegisteredRawInputDevices(devices, ref count, size) == unchecked((uint)-1)) return null;
+        foreach (var d in devices.Take((int)count))
+            if (d.usUsagePage == 1 && d.usUsage == 6) return d;
+        return null;
+    }
+
+    /// <summary>진단용: 다른 코드(Godot 등)가 키보드를 포커스 창 대상으로 다시 등록하는 상황을 흉내 낸다.</summary>
+    public static void SimulateForeignRegistration()
+    {
+        var device = new[] { new Native.RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x06, dwFlags = 0, hwndTarget = IntPtr.Zero } };
+        Native.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>());
+    }
+
+    /// <summary>등록이 덮어써져 다시 등록한 횟수(진단용).</summary>
+    public int ReRegistrations => Volatile.Read(ref _reRegistrations);
 
     private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
         switch (msg)
         {
+            case Native.WM_TIMER when wParam == (IntPtr)RegistrationTimerId:
+                EnsureKeyboardRegistration();
+                return IntPtr.Zero;
             case Native.WM_INPUT:
                 HandleRawInput(lParam);
                 break; // WM_INPUT도 DefWindowProc에 넘겨 시스템이 정리하게 한다
@@ -125,6 +172,7 @@ public sealed class DesktopListener : IDisposable
                 MarkLayoutChanged();
                 break;
             case Native.WM_APP_STOP:
+                Native.KillTimer(hWnd, (UIntPtr)RegistrationTimerId);
                 Native.DestroyWindow(hWnd);
                 return IntPtr.Zero;
             case Native.WM_DESTROY:
@@ -139,15 +187,10 @@ public sealed class DesktopListener : IDisposable
     /// <summary>진단용: 이 프로세스의 키보드 Raw Input 등록이 아직 우리 창을 가리키는지와 마지막 키 이벤트 뒤 경과 시간.</summary>
     public string Describe()
     {
-        uint count = 0;
-        uint size = (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>();
-        Native.GetRegisteredRawInputDevices(null, ref count, size);
-        var devices = new Native.RAWINPUTDEVICE[Math.Max(count, 1)];
-        if (count > 0) Native.GetRegisteredRawInputDevices(devices, ref count, size);
-        var kb = devices.Take((int)count).FirstOrDefault(d => d.usUsagePage == 1 && d.usUsage == 6);
-        string reg = kb.usUsage == 0 ? "keyboard=none"
-            : $"keyboard target={(kb.hwndTarget == _hwnd ? "ours" : $"0x{kb.hwndTarget:X}")} flags=0x{kb.dwFlags:X}";
-        return $"{reg} devices={count} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
+        var kb = FindKeyboardRegistration();
+        string reg = kb is not { } d ? "keyboard=none"
+            : $"keyboard target={(d.hwndTarget == _hwnd ? "ours" : $"0x{d.hwndTarget:X}")} flags=0x{d.dwFlags:X}";
+        return $"{reg} reRegistered={ReRegistrations} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
     }
 
     private unsafe void HandleRawInput(IntPtr hRawInput)
