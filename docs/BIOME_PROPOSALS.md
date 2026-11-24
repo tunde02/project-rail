@@ -5,7 +5,7 @@
 >
 > **컨셉 이미지 안내**: 아래 시안(`docs/moodboard/biome_proposal_*_noirref.jpg`)은 기존 무드보드 2번 `biome_2_noir.jpg`를 레퍼런스 이미지로 넣어 생성했습니다. 이 방향(2번 레퍼런스)을 기준으로 삼습니다. 앞서 1번 `biome_1_twilight.jpg`를 레퍼런스로 만든 시안(`docs/moodboard/biome_proposal_*.jpg`, `_noirref` 없음)은 비교용으로만 남겨 둡니다. 추후 수정·재생성 시 참고할 수 있도록 문서 하단에 바이옴별 생성 프롬프트를 함께 기록했습니다.
 >
-> **2번 레퍼런스 시안의 알려진 차이**: 레퍼런스 구도를 강하게 따라, 4종 모두 크레인 달린 공방 칸·왼쪽 아래 끊긴 다리 조각·오른쪽 고딕 정류장 윤곽을 공유합니다. 모래시계 사막선과 지하 태엽 시계도시는 프롬프트의 사암 수로교·톱니 지지 장식 다리 대신 2번의 철제 트러스 다리로 나왔으므로, 재생성 시 다리 묘사를 보강합니다.
+> **2번 레퍼런스 시안의 알려진 차이**: 레퍼런스 구도를 강하게 따라, 4종 모두 크레인 달린 공방 칸과 오른쪽 고딕 정류장 윤곽을 공유합니다. 모래시계 사막선과 지하 태엽 시계도시는 처음에 2번의 철제 트러스 다리로 나와, 다리만 프롬프트대로(사암 아치 수로교, 톱니 지지 청동 다리) 고쳐 다시 생성한 `_v2` 시안을 씁니다. 다리가 트러스인 첫 시안(`_noirref.jpg`)은 비교용으로 남겨 둡니다. 재생성 때는 프롬프트에 "no steel lattice truss bridge"를 넣어 다리 묘사를 보강합니다.
 
 ---
 
@@ -55,7 +55,7 @@
 
 ## 2. 적토의 모래시계 사막선 (Ochre Sandclock Dunes)
 
-![적토의 모래시계 사막선 시안](./moodboard/biome_proposal_2_sandclock_noirref.jpg)
+![적토의 모래시계 사막선 시안](./moodboard/biome_proposal_2_sandclock_noirref_v2.jpg)
 
 - **이름**: 적토의 모래시계 사막선 *(Ochre Sandclock Dunes)*
 - **한 줄 컨셉**: 모래바람 속에 반쯤 파묻힌 거대 황동 아스트롤라베와 풍차 모래시계 사이로, 붉은 사암 수로교를 따라 흐르는 건조하고 아늑한 오후의 사막 캐러밴 노선.
@@ -115,7 +115,7 @@
 
 ## 4. 지하 심층 태엽 시계도시 (Subterranean Clockwork Core)
 
-![지하 심층 태엽 시계도시 시안](./moodboard/biome_proposal_4_clockcity_noirref.jpg)
+![지하 심층 태엽 시계도시 시안](./moodboard/biome_proposal_4_clockcity_noirref_v2.jpg)
 
 - **이름**: 지하 심층 태엽 시계도시 *(Subterranean Clockwork Core)*
 - **한 줄 컨셉**: 대륙의 모든 시간을 맞추던 거대 진자가 멈춰 선 지하 공동 속, 층층이 깎인 태엽 장인들의 회랑과 황동 톱니 대성당을 가로지르는 심층 노선.
@@ -157,9 +157,9 @@
 
 1. **`docs/moodboard/biome_proposal_1_glasshouse_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal mossy stone viaduct across lower third over calm misty jade water with lily pads. Four-car steampunk steam train facing right (left to right: verdigris botanical workshop car with brass gears and skylight, conservatory wooden passenger car with miniature glass greenhouse roof and warm amber windows, verdigris tender car, verdigris-copper steam locomotive puffing cream steam with tiny golden pollen). Victorian wrought-iron glasshouse train station with trailing ivy, round clock (hands only, no numbers), and amber lanterns on the right edge. Multi-layered misty morning background of shattered glass conservatory domes and weeping trees. Palette: #1D332B, #4D7358, #5A8F7B, #7EA89B, #E4DFC8, #E5B95C.`
-2. **`docs/moodboard/biome_proposal_2_sandclock_noirref.jpg`**
+2. **`docs/moodboard/biome_proposal_2_sandclock_noirref_v2.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal weathered sandstone aqueduct viaduct across lower third above sweeping terracotta-ochre sand dunes. Four-car desert caravan steampunk train facing right (left to right: bronze desert workshop car with gears and canvas wind-vane, caravan passenger car with sun-bleached cream canvas awning, turquoise ceramic trim and warm arched windows, bronze tender with water casks, sun-brass and terracotta locomotive with sand-filter grille puffing dusty ivory steam). Sandstone oasis station on the right edge with turquoise dome trim, hourglass clocktower (hands only, no numbers), palm fronds, and brass lanterns. Multi-layered hazy warm afternoon parchment sky with mesas, half-buried giant brass astrolabes, and frozen canvas windmills. Palette: #E5D1B3, #D29B5E, #B5673F, #5E3929, #3A7D7E, #F2C166.`
 3. **`docs/moodboard/biome_proposal_3_snowfield_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal snow-dusted stone viaduct across lower third spanning a moonlit snowy pine valley. Four-car cozy winter sleeper steampunk train facing right (left to right: deep crimson and brass workshop car with snow-dusted roof, burgundy mahogany sleeper passenger car with warm amber curtained arched windows, coal tender with glowing embers, crimson-and-brass steam locomotive with heavy iron snowplow puffing soft ivory steam). Cozy Nordic timber-and-stone snowbound station on the right edge with icicles, round clock (hands only, no numbers), and warm golden hanging lanterns. Multi-layered deep starry polar midnight navy sky, faint crescent moon, moonlit snow-capped glacier peaks, frosted evergreens, gentle drifting pixel snowflakes. Muted low-glare moonlit snow (#B8C9D9, not pure white). Palette: #162238, #2B4259, #B8C9D9, #8C2D36, #F2B463, #C99A4E.`
-4. **`docs/moodboard/biome_proposal_4_clockcity_noirref.jpg`**
+4. **`docs/moodboard/biome_proposal_4_clockcity_noirref_v2.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal ornate antique-bronze mechanical viaduct across lower third supported by massive interlocking motionless brass gears above a deep subterranean chasm. Four-car horologist steampunk train facing right (left to right: skeletonized brass workshop car revealing golden gears with an armillary sphere on top, burnished copper-walnut passenger car with round watch-dial warm candlelit windows, coiled mainspring tender, burnished bronze steam locomotive puffing warm ivory-gold steam). Grand subterranean clocktower station on the right edge with vaulted stone, luminous ivory-gold astronomical clock dial (hands and ticks only, no text/numbers), and hanging oil lanterns. Completely enclosed underground cavern background (no outdoor sky, no clouds) with arched cavern ceiling, hanging chains, colossal suspended brass pendulums, interlocking tarnished bronze gears, and tiered warm-lit clockmaker tenements. Palette: #1F1716, #5C4030, #8E5338, #D99441, #EFE0B6, #B88C4A.`
