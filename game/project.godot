@@ -1,0 +1,36 @@
+; Engine configuration file.
+; DesktopRail: Clockwork — Phase 1 데스크탑 오버레이 프로토타입 (docs/PHASE1_TECH.md)
+
+config_version=5
+
+[application]
+
+config/name="DesktopRail"
+config/description="Phase 1 desktop overlay prototype"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+run/low_processor_mode=true
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 0)
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=200
+window/size/resizable=false
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/no_focus=true
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
+window/subwindows/embed_subwindows=false
+
+[dotnet]
+
+project/assembly_name="DesktopRail.Game"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+viewport/transparent_background=true

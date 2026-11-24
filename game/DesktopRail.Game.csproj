@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <RootNamespace>DesktopRail.Game</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\DesktopRail.Core\DesktopRail.Core.csproj" />
+    <ProjectReference Include="..\src\DesktopRail.Windows\DesktopRail.Windows.csproj" />
+  </ItemGroup>
+</Project>
