@@ -3,7 +3,9 @@
 > **문서 목적**: 본편(0~6구간: 황혼의 구름 고가선, 비 내리는 강철 산업 협곡, 창공의 에테르 부유 궤도) 및 에필로그(「후회」) 이후의 **확장 구간·업데이트용 신규 바이옴 4종**을 제안합니다.  
 > 각 바이옴은 `docs/GDD.md` 4.4.7절의 노선 구조를 따라 **고유 역을 도는 순환 구간**으로 설계했습니다. 아래 정류장 아이디어는 바이옴마다 3곳이지만, 본편 후반 구간(역 5~6개)처럼 확장 구간에서 오래 머물게 한다면 역을 2~3곳 더 채워야 합니다. 또한 기존 3대 바이옴과 색감·시간대·감성이 겹치지 않으면서도 데스크탑 하단 바(Docked Bar) 상시 구동 시 시각적 피로를 최소화하도록 구성했습니다.
 >
-> **컨셉 이미지 생성 상태 안내**: 기존 무드보드(`biome_1_twilight.jpg`) 구도를 기준으로 신규 확장 바이옴 4종의 컨셉 도트 시안(`docs/moodboard/biome_proposal_*.jpg`)을 생성해 배치했습니다. 추후 수정·재생성 시 참고할 수 있도록 문서 하단에 바이옴별 생성 프롬프트를 함께 기록했습니다.
+> **컨셉 이미지 안내**: 아래 시안(`docs/moodboard/biome_proposal_*_noirref.jpg`)은 기존 무드보드 2번 `biome_2_noir.jpg`를 레퍼런스 이미지로 넣어 생성했습니다. 이 방향(2번 레퍼런스)을 기준으로 삼습니다. 앞서 1번 `biome_1_twilight.jpg`를 레퍼런스로 만든 시안(`docs/moodboard/biome_proposal_*.jpg`, `_noirref` 없음)은 비교용으로만 남겨 둡니다. 추후 수정·재생성 시 참고할 수 있도록 문서 하단에 바이옴별 생성 프롬프트를 함께 기록했습니다.
+>
+> **2번 레퍼런스 시안의 알려진 차이**: 레퍼런스 구도를 강하게 따라, 4종 모두 크레인 달린 공방 칸·왼쪽 아래 끊긴 다리 조각·오른쪽 고딕 정류장 윤곽을 공유합니다. 모래시계 사막선과 지하 태엽 시계도시는 프롬프트의 사암 수로교·톱니 지지 장식 다리 대신 2번의 철제 트러스 다리로 나왔으므로, 재생성 시 다리 묘사를 보강합니다.
 
 ---
 
@@ -23,7 +25,7 @@
 
 ## 1. 안개 낀 침수 유리온실 수목원 (Submerged Glasshouse Arboretum)
 
-![안개 낀 침수 유리온실 수목원 시안](./moodboard/biome_proposal_1_glasshouse.jpg)
+![안개 낀 침수 유리온실 수목원 시안](./moodboard/biome_proposal_1_glasshouse_noirref.jpg)
 
 - **이름**: 안개 낀 침수 유리온실 수목원 *(Submerged Glasshouse Arboretum)*
 - **한 줄 컨셉**: '대정지' 이후 증기 관개망이 멈추며 수면 아래로 반쯤 잠긴 빅토리아식 대온실 숲을, 이끼 낀 석조 수로교 위로 미끄러지듯 지나는 식물 스팀펑크 노선.
@@ -47,13 +49,13 @@
   - 세월의 녹청이 슨 구리와 짙은 삼나무 차체. 객차 지붕에 작은 아치형 유리 테라리움 돔이 얹혀 있고, 공방 칸에는 황동 물뿌리개 파이프와 덩굴 장식이 둘러져 있습니다. 굴뚝에서는 하얀 증기와 함께 미세한 금빛 꽃가루 입자가 흩날립니다.
 - **환경음(ASMR)**: 석조 수로교 아래를 잔잔히 스치는 물결 소리, 나뭇잎 사이를 통과하는 부드러운 증기 분출음, 멀리서 들리는 물레방아의 느린 나무 삐걱임과 간헐적인 아침 새소리·풀벌레 소리.
 - **데스크탑 하단 바 장시간 눈 피로도 메모**:
-  - **매우 우수(최적)**. 저채도 세이지·이끼 녹색 계열은 시각적 긴장을 가장 크게 낮추는 파장대이며, 안개가 원경의 디테일 대비를 부드럽게 눌러 주어 텍스트 에디터나 문서 작업 중 주변 시야를 방해하지 않습니다. 라이트 모드·다크 모드 데스크탑 환경 모두와 무난하게 어울립니다.
+  - **매우 우수(최적)**. 저채도 세이지·이끼 녹색 계열은 시각적 긴장을 가장 크게 낮추는 파장대이며, 안개가 원경의 디테일 대비를 부드럽게 눌러 주어 텍스트 에디터나 문서 작업 중 주변 시야를 방해하지 않습니다. 라이트 모드·다크 모드 데스크탑 환경 모두와 무난하게 어울립니다. 다만 2번 레퍼런스 시안은 하늘과 유리 돔이 밝아져 1번 레퍼런스 시안보다 화면이 밝습니다(평균 휘도 124 → 137/255, 휘도 200 이상 화소 6% → 26%). 다크 모드에서 쓸 때는 안개 하늘의 명도를 한 단계 낮추는 조정을 검토합니다.
 
 ---
 
 ## 2. 적토의 모래시계 사막선 (Ochre Sandclock Dunes)
 
-![적토의 모래시계 사막선 시안](./moodboard/biome_proposal_2_sandclock.jpg)
+![적토의 모래시계 사막선 시안](./moodboard/biome_proposal_2_sandclock_noirref.jpg)
 
 - **이름**: 적토의 모래시계 사막선 *(Ochre Sandclock Dunes)*
 - **한 줄 컨셉**: 모래바람 속에 반쯤 파묻힌 거대 황동 아스트롤라베와 풍차 모래시계 사이로, 붉은 사암 수로교를 따라 흐르는 건조하고 아늑한 오후의 사막 캐러밴 노선.
@@ -77,13 +79,13 @@
   - 빛바랜 크림색 캔버스 차양이 객차 지붕을 덮고, 기관차 전면에는 모래 필터 그릴과 튼튼한 제사판(배장기)이 장착된 외형. 탄수차에는 도자기 물통과 황동 응축 코일이 묶여 있으며, 무광 브론즈와 청자 타일 문양이 포인트로 들어갑니다.
 - **환경음(ASMR)**: 모래알을 쓸고 지나가는 건조하고 낮은 바람 소리, 객차 지붕 천막이 느리게 펄럭이는 소리, 정류장 처마에 매달린 작은 황동 풍경(윈드차임)의 맑은 울림, 모래 위 철로에서 나는 차분한 바퀴 구름음.
 - **데스크탑 하단 바 장시간 눈 피로도 메모**:
-  - **보통(난색이지만 밝음, 다크 모드에서 주의)**. 원색 노랑과 하얀 모래 반사는 피했고, 블루라이트가 적어 Windows 야간 모드(Night Light)와는 잘 어울립니다. 다만 양피지 모래안개(`#E5D1B3`)는 명도가 높은 색이라, 시안의 평균 밝기는 신규 4종 중 가장 밝고 기존 「창공의 에테르 궤도」와 비슷합니다(평균 휘도 153/255, 휘도 200 이상 화소 29%). 다크 모드 IDE 아래에서는 하단 바가 튈 수 있으므로, 하늘을 황토 쪽으로 한두 단계 낮추거나 하단 바 표시 영역(선로·열차 주변)을 중간톤 모래 언덕 위주로 잡는 조정을 검토합니다.
+  - **보통(난색이지만 밝음, 다크 모드에서 주의)**. 원색 노랑과 하얀 모래 반사는 피했고, 블루라이트가 적어 Windows 야간 모드(Night Light)와는 잘 어울립니다. 다만 양피지 모래안개(`#E5D1B3`)는 명도가 높은 색이라, 시안의 평균 밝기는 신규 4종 중 가장 밝고 기존 「창공의 에테르 궤도」와 비슷하거나 더 밝습니다(평균 휘도 152/255, 휘도 200 이상 화소 36%). 다크 모드 IDE 아래에서는 하단 바가 튈 수 있으므로, 하늘을 황토 쪽으로 한두 단계 낮추거나 하단 바 표시 영역(선로·열차 주변)을 중간톤 모래 언덕 위주로 잡는 조정을 검토합니다.
 
 ---
 
 ## 3. 월광의 설원 빙하선 (Moonlit Glacier Snowfield)
 
-![월광의 설원 빙하선 시안](./moodboard/biome_proposal_3_snowfield.jpg)
+![월광의 설원 빙하선 시안](./moodboard/biome_proposal_3_snowfield_noirref.jpg)
 
 - **이름**: 월광의 설원 빙하선 *(Moonlit Glacier Snowfield)*
 - **한 줄 컨셉**: 눈송이가 조용히 흩날리는 극지의 별밤 아래, 서리 낀 침엽수 계곡과 지열 온천 마을을 따뜻한 진홍빛 침대특급으로 잇는 포근한 설원 노선.
@@ -113,7 +115,7 @@
 
 ## 4. 지하 심층 태엽 시계도시 (Subterranean Clockwork Core)
 
-![지하 심층 태엽 시계도시 시안](./moodboard/biome_proposal_4_clockcity.jpg)
+![지하 심층 태엽 시계도시 시안](./moodboard/biome_proposal_4_clockcity_noirref.jpg)
 
 - **이름**: 지하 심층 태엽 시계도시 *(Subterranean Clockwork Core)*
 - **한 줄 컨셉**: 대륙의 모든 시간을 맞추던 거대 진자가 멈춰 선 지하 공동 속, 층층이 깎인 태엽 장인들의 회랑과 황동 톱니 대성당을 가로지르는 심층 노선.
@@ -151,13 +153,13 @@
 
 ## 부록: 컨셉 도트 이미지 생성용 프롬프트
 
-공통 조건: `16:9` 가로 비율, `biome_1_twilight.jpg` 기준 측면 횡스크롤 구도(하단 1/3 수평 고가 선로, 오른쪽을 향한 4칸 구성 스팀펑크 증기 열차[왼쪽부터 공방 칸·객차·탄수차·기관차], 우측 끝 정류장, 다층 패럴랙스 배경), 16-bit/32-bit 고밀도 픽셀 아트, 선명한 픽셀 클러스터, **글자·숫자·UI 없음**.
+공통 조건: `16:9` 가로 비율, `biome_2_noir.jpg`를 레퍼런스 이미지로 첨부(구도·배치·픽셀 밀도만 따르고 색감·시간대·날씨는 각 프롬프트를 따름), 측면 횡스크롤 구도(하단 1/3 수평 고가 선로, 오른쪽을 향한 4칸 구성 스팀펑크 증기 열차[왼쪽부터 공방 칸·객차·탄수차·기관차], 우측 끝 정류장, 다층 패럴랙스 배경), 16-bit/32-bit 고밀도 픽셀 아트, 선명한 픽셀 클러스터, **글자·숫자·UI 없음**.
 
-1. **`docs/moodboard/biome_proposal_1_glasshouse.jpg`**
+1. **`docs/moodboard/biome_proposal_1_glasshouse_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal mossy stone viaduct across lower third over calm misty jade water with lily pads. Four-car steampunk steam train facing right (left to right: verdigris botanical workshop car with brass gears and skylight, conservatory wooden passenger car with miniature glass greenhouse roof and warm amber windows, verdigris tender car, verdigris-copper steam locomotive puffing cream steam with tiny golden pollen). Victorian wrought-iron glasshouse train station with trailing ivy, round clock (hands only, no numbers), and amber lanterns on the right edge. Multi-layered misty morning background of shattered glass conservatory domes and weeping trees. Palette: #1D332B, #4D7358, #5A8F7B, #7EA89B, #E4DFC8, #E5B95C.`
-2. **`docs/moodboard/biome_proposal_2_sandclock.jpg`**
+2. **`docs/moodboard/biome_proposal_2_sandclock_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal weathered sandstone aqueduct viaduct across lower third above sweeping terracotta-ochre sand dunes. Four-car desert caravan steampunk train facing right (left to right: bronze desert workshop car with gears and canvas wind-vane, caravan passenger car with sun-bleached cream canvas awning, turquoise ceramic trim and warm arched windows, bronze tender with water casks, sun-brass and terracotta locomotive with sand-filter grille puffing dusty ivory steam). Sandstone oasis station on the right edge with turquoise dome trim, hourglass clocktower (hands only, no numbers), palm fronds, and brass lanterns. Multi-layered hazy warm afternoon parchment sky with mesas, half-buried giant brass astrolabes, and frozen canvas windmills. Palette: #E5D1B3, #D29B5E, #B5673F, #5E3929, #3A7D7E, #F2C166.`
-3. **`docs/moodboard/biome_proposal_3_snowfield.jpg`**
+3. **`docs/moodboard/biome_proposal_3_snowfield_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal snow-dusted stone viaduct across lower third spanning a moonlit snowy pine valley. Four-car cozy winter sleeper steampunk train facing right (left to right: deep crimson and brass workshop car with snow-dusted roof, burgundy mahogany sleeper passenger car with warm amber curtained arched windows, coal tender with glowing embers, crimson-and-brass steam locomotive with heavy iron snowplow puffing soft ivory steam). Cozy Nordic timber-and-stone snowbound station on the right edge with icicles, round clock (hands only, no numbers), and warm golden hanging lanterns. Multi-layered deep starry polar midnight navy sky, faint crescent moon, moonlit snow-capped glacier peaks, frosted evergreens, gentle drifting pixel snowflakes. Muted low-glare moonlit snow (#B8C9D9, not pure white). Palette: #162238, #2B4259, #B8C9D9, #8C2D36, #F2B463, #C99A4E.`
-4. **`docs/moodboard/biome_proposal_4_clockcity.jpg`**
+4. **`docs/moodboard/biome_proposal_4_clockcity_noirref.jpg`**
    - `16:9 side-view 16-bit/32-bit high-density pixel art with crisp pixel clusters and no text. Horizontal ornate antique-bronze mechanical viaduct across lower third supported by massive interlocking motionless brass gears above a deep subterranean chasm. Four-car horologist steampunk train facing right (left to right: skeletonized brass workshop car revealing golden gears with an armillary sphere on top, burnished copper-walnut passenger car with round watch-dial warm candlelit windows, coiled mainspring tender, burnished bronze steam locomotive puffing warm ivory-gold steam). Grand subterranean clocktower station on the right edge with vaulted stone, luminous ivory-gold astronomical clock dial (hands and ticks only, no text/numbers), and hanging oil lanterns. Completely enclosed underground cavern background (no outdoor sky, no clouds) with arched cavern ceiling, hanging chains, colossal suspended brass pendulums, interlocking tarnished bronze gears, and tiered warm-lit clockmaker tenements. Palette: #1F1716, #5C4030, #8E5338, #D99441, #EFE0B6, #B88C4A.`
