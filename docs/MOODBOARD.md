@@ -49,12 +49,23 @@
 
 ![열차 내부 단면 시안](./moodboard/interior_1_cutaway.jpg)
 
+### 5-1. 구역별 확대 단면 (구역 상세 뷰 기준)
+칸 하나를 화면 가득 채우고 앞벽을 통째로 없앤 인형의 집 구도다. 구역 상세 뷰(Pan & Zoom)에서 확대했을 때의 기준 화면으로 쓴다.
+- **공방 칸**: 청록 작업등. 왼쪽부터 톱니 깎는 선반 기계와 톱니 선반, 공구 벽과 작업대, 오른쪽 3분의 1에 **감정 조율 장치**(유리 돔 안의 빛나는 심장 모양 코어, 황동 링, 바늘만 있는 다이얼, 감정 재료 서랍장). 과학자가 렌치를 들고 서 있고 태엽 소녀가 의자에 앉아 무표정하게 장치를 바라본다. 감정 해금 장면의 무대가 되는 칸이다.
+- **객차 칸**: 호박색 가스등, 마주 보는 칸막이 좌석 3쌍, 짐 선반, 커튼 창. 승객 4명이 졸고, 생각에 잠기고, 책을 읽고, 차를 받는다. 태엽 소녀가 승객에게 차를 건넨다(승무원 생활 애니메이션의 예).
+- **정해야 할 것**: 두 시안 모두 차체 겉면이 회색 강철인데, 위 전체 시안에서는 객차가 갈색 목재였다. 기본 스킨(황혼 스팀펑크)의 차체 색을 칸마다 다르게 둘지 하나로 맞출지 본 작업 전에 정한다.
+
+![공방 칸 확대 단면](./moodboard/interior_2_workshop.jpg)
+
+![객차 칸 확대 단면](./moodboard/interior_3_inn.jpg)
+
 ---
 
 ## 추후 추가 예정 시안 (TODO)
 - [x] **괴짜 천재 과학자 & 태엽 소녀** 캐릭터 도트 시트 / 포트레이트 (무표정 → 첫 감정 '기쁨' 표정 변화) — 4절
 - [x] **열차 내부 구역 상세 뷰 (Pan & Zoom)** 시안 — 기관실, 연료실, 여관, 공방 단면도 — 5절(전체 분위기)
-- [ ] **구역별 확대 단면** — 칸 하나를 화면 가득 채운 실제 단면도(벽 제거, 시설 레벨에 따라 늘어나는 설비가 보이게)
+- [x] **구역별 확대 단면** — 공방·객차 칸 (5-1절)
+- [ ] 연료실·기관실 확대 단면, 시설 레벨에 따라 설비가 늘어나는 단계별 비교
 
 ---
 
@@ -67,3 +78,8 @@
 2. **`docs/moodboard/interior_1_cutaway.jpg`**
    - `16:9 side-view cutaway 16-bit/32-bit high-density steampunk pixel art illustration with crisp pixel clusters, matching the pixel art density, train proportions, and intricate mechanical detail of biome_2_noir.jpg and the warm twilight sky, brass, and amber palette of biome_1_twilight.jpg. Absolutely no text, no letters, no numbers, no UI elements anywhere. A four-car steampunk steam train facing right runs across a stone arched elevated viaduct track spanning the lower quarter of the frame, against a serene twilight sky of deep purple-navy fading into warm sunset peach and drifting clouds, with soft cream steam trailing from the locomotive chimney. The outer side wall of every train car is cleanly cut away in cross-section to reveal detailed, cozy lived-in interiors, with each car lit by a distinct interior light color to clearly separate the four zones. From left to right: Car 1 (far left, Workshop Car) lit by cool teal-cyan and brass task lamps, packed with hanging wrenches, shelves of brass gears, a sturdy wooden workbench, and an ornate glowing brass-and-glass emotion-tuning apparatus; a middle-aged scientist with messy gray hair, brass goggles on his forehead, and a brown lab coat works at the workbench. Car 2 (second from left, Inn and Passenger Car) lit by warm cozy golden-amber hanging gas lamps, featuring wooden paneling, cushioned booth seats, small tables, a few relaxed passengers, and a small clockwork girl with a short dark-brown bob, simple dress with apron, and a tiny brass wind-up key on her back sitting quietly by a window gazing out at the twilight sky. Car 3 (third from left, Fuel Car) lit by intense fiery orange-red embers, showing a dark coal bunker pile, a glowing stoked hearth furnace, riveted fuel tanks, and brass feed pipes. Car 4 (far right, Engine Car / Steam Locomotive) lit by warm copper-gold cab light and boiler glow, showing the cutaway brass-and-iron steam boiler, pressure gauges with needles only (no numbers), throttle levers, valves, and mechanical linkages inside the locomotive cab.`
    - 이 프롬프트로는 "cut away"를 넣어도 칸 대부분이 창 너머 묘사로 나왔다. 확대 단면 시안에서는 칸 하나만, 화면 가득, 앞벽이 없는 인형의 집(dollhouse) 구도로 지시한다.
+3. **`docs/moodboard/interior_2_workshop.jpg`**, **`docs/moodboard/interior_3_inn.jpg`**
+   - 레퍼런스: `biome_2_noir.jpg`, `char_1_scientist_girl.jpg`, `interior_1_cutaway.jpg`(생성 도구가 한 번에 3장까지만 받아 `biome_1_twilight.jpg`는 빼고 프롬프트로 색감을 지시).
+   - 구도 지시의 핵심: `A single ... train car fills 88% to 92% of the frame width ... shown in full open dollhouse cross-section with the entire front wall completely removed so the whole interior is completely unobstructed from floor to ceiling and wall to wall. The cut-open cross-section thickness of the riveted roof, ... floor, and left and right end walls clearly frames the open room.` 이렇게 칸 하나만 화면 가득 지시하면 단면이 제대로 나온다.
+   - 공방 칸 소품: `Occupying the right one-third of the car interior as the large focal centerpiece is an ornate steampunk Emotion-Tuning Apparatus: a tall clear glass dome containing a small softly glowing heart-shaped core, encircled by concentric brass rings, slender curving glass and copper tubes, blank analog gauges with needles only (absolutely no numbers or markings), and a cabinet of small neatly arranged drawers for emotion materials beneath it.`
+   - 전체 프롬프트는 길어서 핵심 문단만 남겼다. 재생성할 때는 위 두 문단과 5-1절 묘사를 합쳐 쓴다.
