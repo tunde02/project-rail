@@ -11,15 +11,17 @@ namespace DesktopRail.Game;
 
 /// <summary>
 /// Phase 2 루트 노드(docs/PHASE2_TECH.md).
-/// 하단 도킹 투명 창, 클릭 투과, 창 상태 3단계(접기/기본 바/확장), 2가지 뷰(외부 주행/구역 상세),
-/// 전역 키보드 4그룹 오디오 스펙트럼 버프, 그리고 GDD 4.4절 코어 경제·운행 시뮬레이션을 통합한다.
+/// - 일반 뷰(NormalBar): 기본 불투명(1.0), HUD 바깥에 커서를 올리면 창 전체가 반투명(0.24) + 클릭 투과.
+/// - 외부 주행 뷰(ExteriorView): 커서를 올려도 불투명 유지, 우클릭 시 뷰 전용 메뉴, 휠클릭 시 일반 뷰 복귀.
+/// - 구역 상세 뷰(InteriorView): 확장 상태에서 4구역 단면 + Pan/Zoom + 업그레이드·칸 증설·연료 구매.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
 {
     private enum DockState { Collapsed, Docked, Expanded }
-    private enum ViewMode { Exterior, Interior }
-    private enum MenuId { ToggleOpen = 1, ScenicMode, AlwaysOnTop, Autostart, InputLog, Quit }
+    private enum ActiveView { NormalBar, ExteriorView, InteriorView }
+    private enum TrayMenuId { ToggleOpen = 1, ExteriorMode, AlwaysOnTop, Autostart, InputLog, Quit }
+    private enum ViewMenuId { ToNormal = 1, ToInterior, ToggleSize, ToggleStay, ToggleHud, Collapse }
 
     private const float DockedHeightRatio = 0.18f;
     private const float ExpandedHeightRatio = 0.55f;
@@ -30,10 +32,10 @@ public partial class Main : Node2D
     private const int HandleHitDp = 36;
     private const int FontDp = 11;
     private const int AutoHideGap = 2;
+    private const float HoverFadeOpacity = 0.24f;
 
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
-    // 오디오 스펙트럼 비주얼라이저 설정
     private const int BarsPerGroup = 5;
     private const int CompactBarsPerGroup = 3;
     private const int SegmentCount = 10;
@@ -63,18 +65,18 @@ public partial class Main : Node2D
     private Mutex? _instanceMutex;
 
     private DockState _state = DockState.Docked;
-    private ViewMode _expandedView = ViewMode.Interior;
-    private bool _scenicMode;
+    private ActiveView _view = ActiveView.NormalBar;
+    private bool _hideHudInExterior;
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
     private Vector2I _winSize;
+    private float _currentOpacity = 1.0f;
 
     // UI 히트 영역(창 로컬 좌표)
     private Rect2 _hudRect;
     private Rect2 _handleRect;
     private Rect2 _stayBtnRect;
-    private Rect2 _scenicBtnRect;
-    private Rect2 _scenicExitRect;
+    private Rect2 _exteriorBtnRect;
     private Rect2 _expandedRect;
     private Rect2 _expandedCloseRect;
     private Rect2 _tabInteriorRect;
@@ -83,7 +85,8 @@ public partial class Main : Node2D
 
     private InputMinuteLog? _log;
     private StatusIndicator? _tray;
-    private PopupMenu? _menu;
+    private PopupMenu? _trayMenu;
+    private PopupMenu? _viewMenu;
     private double _redrawTimer;
     private double _simSpeedScale = 1.0;
 
@@ -117,7 +120,7 @@ public partial class Main : Node2D
         TextureFilter = TextureFilterEnum.Nearest;
         GetTree().AutoAcceptQuit = false;
         StartListener();
-        SetupTray();
+        SetupMenus();
         ApplyState(DockState.Docked);
         Callable.From(ReleaseStartupFocus).CallDeferred();
     }
@@ -163,7 +166,6 @@ public partial class Main : Node2D
         double now = _clock.Elapsed.TotalSeconds;
         _buffs.Add(strokes, now);
 
-        // 코어 경제·운행 시뮬레이션 틱
         double[] mults =
         {
             _buffs[KeyGroup.Fuel].Multiplier(now),
@@ -181,16 +183,17 @@ public partial class Main : Node2D
 
         UpdateVisualizer(strokes, now, (float)delta);
         if (_state != DockState.Collapsed)
-            _exterior.Update((float)delta, _sim, _scale);
+            _exterior.Update((float)delta, _sim, _scale, new Vector2(_winSize.X, _winSize.Y));
 
-        UpdateClickThrough();
+        UpdateHoverOpacityAndClickThrough((float)delta);
+
         if (_devStrokes) DevPrintStrokes(strokes, delta);
         if (_devDiag && (_diagTimer += delta) >= 3)
         {
             _diagTimer = 0;
             Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
             string levels = string.Join("/", Enumerable.Range(1, 4).Select(g => _buffs[(KeyGroup)g].Level(now).ToString("0.00")));
-            GD.Print($"diag t={now:0} state={_state} view={_expandedView} scenic={_scenicMode} motion={_sim.MotionState} " +
+            GD.Print($"diag t={now:0} state={_state} view={_view} opacity={_currentOpacity:0.00} motion={_sim.MotionState} " +
                      $"coins={_sim.Coins:0} gears={_sim.Gears:0} leg={_sim.LegProgressRatio * 100:0}% " +
                      $"{WindowStyles.Describe(NativeHandle())} clickThrough={_clickThrough} mouseLocal={local} levels={levels} " +
                      $"{_listener?.Describe() ?? "listener=none"}");
@@ -201,7 +204,6 @@ public partial class Main : Node2D
             ApplyState(_state switch { DockState.Docked => DockState.Expanded, DockState.Expanded => DockState.Collapsed, _ => DockState.Docked });
         }
 
-        // 외부/확장 뷰는 30fps 애니메이션, 접힘 상태는 유휴 시 2fps로 CPU 절약
         if (_state != DockState.Collapsed || _visualizerActive)
         {
             _redrawTimer = 0;
@@ -302,7 +304,7 @@ public partial class Main : Node2D
         {
             _hudRect = new Rect2(0, 0, collapsed, collapsed);
             _handleRect = _hudRect;
-            _stayBtnRect = _scenicBtnRect = _scenicExitRect = _expandedRect = _expandedCloseRect = _tabInteriorRect = _tabExteriorRect = new Rect2();
+            _stayBtnRect = _exteriorBtnRect = _expandedRect = _expandedCloseRect = _tabInteriorRect = _tabExteriorRect = new Rect2();
         }
         else
         {
@@ -311,10 +313,9 @@ public partial class Main : Node2D
             float handle = Px(HandleDp);
             _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
 
-            float btnW = Px(52), btnH = Px(20);
+            float btnW = Px(56), btnH = Px(20);
             _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(6), btnW, btnH);
-            _scenicBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
-            _scenicExitRect = new Rect2(win.Size.X - Px(64), win.Size.Y - Px(30), Px(54), Px(22));
+            _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
 
             if (state == DockState.Expanded)
             {
@@ -335,9 +336,29 @@ public partial class Main : Node2D
 
         ApplyOverlayStyle();
         _clickThrough = false;
-        UpdateClickThrough(force: true);
-        UpdateMenu();
+        UpdateHoverOpacityAndClickThrough(0.1f, force: true);
+        UpdateMenus();
         QueueRedraw();
+    }
+
+    private void SwitchToNormalBar()
+    {
+        _view = ActiveView.NormalBar;
+        _hideHudInExterior = false;
+        ApplyState(DockState.Docked);
+    }
+
+    private void SwitchToExteriorView(bool expanded)
+    {
+        _view = ActiveView.ExteriorView;
+        ApplyState(expanded ? DockState.Expanded : DockState.Docked);
+    }
+
+    private void SwitchToInteriorView()
+    {
+        _view = ActiveView.InteriorView;
+        _hideHudInExterior = false;
+        ApplyState(DockState.Expanded);
     }
 
     private int Px(float dp) => Mathf.RoundToInt(dp * _scale);
@@ -347,39 +368,69 @@ public partial class Main : Node2D
 
     private void ApplyOverlayStyle() => WindowStyles.ApplyOverlayStyle(NativeHandle());
 
-    private void UpdateClickThrough(bool force = false)
+    /// <summary>
+    /// 일반 뷰(NormalBar): 기본 불투명(1.0). 커서가 창 안(HUD 바깥)에 올라오면 창 전체가 반투명(0.24)해지고 클릭을 뒤 앱으로 통과시킨다.
+    /// 외부 주행 뷰(ExteriorView): 커서를 올려도 반투명해지지 않으며, 우클릭 메뉴·휠클릭 전환을 위해 클릭을 받는다.
+    /// 구역 상세 뷰(InteriorView): 불투명 유지, 패널·HUD 영역만 클릭을 받고 바깥은 통과시킨다.
+    /// </summary>
+    private void UpdateHoverOpacityAndClickThrough(float dt, bool force = false)
     {
         Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
-        bool overInteractive;
+        var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
+        bool cursorInWindow = windowRect.HasPoint(local);
+
+        float targetOpacity = 1.0f;
+        bool clickThrough;
+
         if (_state == DockState.Collapsed)
         {
-            overInteractive = _hudRect.HasPoint(local);
+            clickThrough = !_hudRect.HasPoint(local);
         }
-        else if (_scenicMode)
+        else if (_view == ActiveView.ExteriorView)
         {
-            overInteractive = _scenicExitRect.HasPoint(local) || _exterior.TrainBounds.HasPoint(local);
+            // 외부 주행 뷰: 커서를 올려도 불투명 유지 + 우클릭 메뉴/휠클릭 수신
+            targetOpacity = 1.0f;
+            clickThrough = false;
         }
-        else if (_state == DockState.Expanded && _expandedView == ViewMode.Interior)
+        else if (_view == ActiveView.InteriorView && _state == DockState.Expanded)
         {
-            overInteractive = _hudRect.HasPoint(local) || _expandedRect.HasPoint(local);
-        }
-        else if (_state == DockState.Expanded && _expandedView == ViewMode.Exterior)
-        {
-            var topBar = _tabInteriorRect.Merge(_tabExteriorRect).Merge(ExpandedCloseHitRect());
-            overInteractive = _hudRect.HasPoint(local) || topBar.HasPoint(local) || _exterior.TrainBounds.HasPoint(local);
+            targetOpacity = 1.0f;
+            clickThrough = !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local));
         }
         else
         {
-            overInteractive = _hudRect.HasPoint(local) || _exterior.TrainBounds.HasPoint(local);
+            // 일반 뷰(NormalBar): HUD 위는 조작 가능(불투명), 그 외 창 영역에 커서가 올라오면 전체 반투명 + 클릭 투과
+            bool overHud = _hudRect.HasPoint(local);
+            if (overHud)
+            {
+                targetOpacity = 1.0f;
+                clickThrough = false;
+            }
+            else if (cursorInWindow)
+            {
+                targetOpacity = HoverFadeOpacity;
+                clickThrough = true;
+            }
+            else
+            {
+                targetOpacity = 1.0f;
+                clickThrough = true;
+            }
         }
 
-        bool wanted = !overInteractive;
-        bool restored = WindowStyles.SetClickThrough(NativeHandle(), wanted);
+        // 부드러운 알파 전환 (약 0.12초)
+        float blend = force ? 1f : (1f - Mathf.Exp(-dt * 18f));
+        _currentOpacity = Mathf.Lerp(_currentOpacity, targetOpacity, blend);
+        if (Mathf.Abs(_currentOpacity - targetOpacity) < 0.01f)
+            _currentOpacity = targetOpacity;
+        Modulate = new Color(1f, 1f, 1f, _currentOpacity);
+
+        bool restored = WindowStyles.SetClickThrough(NativeHandle(), clickThrough);
         if (restored && (_devDiag || _devStrokes))
             GD.Print($"style: overlay style was stripped and restored (state={_state})");
-        if (_devDiag && (force || wanted != _clickThrough))
-            GD.Print($"clickThrough -> {wanted} mouseLocal={local}");
-        _clickThrough = wanted;
+        if (_devDiag && (force || clickThrough != _clickThrough))
+            GD.Print($"clickThrough -> {clickThrough} view={_view} opacity={_currentOpacity:0.00} mouseLocal={local}");
+        _clickThrough = clickThrough;
     }
 
     // ---- 입력 처리 ----
@@ -388,8 +439,23 @@ public partial class Main : Node2D
     {
         double now = _clock.Elapsed.TotalSeconds;
 
-        // 확장 구역 상세 뷰의 Pan/Zoom/업그레이드 입력 우선 처리
-        if (_state == DockState.Expanded && !_scenicMode && _expandedView == ViewMode.Interior)
+        // 휠클릭(중간 버튼): 외부 주행 뷰 또는 구역 상세 뷰에서 즉시 일반 뷰로 전환
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
+        {
+            if (_view != ActiveView.NormalBar || _state != DockState.Docked)
+                SwitchToNormalBar();
+            return;
+        }
+
+        // 외부 주행 뷰에서 우클릭: 커서 위치에 뷰 전용 메뉴 팝업
+        if (_view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } rmb)
+        {
+            ShowViewContextMenu();
+            return;
+        }
+
+        // 구역 상세 뷰 Pan/Zoom/업그레이드 입력 우선 처리
+        if (_state == DockState.Expanded && _view == ActiveView.InteriorView)
         {
             if (_interior.HandleInput(e, _expandedRect, _sim, now, _scale))
             {
@@ -401,79 +467,80 @@ public partial class Main : Node2D
         if (e is not InputEventMouseButton { Pressed: true } mb) return;
         if (_devDiag)
         {
-            GD.Print($"click {mb.ButtonIndex} at {mb.Position} state={_state} view={_expandedView} scenic={_scenicMode} {WindowStyles.Describe(NativeHandle())}");
+            GD.Print($"click {mb.ButtonIndex} at {mb.Position} state={_state} view={_view} {WindowStyles.Describe(NativeHandle())}");
             GetTree().CreateTimer(0.5).Timeout += () => GD.Print($"after click 0.5s: state={_state} {WindowStyles.Describe(NativeHandle())}");
         }
 
         if (_state == DockState.Collapsed)
         {
-            ApplyState(DockState.Docked);
-            return;
-        }
-
-        // 전경 감상 모드 복귀
-        if (_scenicMode)
-        {
-            if (_scenicExitRect.HasPoint(mb.Position) || _exterior.TrainBounds.HasPoint(mb.Position))
-            {
-                _scenicMode = false;
-                UpdateMenu();
-                QueueRedraw();
-            }
+            SwitchToNormalBar();
             return;
         }
 
         // 확장 상태 상단 탭 & 축소 버튼
-        if (_state == DockState.Expanded && mb.ButtonIndex == MouseButton.Left)
+        if (_state == DockState.Expanded && mb.ButtonIndex == MouseButton.Left && !(_view == ActiveView.ExteriorView && _hideHudInExterior))
         {
             if (ExpandedCloseHitRect().HasPoint(mb.Position))
             {
-                ApplyState(DockState.Docked);
+                SwitchToNormalBar();
                 return;
             }
             if (_tabInteriorRect.HasPoint(mb.Position))
             {
-                _expandedView = ViewMode.Interior;
-                QueueRedraw();
+                SwitchToInteriorView();
                 return;
             }
             if (_tabExteriorRect.HasPoint(mb.Position))
             {
-                _expandedView = ViewMode.Exterior;
-                QueueRedraw();
+                SwitchToExteriorView(expanded: true);
                 return;
             }
         }
 
-        // HUD 버튼들: 머무르기 / 전경 감상 / 손잡이
-        if (mb.ButtonIndex == MouseButton.Left && _stayBtnRect.HasPoint(mb.Position))
+        // HUD 버튼들 (외부 뷰에서 HUD 숨김 시 비활성)
+        bool hudVisible = !(_view == ActiveView.ExteriorView && _hideHudInExterior);
+        if (hudVisible)
         {
-            _sim.ToggleStay();
-            QueueRedraw();
-            return;
+            if (mb.ButtonIndex == MouseButton.Left && _stayBtnRect.HasPoint(mb.Position))
+            {
+                _sim.ToggleStay();
+                QueueRedraw();
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.Left && _exteriorBtnRect.HasPoint(mb.Position))
+            {
+                if (_view == ActiveView.ExteriorView)
+                    SwitchToNormalBar();
+                else
+                    SwitchToExteriorView(expanded: _state == DockState.Expanded);
+                return;
+            }
+            if (HandleHitRect().HasPoint(mb.Position))
+            {
+                if (mb.ButtonIndex == MouseButton.Left)
+                {
+                    if (_state == DockState.Docked)
+                        SwitchToInteriorView();
+                    else
+                        SwitchToNormalBar();
+                }
+                else if (mb.ButtonIndex == MouseButton.Right)
+                {
+                    ApplyState(DockState.Collapsed);
+                }
+                return;
+            }
         }
-        if (mb.ButtonIndex == MouseButton.Left && _scenicBtnRect.HasPoint(mb.Position))
-        {
-            _scenicMode = true;
-            UpdateMenu();
-            QueueRedraw();
-            return;
-        }
-        if (HandleHitRect().HasPoint(mb.Position))
-        {
-            if (mb.ButtonIndex == MouseButton.Left)
-                ApplyState(_state == DockState.Docked ? DockState.Expanded : DockState.Docked);
-            else if (mb.ButtonIndex == MouseButton.Right)
-                ApplyState(DockState.Collapsed);
-            return;
-        }
+    }
 
-        // 기본 바에서 열차 본체를 좌클릭하면 구역 상세 뷰로 즉시 확장
-        if (_state == DockState.Docked && mb.ButtonIndex == MouseButton.Left && _exterior.TrainBounds.HasPoint(mb.Position))
-        {
-            _expandedView = ViewMode.Interior;
-            ApplyState(DockState.Expanded);
-        }
+    private void ShowViewContextMenu()
+    {
+        if (_viewMenu == null) return;
+        UpdateMenus();
+        Vector2I screenPos = DisplayServer.MouseGetPosition();
+        _viewMenu.Position = screenPos;
+        _viewMenu.ResetSize();
+        _viewMenu.Popup();
     }
 
     private Rect2 HandleHitRect()
@@ -494,7 +561,7 @@ public partial class Main : Node2D
     {
         double now = _clock.Elapsed.TotalSeconds;
         var brass = new Color(0.75f, 0.58f, 0.30f);
-        var dark = new Color(0.10f, 0.09f, 0.14f, 0.92f);
+        var dark = new Color(0.10f, 0.09f, 0.14f, 0.94f);
 
         if (_state == DockState.Collapsed)
         {
@@ -505,26 +572,24 @@ public partial class Main : Node2D
             return;
         }
 
-        // 1. 배경 레이어: 외부 주행 뷰 (기본 바에서는 항상, 확장에서는 외부 감상 모드 또는 전경 감상 모드일 때 전체)
-        bool expandedExterior = _state == DockState.Expanded && (_scenicMode || _expandedView == ViewMode.Exterior);
+        // 1. 외부 주행 배경 (기본 불투명; 일반 뷰에서 호버 시 Main.Modulate가 창 전체를 반투명화)
         var fullViewport = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
-        _exterior.Draw(this, fullViewport, _sim, _buffs, now, _scale, expandedScenic: expandedExterior);
+        _exterior.Draw(this, fullViewport, _sim, _buffs, now, _scale);
 
-        // 2. 전경 감상 모드(UI 숨김)일 때는 우측 하단 작은 복귀 버튼만 표시
-        if (_scenicMode)
+        // 외부 주행 뷰에서 HUD 숨김 시 우측 하단에 조작 힌트만 아주 은은하게 표시
+        if (_view == ActiveView.ExteriorView && _hideHudInExterior)
         {
-            DrawRect(_scenicExitRect, new Color(0.10f, 0.09f, 0.14f, 0.65f));
-            DrawRect(_scenicExitRect, new Color(brass.R, brass.G, brass.B, 0.70f), filled: false, width: Mathf.Max(1, Px(1)));
-            DrawString(ThemeDB.FallbackFont, _scenicExitRect.Position + new Vector2(Px(4), Px(15)), "UI 켜기",
-                HorizontalAlignment.Center, _scenicExitRect.Size.X - Px(8), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.78f));
+            DrawString(ThemeDB.FallbackFont, new Vector2(_winSize.X - Px(230), _winSize.Y - Px(10)),
+                "우클릭: 뷰 메뉴  |  휠클릭: 일반 뷰",
+                HorizontalAlignment.Right, Px(218), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
             return;
         }
 
-        // 3. 확장 패널 (구역 상세 뷰 또는 외부 뷰 상단 탭 바)
+        // 2. 확장 상태 크롬 & 구역 상세 뷰
         if (_state == DockState.Expanded)
             DrawExpandedChrome(brass, dark, now);
 
-        // 4. 좌측 하단 컴팩트 HUD (자원 요약 + 오디오 스펙트럼 + 머무름/풍경/손잡이 버튼)
+        // 3. 좌측 하단 컴팩트 HUD
         DrawCompactHud(brass, dark, now);
 
         if (_listenerError != null)
@@ -537,21 +602,19 @@ public partial class Main : Node2D
         var font = ThemeDB.FallbackFont;
         float borderW = Mathf.Max(1, Px(2));
 
-        if (_expandedView == ViewMode.Interior)
+        if (_view == ActiveView.InteriorView)
         {
-            DrawRect(_expandedRect, new Color(0.08f, 0.07f, 0.12f, 0.92f));
+            DrawRect(_expandedRect, new Color(0.08f, 0.07f, 0.12f, 0.94f));
             DrawRect(_expandedRect, brass, filled: false, width: borderW);
             DrawLine(_expandedRect.Position + new Vector2(0, Px(38)),
                 new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(38)),
                 new Color(brass.R, brass.G, brass.B, 0.45f), Mathf.Max(1, Px(1)));
         }
 
-        // 뷰 전환 탭 2개
-        DrawTab(_tabInteriorRect, "구역 상세", _expandedView == ViewMode.Interior, brass, font);
-        DrawTab(_tabExteriorRect, "외부 주행", _expandedView == ViewMode.Exterior, brass, font);
+        DrawTab(_tabInteriorRect, "구역 상세", _view == ActiveView.InteriorView, brass, font);
+        DrawTab(_tabExteriorRect, "외부 주행", _view == ActiveView.ExteriorView, brass, font);
 
-        // 우측 상단 상태 요약 + 축소 버튼(v)
-        if (_expandedView == ViewMode.Interior)
+        if (_view == ActiveView.InteriorView)
         {
             string info = $"보유 {_sim.TotalCarCount}칸 | 하중 ×{_sim.LoadMultiplier:0.0} | 속도 ×{_sim.CurrentSpeedMultiplier:0.00}";
             DrawString(font, new Vector2(_tabExteriorRect.End.X + Px(14), _expandedRect.Position.Y + Px(24)), info,
@@ -564,7 +627,7 @@ public partial class Main : Node2D
         DrawLine(c + new Vector2(-w, -h), c + new Vector2(0, h), dark, borderW);
         DrawLine(c + new Vector2(0, h), c + new Vector2(w, -h), dark, borderW);
 
-        if (_expandedView == ViewMode.Interior)
+        if (_view == ActiveView.InteriorView)
             _interior.Draw(this, _expandedRect, _sim, _buffs, now, _scale);
     }
 
@@ -583,7 +646,6 @@ public partial class Main : Node2D
         DrawRect(_hudRect, dark);
         DrawRect(_hudRect, brass, filled: false, width: borderW);
 
-        // 상단 자원·운행 요약 줄
         string motionText = _sim.MotionState switch
         {
             TrainMotionState.DockedAtStation => $"정차({_sim.DwellRemainingSeconds:0}s)",
@@ -593,11 +655,10 @@ public partial class Main : Node2D
         };
         string topLine = $"{_sim.Coins:0}G  |  톱니 {_sim.Gears:0}  |  연료 {_sim.TankRatio * 100:0}%  |  {motionText}";
         DrawString(font, _hudRect.Position + new Vector2(Px(10), Px(17)), topLine,
-            HorizontalAlignment.Left, _hudRect.Size.X - Px(72), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
+            HorizontalAlignment.Left, _hudRect.Size.X - Px(76), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
 
-        // 오디오 스펙트럼 영역
         float inset = Px(10);
-        float rightControlsW = Px(64);
+        float rightControlsW = Px(68);
         DrawGaugeBars(new Rect2(
             _hudRect.Position + new Vector2(inset, Px(24)),
             new Vector2(_hudRect.Size.X - rightControlsW - inset * 2, _hudRect.Size.Y - Px(30))), compact: false);
@@ -615,8 +676,9 @@ public partial class Main : Node2D
         string stayLabel = _sim.MotionState == TrainMotionState.StayingAtStation ? "출발" : (staying ? "머무름✓" : "머무름");
         DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font);
 
-        // 전경 감상(UI 숨김) 버튼
-        DrawMiniButton(_scenicBtnRect, "풍경", false, brass, font);
+        // 외부 주행 뷰 / 일반 뷰 전환 버튼
+        bool isExt = _view == ActiveView.ExteriorView;
+        DrawMiniButton(_exteriorBtnRect, isExt ? "일반뷰" : "외부뷰", isExt, brass, font);
     }
 
     private void DrawMiniButton(Rect2 r, string label, bool highlighted, Color brass, Font font)
@@ -692,24 +754,36 @@ public partial class Main : Node2D
         }
     }
 
-    // ---- 트레이 ----
+    // ---- 트레이 & 외부 뷰 우클릭 메뉴 ----
 
-    private void SetupTray()
+    private void SetupMenus()
     {
-        _menu = new PopupMenu();
-        AddChild(_menu);
-        _menu.AddItem("열기/접기", (int)MenuId.ToggleOpen);
-        _menu.AddCheckItem("전경 감상 모드 (UI 숨김)", (int)MenuId.ScenicMode);
-        _menu.AddCheckItem("항상 위", (int)MenuId.AlwaysOnTop);
-        _menu.AddCheckItem("Windows 시작 시 자동 실행", (int)MenuId.Autostart);
-        _menu.AddCheckItem("입력 기록 (개발용)", (int)MenuId.InputLog);
-        _menu.AddSeparator();
-        _menu.AddItem("종료", (int)MenuId.Quit);
-        _menu.IdPressed += OnMenu;
+        _trayMenu = new PopupMenu();
+        AddChild(_trayMenu);
+        _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
+        _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
+        _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
+        _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
+        _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
+        _trayMenu.AddSeparator();
+        _trayMenu.AddItem("종료", (int)TrayMenuId.Quit);
+        _trayMenu.IdPressed += OnTrayMenu;
 
         _tray = new StatusIndicator { Tooltip = "DesktopRail", Icon = MakeTrayIcon() };
         AddChild(_tray);
-        _tray.Menu = _tray.GetPathTo(_menu);
+        _tray.Menu = _tray.GetPathTo(_trayMenu);
+
+        _viewMenu = new PopupMenu();
+        AddChild(_viewMenu);
+        _viewMenu.AddItem("일반 뷰로 전환 (휠클릭)", (int)ViewMenuId.ToNormal);
+        _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
+        _viewMenu.AddSeparator();
+        _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
+        _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
+        _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
+        _viewMenu.AddSeparator();
+        _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
+        _viewMenu.IdPressed += OnViewMenu;
     }
 
     private static ImageTexture MakeTrayIcon()
@@ -725,46 +799,83 @@ public partial class Main : Node2D
         return ImageTexture.CreateFromImage(img);
     }
 
-    private void UpdateMenu()
+    private void UpdateMenus()
     {
-        if (_menu == null) return;
-        _menu.SetItemChecked(_menu.GetItemIndex((int)MenuId.ScenicMode), _scenicMode);
-        _menu.SetItemChecked(_menu.GetItemIndex((int)MenuId.AlwaysOnTop), _alwaysOnTop);
-        int autoIdx = _menu.GetItemIndex((int)MenuId.Autostart);
-        bool exported = !OS.HasFeature("editor");
-        _menu.SetItemDisabled(autoIdx, !exported);
-        _menu.SetItemChecked(autoIdx, exported && Autostart.IsEnabled());
-        _menu.SetItemChecked(_menu.GetItemIndex((int)MenuId.InputLog), _log != null);
+        if (_trayMenu != null)
+        {
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ExteriorMode), _view == ActiveView.ExteriorView);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.AlwaysOnTop), _alwaysOnTop);
+            int autoIdx = _trayMenu.GetItemIndex((int)TrayMenuId.Autostart);
+            bool exported = !OS.HasFeature("editor");
+            _trayMenu.SetItemDisabled(autoIdx, !exported);
+            _trayMenu.SetItemChecked(autoIdx, exported && Autostart.IsEnabled());
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.InputLog), _log != null);
+        }
+        if (_viewMenu != null)
+        {
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
+            bool staying = _sim.MotionState == TrainMotionState.StayingAtStation || _sim.StayOnNextStation;
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
+        }
     }
 
-    private void OnMenu(long id)
+    private void OnTrayMenu(long id)
     {
-        switch ((MenuId)id)
+        switch ((TrayMenuId)id)
         {
-            case MenuId.ToggleOpen:
-                ApplyState(_state == DockState.Collapsed ? DockState.Docked : DockState.Collapsed);
+            case TrayMenuId.ToggleOpen:
+                if (_state == DockState.Collapsed) SwitchToNormalBar();
+                else ApplyState(DockState.Collapsed);
                 break;
-            case MenuId.ScenicMode:
-                _scenicMode = !_scenicMode;
-                QueueRedraw();
+            case TrayMenuId.ExteriorMode:
+                if (_view == ActiveView.ExteriorView) SwitchToNormalBar();
+                else SwitchToExteriorView(expanded: false);
                 break;
-            case MenuId.AlwaysOnTop:
+            case TrayMenuId.AlwaysOnTop:
                 _alwaysOnTop = !_alwaysOnTop;
                 DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
                 ApplyOverlayStyle();
                 break;
-            case MenuId.Autostart:
+            case TrayMenuId.Autostart:
                 if (Autostart.IsEnabled()) Autostart.Disable();
                 else Autostart.Enable(OS.GetExecutablePath());
                 break;
-            case MenuId.InputLog:
+            case TrayMenuId.InputLog:
                 ToggleInputLog();
                 break;
-            case MenuId.Quit:
+            case TrayMenuId.Quit:
                 Quit();
                 return;
         }
-        UpdateMenu();
+        UpdateMenus();
+    }
+
+    private void OnViewMenu(long id)
+    {
+        switch ((ViewMenuId)id)
+        {
+            case ViewMenuId.ToNormal:
+                SwitchToNormalBar();
+                break;
+            case ViewMenuId.ToInterior:
+                SwitchToInteriorView();
+                break;
+            case ViewMenuId.ToggleSize:
+                SwitchToExteriorView(expanded: _state != DockState.Expanded);
+                break;
+            case ViewMenuId.ToggleStay:
+                _sim.ToggleStay();
+                break;
+            case ViewMenuId.ToggleHud:
+                _hideHudInExterior = !_hideHudInExterior;
+                break;
+            case ViewMenuId.Collapse:
+                ApplyState(DockState.Collapsed);
+                break;
+        }
+        UpdateMenus();
+        QueueRedraw();
     }
 
     // ---- 입력 기록 ----
