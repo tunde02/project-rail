@@ -42,9 +42,19 @@
 
 ---
 
+## 5. 열차 내부 단면 (구역 상세 뷰 분위기)
+- **구성**: 왼쪽부터 공방 칸 → 여관/객차 → 연료실 → 기관실(GDD 4.1의 4구역). 칸마다 실내 조명 색으로 구역을 나눈다: 공방 청록, 객차 호박색, 연료실 붉은 화로빛, 기관실 구리빛.
+- **인물**: 과학자는 공방 작업대에, 태엽 소녀는 객차 오른쪽 창가에 앉아 있다.
+- **한계(다음 시안에서 보완)**: 벽을 잘라 낸 단면은 공방 칸뿐이고, 객차·연료실은 창 너머로 보이는 수준이다. 열차가 화면에 작게 들어가 감정 조율 장치 같은 세부가 거의 안 보이고, 기관실에는 설정에 없는 기관사가 들어갔다. 구역 상세 뷰(Pan & Zoom)의 기준으로 쓰려면 칸 하나를 화면 가득 채운 단면 시안이 따로 필요하다.
+
+![열차 내부 단면 시안](./moodboard/interior_1_cutaway.jpg)
+
+---
+
 ## 추후 추가 예정 시안 (TODO)
 - [x] **괴짜 천재 과학자 & 태엽 소녀** 캐릭터 도트 시트 / 포트레이트 (무표정 → 첫 감정 '기쁨' 표정 변화) — 4절
-- [ ] **열차 내부 구역 상세 뷰 (Pan & Zoom)** 시안 — 기관실, 연료실, 여관, 공방 단면도
+- [x] **열차 내부 구역 상세 뷰 (Pan & Zoom)** 시안 — 기관실, 연료실, 여관, 공방 단면도 — 5절(전체 분위기)
+- [ ] **구역별 확대 단면** — 칸 하나를 화면 가득 채운 실제 단면도(벽 제거, 시설 레벨에 따라 늘어나는 설비가 보이게)
 
 ---
 
@@ -54,3 +64,6 @@
 
 1. **`docs/moodboard/char_1_scientist_girl.jpg`**
    - `16:9 high-density 16-bit/32-bit steampunk pixel art character design sheet with crisp pixel clusters, matching the pixel density and linework of biome_2_noir.jpg and the warm twilight brass-and-amber palette of biome_1_twilight.jpg. Clean near-solid dark twilight navy-to-deep-purple background (#16182C to #241D35) with subtle warm vignette. Absolutely no text, no letters, no numbers, no labels, no UI elements anywhere. Upper section shows two characters standing on the same horizontal ground line so their height difference is clearly visible (the girl reaches only the scientist's chest height). Upper left: two full-body standing sprites of an eccentric middle-aged male scientist (one front-facing pose, one side-profile pose facing right) with messy unkempt gray hair, round brass goggles resting on his forehead, a long worn brown lab coat with stitched patches, a leather tool belt with wrenches and pouches around his waist, dark boots, and a gruff cynical yet subtly gentle expression. Upper right: two full-body standing sprites of a small clockwork girl (one front-facing pose, one side-profile pose facing left) with a smooth porcelain-like face, short dark-brown bob haircut, a large ornate brass wind-up key protruding from her back (clearly visible in side view and peeking behind her in front view), subtle mechanical ball-joint seams at her wrists and elbows, and a simple muted twilight-toned dress with a light apron and dark shoes. Lower row centered below the full-body sprites: two large square close-up face portraits of the clockwork girl side by side in simple dark brass pixel borders (no text). Lower-left portrait shows her emotionless blank expression with still lips and dim, dull eyes with minimal catchlight. Lower-right portrait shows the exact moment she discovers her first emotion of joy, with a very subtle gentle smile and warm golden-amber light glowing softly in her eyes.`
+2. **`docs/moodboard/interior_1_cutaway.jpg`**
+   - `16:9 side-view cutaway 16-bit/32-bit high-density steampunk pixel art illustration with crisp pixel clusters, matching the pixel art density, train proportions, and intricate mechanical detail of biome_2_noir.jpg and the warm twilight sky, brass, and amber palette of biome_1_twilight.jpg. Absolutely no text, no letters, no numbers, no UI elements anywhere. A four-car steampunk steam train facing right runs across a stone arched elevated viaduct track spanning the lower quarter of the frame, against a serene twilight sky of deep purple-navy fading into warm sunset peach and drifting clouds, with soft cream steam trailing from the locomotive chimney. The outer side wall of every train car is cleanly cut away in cross-section to reveal detailed, cozy lived-in interiors, with each car lit by a distinct interior light color to clearly separate the four zones. From left to right: Car 1 (far left, Workshop Car) lit by cool teal-cyan and brass task lamps, packed with hanging wrenches, shelves of brass gears, a sturdy wooden workbench, and an ornate glowing brass-and-glass emotion-tuning apparatus; a middle-aged scientist with messy gray hair, brass goggles on his forehead, and a brown lab coat works at the workbench. Car 2 (second from left, Inn and Passenger Car) lit by warm cozy golden-amber hanging gas lamps, featuring wooden paneling, cushioned booth seats, small tables, a few relaxed passengers, and a small clockwork girl with a short dark-brown bob, simple dress with apron, and a tiny brass wind-up key on her back sitting quietly by a window gazing out at the twilight sky. Car 3 (third from left, Fuel Car) lit by intense fiery orange-red embers, showing a dark coal bunker pile, a glowing stoked hearth furnace, riveted fuel tanks, and brass feed pipes. Car 4 (far right, Engine Car / Steam Locomotive) lit by warm copper-gold cab light and boiler glow, showing the cutaway brass-and-iron steam boiler, pressure gauges with needles only (no numbers), throttle levers, valves, and mechanical linkages inside the locomotive cab.`
+   - 이 프롬프트로는 "cut away"를 넣어도 칸 대부분이 창 너머 묘사로 나왔다. 확대 단면 시안에서는 칸 하나만, 화면 가득, 앞벽이 없는 인형의 집(dollhouse) 구도로 지시한다.
