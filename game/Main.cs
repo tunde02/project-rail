@@ -66,6 +66,8 @@ public partial class Main : Node2D
 
     private DockState _state = DockState.Docked;
     private ActiveView _view = ActiveView.NormalBar;
+    private static readonly int[] ExteriorHeightOptions = { 40, 45, 50, 55, 60 };
+    private int _exteriorHeightPercent = 40; // 외부 주행 뷰 확장 높이(기본 40%, 5% 간격 최대 60%)
     private bool _hideHudInExterior;
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
@@ -86,7 +88,9 @@ public partial class Main : Node2D
     private InputMinuteLog? _log;
     private StatusIndicator? _tray;
     private PopupMenu? _trayMenu;
+    private PopupMenu? _trayHeightMenu;
     private PopupMenu? _viewMenu;
+    private PopupMenu? _viewHeightMenu;
     private double _redrawTimer;
     private double _simSpeedScale = 1.0;
 
@@ -290,10 +294,13 @@ public partial class Main : Node2D
             usable = new Rect2I(usable.Position, usable.Size.X, usable.Size.Y - AutoHideGap);
 
         int collapsed = Px(CollapsedDp);
+        float expandedRatio = _view == ActiveView.ExteriorView
+            ? _exteriorHeightPercent / 100f
+            : ExpandedHeightRatio;
         Rect2I win = state switch
         {
             DockState.Collapsed => new Rect2I(usable.End.X - collapsed, usable.End.Y - collapsed, collapsed, collapsed),
-            DockState.Expanded => BottomStrip(usable, (int)(screenSize.Y * ExpandedHeightRatio)),
+            DockState.Expanded => BottomStrip(usable, (int)(screenSize.Y * expandedRatio)),
             _ => BottomStrip(usable, (int)(screenSize.Y * DockedHeightRatio)),
         };
         _winSize = win.Size;
@@ -761,8 +768,12 @@ public partial class Main : Node2D
     {
         _trayMenu = new PopupMenu();
         AddChild(_trayMenu);
+        _trayHeightMenu = BuildHeightSubmenu("TrayExteriorHeight");
+        _trayMenu.AddChild(_trayHeightMenu);
+
         _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
         _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
+        _trayMenu.AddSubmenuNodeItem("외부 뷰 확장 높이", _trayHeightMenu);
         _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
         _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
         _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
@@ -776,15 +787,37 @@ public partial class Main : Node2D
 
         _viewMenu = new PopupMenu();
         AddChild(_viewMenu);
+        _viewHeightMenu = BuildHeightSubmenu("ViewExteriorHeight");
+        _viewMenu.AddChild(_viewHeightMenu);
+
         _viewMenu.AddItem("일반 뷰로 전환 (휠클릭)", (int)ViewMenuId.ToNormal);
         _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
         _viewMenu.AddSeparator();
         _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
+        _viewMenu.AddSubmenuNodeItem("외부 뷰 확장 높이", _viewHeightMenu);
         _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
         _viewMenu.IdPressed += OnViewMenu;
+    }
+
+    private PopupMenu BuildHeightSubmenu(string name)
+    {
+        var menu = new PopupMenu { Name = name };
+        foreach (int pct in ExteriorHeightOptions)
+            menu.AddRadioCheckItem(pct == 40 ? $"{pct}% (기본)" : $"{pct}%", pct);
+        menu.IdPressed += OnExteriorHeightSelected;
+        return menu;
+    }
+
+    private void OnExteriorHeightSelected(long percent)
+    {
+        _exteriorHeightPercent = (int)percent;
+        if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
+            ApplyState(DockState.Expanded);
+        else
+            UpdateMenus();
     }
 
     private static ImageTexture MakeTrayIcon()
@@ -819,6 +852,12 @@ public partial class Main : Node2D
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
         }
+        foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu })
+        {
+            if (hm == null) continue;
+            foreach (int pct in ExteriorHeightOptions)
+                hm.SetItemChecked(hm.GetItemIndex(pct), pct == _exteriorHeightPercent);
+        }
     }
 
     private void OnTrayMenu(long id)
@@ -831,7 +870,7 @@ public partial class Main : Node2D
                 break;
             case TrayMenuId.ExteriorMode:
                 if (_view == ActiveView.ExteriorView) SwitchToNormalBar();
-                else SwitchToExteriorView(expanded: false);
+                else SwitchToExteriorView(expanded: true, hideHud: true);
                 break;
             case TrayMenuId.AlwaysOnTop:
                 _alwaysOnTop = !_alwaysOnTop;
