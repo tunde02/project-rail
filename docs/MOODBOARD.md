@@ -33,6 +33,24 @@
 
 ---
 
+## 4. 과학자 & 태엽 소녀 캐릭터 시트
+- **과학자**: 헝클어진 회색 머리, 이마에 올린 둥근 황동 고글, 기운 자국이 있는 긴 갈색 실험복, 공구 벨트. 무뚝뚝하지만 어딘가 다정한 인상(GDD 5.2).
+- **태엽 소녀**: 도자기처럼 매끈한 얼굴, 짧은 흑갈색 단발, 등의 큰 황동 태엽 열쇠, 손목·팔꿈치 관절 이음매, 단순한 원피스와 앞치마. 키는 과학자 어깨 아래.
+- **표정 변화**: 아래 줄 왼쪽은 감정이 없는 무표정(빛 없는 회색 눈), 오른쪽은 첫 감정 「기쁨」을 얻은 순간(옅은 미소, 호박색으로 빛나는 눈). 감정이 늘수록 눈빛과 표정 폭이 넓어지는 방향의 기준점이다.
+
+![과학자와 태엽 소녀 캐릭터 시트](./moodboard/char_1_scientist_girl.jpg)
+
+---
+
 ## 추후 추가 예정 시안 (TODO)
-- [ ] **괴짜 천재 과학자 & 태엽 소녀** 캐릭터 도트 시트 / 포트레이트 (무표정 → 첫 감정 '기쁨' 표정 변화)
+- [x] **괴짜 천재 과학자 & 태엽 소녀** 캐릭터 도트 시트 / 포트레이트 (무표정 → 첫 감정 '기쁨' 표정 변화) — 4절
 - [ ] **열차 내부 구역 상세 뷰 (Pan & Zoom)** 시안 — 기관실, 연료실, 여관, 공방 단면도
+
+---
+
+## 부록: 생성 프롬프트
+
+시안은 Antigravity 워커(`gemini-4-neon-medium`)가 `biome_2_noir.jpg`(픽셀 밀도·선)와 `biome_1_twilight.jpg`(색감)를 레퍼런스 이미지로 첨부해 생성했다.
+
+1. **`docs/moodboard/char_1_scientist_girl.jpg`**
+   - `16:9 high-density 16-bit/32-bit steampunk pixel art character design sheet with crisp pixel clusters, matching the pixel density and linework of biome_2_noir.jpg and the warm twilight brass-and-amber palette of biome_1_twilight.jpg. Clean near-solid dark twilight navy-to-deep-purple background (#16182C to #241D35) with subtle warm vignette. Absolutely no text, no letters, no numbers, no labels, no UI elements anywhere. Upper section shows two characters standing on the same horizontal ground line so their height difference is clearly visible (the girl reaches only the scientist's chest height). Upper left: two full-body standing sprites of an eccentric middle-aged male scientist (one front-facing pose, one side-profile pose facing right) with messy unkempt gray hair, round brass goggles resting on his forehead, a long worn brown lab coat with stitched patches, a leather tool belt with wrenches and pouches around his waist, dark boots, and a gruff cynical yet subtly gentle expression. Upper right: two full-body standing sprites of a small clockwork girl (one front-facing pose, one side-profile pose facing left) with a smooth porcelain-like face, short dark-brown bob haircut, a large ornate brass wind-up key protruding from her back (clearly visible in side view and peeking behind her in front view), subtle mechanical ball-joint seams at her wrists and elbows, and a simple muted twilight-toned dress with a light apron and dark shoes. Lower row centered below the full-body sprites: two large square close-up face portraits of the clockwork girl side by side in simple dark brass pixel borders (no text). Lower-left portrait shows her emotionless blank expression with still lips and dim, dull eyes with minimal catchlight. Lower-right portrait shows the exact moment she discovers her first emotion of joy, with a very subtle gentle smile and warm golden-amber light glowing softly in her eyes.`
