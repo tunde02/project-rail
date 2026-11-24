@@ -26,7 +26,7 @@
 | 단계 | 책임 범위 | 주요 산출물 | 완료 기준 (Definition of Done) |
 |---|---|---|---|
 | **Phase 3A** | Core API 확장 + `GameSession` 파사드 + 다장 `StoryEngine` + 0구간 `[초안]` JSON + 단위/통합 테스트 | `src/DesktopRail.Core/` 확장(`EconomyRules`, `TrainSimulation`, `CrewMember`, `Snapshots`, `SnapshotJson`, `GameSession`, `Story/*`), `game/data/story_ch0.json`, `tests/DesktopRail.Core.Tests/` | 기존 54개 xUnit 테스트 무수정 통과 + Phase 3A 신규 테스트 전량 통과 + 실제 `story_ch0.json` 무결성·0구간 완주·대본 변경 복원 테스트 통과 + `dotnet build game/DesktopRail.Game.csproj` 경고 0·오류 0 |
-| **Phase 3B** | 서사 UI(강제 오프닝/튜토리얼 컷신, 알림 배지 컷신, 비방해 말풍선), 확장 뷰 4탭(`구역 상세 \| 외부 주행 \| 일지 \| 승무원`), `InteriorView` 승무원 표시 | `game/CutsceneOverlay.cs`, `game/SpeechBubbleOverlay.cs`, `game/JournalView.cs`, `game/CrewView.cs`, `game/Main.cs`·`InteriorView.cs` 연동 | 오프닝 → 첫 역 도착 → 말풍선/일지 기록 → 첫 승무원 무료 배치 → 0구간 사연 진행이 화면에서 완결되고, 일반 뷰 호버 반투명·클릭 투과·비포커스 유지 |
+| **Phase 3B** | 서사 UI(강제 오프닝/튜토리얼 컷신, 알림 배지 컷신, 비방해 말풍선), 확장 뷰 4탭(`구역 상세 \| 외부 주행 \| 일지 \| 승무원`), `InteriorView` 승무원 표시 | `game/CutsceneOverlay.cs`, `game/DialogueBubble.cs`, `game/JournalView.cs`, `game/CrewView.cs`, `game/UiStyle.cs`, `src/DesktopRail.Core/SessionFrameGuard.cs`, `game/Main.cs`·`InteriorView.cs` 연동 | 오프닝 → 첫 역 도착 → 말풍선/일지 기록 → 첫 승무원 무료 배치 → 0구간 사연 진행이 화면에서 완결되고, 일반 뷰 호버 반투명·클릭 투과·비포커스 유지 |
 | **Phase 3C** | 공방 감정 조율 장치 UI, 「기쁨」("생일 축하해.") 알림형 클라이맥스 연출, 1구간 개통 배너, `.\run.cmd story` 빠른 체험 모드 | `game/EmotionTunerView.cs`(또는 `InteriorView` 공방 통합), `run.cmd` `story` 프리셋, `Main.cs` `--dev-story` 모드 | `.\run.cmd story`의 40배속 + 디버그 점프로 수 분 내에 오프닝 → 사연 4개 → 전조·승무원 → 톱니 120 조율 → 「기쁨」 해금 → 1구간 상한 상승까지 끊김 없이 체험 가능 |
 | **Phase 3D** | `user://save.json` 원자적 저장/백업 복구, 벽시계+잠금(60분 경계)+절전 오프라인 정산, `WM_QUERYENDSESSION`/`WM_ENDSESSION` 저장, 3채널 오디오 뼈대 | `game/SaveService.cs`, `game/OfflineReportOverlay.cs`, `game/AudioController.cs`, `src/DesktopRail.Windows/DesktopListener.cs` 확장 | 종료·재실행 시 전체 상태 100% 복원, 손상 JSON `.bak` 복구, 벽시계·잠금 60분·절전 오프라인 정산 중복/유실 0건, 3채널 개별 볼륨/음소거 저장 |
 
@@ -349,8 +349,9 @@ public sealed class GameSession
     - `cut.DisplayMode == Forced` (최초 오프닝, 첫 연료 부족 정지 튜토리얼): 창이 `Docked`(18%)이면 자동으로 비포커스(`WS_EX_NOACTIVATE`) `Expanded`(55%) 전환 후 중앙 컷신 패널 표시(`Collapsed`면 사용자가 열 때 표시).
     - `cut.DisplayMode == Notification` (「기쁨」 클라이맥스 등): 창 크기를 바꾸지 않고 HUD 우측에 `[▶ 새 장면]` 우체통 배지를 띄움. 사용자가 클릭하면 확장 패널에서 컷신 재생.
   - 재생 완료 또는 `[건너뛰기]` 클릭 시 `Story.CompleteCutscene(cut.SourceId)` + `Story.MarkJournalRead(cut.EntryId)`.
-- **비방해 말풍선 (`SpeechBubbleOverlay`)**:
+- **비방해 말풍선 (`DialogueBubble`)**:
   - `Story.TryPeekBubble(out var bubble)` → 열차 상단 중앙에 최대 2줄 표시, `DurationSec` 후 자동 페이드아웃 + `Story.AcknowledgeBubble(bubble.EntryId)`. 일반 뷰 호버 반투명 시 말풍선도 함께 반투명해져 뒤 앱 시야를 가리지 않는다.
+  - 창이 `Collapsed` 상태인 동안에는 새 말풍선을 소비하지 않고 보류해 펼쳤을 때 순차 표시한다(대사 유실 방지; `Collapsed` 중 알림음 재생 여부 등 세부 정책은 Phase 3D 오디오 연동 시 확정, L-G).
 
 ### 4.2 Phase 3C 계약 — 공방 감정 조율 UI & `.\run.cmd story` (L12)
 
@@ -361,18 +362,25 @@ public sealed class GameSession
 
 ### 4.3 Phase 3D 계약 — `user://save.json` 원자적 저장, 오프라인 판정, 3채널 오디오 (H1, H2, L11)
 
-- **앱 시작 로드 순서 및 프레임 처리 순서 (H1, M-2, L-13)**:
+- **앱 시작 로드 순서 및 프레임 처리 순서 (H1, M-2, L-13, `SessionFrameGuard`)**:
   - **시작 시**: `SaveService.Load()` → 유효 스냅샷이 있으면 **`GameSession.LoadAndSettle(snapshot, chapters, utcNow)`** 호출(정상 종료·크래시 복구 `SavedAtUtc`·차고 중 종료 `OfflineSinceUtc`를 모두 일괄 정산하고 `IsInGarage == false`로 시작) → `session.Start()`.
   - **매 프레임**:
-    1. `DesktopListener` 전원·세션 이벤트 큐 드레인 (`SessionLocked`, `SessionUnlocked`, `PowerSuspend`, `PowerResume`, `SessionEnding`).
-    2. **벽시계 간격 1차 감지(L-13 반영)**: `double wallGap = (utcNow - _lastFrameUtc).TotalSeconds`. OS `PowerResume`을 받았거나 `wallGap > 30.0`초(창 드래그·모달 루프·짧은 디버거 정지로 인한 오탐을 피하기 위해 5초 → 30초로 상향)이면 절전 복귀/프로세스 중단으로 판정 → `session.EnterOffline(_lastFrameUtc)` → `session.SettleOffline(utcNow)` (`_listener == null`이어도 동작).
-    3. **잠금 60분 경계**: `SessionLocked` 수신 시 `session.SetAway(true)` + `_lockedAtUtc` 기록. 잠금 60분 초과 순간 `session.EnterOffline(utcNow)`로 차고 정차 진입(`Advance`가 실시간 `Tick` 자동 생략). `SessionUnlocked` 시 `session.SetAway(false)` + 차고 중이었다면 `session.SettleOffline(utcNow)`.
-    4. **실시간 `Tick` 상한**: `double safeDelta = Math.Min(delta, 5.0); session.Advance(safeDelta * _simSpeedScale, mults);` — 절전 복귀 첫 프레임 큰 `delta`가 주행·정차와 `ApplyOffline`에 이중 정산되는 문제를 구조적으로 차단한다.
-    5. **저장**: `session.IsDirty`이거나 60초 타이머 도달 시 `Advance` 완료 후 프레임당 최대 1회 `SaveService.Save(session.CaptureSnapshot(utcNow))` 후 `session.ClearDirty()`.
-- **배포(Export) 체크리스트 (L-12)**: 추후 `export_presets.cfg` 생성 시 비리소스 필터(`include_filter`)에 `data/*.json`을 반드시 포함해 `res://data/story_ch0.json`이 Export 배포본에 누락되지 않게 한다.
-- **원자적 저장/복구 및 종료 훅 (H2, L11)**:
+    1. `DesktopListener` 전원·세션 이벤트 큐 드레인 (`SessionLocked`, `SessionUnlocked`, `PowerSuspend`, `PowerResume`, `SessionEnding`, `SessionEndingCancelled`).
+    2. **벽시계 간격·절전·잠금 60분 경계 판정 (`SessionFrameGuard`)**:
+       - `double wallGap = (utcNow - _lastFrameUtc).TotalSeconds`.
+       - **잠금 + 절전 중 복귀(L-A)**: 잠금(`_lockedAtUtc != null`) 상태에서 `PowerResume`이 오면(잠금 화면 복귀) 차고를 즉시 해제하지 않고 `SessionUnlocked` 시점에 1회 통합 정산한다.
+       - **잠금 60분 이내 프레임 정지(M-B)**: 잠금 상태에서 절전 없이 DWM 프레임 일시정지로 `wallGap > 30.0`초가 발생한 경우, GDD 4.4.8에 따라 잠금 60분 경계(`_lockedAtUtc + 60분`)까지는 부재 모드(`IsAway = true`) 실시간 추격(`Advance`)을 수행하고, 60분을 초과한 분량만 차고 정차(`EnterOffline(lockStart + 60m)`) 후 오프라인 정산한다.
+       - **단독 `PowerSuspend` 고착 안전망(M-A)**: `PowerSuspend`만 수신되고 `PowerResume`이나 30초 초과 공백 없이 정상 프레임이 연속 2회 이상 진행되면(`_sessionEndingPending == false`, 잠금 중 아님), `IsInGarage` 영구 고착을 방지하기 위해 자동 `SettleOffline(utcNow)`로 복귀한다.
+       - **일반 절전 복귀/프로세스 중단(L-13)**: 잠금 중이 아닐 때 `PowerResume`을 받았거나 `wallGap > 30.0`초(창 드래그·모달 루프·짧은 디버거 정지 오탐 방지)이면 `session.EnterOffline(_lastFrameUtc)` → `session.SettleOffline(utcNow)` (`_listener == null`이어도 동작).
+    3. **실시간 `Tick` 상한**: `double safeDelta = Math.Min(delta, 5.0);` (`NaN`/음수/`Infinity`는 0 정화) → `session.Advance(safeDelta * _simSpeedScale, mults);` — 절전 복귀 첫 프레임 큰 `delta`가 주행·정차와 `ApplyOffline`에 이중 정산되는 문제를 구조적으로 차단한다.
+    4. **저장**: `CanAutoSave == true`이고 `session.IsDirty`이거나 60초 타이머 도달 시 `Advance` 완료 후 프레임당 최대 1회 `SaveService.Save(session.CaptureSnapshot(utcNow))` 후 `session.ClearDirty()`.
+- **배포(Export) 체크리스트 및 대본 로드 실패 안전 모드 (L-12, M-D)**:
+  - 추후 `export_presets.cfg` 생성 시 비리소스 필터(`include_filter`)에 `data/*.json`을 반드시 포함해 `res://data/story_ch0.json`이 Export 배포본에 누락되지 않게 한다.
+  - 로더 탐색 순서: `res://data/story_ch0.json`(`FileAccess`) → 실행 파일 옆 `data/story_ch0.json` → 개발 소스 트리 `game/data/story_ch0.json`.
+  - 모든 경로 로드/검증 실패 시 오류 로그와 화면 HUD 영구 경고 배너를 띄우고, `CanAutoSave = false`(읽기 전용 안전 모드)를 유지해 Phase 3D 자동 저장이 기존 세이브의 서사 진행을 0장으로 덮어쓰지 않도록 차단한다.
+- **원자적 저장/복구 및 종료 훅 (H2, L11, M-C)**:
   - 경로: `user://save.json`, 임시 `save.json.tmp` (`Flush(true)`), 백업 `save.json.bak`. `File.Replace`로 원자적 교체.
-  - 종료 저장: `NotificationWMCloseRequest` 외에 `DesktopListener`가 Windows `WM_QUERYENDSESSION`/`WM_ENDSESSION`을 받으면 즉시 `EnterOffline(utcNow)` + 동기 저장을 수행한다(H2).
+  - 종료 저장: `NotificationWMCloseRequest` 외에 `DesktopListener`가 Windows `WM_QUERYENDSESSION`/`WM_ENDSESSION`을 수신하면 `OnSessionEndingSync` 동기 콜백을 호출하고(`WM_QUERYENDSESSION` 반환 `1`, `WM_ENDSESSION` 반환 `0`), 메인 스레드 큐에 `SessionEnding`(취소 `wParam == 0` 시 `SessionEndingCancelled`)을 적재한다(M-C). Phase 3B는 `SessionEnding` 시 `Quit()`을 호출하지 않고 차고 상태(`IsInGarage == true`, 안전망 중지)를 유지해 OS 취소(`SessionEndingCancelled`) 시 정상 복귀하며, Phase 3D에서 `OnSessionEndingSync`에 동기 저장 핸드셰이크를 연결한다.
   - 복구 세부(L11):
     - `save.json`이 없고 `save.json.bak`만 있으면 `.bak`으로 자동 복구(임시 `.tmp`만 남은 불완전 파일은 무시/격리).
     - `save.json` 손상 시 `save.corrupt.{yyyyMMddHHmmss}.json`으로 격리 후 `.bak` 폴백.
@@ -448,3 +456,23 @@ public sealed class GameSession
 | L-11 | 낮음 | `_lastBuffs` 미저장으로 복원 첫 틱 전 버프 표시 1.0 | **보류(의도)** — 5초 유지 실시간 버프는 앱 재실행 시 1.0 초기화가 GDD 4.4.5 의도에 부합 |
 | L-12 | 낮음 | Export 시 `data/*.json` 필터 누락 주의 | **반영** (4.3절 Export 체크리스트 명시) |
 | L-13 | 낮음 | `wallGap > 5초` 오프라인 판정이 창 드래그·모달 루프에서 오탐 가능 | **반영** (4.3절 벽시계 임계값 30초 상향 + OS `PowerResume` 병행) |
+
+### 7.3 3차 교차 검토 — Phase 3B 구현 (Claude Opus 5.5, 2026-11-25)
+
+| # | 심각도 | 지적 | 처리 |
+|---|---|---|---|
+| M-A | 중간 | `PowerSuspend` 뒤 `PowerResume`/30초 공백이 오지 않으면 `IsInGarage` 영구 고착 | **수정** (`SessionFrameGuard`에 연속 2 정상 프레임 복귀 안전망 추가; 잠금·종료 대기 중에는 비활성) |
+| M-B | 중간 | 60분 이내 잠금 중 DWM 30초 초과 프레임 정지가 GDD 4.4.8과 달리 오프라인 정산으로 우회되고 테스트 이름과 불일치 | **수정** (잠금 60분 경계까지는 `IsAway` 실시간 추격, 초과분만 `lockStart+60m` 기준 오프라인 정산 + `SessionFrameGuardTests` 이름·단언 정합화) |
+| M-C | 중간 | `DesktopListener`에 `WM_QUERYENDSESSION`/`WM_ENDSESSION` 수신 미구현 및 Phase 3D 동기 저장 훅 부재 | **수정** (`Native.cs`·`DesktopListener.cs`에 `WM_QUERYENDSESSION`/`WM_ENDSESSION` 분류기 + `OnSessionEndingSync` 콜백 + `SessionEndingCancelled` 추가; `Main.cs` 조기 `Quit()` 제거로 OS 취소 시 차고 복귀 보장) |
+| M-D | 중간 | `story_ch0.json` 로드 실패 시 화면 경고 부재·Export 실행 파일 옆 경로 누락·3D 자동 저장 시 0장 덮어쓰기 위험 | **수정** (실행 파일 옆 `data/story_ch0.json` 폴백 추가, HUD 영구 경고 배너·토스트 출력, `Main.CanAutoSave` 안전 모드 가드 추가) |
+| M-E | 중간 | 30초/60분 경계, 비유한 `delta`/`speedScale`, 단독 `Suspend`, `SessionEnding` 등 경계 테스트 누락 | **수정** (`SessionFrameGuardTests` 7→15개 확장 + `DesktopListener.ClassifySystemMessage` 단위 테스트 추가, 총 92/92 통과) |
+| L-A | 낮음 | 잠금+절전 중 `PowerResume` 시 `SessionUnlocked`까지 정산 보류하는 의도가 문서에 미명시 | **반영** (4.3절 `SessionFrameGuard` 규칙에 명시 + 회귀 테스트 추가) |
+| L-B | 낮음 | 미수령 밤사이 정산(5분 이상)이 새 짧은 오프라인 정산에 자동 수령될 때 안내 부재 | **수정** (`Main.cs`에 이전 정산 자동 수령 토스트 알림 추가) |
+| L-C | 낮음 | 작은 해상도·고DPI에서 `Docked` 높이 부족(`_hudRect.Y < 0`) 및 우측 알림 배지(특히 밤사이 정산) 소실 | **수정** (`Main.cs` 최소 `Docked` 높이 `HudDp.Y+16dp` 보장 + `밤사이 정산` 최우선·행 줄바꿈·상단 폴백 배치) |
+| L-D | 낮음 | 창 높이가 `usable.Size.Y` 대신 `screenSize.Y` 비율 기준 | **보류** — Phase 1·2 실측 기준("화면 전체 높이의 18%/55%")을 유지하되 `usable.Size.Y` 상한 클램프만 추가(비율 기준 변경 시 실기 재측정 필요) |
+| L-E | 낮음 | 매 프레임 LINQ·문자열 줄바꿈·일지 전수 순회 할당 | **수정** (`InteriorView`·`CrewView`·`JournalView` 무할당 루프 및 `WrapText` 캐시, `Main.UnreadDialogueBadgeCount` `StateMutated` 기반 캐시) |
+| L-F | 낮음 | `StoryEngine`이 내부 `List`를 `IReadOnlyList`로 직접 반환해 다운캐스트 변이 가능 + `GetLoadedChapters` 매 호출 정렬 | **수정** (`AsReadOnly()` 래핑 + 생성자 1회 정렬 캐싱 + 검증 테스트 추가) |
+| L-G | 낮음 | `Collapsed` 상태 말풍선 보류 및 알림음 정책 미확정 | **보류** — 대사 유실 방지를 위해 접힘 중 말풍선 보류·펼침 시 순차 표시를 유지하고, 접힘 중 알림음 재생 정책은 Phase 3D 오디오 연동 시 확정(4.1절·`Main.cs` 주석 명시) |
+| L-H | 낮음 | `CrewView`/`JournalView`가 `Draw` 도중 히트 영역을 계산해 첫 클릭 오작동 위험 | **수정** (두 뷰 모두 `UpdateLayout` 분리해 `HandleInput`과 `Draw` 양쪽에서 선행 계산) |
+| L-I | 낮음 | `PHASE3_TECH.md`의 `SpeechBubbleOverlay.cs` 표기가 실제 파일명 `DialogueBubble.cs`와 불일치 | **수정** (1.2절 표·4.1절을 `DialogueBubble.cs`/`DialogueBubble`로 통일) |
+

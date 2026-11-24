@@ -292,12 +292,40 @@ public sealed class InteriorView
         Color border = selected ? new Color(1.0f, 0.86f, 0.45f) : new Color(brass.R, brass.G, brass.B, 0.55f);
         canvas.DrawRect(r, border, filled: false, width: selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale));
 
-        // 칸 제목 + 레벨
+        // 칸 제목 + 레벨 + 배치 승무원 표시(Phase 3B, L-E: 무할당 루프)
         if (r.Size.X >= 48f * scale)
         {
             string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
             canvas.DrawString(font, r.Position + new Vector2(8f * scale, 22f * scale), title,
                 HorizontalAlignment.Left, r.Size.X - 16f * scale, Mathf.RoundToInt(11 * scale), Colors.White);
+
+            int crewCount = 0;
+            string? firstCrewName = null;
+            var allCrew = sim.Crew;
+            for (int c = 0; c < allCrew.Count; c++)
+            {
+                var cm = allCrew[c];
+                if (cm.AssignedZone == zone && cm.AssignedCarIndex == idx)
+                {
+                    firstCrewName ??= cm.Name;
+                    crewCount++;
+                }
+            }
+
+            if (crewCount > 0 && r.Size.X >= 76f * scale)
+            {
+                int bonusPct = Mathf.RoundToInt((float)((car.CrewMultiplier - 1.0) * 100.0));
+                string crewNames = crewCount == 1 ? firstCrewName! : $"{firstCrewName} 외 {crewCount - 1}";
+                string crewTag = $"★ {crewNames} (+{bonusPct}%)";
+
+                float pillH = 16f * scale;
+                float pillW = Mathf.Min(r.Size.X - 14f * scale, 132f * scale);
+                var pillRect = new Rect2(r.Position.X + 7f * scale, r.Position.Y + 26f * scale, pillW, pillH);
+                canvas.DrawRect(pillRect, new Color(0.10f, 0.16f, 0.15f, 0.90f));
+                canvas.DrawRect(pillRect, new Color(0.56f, 0.88f, 0.68f, 0.85f), filled: false, width: Mathf.Max(1f, scale));
+                canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 12f * scale), crewTag,
+                    HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, Mathf.RoundToInt(8.8f * scale), new Color(0.76f, 0.96f, 0.82f));
+            }
         }
     }
 
@@ -307,7 +335,7 @@ public sealed class InteriorView
         canvas.DrawRect(footer, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
 
         var car = sim.CarsOf(_selectedZone)[_selectedIndex];
-        int maxLv = EconomyRules.MaxLevel(_selectedZone, sim.Section);
+        int maxLv = EconomyRules.MaxLevel(_selectedZone, sim.MaxUnlockedSection);
         double buff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
 
         string stat = _selectedZone switch
@@ -318,8 +346,13 @@ public sealed class InteriorView
             _ => $"톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (창고 {sim.Gears:0}/{sim.GearStorageCapacity:0})",
         };
 
+        string? crewNamesJoined = FormatAssignedCrewNames(sim.Crew, _selectedZone, _selectedIndex);
+        string crewSuffix = crewNamesJoined is not null
+            ? $"  |  승무원: {crewNamesJoined} (×{car.CrewMultiplier:0.00})"
+            : "";
+
         canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 20f * scale),
-            $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv}   —   {stat}",
+            $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv}   —   {stat}{crewSuffix}",
             HorizontalAlignment.Left, footer.Size.X - 20f * scale, Mathf.RoundToInt(11 * scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
 
         // 액션 버튼 3개
@@ -347,13 +380,14 @@ public sealed class InteriorView
         _addCarBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
         bool canAdd = sim.CanAddCar(_selectedZone);
         string addText;
+        int maxCars = EconomyRules.MaxCars(_selectedZone, sim.MaxUnlockedSection);
         if (_selectedZone == ZoneType.Engine)
         {
             addText = "기관실 1칸 고정";
         }
-        else if (sim.CarsOf(_selectedZone).Count >= EconomyRules.MaxCars(_selectedZone, sim.Section))
+        else if (sim.CarsOf(_selectedZone).Count >= maxCars)
         {
-            addText = $"칸 상한 ({EconomyRules.MaxCars(_selectedZone, sim.Section)}칸)";
+            addText = $"칸 상한 ({maxCars}칸)";
         }
         else if (!sim.CarsOf(_selectedZone).Any(c => c.Level >= EconomyRules.CarUnlockLevel))
         {
@@ -399,6 +433,30 @@ public sealed class InteriorView
         var list = sim.CarsOf(_selectedZone);
         if (_selectedIndex < 0 || _selectedIndex >= list.Count)
             _selectedIndex = 0;
+    }
+
+    private static string? FormatAssignedCrewNames(IReadOnlyList<CrewMember> crew, ZoneType zone, int carIndex)
+    {
+        string? first = null;
+        System.Text.StringBuilder? sb = null;
+        for (int i = 0; i < crew.Count; i++)
+        {
+            var cm = crew[i];
+            if (cm.AssignedZone != zone || cm.AssignedCarIndex != carIndex) continue;
+            if (first is null)
+            {
+                first = cm.Name;
+            }
+            else
+            {
+                if (sb is null)
+                {
+                    sb = new System.Text.StringBuilder(first);
+                }
+                sb.Append(", ").Append(cm.Name);
+            }
+        }
+        return sb is not null ? sb.ToString() : first;
     }
 
     private void ShowFeedback(string text, double now)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DesktopRail.Core;
@@ -9,7 +10,7 @@ namespace DesktopRail.Windows;
 /// <list type="bullet">
 /// <item>전역 키보드: Raw Input(RIDEV_INPUTSINK)으로 포커스와 무관하게 받아 그룹별 입력 수를 센다.
 /// 입력을 가로채지 않고 사본만 받으며, 스캔코드는 그룹 판정 뒤 바로 버린다.</item>
-/// <item>화면 해상도·작업표시줄 영역 변경, 절전 복귀, 세션 잠금 해제: 창 위치를 다시 계산하라는 신호를 남긴다.</item>
+/// <item>화면 해상도·작업표시줄 영역 변경, 절전 진입/복귀, 세션 잠금/해제: 레이아웃 갱신 및 전원·세션 이벤트 큐로 전달한다.</item>
 /// </list>
 /// 메시지 전용 창(HWND_MESSAGE)은 WM_DISPLAYCHANGE 같은 브로드캐스트를 받지 못해 쓰지 않는다.
 /// </summary>
@@ -25,6 +26,7 @@ public sealed class DesktopListener : IDisposable
     private readonly KeyRepeatFilter _filter = new();
     private readonly Stopwatch _sinceLastEvent = new();
     private readonly ManualResetEventSlim _ready = new();
+    private readonly ConcurrentQueue<DesktopSystemEvent> _systemEvents = new();
     private Native.WndProc? _wndProc; // GC가 대리자를 수거하지 않게 붙잡아 둔다
     private Thread? _thread;
     private IntPtr _hwnd;
@@ -34,6 +36,13 @@ public sealed class DesktopListener : IDisposable
     private const int RegistrationTimerId = 1;
 
     public DesktopListener(StrokeCounter counter) => _counter = counter;
+
+    /// <summary>
+    /// Phase 3D 동기 저장 훅(H2, M-C): 리스너 스레드에서 WM_QUERYENDSESSION(false) 또는 WM_ENDSESSION(true)을
+    /// 수신한 직후 WndProc가 Windows로 복귀하기 전에 동기적으로 호출된다.
+    /// Phase 3D에서 ShutdownBlockReasonCreate + 메인 스레드 저장 핸드셰이크를 연결한다.
+    /// </summary>
+    public Action<bool>? OnSessionEndingSync { get; set; }
 
     /// <summary>수신 스레드를 시작한다. 등록에 실패하면 예외를 던진다(호출하는 쪽은 감지 없이 계속 실행한다).</summary>
     public void Start()
@@ -47,6 +56,62 @@ public sealed class DesktopListener : IDisposable
 
     /// <summary>마지막 확인 뒤 화면·작업표시줄·절전·잠금 변화가 있었으면 true를 돌려주고 신호를 지운다.</summary>
     public bool ConsumeLayoutChanged() => Interlocked.Exchange(ref _layoutChanged, 0) != 0;
+
+    /// <summary>수신된 OS 전원·세션 이벤트(잠금·해제·절전·복귀·종료)를 모두 꺼낸다(H1 프레임 순서 1단계).</summary>
+    public IReadOnlyList<DesktopSystemEvent> DrainSystemEvents()
+    {
+        if (_systemEvents.IsEmpty) return Array.Empty<DesktopSystemEvent>();
+        var list = new List<DesktopSystemEvent>();
+        while (_systemEvents.TryDequeue(out var ev))
+            list.Add(ev);
+        return list;
+    }
+
+    /// <summary>
+    /// Win32 브로드캐스트·세션·전원 메시지를 도메인 액션으로 분류한다(단위 테스트 가능한 순수 매핑, M-C·M-E).
+    /// </summary>
+    public readonly record struct SystemMessageAction(
+        DesktopSystemEvent? SystemEvent,
+        bool ResetKeyFilter,
+        bool MarkLayoutChanged,
+        bool InvokeSessionEndingSync,
+        bool IsFinalEndSession,
+        IntPtr? OverrideReturnValue);
+
+    public static SystemMessageAction ClassifySystemMessage(uint msg, IntPtr wParam)
+    {
+        return msg switch
+        {
+            Native.WM_DISPLAYCHANGE =>
+                new(null, ResetKeyFilter: false, MarkLayoutChanged: true, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_SETTINGCHANGE when wParam.ToInt32() == Native.SPI_SETWORKAREA =>
+                new(null, ResetKeyFilter: false, MarkLayoutChanged: true, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_POWERBROADCAST when wParam.ToInt32() == Native.PBT_APMSUSPEND =>
+                new(DesktopSystemEvent.PowerSuspend, ResetKeyFilter: true, MarkLayoutChanged: false, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_POWERBROADCAST when wParam.ToInt32() == Native.PBT_APMRESUMEAUTOMATIC =>
+                new(DesktopSystemEvent.PowerResume, ResetKeyFilter: true, MarkLayoutChanged: true, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_WTSSESSION_CHANGE when wParam.ToInt32() == Native.WTS_SESSION_LOCK =>
+                new(DesktopSystemEvent.SessionLocked, ResetKeyFilter: true, MarkLayoutChanged: true, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_WTSSESSION_CHANGE when wParam.ToInt32() == Native.WTS_SESSION_UNLOCK =>
+                new(DesktopSystemEvent.SessionUnlocked, ResetKeyFilter: true, MarkLayoutChanged: true, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: null),
+
+            Native.WM_QUERYENDSESSION =>
+                new(DesktopSystemEvent.SessionEnding, ResetKeyFilter: true, MarkLayoutChanged: false, InvokeSessionEndingSync: true, IsFinalEndSession: false, OverrideReturnValue: new IntPtr(1)),
+
+            Native.WM_ENDSESSION when wParam != IntPtr.Zero =>
+                new(DesktopSystemEvent.SessionEnding, ResetKeyFilter: true, MarkLayoutChanged: false, InvokeSessionEndingSync: true, IsFinalEndSession: true, OverrideReturnValue: IntPtr.Zero),
+
+            Native.WM_ENDSESSION =>
+                new(DesktopSystemEvent.SessionEndingCancelled, ResetKeyFilter: false, MarkLayoutChanged: false, InvokeSessionEndingSync: false, IsFinalEndSession: false, OverrideReturnValue: IntPtr.Zero),
+
+            _ => default,
+        };
+    }
 
     private void Run()
     {
@@ -157,20 +222,6 @@ public sealed class DesktopListener : IDisposable
             case Native.WM_INPUT:
                 HandleRawInput(lParam);
                 break; // WM_INPUT도 DefWindowProc에 넘겨 시스템이 정리하게 한다
-            case Native.WM_DISPLAYCHANGE:
-                MarkLayoutChanged();
-                break;
-            case Native.WM_SETTINGCHANGE when wParam.ToInt32() == Native.SPI_SETWORKAREA:
-                MarkLayoutChanged();
-                break;
-            case Native.WM_POWERBROADCAST when wParam.ToInt32() == Native.PBT_APMRESUMEAUTOMATIC:
-                _filter.Reset();
-                MarkLayoutChanged();
-                break;
-            case Native.WM_WTSSESSION_CHANGE when wParam.ToInt32() is Native.WTS_SESSION_LOCK or Native.WTS_SESSION_UNLOCK:
-                _filter.Reset(); // 잠금 중 떼기 이벤트를 놓쳤을 수 있다
-                MarkLayoutChanged();
-                break;
             case Native.WM_APP_STOP:
                 Native.KillTimer(hWnd, (UIntPtr)RegistrationTimerId);
                 Native.DestroyWindow(hWnd);
@@ -178,6 +229,26 @@ public sealed class DesktopListener : IDisposable
             case Native.WM_DESTROY:
                 Native.PostQuitMessage(0);
                 return IntPtr.Zero;
+            default:
+                var action = ClassifySystemMessage(msg, wParam);
+                if (action.ResetKeyFilter)
+                    _filter.Reset();
+                if (action.MarkLayoutChanged)
+                    MarkLayoutChanged();
+                if (action.SystemEvent is { } ev)
+                    _systemEvents.Enqueue(ev);
+                if (action.InvokeSessionEndingSync)
+                {
+                    var syncCallback = OnSessionEndingSync;
+                    if (syncCallback is not null)
+                    {
+                        try { syncCallback(action.IsFinalEndSession); }
+                        catch { /* 종료 핸드셰이크 중 예외로 메시지 펌프가 중단되지 않게 보호 */ }
+                    }
+                }
+                if (action.OverrideReturnValue is { } ret)
+                    return ret;
+                break;
         }
         return Native.DefWindowProc(hWnd, msg, wParam, lParam);
     }

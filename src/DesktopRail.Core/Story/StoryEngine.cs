@@ -30,11 +30,15 @@ public sealed class StoryEngine
     private readonly HashSet<string> _unlockedEmotionIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
     private readonly List<string> _pendingCutsceneIds = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _readonlyPendingCutsceneIds;
 
     private readonly List<JournalEntry> _journal = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<JournalEntry> _readonlyJournal;
     private readonly HashSet<string> _journalEntryIds = new(StringComparer.Ordinal);
     private readonly List<NarrativePresentation> _cutsceneQueue = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<NarrativePresentation> _readonlyCutsceneQueue;
     private readonly Queue<NarrativePresentation> _bubbleQueue = new();
+    private readonly IReadOnlyList<StoryChapterData> _orderedChapters;
 
     private double _lastAlertElapsedSeconds = StoryStateSnapshot.DefaultLastAlertElapsedSeconds;
 
@@ -46,6 +50,10 @@ public sealed class StoryEngine
     public StoryEngine(IReadOnlyList<StoryChapterData> chapters)
     {
         ArgumentNullException.ThrowIfNull(chapters);
+        _readonlyPendingCutsceneIds = _pendingCutsceneIds.AsReadOnly();
+        _readonlyJournal = _journal.AsReadOnly();
+        _readonlyCutsceneQueue = _cutsceneQueue.AsReadOnly();
+
         foreach (var ch in chapters)
         {
             if (ch is null) continue;
@@ -78,6 +86,8 @@ public sealed class StoryEngine
             }
         }
 
+        _orderedChapters = _chaptersBySection.Values.OrderBy(c => c.Section).ToList().AsReadOnly();
+
         _elapsedEvents.Sort((a, b) =>
         {
             int secCmp = a.Chapter.Section.CompareTo(b.Chapter.Section);
@@ -99,16 +109,28 @@ public sealed class StoryEngine
     public IReadOnlySet<string> CollectedMaterials => _collectedMaterials;
     public IReadOnlySet<string> UnlockedEmotionIds => _unlockedEmotionIds;
     public IReadOnlySet<string> Flags => _flags;
-    public IReadOnlyList<string> PendingCutsceneIds => _pendingCutsceneIds;
-    public IReadOnlyList<JournalEntry> Journal => _journal;
+    public IReadOnlyList<string> PendingCutsceneIds => _readonlyPendingCutsceneIds;
+    public IReadOnlyList<NarrativePresentation> PendingCutscenes => _readonlyCutsceneQueue;
+    public IReadOnlyList<JournalEntry> Journal => _readonlyJournal;
     public int UnreadJournalCount => _journal.Count(e => !e.IsRead);
     public int PendingCutsceneCount => _cutsceneQueue.Count;
     public int PendingBubbleCount => _bubbleQueue.Count;
 
     public event Action? StateMutated;
 
+    public IReadOnlyList<StoryChapterData> GetLoadedChapters() => _orderedChapters;
+
     public StoryChapterData? GetChapterForSection(int section) =>
         _chaptersBySection.TryGetValue(section, out var ch) ? ch : null;
+
+    public CrewDef? GetCrewDef(string crewId) =>
+        !string.IsNullOrWhiteSpace(crewId) && _crewDefsById.TryGetValue(crewId, out var def) ? def : null;
+
+    public PassengerStoryDef? GetStoryDef(string storyId) =>
+        !string.IsNullOrWhiteSpace(storyId) && _storiesById.TryGetValue(storyId, out var pair) ? pair.Story : null;
+
+    public StoryEventDef? GetEventDef(string eventId) =>
+        !string.IsNullOrWhiteSpace(eventId) && _eventsById.TryGetValue(eventId, out var pair) ? pair.Event : null;
 
     public ActiveStoryProgress? GetActiveStory(int section)
     {
@@ -128,6 +150,33 @@ public sealed class StoryEngine
         }
         item = null;
         return false;
+    }
+
+    /// <summary>지정된 표시 모드(Forced 또는 Notification)의 최우선 대기 컷신을 비파괴 조회한다.</summary>
+    public bool TryPeekCutscene(CutsceneDisplayMode displayMode, out NarrativePresentation? item)
+    {
+        for (int i = 0; i < _cutsceneQueue.Count; i++)
+        {
+            if (_cutsceneQueue[i].DisplayMode == displayMode)
+            {
+                item = _cutsceneQueue[i];
+                return true;
+            }
+        }
+        item = null;
+        return false;
+    }
+
+    /// <summary>지정된 표시 모드의 대기 컷신 개수를 반환한다.</summary>
+    public int CountPendingCutscenes(CutsceneDisplayMode displayMode)
+    {
+        int count = 0;
+        for (int i = 0; i < _cutsceneQueue.Count; i++)
+        {
+            if (_cutsceneQueue[i].DisplayMode == displayMode)
+                count++;
+        }
+        return count;
     }
 
     /// <summary>말풍선 큐의 선두 항목을 비파괴 조회한다.</summary>
