@@ -6,17 +6,25 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
 
     python tools/economy_sim.py            # 보정 후 결과 표 출력
     python tools/economy_sim.py --verbose  # 구간별 세부 지표도 출력
+    python tools/economy_sim.py --autobuy  # 연료 자동 구매를 켠 경우
+    python tools/economy_sim.py --stress   # 연료실을 미루는 구매 습관도 검증(연료 부족 정지 확인)
 
 가정:
 - 하루 ONLINE_HOURS 실행 후 나머지는 꺼 둔다(4.4.8 오프라인 정산 포함). 시간은 모두 "누적 실행 시간".
 - 역에 도착하면 DWELL_MIN 동안 서 있다(생산은 계속).
 - 구매 습관 두 가지: "최저가"(원하는 것 중 가장 싼 것을 살 때까지 모은다),
   "효율"(연료실은 소비를 못 따라갈 때만, 나머지는 기관실·여관·공방 중 가장 싼 것).
+- 장식품은 살 업그레이드가 하나도 없을 때만 남는 금화로 가장 싼 것부터 산다.
+- 연료 구매는 기본이 수동이라 사지 않는다. --autobuy면 탱크가 AUTO_BUY_BELOW 아래일 때 그 역 시세로 자동 구매한다.
+- 연료가 바닥나면 선로 위에 멈추고, 지금 속도로 RESTART_MIN분 달릴 연료가 차면 다시 출발한다.
+- 탑승률은 역마다 다르고(OCC_PATTERN, 구간 평균 75%), 운임의 그룹 3 버프는 역 사이 구간의 평균을 쓴다.
+- 마지막에 키보드 버프를 상수 대신 가상 입력 패턴(DAY_TEMPLATES)으로 분마다 바꿔 넣은 결과도 출력한다.
 
 수치를 바꿀 때는 아래 상수만 고치고 다시 돌린다. 결과 표를 GDD 4.4.11에 옮긴다.
 """
 
 import math
+import random
 import sys
 
 # ---- 목표 (GDD 4.4.9) ----
@@ -71,9 +79,94 @@ ENGINE_CAP = lambda k: 7 + 3 * k  # 7 → 25
 ZONE_CAP = lambda k: 13 + 2 * k  # 13 → 25
 CARS_CAP = lambda k: 2 + k // 2  # 2 → 5
 
+# ---- 연료 시장 (GDD 4.4.6) ----
+FUEL_BUY_PRICE = 2.0  # 연료 1당 기준 매입가. 판매가(0.5)보다 높게 두어 사고팔기 차익을 막는다
+STATION_PRICE = [1.0, 0.8, 1.2, 0.9, 1.3, 1.1]  # 구간 안 역 순서별 시세 배율
+AUTO_BUY_BELOW = 0.25  # 자동 구매: 탱크가 이 비율 아래로 내려가면
+AUTO_BUY_TO = 0.5  # 이 비율까지 채운다. 다음 업그레이드에 쓸 금화는 남긴다
+AUTO_BUY = "--autobuy" in sys.argv  # 기본은 수동 구매(시뮬레이터에서는 사지 않음). 설정에서 켜는 경우를 따로 검증한다
+RESTART_MIN = 30  # 연료가 바닥나 멈추면, 탱크에 지금 속도로 30분 달릴 연료가 찰 때 다시 출발한다
+
+# ---- 역별 탑승률 (GDD 4.4.5) ----
+# 구간 안 역 순서별 탑승률 배율. 구간 평균은 1.0(= 탑승률 75%)이고, 역마다 60~90%가 된다.
+OCC_PATTERN = {3: [1.0, 0.8, 1.2], 4: [1.1, 0.8, 1.2, 0.9], 5: [1.0, 0.8, 1.2, 0.9, 1.1],
+               6: [1.0, 0.8, 1.2, 0.9, 1.15, 0.95]}
+
+# ---- 일반 승무원 (GDD 4.4.6) ----
+GEN_CREW_BONUS = 0.05  # 칸마다 1명, 그 칸 산출 +5%. 장식품 상점에서 지금 구간 장식품과 같은 값에 산다
+
+# ---- 장식품 (GDD 4.4.6 후반 소비처) ----
+DECOR_PER_SECTION = 5  # 구간이 열릴 때마다 그 바이옴 장식품이 이만큼 상점에 추가된다
+DECOR_COIN = [500, 3000, 10000, 20000, 40000, 50000, 90000]  # 구간별 장식품 1개 가격(금화)
+DECOR_GEAR = [100, 350, 700, 1200, 2400, 2800, 4800]  # 구간별 장식품 1개 가격(톱니)
+
+# ---- 가상 입력 패턴 (GDD 4.4.5 키보드 버프를 시간에 따라 바뀌게 검증) ----
+CAP_STROKES = (100, 100, 50, 15)  # 그룹별 상한까지 필요한 입력 수
+BUFF_MAX = 0.5
+HOLD_MIN = 5  # 마지막 입력 뒤 5분 유지, 그다음 1분에 걸쳐 0으로
+# 활동: (타자 구간 평균 길이(분), 타자 중 분당 타수, 쉼 평균 길이(분), 그룹 1~4 비율)
+ACTIVITIES = {
+    "코딩": (3, 120, 4, (0.33, 0.27, 0.25, 0.15)),  # 짧게 치고 오래 생각한다. 기호·숫자가 많다
+    "문서": (6, 180, 2.5, (0.40, 0.38, 0.19, 0.03)),  # 길게 이어 친다
+    "웹": (1, 30, 6, (0.30, 0.25, 0.40, 0.05)),  # 검색어·스크롤 키 정도
+    "회의": (0, 0, 0, None),  # 회의·읽기·자리 비움: 입력 없음
+}
+DAY_TEMPLATES = {  # 하루 실행 시간 중 활동 비중. 30~90분 덩어리로 섞는다
+    "개발자": {"코딩": 0.5, "웹": 0.2, "문서": 0.1, "회의": 0.2},
+    "사무직": {"문서": 0.45, "웹": 0.25, "회의": 0.3},
+    "가벼운 사용": {"웹": 0.5, "회의": 0.5},
+}
+
+
+class InputPattern:
+    """하루마다 다른 가상 입력 기록을 만들고, 분마다 그룹별 버프를 돌려준다(같은 이름·날이면 늘 같은 기록)."""
+
+    def __init__(self, name):
+        self.name = name
+        self.days = {}
+
+    def day(self, n):
+        if n not in self.days:
+            rng = random.Random(f"{self.name}-{n}")
+            acts, weights = zip(*DAY_TEMPLATES[self.name].items())
+            strokes = []
+            while len(strokes) < ONLINE_HOURS * 60:
+                bout, kpm, pause, share = ACTIVITIES[rng.choices(acts, weights)[0]]
+                end = len(strokes) + rng.randint(30, 90)
+                typing = rng.random() < bout / (bout + pause) if bout else False
+                while len(strokes) < end:
+                    if typing:
+                        k = kpm * rng.uniform(0.6, 1.4)
+                        strokes.append(tuple(k * x for x in share))
+                    else:
+                        strokes.append((0, 0, 0, 0))
+                    if bout and rng.random() < 1 / (bout if typing else pause):
+                        typing = not typing
+            gauge, idle, out = [0.0] * 4, [99] * 4, []
+            for row in strokes[:ONLINE_HOURS * 60]:
+                for g in range(4):
+                    if row[g] > 0:
+                        gauge[g] = min(1.0, gauge[g] + row[g] / CAP_STROKES[g])
+                        idle[g] = 0
+                    else:
+                        idle[g] += 1
+                        if idle[g] > HOLD_MIN:
+                            gauge[g] = 0.0
+                out.append(tuple(1 + BUFF_MAX * x for x in gauge))
+            self.days[n] = out
+        return self.days[n]
+
+    def __call__(self, online):
+        return self.day((online - 1) // (ONLINE_HOURS * 60))[(online - 1) % (ONLINE_HOURS * 60)]
+
+    def mean(self, days=30):
+        rows = [b for n in range(days) for b in self.day(n)]
+        return tuple(sum(r[g] for r in rows) / len(rows) for g in range(4))
+
+
 # ---- 시나리오 (그룹 1, 2, 3, 4) ----
 SCENARIOS = {"방치": (1.0, 1.0, 1.0, 1.0), "평균": (1.25, 1.25, 1.3, 1.25), "적극": (1.5, 1.5, 1.5, 1.5)}
-POLICIES = ["최저가", "효율"]
+POLICIES = ["최저가", "효율"] + (["연료 미룸"] if "--stress" in sys.argv else [])  # 연료 미룸: 연료실은 살 것이 그것뿐일 때만
 CALIBRATE_ON = ("평균", "최저가")
 ZONES = ["fuel", "engine", "inn", "workshop"]
 EPS = 1e-9
@@ -90,26 +183,35 @@ def fuel_mult(level):
 
 class Train:
     def __init__(self, buffs, policy):
-        self.b = dict(zip(ZONES, buffs))
+        self.b = dict(zip(ZONES, buffs(1) if callable(buffs) else buffs))
         self.policy = policy
         self.cars = {z: [1] for z in ZONES}
         self.crew = {z: [0] for z in ZONES}  # 칸마다 승무원 수
+        self.gcrew = {z: [0] for z in ZONES}  # 칸마다 일반 승무원 수(0 또는 1)
+        self.inn_acc = self.inn_n = 0.0  # 이번 역 구간의 그룹 3 버프 누적(운임은 구간 평균을 쓴다)
         self.crew_total = self.crew_pending = 0
         self.coins = self.gears = 0.0
         self.tank = FUEL_PER_MIN * 60 * TANK_HOURS
         self.surplus = self.dist = 0.0
         self.purchases = 0
         self.section = 0
+        self.decor = [0] * 7  # 구간별로 산 장식품 수
+        self.stalled = False
+        self.stall_count = 0
+        self.gen_crew = 0
+        self.decor_coins = self.fuel_bought = self.fuel_spent = 0.0
 
     def car_sum(self, z, f):
-        return sum(f(l) * (1 + CREW_BONUS * c) for l, c in zip(self.cars[z], self.crew[z]))
+        return sum(f(l) * (1 + CREW_BONUS * c + GEN_CREW_BONUS * g)
+                   for l, c, g in zip(self.cars[z], self.crew[z], self.gcrew[z]))
 
     def fuel_prod(self, buff=True):
         return FUEL_PER_MIN * self.car_sum("fuel", fuel_mult) * (self.b["fuel"] if buff else 1)
 
     def speed(self, level=None):
         l = level or self.cars["engine"][0]
-        return (1 + ENGINE_STEP * (l - 1)) * (1 + CREW_BONUS * self.crew["engine"][0]) * self.b["engine"]
+        crew = 1 + CREW_BONUS * self.crew["engine"][0] + GEN_CREW_BONUS * self.gcrew["engine"][0]
+        return (1 + ENGINE_STEP * (l - 1)) * crew * self.b["engine"]
 
     def load(self):
         extra = sum(len(self.cars[z]) for z in ZONES if z != "engine") - 3
@@ -127,11 +229,19 @@ class Train:
     def tank_cap(self):
         return FUEL_PER_MIN * 60 * TANK_HOURS * self.load()
 
-    def fare(self, d):
+    def fare(self, d, station=0):
         seats = self.car_sum("inn", lambda l: SEATS * mult(l))
-        return seats * OCCUPANCY * d * FARE * self.b["inn"] + STOP_BONUS * d * 2 ** self.section
+        pattern = OCC_PATTERN[SECTION_STATIONS[self.section]]
+        occ = OCCUPANCY * pattern[station % len(pattern)]
+        inn = self.inn_acc / self.inn_n if self.inn_n else self.b["inn"]
+        return seats * occ * d * FARE * inn + STOP_BONUS * d * 2 ** self.section
 
     def options(self, reserve_gears):
+        if self.policy == "연료 미룸":  # 최저가 구매와 같되 연료실은 다른 살 것이 없을 때만 산다
+            self.policy = "최저가"
+            out = self.options(reserve_gears)
+            self.policy = "연료 미룸"
+            return [o for o in out if o[2] != "fuel"] or out
         out = []
         need_fuel = self.fuel_prod() < self.burn(self.speed()) * 1.2
         for z in ZONES:
@@ -139,7 +249,7 @@ class Train:
                 continue
             if z == "engine":
                 l = self.cars[z][0]
-                if l < ENGINE_CAP(self.section) and self.fuel_prod() >= self.burn(self.speed(l + 1)):
+                if l < ENGINE_CAP(self.section):  # 연료 조건 없음: 연료실보다 앞서 올리면 연료가 바닥나 멈출 수 있다
                     f = ENGINE_COST_GROWTH ** (l - 1)
                     out.append((UPGRADE_COIN[z] * f, UPGRADE_GEAR[z] * f, z, 0))
                 continue
@@ -170,11 +280,58 @@ class Train:
             self.crew_total += 1
             self.crew_pending -= 1
 
+    def buy_fuel(self, station):
+        """자동 구매: 탱크가 AUTO_BUY_BELOW 아래면 AUTO_BUY_TO까지, 가장 원하는 업그레이드 비용은 남기고 산다."""
+        cap = self.tank_cap()
+        if not AUTO_BUY or self.tank >= cap * AUTO_BUY_BELOW:
+            return
+        price = FUEL_BUY_PRICE * STATION_PRICE[station % len(STATION_PRICE)]
+        opts = self.options(False)
+        spare = self.coins - (opts[0][0] if opts else 0)
+        amount = min(cap * AUTO_BUY_TO - self.tank, max(0.0, spare) / price)
+        if amount > 0:
+            self.tank += amount
+            self.coins -= amount * price
+            self.fuel_bought += amount
+            self.fuel_spent += amount * price
+
+    def gen_crew_slot(self):
+        """일반 승무원이 없는 칸 하나(기관실 → 여관 → 공방 → 연료실 순, 앞 칸부터)."""
+        for z in CREW_ORDER:
+            for i, g in enumerate(self.gcrew[z]):
+                if g == 0:
+                    return z, i
+        return None
+
+    def buy_decor(self):
+        """살 업그레이드가 하나도 없을 때(구간 상한에 막혔을 때) 남는 금화로 장식품·일반 승무원을 산다. 가장 싼 것부터."""
+        while True:
+            items = [(DECOR_COIN[k], DECOR_GEAR[k], k) for k in range(self.section + 1) if self.decor[k] < DECOR_PER_SECTION]
+            slot = self.gen_crew_slot()
+            if slot:
+                items.append((DECOR_COIN[self.section], DECOR_GEAR[self.section], -1))
+            if not items:
+                return
+            c, g, k = min(items)
+            if c > self.coins or g > self.gears:
+                return
+            self.coins -= c
+            self.gears -= g
+            self.decor_coins += c
+            if k == -1:
+                z, i = slot
+                self.gcrew[z][i] = 1
+                self.gen_crew += 1
+            else:
+                self.decor[k] += 1
+
     def shop(self, reserve_gears):
         self.place_crew()
         while True:
             opts = self.options(reserve_gears)
             if not opts:
+                if not reserve_gears:  # 감정 조율 장치에 넣을 톱니를 모으는 중에는 장식품을 사지 않는다
+                    self.buy_decor()
                 return
             c, g, z, i = opts[0]
             if c > self.coins or g > self.gears:
@@ -184,6 +341,7 @@ class Train:
             if i == -1:
                 self.cars[z].append(1)
                 self.crew[z].append(0)
+                self.gcrew[z].append(0)
             else:
                 self.cars[z][i] += 1
             self.purchases += 1
@@ -198,7 +356,9 @@ def run(buffs, policy, stories=None, tuner=None):
 
     def new_sec():
         return {"purchases": 0, "income": 0.0, "fuel_income": 0.0, "minutes": 0, "intervals": [],
-                "last": online, "start": online, "engine_capped": None}
+                "last": online, "start": online, "engine_capped": None, "capped": 0,
+                "decor": sum(t.decor), "decor_coins": t.decor_coins, "fuel_bought": t.fuel_bought,
+                "stalled": 0, "stall_count": t.stall_count}
 
     sec = new_sec()
     while k < len(TARGET_HOURS) and online < 400 * 60:
@@ -206,10 +366,17 @@ def run(buffs, policy, stories=None, tuner=None):
         if minute % (24 * 60) == ONLINE_HOURS * 60:  # 그날 실행 끝: 오프라인 정산 후 다음 날로
             h = min(OFFLINE_HOURS, OFFLINE_MAX_HOURS) * 60 * OFFLINE_RATE
             t.gears += t.gear_rate(buff=False) * h  # 수령함은 창고 용량과 무관
-            t.surplus += t.fuel_prod(buff=False) * h  # 남는 연료는 다음 역에서 판다
+            got = t.fuel_prod(buff=False) * h  # 받은 연료는 탱크부터 채우고, 남는 것은 다음 역에서 판다
+            room = max(0.0, t.tank_cap() - t.tank)
+            t.tank += min(got, room)
+            t.surplus += max(0.0, got - room)
             minute += OFFLINE_HOURS * 60 - 1
             continue
         online += 1
+        if callable(buffs):
+            t.b = dict(zip(ZONES, buffs(online)))
+        t.inn_acc += t.b["inn"]
+        t.inn_n += 1
         if online == 60:
             t.crew_pending += 1  # 첫 승무원
         prod = t.fuel_prod()
@@ -220,9 +387,14 @@ def run(buffs, policy, stories=None, tuner=None):
         else:
             v = t.speed()
             need = t.burn(v)
-            if t.tank + prod < need:  # 남은 연료만큼만 태우고 감속, 1레벨 기본 속도 아래로는 안 떨어진다
-                v = max(1.0, v * (t.tank + prod) / need)
-                need = min(t.tank + prod, t.burn(v))
+            if t.stalled and t.tank + prod >= need * RESTART_MIN:
+                t.stalled = False  # 30분 달릴 연료가 찼다: 다시 출발
+            if not t.stalled and t.tank + prod < need:
+                t.stalled = True  # 연료가 바닥났다: 선로 위에 멈춰 풍경 감상
+                t.stall_count += 1
+            if t.stalled:
+                v = need = 0.0
+                sec["stalled"] += 1
         t.tank = max(0.0, t.tank + prod - need)
         if t.tank > t.tank_cap():
             t.surplus += t.tank - t.tank_cap()
@@ -235,9 +407,11 @@ def run(buffs, policy, stories=None, tuner=None):
             stops += 1
             dwell = DWELL_MIN
             fuel_income = t.surplus * FUEL_PRICE
-            earned = t.fare(d) + fuel_income
+            earned = t.fare(d, stops - 1) + fuel_income
+            t.inn_acc = t.inn_n = 0.0
             t.surplus = 0.0
             t.coins += earned
+            t.buy_fuel(stops - 1)
             sec["income"] += earned
             sec["fuel_income"] += fuel_income
             sec["intervals"].append(online - sec["last"])
@@ -253,6 +427,8 @@ def run(buffs, policy, stories=None, tuner=None):
             ready = reserve and t.gears >= tuner[k]
         t.shop(reserve)
         sec["purchases"] += t.purchases - before
+        if not t.options(False):
+            sec["capped"] += 1
         if sec["engine_capped"] is None and t.cars["engine"][0] >= ENGINE_CAP(t.section):
             sec["engine_capped"] = online - sec["start"]
         if ready:
@@ -268,7 +444,15 @@ def run(buffs, policy, stories=None, tuner=None):
                 "fuel_ratio": t.fuel_prod() / t.burn(t.speed()),
                 "engine_capped": (sec["engine_capped"] / span) if sec["engine_capped"] is not None else None,
                 "levels": {z: list(t.cars[z]) for z in ZONES},
+                "gen_crew": t.gen_crew,
                 "tuner_h": (tuner[k] / (t.gear_rate() * 60)) if tuner else None,
+                "income_h": sec["income"] / span * 60,
+                "capped": sec["capped"] / span,
+                "decor": sum(t.decor) - sec["decor"],
+                "decor_share": (t.decor_coins - sec["decor_coins"]) / sec["income"] if sec["income"] else 0,
+                "fuel_bought": t.fuel_bought - sec["fuel_bought"],
+                "stalled": sec["stalled"] / span,
+                "stalls": t.stall_count - sec["stall_count"],
             })
             if tuner is not None:
                 t.gears -= tuner[k]
@@ -320,6 +504,9 @@ def table(rec, verbose):
             lv = " ".join(f"{z[0].upper()}{'/'.join(map(str, r['levels'][z]))}" for z in ZONES)
             out.append(f"  {r['emotion']}: 정차 {r['stops']}, 하중 ×{r['load']:.2f}, 연료 생산/소비 {r['fuel_ratio']:.2f}, "
                        f"연료 판매 비중 {r['fuel_share'] * 100:.1f}%, 기관실 상한 도달 {ec}, 조율 장치 {r['tuner_h']:.2f}시간분, {lv}")
+            out.append(f"    금화 수입 {r['income_h']:,.0f}/시간, 살 업그레이드 없음 {r['capped'] * 100:.0f}%, "
+                       f"장식품 {r['decor']}개(수입의 {r['decor_share'] * 100:.0f}%), 연료 구매 {r['fuel_bought']:,.0f}, "
+                       f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명")
     return "\n".join(out)
 
 
@@ -339,6 +526,15 @@ def main():
             print(table(rec, verbose))
             if len(rec) < len(EMOTIONS):
                 print(f"\n※ 400시간 안에 {EMOTIONS[len(rec)]}에 도달하지 못함")
+
+    print("\n## 검증: 가상 입력 패턴 (최저가 구매)\n")
+    print("| 하루 패턴 | 평균 버프(그룹 1/2/3/4) | " + " | ".join(EMOTIONS) + " |")
+    print("|---|---|" + "---|" * len(EMOTIONS))
+    for name in DAY_TEMPLATES:
+        pat = InputPattern(name)
+        rec = run(pat, "최저가", stories, tuner)
+        mean = "/".join(f"{x:.2f}" for x in pat.mean())
+        print(f"| {name} | ×{mean} | " + " | ".join(f"{r['hour']:.1f}h" for r in rec) + " |")
 
 
 if __name__ == "__main__":
