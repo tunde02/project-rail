@@ -87,6 +87,8 @@ public sealed record StoryStateSnapshot
     public List<string> PendingCutsceneIds { get; init; } = new();
     public List<string> ViewedCodexIds { get; init; } = new();
     public List<string> PendingStationHoldEntryIds { get; init; } = new();
+    /// <summary>확인 대기 중인 스토리 대화 ID(큐 순서 유지, 15.4절). 구 세이브는 빈 리스트로 하위 호환.</summary>
+    public List<string> PendingStoryDialogueIds { get; init; } = new();
     public List<JournalEntry> Journal { get; init; } = new();
     public double LastAlertElapsedSeconds { get; init; } = DefaultLastAlertElapsedSeconds;
     public Dictionary<string, ChapterProgressSnapshot> ChapterProgress { get; init; } = new();
@@ -299,6 +301,11 @@ public static class SnapshotJson
                 .Select(x => x.Trim())
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList(),
+            PendingStoryDialogueIds = (st.PendingStoryDialogueIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
                 .ToList(),
             Journal = cleanJournal,
             LastAlertElapsedSeconds = SanitizeFinite(st.LastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),

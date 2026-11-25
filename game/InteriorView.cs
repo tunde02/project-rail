@@ -190,7 +190,7 @@ public sealed class InteriorView
         var font = ThemeDB.FallbackFont;
         var brass = UiStyle.Brass;
         float pad = 12f * scale;
-        float footerH = 96f * scale; // M6: 82dp → 96dp
+        float footerH = 104f * scale; // M6: 82dp → 96dp, 피드백 2차 글자 +2pt: 96dp → 104dp
 
         _viewportRect = new Rect2(
             contentRect.Position.X + pad,
@@ -240,15 +240,15 @@ public sealed class InteriorView
         }
 
         // Pan/Zoom 안내 + 리셋 버튼
-        canvas.DrawString(font, _viewportRect.Position + new Vector2(8f * scale, 15f * scale),
+        canvas.DrawString(font, _viewportRect.Position + new Vector2(8f * scale, 16f * scale),
             $"드래그: 이동  |  휠: 확대/축소 ({_zoom:0.00}×)  |  칸 클릭: 선택  |  제목 [?] 호버: 구역 설명",
-            HorizontalAlignment.Left, _viewportRect.Size.X - 90f * scale, Mathf.RoundToInt(9.5f * scale), new Color(0.74f, 0.72f, 0.80f));
+            HorizontalAlignment.Left, _viewportRect.Size.X - 94f * scale, UiStyle.FontPx(9.5f, scale), new Color(0.74f, 0.72f, 0.80f));
 
-        _resetViewBtnRect = new Rect2(_viewportRect.End.X - 66f * scale, _viewportRect.Position.Y + 4f * scale, 60f * scale, 18f * scale);
+        _resetViewBtnRect = new Rect2(_viewportRect.End.X - 70f * scale, _viewportRect.Position.Y + 4f * scale, 64f * scale, 20f * scale);
         canvas.DrawRect(_resetViewBtnRect, new Color(0.20f, 0.18f, 0.26f, 0.92f));
         canvas.DrawRect(_resetViewBtnRect, brass, filled: false, width: Mathf.Max(1f, scale));
-        canvas.DrawString(font, _resetViewBtnRect.Position + new Vector2(4f * scale, 13f * scale), "뷰 리셋",
-            HorizontalAlignment.Center, _resetViewBtnRect.Size.X - 8f * scale, Mathf.RoundToInt(9.5f * scale), Colors.White);
+        canvas.DrawString(font, _resetViewBtnRect.Position + new Vector2(4f * scale, 14.5f * scale), "뷰 리셋",
+            HorizontalAlignment.Center, _resetViewBtnRect.Size.X - 8f * scale, UiStyle.FontPx(9.5f, scale), Colors.White);
 
         // 하단 관리 액션 바 (96dp 영역)
         var footer = new Rect2(contentRect.Position.X + pad, _viewportRect.End.Y + 6f * scale, contentRect.Size.X - pad * 2f, footerH - 6f * scale);
@@ -343,7 +343,7 @@ public sealed class InteriorView
 
             string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
             canvas.DrawString(font, r.Position + new Vector2(8f * scale, 21f * scale), title,
-                HorizontalAlignment.Left, MathF.Max(10f, titleMaxW), Mathf.RoundToInt(10.8f * scale), Colors.White);
+                HorizontalAlignment.Left, MathF.Max(10f, titleMaxW), UiStyle.FontPx(10.8f, scale), Colors.White);
 
             if (showInfoBadge)
             {
@@ -351,7 +351,7 @@ public sealed class InteriorView
                 canvas.DrawRect(infoBadge, new Color(0.14f, 0.13f, 0.20f, 0.88f));
                 canvas.DrawRect(infoBadge, new Color(brass.R, brass.G, brass.B, 0.72f), filled: false, width: Mathf.Max(1f, scale * 0.9f));
                 canvas.DrawString(font, infoBadge.Position + new Vector2(1f * scale, 11f * scale), "?",
-                    HorizontalAlignment.Center, infoBadge.Size.X - 2f * scale, Mathf.Max(7, Mathf.RoundToInt(9f * scale)), UiStyle.BrassBright);
+                    HorizontalAlignment.Center, infoBadge.Size.X - 2f * scale, UiStyle.FontPx(9f, scale, 7), UiStyle.BrassBright);
             }
 
             int crewCount = 0;
@@ -373,13 +373,13 @@ public sealed class InteriorView
                 string crewNames = crewCount == 1 ? firstCrewName! : $"{firstCrewName} 외 {crewCount - 1}";
                 string crewTag = $"★ {crewNames} (+{bonusPct}%)";
 
-                float pillH = 16f * scale;
+                float pillH = 18f * scale;
                 float pillW = Mathf.Min(r.Size.X - 14f * scale, 132f * scale);
                 var pillRect = new Rect2(r.Position.X + 7f * scale, r.Position.Y + 26f * scale, pillW, pillH);
                 canvas.DrawRect(pillRect, new Color(0.10f, 0.16f, 0.15f, 0.90f));
                 canvas.DrawRect(pillRect, new Color(0.56f, 0.88f, 0.68f, 0.85f), filled: false, width: Mathf.Max(1f, scale));
-                canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 12f * scale), crewTag,
-                    HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, Mathf.RoundToInt(8.8f * scale), new Color(0.76f, 0.96f, 0.82f));
+                canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 13.5f * scale), crewTag,
+                    HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, UiStyle.FontPx(8.8f, scale), new Color(0.76f, 0.96f, 0.82f));
             }
         }
     }
@@ -407,16 +407,16 @@ public sealed class InteriorView
             : "";
 
         string headerPrefix = $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv} [?]";
-        canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 19f * scale),
+        canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 21f * scale),
             $"{headerPrefix}   —   {stat}{crewSuffix}",
-            HorizontalAlignment.Left, footer.Size.X - 20f * scale, Mathf.RoundToInt(10.5f * scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
+            HorizontalAlignment.Left, footer.Size.X - 20f * scale, UiStyle.FontPx(10.5f, scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
 
         // 4.3절: 푸터 좌측 선택 구역 헤더 호버 트리거
         float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 220f * scale);
-        _footerZoneHeaderRect = new Rect2(footer.Position.X + 8f * scale, footer.Position.Y + 4f * scale, headerHoverW, 22f * scale);
+        _footerZoneHeaderRect = new Rect2(footer.Position.X + 8f * scale, footer.Position.Y + 4f * scale, headerHoverW, 24f * scale);
 
         // 5.1절 & M6: 액션 버튼 3개 (높이 46dp, 2줄 레이아웃)
-        float btnY = footer.Position.Y + 30f * scale;
+        float btnY = footer.Position.Y + 32f * scale;
         float btnH = MathF.Min(46f * scale, MathF.Max(34f * scale, footer.Size.Y - 36f * scale));
         float btnGap = 8f * scale;
         float btnW = (footer.Size.X - 20f * scale - btnGap * 2f) / 3f;
@@ -501,7 +501,7 @@ public sealed class InteriorView
         if (_feedbackText != null && now <= _feedbackUntil)
         {
             canvas.DrawString(font, footer.Position + new Vector2(10f * scale, -6f * scale), _feedbackText,
-                HorizontalAlignment.Left, footer.Size.X - 20f * scale, Mathf.RoundToInt(10 * scale), new Color(1.0f, 0.90f, 0.55f));
+                HorizontalAlignment.Left, footer.Size.X - 20f * scale, UiStyle.FontPx(10f, scale), new Color(1.0f, 0.90f, 0.55f));
         }
     }
 
@@ -525,8 +525,8 @@ public sealed class InteriorView
 
         float padX = 6f * scale;
         float textW = MathF.Max(10f, r.Size.X - padX * 2f);
-        int f1 = Mathf.Max(8, Mathf.RoundToInt(9.8f * scale));
-        int f2 = Mathf.Max(7, Mathf.RoundToInt(8.6f * scale));
+        int f1 = UiStyle.FontPx(9.8f, scale, 8);
+        int f2 = UiStyle.FontPx(8.6f, scale, 7);
 
         float y1 = r.Position.Y + r.Size.Y * 0.40f;
         float y2 = r.Position.Y + r.Size.Y * 0.80f;

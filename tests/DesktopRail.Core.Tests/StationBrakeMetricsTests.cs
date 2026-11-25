@@ -4,15 +4,17 @@ using Xunit;
 namespace DesktopRail.Core.Tests;
 
 /// <summary>
-/// 오너 실기 피드백 1차 #2: 정차 감속 연출 단일 상수(DefaultBrakeDurationSeconds = 5.6s) 및
+/// 오너 실기 피드백 1차 #2·2차: 정차 감속 연출 단일 상수(DefaultBrakeDurationSeconds = 8.0s) 및
 /// 뷰포트 경계 클램프 포함 C¹ 무슬립 연속성 검증.
 /// </summary>
 public sealed class StationBrakeMetricsTests
 {
     [Fact]
-    public void DefaultBrakeDuration_IsDoubledFromLegacyAndProducesDoubleBrakeDistance()
+    public void DefaultBrakeDuration_IsEightSecondsAndScalesBrakeDistanceProportionally()
     {
-        Assert.Equal(5.6, StationApproachMath.DefaultBrakeDurationSeconds, precision: 9);
+        // 피드백 2차: 5.6초 → 8.0초. 감속 거리·시간은 상수에 비례한다(1× 넓은 창, 비클램프).
+        Assert.Equal(8.0, StationApproachMath.DefaultBrakeDurationSeconds, precision: 9);
+        const double ratio = 8.0 / 2.8;
 
         const double scale = 1.0;
         const double speedMult = 1.0;
@@ -25,8 +27,8 @@ public sealed class StationBrakeMetricsTests
             speedMult, scale, centerX, viewportEndX);
 
         Assert.Equal(legacy.V0, current.V0, precision: 9);
-        Assert.Equal(legacy.EffectiveDistance * 2.0, current.EffectiveDistance, precision: 6);
-        Assert.Equal(legacy.EffectiveDuration * 2.0, current.EffectiveDuration, precision: 6);
+        Assert.Equal(legacy.EffectiveDistance * ratio, current.EffectiveDistance, precision: 6);
+        Assert.Equal(legacy.EffectiveDuration * ratio, current.EffectiveDuration, precision: 6);
     }
 
     [Theory]

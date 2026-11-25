@@ -79,7 +79,7 @@ public partial class Main : Node2D
     private const float DockedHeightRatio = 0.18f;
     private const float ExpandedHeightRatio = 0.55f;
     private const int CollapsedDp = 64;
-    private static readonly Vector2 HudDp = new(448, 108);
+    private static readonly Vector2 HudDp = new(476, 114);
     private const int MarginDp = 20;
     private const int HandleDp = 22;
     private const int HandleHitDp = 36;
@@ -163,6 +163,8 @@ public partial class Main : Node2D
     private Rect2 _tabResourceRect;
     private Rect2 _tabCodexRect;
     private Rect2 _sceneBadgeRect;
+    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통, 반투명 클릭 통과 중에도 클릭 수신).</summary>
+    private Rect2 _dialogueBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _offlineBadgeRect;
     private Rect2 _devBtnRect;
@@ -489,8 +491,8 @@ public partial class Main : Node2D
         _cutscene.Update(visualDt);
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
 
-        // L-G / 10.3절: 접힘 중 또는 정차 감속 초반(u < 0.75)에는 말풍선을 잠시 보류해 안착 호흡을 맞춘다.
-        bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive && !_exterior.ShouldDelayBubble;
+        // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·컷신 중에는 숨기되 열림 상태는 유지한다.
+        bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive;
         _bubble.Update(visualDt, Story, canShowBubble);
 
         UpdateBadgeLayout();
@@ -543,7 +545,7 @@ public partial class Main : Node2D
         else
         {
             // 3.5절: 접힘 중 평상시 2Hz(0.5s) 절전, 이벤트/컷신 맥동 알림 활성 시에만 12Hz(0.08s)
-            double redrawInterval = (Sim.IsEventHoldActive || Story.PendingCutsceneCount > 0) ? 0.08 : 0.5;
+            double redrawInterval = (Sim.IsEventHoldActive || Story.PendingCutsceneCount > 0 || Story.PendingStoryDialogueCount > 0) ? 0.08 : 0.5;
             if ((_redrawTimer += delta) >= redrawInterval)
             {
                 _redrawTimer = 0;
@@ -730,7 +732,7 @@ public partial class Main : Node2D
                 float handle = Px(HandleDp);
                 _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
 
-                float btnW = Px(58), btnH = Px(22);
+                float btnW = Px(62), btnH = Px(23);
                 _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(5), btnW, btnH);
                 _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
             }
@@ -749,7 +751,7 @@ public partial class Main : Node2D
                 _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
 
                 // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문(푸터·도감 2행) 가림 0px 보장
-                float contentTopOffset = HasPersistentError ? Px(62) : Px(42);
+                float contentTopOffset = HasPersistentError ? Px(66) : Px(46);
                 _expandedContentRect = new Rect2(
                     _expandedRect.Position.X,
                     _expandedRect.Position.Y + contentTopOffset,
@@ -757,10 +759,10 @@ public partial class Main : Node2D
                     Mathf.Max(Px(60), _expandedRect.Size.Y - contentTopOffset));
 
                 float hdrY = _expandedRect.Position.Y + Px(7);
-                float hdrH = Px(24);
+                float hdrH = Px(26);
                 float closeW = Px(HandleDp);
-                float extW = Px(62);
-                float stayW = Px(68);
+                float extW = Px(70);
+                float stayW = Px(82);
                 float btnGap = Px(5);
 
                 _expandedCloseRect = new Rect2(_expandedRect.End.X - closeW - Px(8), hdrY, closeW, hdrH);
@@ -768,7 +770,7 @@ public partial class Main : Node2D
                 _panelStayBtnRect = new Rect2(_panelExteriorBtnRect.Position.X - stayW - btnGap, hdrY, stayW, hdrH);
 
                 // L-7: 개발 모드 [DEV] 버튼 폭을 헤더에서 먼저 확보해 본문 우측 상단(도감 [다음 ▶])과의 겹침 제거
-                float devReserve = _devStoryMode ? Px(58) + Px(10) : 0f;
+                float devReserve = _devStoryMode ? Px(64) + Px(10) : 0f;
                 float tabStartX = _expandedRect.Position.X + Px(12);
                 float tabGap = Px(5);
                 float availTabsW = Mathf.Max(Px(160), _panelStayBtnRect.Position.X - devReserve - tabStartX - Px(8));
@@ -783,12 +785,12 @@ public partial class Main : Node2D
 
             if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
             {
-                _exteriorReturnBtnRect = new Rect2(_winSize.X - Px(80), Px(10), Px(68), Px(22));
+                _exteriorReturnBtnRect = new Rect2(_winSize.X - Px(88), Px(10), Px(76), Px(24));
             }
 
             if (_devStoryMode)
             {
-                float devW = Px(58), devH = Px(20);
+                float devW = Px(64), devH = Px(22);
                 if (isPanelExpanded)
                 {
                     float devX = Mathf.Max(_tabCodexRect.End.X + Px(4), _panelStayBtnRect.Position.X - devW - Px(6));
@@ -826,27 +828,20 @@ public partial class Main : Node2D
         if (!_unreadCacheDirty)
             return _cachedUnreadDialogueCount;
 
+        // 15.2절: 대화 알림(확인 대기 스토리 대화)·새 장면으로 이미 알리는 항목은 놓친 대사에서 빼 중복 집계를 막는다.
         int count = 0;
         var journal = Story.Journal;
         var pending = Story.PendingCutsceneIds;
-        if (pending.Count == 0)
-        {
-            for (int i = 0; i < journal.Count; i++)
-            {
-                if (!journal[i].IsRead) count++;
-            }
-        }
-        else
-        {
-            _pendingCutsceneIdScratch.Clear();
-            for (int i = 0; i < pending.Count; i++)
-                _pendingCutsceneIdScratch.Add(pending[i]);
+        _pendingCutsceneIdScratch.Clear();
+        for (int i = 0; i < pending.Count; i++)
+            _pendingCutsceneIdScratch.Add(pending[i]);
 
-            for (int i = 0; i < journal.Count; i++)
-            {
-                if (!journal[i].IsRead && !_pendingCutsceneIdScratch.Contains(journal[i].SourceId))
-                    count++;
-            }
+        for (int i = 0; i < journal.Count; i++)
+        {
+            var entry = journal[i];
+            if (entry.IsRead || _pendingCutsceneIdScratch.Contains(entry.SourceId)) continue;
+            if (Story.PendingStoryDialogueCount > 0 && Story.IsPendingStoryDialogue(entry.EntryId)) continue;
+            count++;
         }
 
         _cachedUnreadDialogueCount = count;
@@ -861,12 +856,22 @@ public partial class Main : Node2D
     /// </summary>
     private void UpdateBadgeLayout()
     {
-        _sceneBadgeRect = _journalBadgeRect = _offlineBadgeRect = new Rect2();
+        _sceneBadgeRect = _journalBadgeRect = _offlineBadgeRect = _dialogueBadgeRect = new Rect2();
         if (_state == DockState.Collapsed) return;
 
         bool hasHud = _hudRect.Size.X > 1f;
         bool isPanelExpanded = !hasHud && _expandedRect.Size.X > 1f && IsPanelExpandedView && !_cutscene.IsActive;
-        if (!hasHud && !isPanelExpanded) return;
+        bool showDialogueBadge = ShouldShowDialogueBadge;
+        if (!hasHud && !isPanelExpanded)
+        {
+            // 외부 주행 뷰(HUD 숨김): 우측 하단 조작 힌트 위에 대화 알림만 띄운다
+            if (showDialogueBadge && !_cutscene.IsActive && _view == ActiveView.ExteriorView)
+            {
+                float w = Mathf.Min(Px(150), _winSize.X - Px(24));
+                _dialogueBadgeRect = new Rect2(_winSize.X - w - Px(12), Mathf.Max(Px(40), _winSize.Y - Px(28) - Px(30)), w, Px(28));
+            }
+            return;
+        }
 
         Rect2 anchor = hasHud ? _hudRect : _expandedRect;
         float rightStartX = anchor.End.X + Px(8);
@@ -921,6 +926,10 @@ public partial class Main : Node2D
             return new Rect2(Px(MarginDp), fallbackY, fallbackW, bh);
         }
 
+        // 15.2절: 열차를 세워 두는 대화 알림을 가장 먼저 배치한다
+        if (showDialogueBadge)
+            _dialogueBadgeRect = PlaceBadge(Px(150));
+
         // 다른 UI 수령 경로가 없는 밤사이 정산 배지를 최우선 배치
         if (Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds)
             _offlineBadgeRect = PlaceBadge(Px(108));
@@ -932,10 +941,26 @@ public partial class Main : Node2D
             _journalBadgeRect = PlaceBadge(Px(112));
     }
 
+    /// <summary>확인 대기 스토리 대화가 있고 말풍선을 아직 열지 않았으면 대화 알림을 띄운다.</summary>
+    private bool ShouldShowDialogueBadge => Story.PendingStoryDialogueCount > 0 && !_bubble.IsOpen;
+
     private bool IsOverNotificationBadge(Vector2 local) =>
-        (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(local))
+        (_dialogueBadgeRect.Size.X > 1f && _dialogueBadgeRect.HasPoint(local))
+        || (_bubble.IsVisible && _bubble.HitRect.HasPoint(local))
+        || (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(local))
         || (_journalBadgeRect.Size.X > 1f && _journalBadgeRect.HasPoint(local))
         || (_offlineBadgeRect.Size.X > 1f && _offlineBadgeRect.HasPoint(local));
+
+    /// <summary>대기 중인 스토리 대화 말풍선을 연다(대화 알림 클릭). 비강제 컷신이 열려 있으면 먼저 닫는다.</summary>
+    private void OpenStoryDialogue()
+    {
+        DismissNonForcedCutsceneIfOpen();
+        if (_bubble.Open(Story))
+            _bubble.Update(0f, Story, canDisplay: _state != DockState.Collapsed && !_cutscene.IsActive);
+        UpdateBadgeLayout();
+        UpdateHoverOpacityAndClickThrough(0.1f, force: true);
+        QueueRedraw();
+    }
 
     private void DismissNonForcedCutsceneIfOpen()
     {
@@ -989,6 +1014,12 @@ public partial class Main : Node2D
     }
 
     private int Px(float dp) => Mathf.RoundToInt(dp * _scale);
+
+    /// <summary>글자 크기(기준 dp + 피드백 2차 +2pt)를 픽셀로 바꾼다.</summary>
+    private int Fs(float baseDp) => UiStyle.FontPx(baseDp, _scale);
+
+    /// <summary>사각형 안에서 글자를 세로 가운데에 두는 기준선 Y(글자 크기와 무관하게 잘림 방지).</summary>
+    private static float CenteredBaseline(Rect2 r, int fontSize) => r.Position.Y + (r.Size.Y + fontSize * 0.72f) * 0.5f;
 
     private static Rect2I BottomStrip(Rect2I usable, int height) =>
         new(usable.Position.X, usable.End.Y - height, usable.Size.X, height);
@@ -1105,13 +1136,13 @@ public partial class Main : Node2D
         if (overStayBtn)
         {
             string live = Sim.IsEventHoldActive
-                ? (Sim.StayOnNextStation ? "현재 상태: 이벤트 대화 진행 중 · 종료 후 역 머무름 예약됨" : "현재 상태: 이벤트 대화 자동 정차 중 · 종료 시 자동 출발")
+                ? (Sim.StayOnNextStation ? "현재 상태: 대화 확인 대기 중 · 확인 후 역 머무름 예약됨" : "현재 상태: 대화 확인 대기 중 · 대화를 끝까지 확인하면 자동 출발")
                 : (Sim.MotionState == TrainMotionState.StayingAtStation ? "현재 상태: 역에 머무르는 중 · 클릭하면 즉시 출발" : (Sim.StayOnNextStation ? "현재 상태: 다음 역 머무름 예약됨" : "현재 상태: 역에서 기본 정차 후 자동 출발"));
             var stayContent = new TooltipContent(
                 "btn_stay_station",
                 "역 머무르기",
                 "운행 제어",
-                "이벤트 대화 중에는 자동으로 역에 머무릅니다. 클릭하면 대화 종료 후 계속 머무를지 예약할 수 있습니다.",
+                "스토리 대화가 도착하면 대화 알림을 눌러 끝까지 확인할 때까지 역에 머무릅니다. 클릭하면 확인 후에도 계속 머무를지 예약할 수 있습니다.",
                 "우클릭 메뉴의 '즉시 출발'로 대화 중에도 바로 출발할 수 있습니다.",
                 live);
             _tooltip.Update(dt, localMouse, hasTarget: true, stayContent);
@@ -1173,6 +1204,15 @@ public partial class Main : Node2D
                 QueueRedraw();
                 return;
             }
+        }
+
+        // 1B. 15.2절: 열린 스토리 대화 말풍선 클릭 = 다음 줄 / 마지막 줄 뒤 닫기(확인 완료 → 정차 조건 충족 시 자동 출발)
+        if (!_cutscene.IsActive && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } bubbleMb
+            && _bubble.HandleClick(Story, bubbleMb.Position))
+        {
+            UpdateBadgeLayout();
+            QueueRedraw();
+            return;
         }
 
         // 2. 휠클릭(중간 버튼): 일반 뷰 반투명(클릭 통과) ↔ 불투명(클릭 막음) 토글
@@ -1238,6 +1278,9 @@ public partial class Main : Node2D
         {
             SwitchToNormalBar();
             SyncForcedCutscene();
+            // 15.2절: 접힌 탭의 대화 알림을 눌렀으면 펼치면서 바로 대화를 연다(강제 컷신이 먼저면 컷신 뒤에 알림으로 남음)
+            if (!_cutscene.IsActive && Story.PendingStoryDialogueCount > 0)
+                OpenStoryDialogue();
             return;
         }
 
@@ -1298,6 +1341,12 @@ public partial class Main : Node2D
         // 6A. 알림/우체통 배지(HUD 표시 중 및 패널형 확장 뷰 공통)
         if (mb.ButtonIndex == MouseButton.Left)
         {
+            if (_dialogueBadgeRect.Size.X > 1f && _dialogueBadgeRect.HasPoint(mb.Position))
+            {
+                if (!_cutscene.IsForcedActive)
+                    OpenStoryDialogue();
+                return;
+            }
             if (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(mb.Position))
             {
                 if (!_cutscene.IsForcedActive && Story.TryPeekCutscene(CutsceneDisplayMode.Notification, out var notif) && notif is not null)
@@ -1434,9 +1483,10 @@ public partial class Main : Node2D
         if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior)
         {
             _bubble.Draw(this, winVec, _exterior.TrainBounds, new Rect2(), panelCoversCenter: false, _scale);
+            DrawDialogueBadge(now);
             DrawString(ThemeDB.FallbackFont, new Vector2(_winSize.X - Px(260), _winSize.Y - Px(10)),
                 "우클릭: 뷰 메뉴  |  우상단 [◀ 패널]: 복귀",
-                HorizontalAlignment.Right, Px(248), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
+                HorizontalAlignment.Right, Px(248), Fs(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
             DrawExteriorReturnButton();
             if (_devStoryMode && _devBtnRect.Size.X > 1f)
                 DrawDevButton();
@@ -1478,7 +1528,8 @@ public partial class Main : Node2D
         var font = ThemeDB.FallbackFont;
         bool eventHold = Sim.IsEventHoldActive;
         int pendingCutscenes = Story.PendingCutsceneCount;
-        bool urgentAlert = eventHold || pendingCutscenes > 0;
+        int pendingDialogue = Story.PendingStoryDialogueCount;
+        bool urgentAlert = eventHold || pendingCutscenes > 0 || pendingDialogue > 0;
         int unreadDialogue = UnreadDialogueBadgeCount();
         bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
 
@@ -1497,20 +1548,18 @@ public partial class Main : Node2D
             float gaugeH = Mathf.Max(Px(16), _hudRect.Size.Y - pad * 2f - Px(13));
             DrawGaugeBars(new Rect2(pad, pad, _hudRect.Size.X - pad * 2f, gaugeH), compact: true);
 
-            string statusLabel = eventHold ? "대화 대기" : "새 장면";
+            string statusLabel = eventHold ? "대화 대기" : (pendingDialogue > 0 ? "새 대화" : "새 장면");
             DrawString(font, new Vector2(Px(2), _hudRect.End.Y - Px(5)), statusLabel,
-                HorizontalAlignment.Center, _hudRect.Size.X - Px(4), Mathf.Max(7, Px(8.5f)), UiStyle.BrassBright);
+                HorizontalAlignment.Center, _hudRect.Size.X - Px(4), UiStyle.FontPx(8.5f, _scale, 7), UiStyle.BrassBright);
 
-            int urgentCount = eventHold
-                ? Math.Max(1, Story.PendingStationHoldEntryIds.Count + pendingCutscenes)
-                : pendingCutscenes;
+            int urgentCount = Math.Max(1, pendingDialogue + pendingCutscenes);
             string badgeText = urgentCount > 9 ? "9+" : urgentCount.ToString();
             Vector2 badgeCenter = new(_hudRect.End.X - Px(10), _hudRect.Position.Y + Px(10));
             float badgeR = Px(9);
             DrawCircle(badgeCenter, badgeR, UiStyle.UnreadDot);
             DrawArc(badgeCenter, badgeR, 0f, Mathf.Tau, 18, UiStyle.BrassBright, Mathf.Max(1f, Px(1.1f)));
             DrawString(font, new Vector2(badgeCenter.X - badgeR, badgeCenter.Y + Px(3.5f)), badgeText,
-                HorizontalAlignment.Center, badgeR * 2f, Mathf.Max(7, Px(8.5f)), new Color(0.08f, 0.06f, 0.10f));
+                HorizontalAlignment.Center, badgeR * 2f, UiStyle.FontPx(8.5f, _scale, 7), new Color(0.08f, 0.06f, 0.10f));
             return;
         }
 
@@ -1528,7 +1577,7 @@ public partial class Main : Node2D
             DrawCircle(dotCenter, dotR, UiStyle.AlertAmber);
             string passiveText = passiveCount > 9 ? "9+" : passiveCount.ToString();
             DrawString(font, new Vector2(dotCenter.X - dotR, dotCenter.Y + Px(3)), passiveText,
-                HorizontalAlignment.Center, dotR * 2f, Mathf.Max(6, Px(7.5f)), new Color(0.08f, 0.06f, 0.10f));
+                HorizontalAlignment.Center, dotR * 2f, UiStyle.FontPx(7.5f, _scale, 6), new Color(0.08f, 0.06f, 0.10f));
         }
     }
 
@@ -1540,8 +1589,9 @@ public partial class Main : Node2D
         DrawRect(_exteriorReturnBtnRect, new Color(0.11f, 0.10f, 0.16f, 0.86f * a));
         DrawRect(_exteriorReturnBtnRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, 0.85f * a),
             filled: false, width: Mathf.Max(1f, Px(1.3f)));
-        DrawString(font, _exteriorReturnBtnRect.Position + new Vector2(Px(2), Px(15)), "◀ 패널",
-            HorizontalAlignment.Center, _exteriorReturnBtnRect.Size.X - Px(4), Px(FontDp - 1),
+        int fs = Fs(FontDp - 1);
+        DrawString(font, new Vector2(_exteriorReturnBtnRect.Position.X + Px(2), CenteredBaseline(_exteriorReturnBtnRect, fs)), "◀ 패널",
+            HorizontalAlignment.Center, _exteriorReturnBtnRect.Size.X - Px(4), fs,
             new Color(UiStyle.TextPrimary.R, UiStyle.TextPrimary.G, UiStyle.TextPrimary.B, a));
     }
 
@@ -1571,7 +1621,7 @@ public partial class Main : Node2D
         var font = ThemeDB.FallbackFont;
         if (_hudRect.Size.X > 1f)
         {
-            int fs = Px(FontDp - 1);
+            int fs = Fs(FontDp - 1);
             float maxBannerW = Mathf.Max(Px(120), _winSize.X - Px(40));
             float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
             float bannerH = Px(20);
@@ -1594,7 +1644,7 @@ public partial class Main : Node2D
             DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.92f));
             DrawRect(banner, new Color(color.R, color.G, color.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
             DrawString(font, banner.Position + new Vector2(Px(8), Px(14)), text,
-                HorizontalAlignment.Left, banner.Size.X - Px(16), Px(FontDp - 1), color);
+                HorizontalAlignment.Left, banner.Size.X - Px(16), Fs(FontDp - 1), color);
         }
     }
 
@@ -1604,8 +1654,9 @@ public partial class Main : Node2D
         DrawRect(_devBtnRect, new Color(0.24f, 0.14f, 0.08f, 0.94f));
         DrawRect(_devBtnRect, UiStyle.AlertAmber, filled: false, width: Mathf.Max(1f, Px(1.4f)));
         string label = $"DEV {_simSpeedScale:0}×";
-        DrawString(font, _devBtnRect.Position + new Vector2(Px(2), Px(14)), label,
-            HorizontalAlignment.Center, _devBtnRect.Size.X - Px(4), Px(FontDp - 1.5f), UiStyle.BrassBright);
+        int fs = Fs(FontDp - 1.5f);
+        DrawString(font, new Vector2(_devBtnRect.Position.X + Px(2), CenteredBaseline(_devBtnRect, fs)), label,
+            HorizontalAlignment.Center, _devBtnRect.Size.X - Px(4), fs, UiStyle.BrassBright);
     }
 
     private void DrawExpandedChrome(Color brass, Color dark, double now)
@@ -1613,19 +1664,19 @@ public partial class Main : Node2D
         if (!IsPanelExpandedView || _expandedRect.Size.X <= 1f) return;
 
         var font = ThemeDB.FallbackFont;
-        float borderW = Mathf.Max(1, Px(2));
+        float borderW = Mathf.Max(1, Px(2f));
 
         DrawRect(_expandedRect, UiStyle.PanelBg);
         DrawRect(_expandedRect, brass, filled: false, width: borderW);
-        DrawLine(_expandedRect.Position + new Vector2(0, Px(38)),
-            new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(38)),
-            UiStyle.BrassDim, Mathf.Max(1, Px(1)));
+        DrawLine(_expandedRect.Position + new Vector2(0, Px(40)),
+            new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(40)),
+            UiStyle.BrassDim, Mathf.Max(1, Px(1f)));
 
         if (HasPersistentError)
         {
             // M-2: 탭 바 아래 전용 20dp 경고 스트립(ApplyState에서 _expandedContentRect를 Px(62)로 내려 본문 겹침 없음)
-            var errStrip = new Rect2(_expandedRect.Position.X + Px(6), _expandedRect.Position.Y + Px(40),
-                _expandedRect.Size.X - Px(12), Px(19));
+            var errStrip = new Rect2(_expandedRect.Position.X + Px(6), _expandedRect.Position.Y + Px(42),
+                _expandedRect.Size.X - Px(12), Px(21));
             string errText = _storyLoadError is not null
                 ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
                 : $"⚠ 키보드 감지 실패: {_listenerError}";
@@ -1634,8 +1685,8 @@ public partial class Main : Node2D
                 : new Color(1f, 0.45f, 0.42f);
             DrawRect(errStrip, new Color(0.18f, 0.08f, 0.08f, 0.92f));
             DrawRect(errStrip, new Color(errColor.R, errColor.G, errColor.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
-            DrawString(font, errStrip.Position + new Vector2(Px(8), Px(13)), errText,
-                HorizontalAlignment.Left, errStrip.Size.X - Px(16), Px(FontDp - 1.2f), errColor);
+            DrawString(font, errStrip.Position + new Vector2(Px(8), Px(15)), errText,
+                HorizontalAlignment.Left, errStrip.Size.X - Px(16), Fs(FontDp - 1.2f), errColor);
         }
 
         bool compactTabs = _expandedRect.Size.X < Px(640);
@@ -1664,8 +1715,8 @@ public partial class Main : Node2D
         {
             if (hasActiveToast)
             {
-                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), _statusToastText!,
-                    HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), UiStyle.BrassBright);
+                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(25)), _statusToastText!,
+                    HorizontalAlignment.Left, infoMaxW, Fs(FontDp - 1), UiStyle.BrassBright);
                 _expandedHeaderToastDrawn = true;
             }
             else
@@ -1673,8 +1724,8 @@ public partial class Main : Node2D
                 string summary = infoMaxW >= Px(240)
                     ? $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}"
                     : $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | {Sim.TankRatio * 100:0}%";
-                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), summary,
-                    HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
+                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(25)), summary,
+                    HorizontalAlignment.Left, infoMaxW, Fs(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
             }
         }
 
@@ -1748,24 +1799,45 @@ public partial class Main : Node2D
 
         DrawRect(r, bg);
         DrawRect(r, border, filled: false, width: Mathf.Max(1f, Px(1.2f)));
-        DrawString(font, r.Position + new Vector2(Px(2), Px(16)), label,
-            HorizontalAlignment.Center, r.Size.X - Px(4), Px(FontDp - 1), textCol);
+        int fs = Fs(FontDp - 1);
+        DrawString(font, new Vector2(r.Position.X + Px(2), CenteredBaseline(r, fs)), label,
+            HorizontalAlignment.Center, r.Size.X - Px(4), fs, textCol);
     }
 
     private void DrawTab(Rect2 r, string text, bool active, Color brass, Font font, bool highlightDot)
     {
         DrawRect(r, active ? new Color(0.32f, 0.24f, 0.14f, 0.96f) : new Color(0.14f, 0.13f, 0.19f, 0.88f));
         DrawRect(r, active ? brass : new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1, Px(1.5f)));
-        DrawString(font, r.Position + new Vector2(Px(4), Px(16)), text,
-            HorizontalAlignment.Center, r.Size.X - Px(8), Px(FontDp - 0.5f), active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
+        int fs = Fs(FontDp - 0.5f);
+        DrawString(font, new Vector2(r.Position.X + Px(4), CenteredBaseline(r, fs)), text,
+            HorizontalAlignment.Center, r.Size.X - Px(8), fs, active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
         if (highlightDot && !active)
             DrawCircle(new Vector2(r.End.X - Px(6), r.Position.Y + Px(6)), Px(2.8f), UiStyle.UnreadDot);
+    }
+
+    /// <summary>15.2절: 확인 대기 스토리 대화 알림(맥동 테두리 + 건수). 누르면 말풍선이 열린다.</summary>
+    private void DrawDialogueBadge(double now)
+    {
+        int pending = Story.PendingStoryDialogueCount;
+        if (_dialogueBadgeRect.Size.X <= 1f || pending <= 0 || _bubble.IsOpen) return;
+
+        var font = ThemeDB.FallbackFont;
+        float pulse = 0.65f + 0.35f * Mathf.Sin((float)(now * Math.Tau / 1.8));
+        string label = Sim.IsEventHoldActive ? "💬 대화 대기" : "💬 새 대화";
+        if (pending > 1) label += $" ({pending})";
+        DrawRect(_dialogueBadgeRect, new Color(0.14f, 0.24f, 0.30f, 0.97f));
+        DrawRect(_dialogueBadgeRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, pulse),
+            filled: false, width: Mathf.Max(1.5f, Px(1.8f)));
+        DrawCircle(new Vector2(_dialogueBadgeRect.Position.X + Px(8), _dialogueBadgeRect.GetCenter().Y), Px(3), UiStyle.UnreadDot);
+        DrawString(font, new Vector2(_dialogueBadgeRect.Position.X + Px(12), CenteredBaseline(_dialogueBadgeRect, Fs(FontDp - 1))), label,
+            HorizontalAlignment.Center, _dialogueBadgeRect.Size.X - Px(16), Fs(FontDp - 1), new Color(0.88f, 0.97f, 1.00f));
     }
 
     private void DrawNotificationBadges(Color brass, double now)
     {
         var font = ThemeDB.FallbackFont;
         float pulse = 0.75f + 0.25f * Mathf.Sin((float)(now * 3.6));
+        DrawDialogueBadge(now);
 
         int pendingNotifCutscenes = Story.CountPendingCutscenes(CutsceneDisplayMode.Notification);
         if (_sceneBadgeRect.Size.X > 1f && pendingNotifCutscenes > 0)
@@ -1774,8 +1846,8 @@ public partial class Main : Node2D
             DrawRect(_sceneBadgeRect, new Color(0.36f, 0.22f, 0.10f, 0.96f));
             DrawRect(_sceneBadgeRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, pulse),
                 filled: false, width: Mathf.Max(1.5f, Px(1.6f)));
-            DrawString(font, _sceneBadgeRect.Position + new Vector2(Px(4), Px(18)), label,
-                HorizontalAlignment.Center, _sceneBadgeRect.Size.X - Px(8), Px(FontDp - 1), UiStyle.BrassBright);
+            DrawString(font, new Vector2(_sceneBadgeRect.Position.X + Px(4), CenteredBaseline(_sceneBadgeRect, Fs(FontDp - 1))), label,
+                HorizontalAlignment.Center, _sceneBadgeRect.Size.X - Px(8), Fs(FontDp - 1), UiStyle.BrassBright);
         }
 
         int unreadDialogue = UnreadDialogueBadgeCount();
@@ -1785,30 +1857,30 @@ public partial class Main : Node2D
             DrawRect(_journalBadgeRect, new Color(0.16f, 0.14f, 0.22f, 0.95f));
             DrawRect(_journalBadgeRect, brass, filled: false, width: Mathf.Max(1f, Px(1.4f)));
             DrawCircle(new Vector2(_journalBadgeRect.Position.X + Px(8), _journalBadgeRect.GetCenter().Y), Px(3), UiStyle.UnreadDot);
-            DrawString(font, _journalBadgeRect.Position + new Vector2(Px(12), Px(18)), label,
-                HorizontalAlignment.Center, _journalBadgeRect.Size.X - Px(16), Px(FontDp - 1), UiStyle.TextPrimary);
+            DrawString(font, new Vector2(_journalBadgeRect.Position.X + Px(12), CenteredBaseline(_journalBadgeRect, Fs(FontDp - 1))), label,
+                HorizontalAlignment.Center, _journalBadgeRect.Size.X - Px(16), Fs(FontDp - 1), UiStyle.TextPrimary);
         }
 
         if (_offlineBadgeRect.Size.X > 1f && Sim.HasPendingOfflineRewards)
         {
             DrawRect(_offlineBadgeRect, new Color(0.14f, 0.19f, 0.24f, 0.95f));
             DrawRect(_offlineBadgeRect, UiStyle.SuccessMint, filled: false, width: Mathf.Max(1f, Px(1.4f)));
-            DrawString(font, _offlineBadgeRect.Position + new Vector2(Px(4), Px(18)), "🌙 밤사이 정산",
-                HorizontalAlignment.Center, _offlineBadgeRect.Size.X - Px(8), Px(FontDp - 1), UiStyle.SuccessMint);
+            DrawString(font, new Vector2(_offlineBadgeRect.Position.X + Px(4), CenteredBaseline(_offlineBadgeRect, Fs(FontDp - 1))), "🌙 밤사이 정산",
+                HorizontalAlignment.Center, _offlineBadgeRect.Size.X - Px(8), Fs(FontDp - 1), UiStyle.SuccessMint);
         }
     }
 
     private void DrawCompactHud(Color brass, Color dark, double now)
     {
         var font = ThemeDB.FallbackFont;
-        float borderW = Mathf.Max(1, Px(2));
+        float borderW = Mathf.Max(1, Px(2f));
         DrawRect(_hudRect, dark);
         DrawRect(_hudRect, brass, filled: false, width: borderW);
 
         string motionText = FormatMotionShort();
         string topLine = $"{Sim.Coins:0}G  |  톱니 {Sim.Gears:0}  |  연료 {Sim.TankRatio * 100:0}%  |  {motionText}";
         DrawString(font, _hudRect.Position + new Vector2(Px(10), Px(17)), topLine,
-            HorizontalAlignment.Left, _hudRect.Size.X - Px(76), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
+            HorizontalAlignment.Left, _hudRect.Size.X - Px(76), Fs(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
 
         float inset = Px(10);
         float rightControlsW = Px(68);
@@ -1841,19 +1913,20 @@ public partial class Main : Node2D
         Color border = eventAccent ? UiStyle.BrassBright : (highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f));
         Color fg = eventAccent ? new Color(0.84f, 0.95f, 1.00f) : (highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
         DrawRect(r, bg);
-        DrawRect(r, border, filled: false, width: Mathf.Max(1, Px(1)));
-        DrawString(font, r.Position + new Vector2(Px(2), Px(14)), label,
-            HorizontalAlignment.Center, r.Size.X - Px(4), Px(FontDp - 1), fg);
+        DrawRect(r, border, filled: false, width: Mathf.Max(1, Px(1f)));
+        int fs = Fs(FontDp - 1);
+        DrawString(font, new Vector2(r.Position.X + Px(2), CenteredBaseline(r, fs)), label,
+            HorizontalAlignment.Center, r.Size.X - Px(4), fs, fg);
     }
 
     private void DrawGaugeBars(Rect2 area, bool compact)
     {
         double now = _clock.Elapsed.TotalSeconds;
         var font = ThemeDB.FallbackFont;
-        int fontSize = Px(FontDp - 1);
+        int fontSize = Fs(FontDp - 1);
         float groupGap = compact ? Px(3) : Px(8);
         float colW = (area.Size.X - groupGap * 3) / 4f;
-        float labelH = compact ? 0f : Px(15);
+        float labelH = compact ? 0f : Px(17);
         float specH = Mathf.Max(Px(16), area.Size.Y - labelH);
         int barCount = compact ? CompactBarsPerGroup : BarsPerGroup;
         int segs = compact ? 8 : SegmentCount;
@@ -1972,6 +2045,14 @@ public partial class Main : Node2D
         }
         _viewMenu.IdPressed += OnViewMenu;
         _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
+
+        // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
+        foreach (var menu in new[] { _trayMenu, _trayHeightMenu, _viewMenu, _viewHeightMenu, _viewDevMenu, _devMenu })
+        {
+            if (menu is null) continue;
+            int baseSize = menu.GetThemeFontSize("font_size");
+            menu.AddThemeFontSizeOverride("font_size", baseSize + (int)UiStyle.FontBoostDp); // PopupMenu 테마는 DPI 배율을 따로 받지 않으므로 픽셀 그대로 더한다
+        }
     }
 
     private PopupMenu BuildDevMenu(string name)

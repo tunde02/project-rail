@@ -243,11 +243,11 @@ public sealed class CodexView
         _totalPages = Math.Max(1, (_filteredScratch.Count + pageSize - 1) / pageSize);
         _page = Math.Clamp(_page, 0, _totalPages - 1);
 
-        int ctrlFontSize = Mathf.Max(8, Mathf.RoundToInt(9.8f * scale));
+        int ctrlFontSize = UiStyle.FontPx(9.8f, scale, 8);
         float textBaseline = barRect.Position.Y + 19f * scale;
 
         // 수집률
-        float countW = 104f * scale;
+        float countW = 122f * scale;
         canvas.DrawString(font, new Vector2(barRect.Position.X + 8f * scale, textBaseline),
             $"도감 수집 {unlockedCount} / {totalCount}",
             HorizontalAlignment.Left, countW, ctrlFontSize, UiStyle.BrassBright);
@@ -259,15 +259,15 @@ public sealed class CodexView
         string[] filterLabels = { $"전체 ({totalCount})", $"재료 ({matCount})", $"물건 ({artCount})" };
         for (int i = 0; i < 3; i++)
         {
-            float fw = MathF.Max(54f * scale, UiStyle.MeasureWidth(font, filterLabels[i], Mathf.Max(8, Mathf.RoundToInt(9.2f * scale))) + 14f * scale);
+            float fw = MathF.Max(54f * scale, UiStyle.MeasureWidth(font, filterLabels[i], UiStyle.FontPx(9.2f, scale, 8)) + 14f * scale);
             _filterRects[i] = new Rect2(fx, filterBtnY, fw, filterBtnH);
             UiStyle.DrawButton(canvas, _filterRects[i], filterLabels[i], enabled: true, highlighted: _filter == i, scale, font, fontDp: 9.2f);
             fx += fw + 5f * scale;
         }
 
         // 우측 페이지 이동 버튼
-        float navBtnW = 54f * scale;
-        float pageLblW = 46f * scale;
+        float navBtnW = 62f * scale;
+        float pageLblW = 52f * scale;
         _nextPageBtnRect = new Rect2(barRect.End.X - navBtnW - 6f * scale, filterBtnY, navBtnW, filterBtnH);
         var pageLblRect = new Rect2(_nextPageBtnRect.Position.X - pageLblW - 4f * scale, barRect.Position.Y, pageLblW, barH);
         _prevPageBtnRect = new Rect2(pageLblRect.Position.X - navBtnW - 4f * scale, filterBtnY, navBtnW, filterBtnH);
@@ -278,7 +278,7 @@ public sealed class CodexView
         UiStyle.DrawButton(canvas, _nextPageBtnRect, "다음 ▶", enabled: _page + 1 < _totalPages, highlighted: false, scale, font, fontDp: 9.0f);
 
         // 2) 본문 그리드 (4×2 또는 3×2, 40% 높이 반응형 축소)
-        float hintReserve = (_hintToastText is not null && now <= _hintToastUntil) ? 20f * scale : 0f;
+        float hintReserve = (_hintToastText is not null && now <= _hintToastUntil) ? 22f * scale : 0f;
         float gridY = barRect.End.Y + 8f * scale;
         float gridH = MathF.Max(70f * scale, innerH - barH - 8f * scale - hintReserve);
         float gapX = 8f * scale;
@@ -288,7 +288,7 @@ public sealed class CodexView
 
         // 40% 최소 확장 높이에서도 2행 8카드가 클리핑되지 않도록 아이콘 크기 비례 축소
         float iconSize = Mathf.Clamp(cardH * 0.42f, 36f * scale, 48f * scale);
-        iconSize = MathF.Min(iconSize, cardH - 34f * scale);
+        iconSize = MathF.Min(iconSize, cardH - 40f * scale);
         iconSize = MathF.Max(22f * scale, iconSize);
 
         _cardHitboxes.Clear();
@@ -314,18 +314,18 @@ public sealed class CodexView
         {
             canvas.DrawString(font, new Vector2(innerX, gridY + gridH * 0.5f),
                 "표시할 도감 항목이 없습니다.",
-                HorizontalAlignment.Center, innerW, Mathf.Max(9, Mathf.RoundToInt(10.5f * scale)), UiStyle.TextMuted);
+                HorizontalAlignment.Center, innerW, UiStyle.FontPx(10.5f, scale, 9), UiStyle.TextMuted);
         }
 
         // 잠금 카드 클릭 시 힌트 강조 배너
         if (_hintToastText is not null && now <= _hintToastUntil)
         {
-            var toastRect = new Rect2(innerX, innerY + innerH - 18f * scale, innerW, 18f * scale);
+            var toastRect = new Rect2(innerX, innerY + innerH - 20f * scale, innerW, 20f * scale);
             canvas.DrawRect(toastRect, new Color(0.18f, 0.14f, 0.10f, 0.94f));
             canvas.DrawRect(toastRect, UiStyle.Brass, filled: false, width: Mathf.Max(1f, scale));
-            canvas.DrawString(font, new Vector2(toastRect.Position.X + 8f * scale, toastRect.Position.Y + 13f * scale),
+            canvas.DrawString(font, new Vector2(toastRect.Position.X + 8f * scale, toastRect.Position.Y + 14.5f * scale),
                 _hintToastText, HorizontalAlignment.Left, toastRect.Size.X - 16f * scale,
-                Mathf.Max(8, Mathf.RoundToInt(9.2f * scale)), UiStyle.BrassBright);
+                UiStyle.FontPx(9.2f, scale, 8), UiStyle.BrassBright);
         }
     }
 
@@ -347,7 +347,7 @@ public sealed class CodexView
         canvas.DrawRect(rect, bg);
         canvas.DrawRect(rect, border, filled: false, width: Mathf.Max(1f, (unlocked ? 1.2f : 1.0f) * scale));
 
-        float topPad = MathF.Max(4f * scale, (rect.Size.Y - iconSize - 30f * scale) * 0.35f);
+        float topPad = MathF.Max(4f * scale, (rect.Size.Y - iconSize - 36f * scale) * 0.35f);
         var iconRect = new Rect2(rect.Position.X + (rect.Size.X - iconSize) * 0.5f, rect.Position.Y + topPad, iconSize, iconSize);
         CodexIconDrawer.DrawIcon(canvas, iconRect, entry.IconKey, locked: !unlocked, scale);
 
@@ -358,10 +358,10 @@ public sealed class CodexView
 
         float padX = 6f * scale;
         float textW = MathF.Max(10f, rect.Size.X - padX * 2f);
-        int nameSize = Mathf.Max(8, Mathf.RoundToInt(9.8f * scale));
-        int subSize = Mathf.Max(7, Mathf.RoundToInt(8.2f * scale));
+        int nameSize = UiStyle.FontPx(9.8f, scale, 8);
+        int subSize = UiStyle.FontPx(8.2f, scale, 7);
 
-        float nameY = MathF.Min(rect.End.Y - 15f * scale, iconRect.End.Y + 13f * scale);
+        float nameY = MathF.Min(rect.End.Y - 18f * scale, iconRect.End.Y + 15f * scale);
         float subY = rect.End.Y - 4f * scale;
 
         string displayName = unlocked ? entry.Name : "???";
@@ -411,14 +411,14 @@ public sealed class CodexView
 
         string catTag = entry.Category == CodexCategory.Material ? "감정 재료 · 0구간" : "핵심 물건 · 0구간";
         Color catCol = entry.Category == CodexCategory.Material ? UiStyle.SuccessMint : UiStyle.BrassBright;
-        float badgeY = bigIconRect.End.Y + 16f * scale;
+        float badgeY = bigIconRect.End.Y + 18f * scale;
         canvas.DrawString(font, new Vector2(leftRect.Position.X, badgeY), catTag,
-            HorizontalAlignment.Center, leftRect.Size.X, Mathf.Max(8, Mathf.RoundToInt(9.5f * scale)), catCol);
+            HorizontalAlignment.Center, leftRect.Size.X, UiStyle.FontPx(9.5f, scale, 8), catCol);
 
         if (!string.IsNullOrWhiteSpace(entry.RelatedPassenger))
         {
-            canvas.DrawString(font, new Vector2(leftRect.Position.X, badgeY + 15f * scale), $"관련 승객: {entry.RelatedPassenger}",
-                HorizontalAlignment.Center, leftRect.Size.X, Mathf.Max(8, Mathf.RoundToInt(8.8f * scale)), UiStyle.TextSecondary);
+            canvas.DrawString(font, new Vector2(leftRect.Position.X, badgeY + 18f * scale), $"관련 승객: {entry.RelatedPassenger}",
+                HorizontalAlignment.Center, leftRect.Size.X, UiStyle.FontPx(8.8f, scale, 8), UiStyle.TextSecondary);
         }
 
         // 좌우 구분선
@@ -429,9 +429,9 @@ public sealed class CodexView
 
         // 우측 62%: 제목 + 요약 + 구분선 + "태엽 소녀의 기록" 스크롤 감상문
         float curY = card.Position.Y + innerPad;
-        int titleSize = Mathf.Max(10, Mathf.RoundToInt(13f * scale));
-        int bodySize = Mathf.Max(8, Mathf.RoundToInt(9.8f * scale));
-        int labelSize = Mathf.Max(8, Mathf.RoundToInt(9.2f * scale));
+        int titleSize = UiStyle.FontPx(13f, scale, 10);
+        int bodySize = UiStyle.FontPx(9.8f, scale, 8);
+        int labelSize = UiStyle.FontPx(9.2f, scale, 8);
 
         canvas.DrawString(font, new Vector2(rightX, curY + titleSize * 0.95f), entry.Name,
             HorizontalAlignment.Left, rightW, titleSize, UiStyle.BrassBright);

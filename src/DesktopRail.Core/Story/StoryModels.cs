@@ -20,6 +20,29 @@ public enum CutsceneDisplayMode
     Notification,
 }
 
+/// <summary>
+/// 대화 등급(PHASE3B2_TECH 15.1절, 오너 실기 피드백 2차).
+/// Story: 스토리 진행용 대화. 알림을 띄우고 사용자가 직접 확인할 때까지 기다리며, 정류장에서는 확인 전까지 출발하지 않는다.
+/// Ambient: 스토리에 영향이 없는 일상 대화. 알림·말풍선 없이 일지(대화 로그)에만 읽음 상태로 기록하고 정차를 늘리지 않는다.
+/// JSON에서 생략하면 종류(kind)로 기본값을 정한다(<see cref="DialoguePresentationRules"/>).
+/// </summary>
+public enum DialoguePresentation
+{
+    Story,
+    Ambient,
+}
+
+/// <summary>대화 등급 기본값 규칙: 데이터에 presentation이 있으면 그 값을, 없으면 종류로 정한다.</summary>
+public static class DialoguePresentationRules
+{
+    /// <summary>종류별 기본 등급. 앰비언트만 일상 대화이고 나머지(사연·전조·대화·컷신·튜토리얼)는 스토리 대화다.</summary>
+    public static DialoguePresentation DefaultFor(NarrativeKind kind) =>
+        kind == NarrativeKind.Ambient ? DialoguePresentation.Ambient : DialoguePresentation.Story;
+
+    public static DialoguePresentation Resolve(NarrativeKind kind, DialoguePresentation? explicitValue) =>
+        explicitValue ?? DefaultFor(kind);
+}
+
 /// <summary>JSON 이벤트 트리거 종류.</summary>
 public enum StoryTriggerType
 {
@@ -105,6 +128,8 @@ public sealed record StoryEventDef
     public int Priority { get; init; } = 50;
     public bool Once { get; init; } = true;
     public bool BypassAlertCooldown { get; init; }
+    /// <summary>대화 등급(생략 시 kind 기본값). 컷신·튜토리얼은 항상 Story만 허용한다.</summary>
+    public DialoguePresentation? Presentation { get; init; }
     public StoryTriggerDef Trigger { get; init; } = new();
     public string? GirlStateAfter { get; init; }
     public List<DialogueLine> Lines { get; init; } = new();
@@ -130,6 +155,8 @@ public sealed record PassengerStoryDef
     public string PassengerRole { get; init; } = "";
     public int StartAtSectionStop { get; init; }
     public int Priority { get; init; } = 50;
+    /// <summary>대화 등급(생략 시 Story).</summary>
+    public DialoguePresentation? Presentation { get; init; }
     public List<PassengerStoryStepDef> Steps { get; init; } = new();
 }
 
@@ -145,6 +172,8 @@ public sealed record AmbientLineDef
 public sealed record AmbientPoolDef
 {
     public string Id { get; init; } = "";
+    /// <summary>대화 등급(생략 시 Ambient). Story로 지정하면 정류장 스토리 대화처럼 알림·확인 대기를 건다.</summary>
+    public DialoguePresentation? Presentation { get; init; }
     public List<AmbientLineDef> Entries { get; init; } = new();
 }
 
@@ -174,7 +203,8 @@ public sealed record NarrativePresentation(
     IReadOnlyList<DialogueLine> Lines,
     bool PlayAlertSound,
     double OccurredAtElapsedSeconds,
-    int Priority);
+    int Priority,
+    DialoguePresentation Presentation = DialoguePresentation.Story);
 
 /// <summary>공방 감정 조율 장치 UI 조회 DTO.</summary>
 public sealed record EmotionTunerStatus(

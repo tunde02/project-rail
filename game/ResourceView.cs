@@ -87,10 +87,10 @@ public sealed class ResourceView
         float scale,
         Font font)
     {
-        float headerH = 18f * scale;
-        canvas.DrawString(font, new Vector2(area.Position.X + 2f * scale, area.Position.Y + 13f * scale),
+        float headerH = 20f * scale;
+        canvas.DrawString(font, new Vector2(area.Position.X + 2f * scale, area.Position.Y + 15f * scale),
             "키보드 리듬 버프 (4그룹 · 비방해 보너스 최대 +50% — 카드에 마우스를 올리면 상세 안내)",
-            HorizontalAlignment.Left, area.Size.X - 4f * scale, Mathf.Max(8, Mathf.RoundToInt(9.5f * scale)), UiStyle.TextSecondary);
+            HorizontalAlignment.Left, area.Size.X - 4f * scale, UiStyle.FontPx(9.5f, scale, 8), UiStyle.TextSecondary);
 
         float cardsY = area.Position.Y + headerH;
         float cardsH = MathF.Max(54f * scale, area.Size.Y - headerH);
@@ -115,24 +115,24 @@ public sealed class ResourceView
 
             float padX = 8f * scale;
             float textW = MathF.Max(10f, rect.Size.X - padX * 2f);
-            int titleSize = Mathf.Max(8, Mathf.RoundToInt(10.5f * scale));
-            int smallSize = Mathf.Max(7, Mathf.RoundToInt(8.8f * scale));
+            int titleSize = UiStyle.FontPx(10.5f, scale, 8);
+            int smallSize = UiStyle.FontPx(8.8f, scale, 7);
 
             // 1행: 구역명(좌) + 배율(우)
-            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 15f * scale),
+            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
                 GroupTitles[g], HorizontalAlignment.Left, textW, titleSize, accent.Lightened(0.25f));
-            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 15f * scale),
+            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
                 $"×{mult:0.00}", HorizontalAlignment.Right, textW, titleSize,
                 level > 0.01 ? UiStyle.BrassBright : UiStyle.TextSecondary);
 
             // 2행: 키 범위(좌) + 충전률(우)
-            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 28f * scale),
+            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 32f * scale),
                 GroupSubtitles[g], HorizontalAlignment.Left, textW, smallSize, UiStyle.TextMuted);
-            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 28f * scale),
+            canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 32f * scale),
                 $"충전 {level * 100:0}%", HorizontalAlignment.Right, textW, smallSize, UiStyle.TextSecondary);
 
             // 하단 실시간 산출 1줄
-            float footerTextH = 16f * scale;
+            float footerTextH = 18f * scale;
             string liveOut = g switch
             {
                 0 => $"연료 {sim.FuelProductionPerMin(mult):0.00}/분",
@@ -144,7 +144,7 @@ public sealed class ResourceView
                 liveOut, HorizontalAlignment.Left, textW, smallSize, UiStyle.TextPrimary);
 
             // 중앙 스펙트럼 영역 (5막대 × 10세그먼트)
-            float specTop = rect.Position.Y + 34f * scale;
+            float specTop = rect.Position.Y + 38f * scale;
             float specBot = rect.End.Y - footerTextH - 4f * scale;
             float specH = MathF.Max(14f * scale, specBot - specTop);
             var specRect = new Rect2(rect.Position.X + padX, specTop, textW, specH);
@@ -215,10 +215,10 @@ public sealed class ResourceView
         var sim = session.Simulation;
         var story = session.Story;
 
-        float headerH = 18f * scale;
-        canvas.DrawString(font, new Vector2(area.Position.X + 2f * scale, area.Position.Y + 13f * scale),
+        float headerH = 20f * scale;
+        canvas.DrawString(font, new Vector2(area.Position.X + 2f * scale, area.Position.Y + 15f * scale),
             "자원 현황 및 운행 효율 (카드 호버 시 획득·사용처 설명 표시)",
-            HorizontalAlignment.Left, area.Size.X - 4f * scale, Mathf.Max(8, Mathf.RoundToInt(9.5f * scale)), UiStyle.TextSecondary);
+            HorizontalAlignment.Left, area.Size.X - 4f * scale, UiStyle.FontPx(9.5f, scale, 8), UiStyle.TextSecondary);
 
         float gridY = area.Position.Y + headerH;
         float gridH = MathF.Max(70f * scale, area.Size.Y - headerH);
@@ -322,11 +322,11 @@ public sealed class ResourceView
 
         float padX = 9f * scale;
         float textW = MathF.Max(10f, rect.Size.X - padX - 6f * scale);
-        int titleSize = Mathf.Max(8, Mathf.RoundToInt(9.5f * scale));
-        int valSize = Mathf.Max(9, Mathf.RoundToInt(11f * scale));
-        int subSize = Mathf.Max(7, Mathf.RoundToInt(8.5f * scale));
+        int titleSize = UiStyle.FontPx(9.5f, scale, 8);
+        int valSize = UiStyle.FontPx(11f, scale, 9);
+        int subSize = UiStyle.FontPx(8.5f, scale, 7);
 
-        float y1 = rect.Position.Y + MathF.Min(15f * scale, rect.Size.Y * 0.28f);
+        float y1 = rect.Position.Y + MathF.Min(17f * scale, rect.Size.Y * 0.28f);
         float y2 = rect.Position.Y + rect.Size.Y * 0.58f;
         float y3 = rect.End.Y - MathF.Min(6f * scale, rect.Size.Y * 0.14f);
 

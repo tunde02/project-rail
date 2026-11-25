@@ -72,7 +72,7 @@ public sealed class CrewView
         else
         {
             float lPad = 6f * scale;
-            float itemH = 54f * scale;
+            float itemH = 62f * scale;
             float gap = 5f * scale;
             float totalH = lPad * 2f + sim.Crew.Count * (itemH + gap) - gap;
             float maxScroll = Mathf.Max(0f, totalH - _leftAreaRect.Size.Y);
@@ -95,7 +95,7 @@ public sealed class CrewView
         }
 
         // 우측 상단 상세 카드 & 버튼 히트박스
-        float detailH = 74f * scale;
+        float detailH = 86f * scale;
         _detailRect = new Rect2(_rightAreaRect.Position.X, _rightAreaRect.Position.Y, _rightAreaRect.Size.X, detailH);
         _autoAssignBtnRect = new Rect2();
         _unassignBtnRect = new Rect2();
@@ -119,8 +119,8 @@ public sealed class CrewView
         _assignHitboxes.Clear();
 
         float zPad = 8f * scale;
-        float headerH = 20f * scale;
-        float carRowH = 28f * scale;
+        float headerH = 23f * scale;
+        float carRowH = 31f * scale;
         float rowGap = 4f * scale;
         float zoneGap = 8f * scale;
 
@@ -158,7 +158,7 @@ public sealed class CrewView
                 if (!alreadyHere && othersHere < maxSlots)
                 {
                     float btnW = 92f * scale;
-                    float btnH = 20f * scale;
+                    float btnH = 23f * scale;
                     var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
                     _assignHitboxes.Add((btnRect.Intersection(_zonesViewportRect), zone, i));
                 }
@@ -312,9 +312,9 @@ public sealed class CrewView
         string rightHint = "승무원 1명당 칸 산출 +20% · 최초 정산 후 재배치 무료";
 
         canvas.DrawString(font, new Vector2(_summaryBarRect.Position.X + 8f * scale, _summaryBarRect.Position.Y + 19f * scale),
-            leftSummary, HorizontalAlignment.Left, _summaryBarRect.Size.X * 0.62f, Mathf.RoundToInt(10f * scale), UiStyle.TextPrimary);
+            leftSummary, HorizontalAlignment.Left, _summaryBarRect.Size.X * 0.62f, UiStyle.FontPx(10f, scale), UiStyle.TextPrimary);
         canvas.DrawString(font, new Vector2(_summaryBarRect.Position.X + _summaryBarRect.Size.X * 0.52f, _summaryBarRect.Position.Y + 19f * scale),
-            rightHint, HorizontalAlignment.Right, _summaryBarRect.Size.X * 0.48f - 8f * scale, Mathf.RoundToInt(9f * scale), UiStyle.TextSecondary);
+            rightHint, HorizontalAlignment.Right, _summaryBarRect.Size.X * 0.48f - 8f * scale, UiStyle.FontPx(9f, scale), UiStyle.TextSecondary);
 
         var selected = ResolveSelectedCrew(sim);
         DrawCrewList(canvas, _leftAreaRect, sim, story, selected, font, scale);
@@ -324,13 +324,13 @@ public sealed class CrewView
         if (_feedbackText is not null && now <= _feedbackUntil)
         {
             canvas.DrawString(font, new Vector2(panelRect.Position.X + pad, panelRect.End.Y - 8f * scale),
-                _feedbackText, HorizontalAlignment.Left, contentW, Mathf.RoundToInt(10f * scale), UiStyle.BrassBright);
+                _feedbackText, HorizontalAlignment.Left, contentW, UiStyle.FontPx(10f, scale), UiStyle.BrassBright);
         }
         else
         {
             canvas.DrawString(font, new Vector2(panelRect.Position.X + pad, panelRect.End.Y - 8f * scale),
                 "기관실(속도)·여관(좌석)·공방(톱니)·연료실(연료) 칸에 배치할 수 있습니다.",
-                HorizontalAlignment.Left, contentW, Mathf.RoundToInt(9.2f * scale), UiStyle.TextMuted);
+                HorizontalAlignment.Left, contentW, UiStyle.FontPx(9.2f, scale), UiStyle.TextMuted);
         }
     }
 
@@ -348,8 +348,8 @@ public sealed class CrewView
                 "• 0구간 중간 전조(16정차): 차장 '클라라' 합류",
                 "• 첫 감정 「기쁨」 해금: 조수 '마르타' 합류",
             };
-            float cy = area.Position.Y + 22f * scale;
-            int fontSize = Mathf.RoundToInt(9.5f * scale);
+            float cy = area.Position.Y + 24f * scale;
+            int fontSize = UiStyle.FontPx(9.5f, scale);
             for (int e = 0; e < emptyLines.Length; e++)
             {
                 var wrapped = UiStyle.WrapText(font, emptyLines[e], fontSize, area.Size.X - 20f * scale);
@@ -358,7 +358,7 @@ public sealed class CrewView
                     canvas.DrawString(font, new Vector2(area.Position.X + 10f * scale, cy), wrapped[w],
                         HorizontalAlignment.Left, area.Size.X - 20f * scale, fontSize,
                         e == 0 ? UiStyle.TextSecondary : UiStyle.TextMuted);
-                    cy += 16f * scale;
+                    cy += 19f * scale;
                 }
                 cy += 4f * scale;
             }
@@ -366,7 +366,7 @@ public sealed class CrewView
         }
 
         float pad = 6f * scale;
-        float itemH = 54f * scale;
+        float itemH = 62f * scale;
         float gap = 5f * scale;
         float y = area.Position.Y + pad - _listScrollY;
 
@@ -391,11 +391,11 @@ public sealed class CrewView
                 var def = story.GetCrewDef(member.Id);
                 string role = def?.Role ?? (member.Kind == CrewKind.Story ? "사연 승무원" : "일반 승무원");
 
-                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 17f * scale),
-                    member.Name, HorizontalAlignment.Left, card.Size.X - 20f * scale, Mathf.RoundToInt(11f * scale), UiStyle.TextPrimary);
+                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 19f * scale),
+                    member.Name, HorizontalAlignment.Left, card.Size.X - 20f * scale, UiStyle.FontPx(11f, scale), UiStyle.TextPrimary);
 
-                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 32f * scale),
-                    role, HorizontalAlignment.Left, card.Size.X - 20f * scale, Mathf.RoundToInt(9f * scale), UiStyle.TextSecondary);
+                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 37f * scale),
+                    role, HorizontalAlignment.Left, card.Size.X - 20f * scale, UiStyle.FontPx(9f, scale), UiStyle.TextSecondary);
 
                 string badge;
                 Color badgeCol;
@@ -416,8 +416,8 @@ public sealed class CrewView
                     badgeCol = UiStyle.AlertAmber;
                 }
 
-                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 47f * scale),
-                    badge, HorizontalAlignment.Left, card.Size.X - 20f * scale, Mathf.RoundToInt(9f * scale), badgeCol);
+                canvas.DrawString(font, new Vector2(card.Position.X + 10f * scale, card.Position.Y + 55f * scale),
+                    badge, HorizontalAlignment.Left, card.Size.X - 20f * scale, UiStyle.FontPx(9f, scale), badgeCol);
             }
         }
     }
@@ -440,25 +440,25 @@ public sealed class CrewView
             float btnAreaW = selected.IsAssigned ? 186f * scale : 108f * scale;
             float textMaxW = Mathf.Max(80f * scale, _detailRect.Size.X - btnAreaW - 22f * scale);
 
-            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 10f * scale, _detailRect.Position.Y + 18f * scale),
+            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 10f * scale, _detailRect.Position.Y + 20f * scale),
                 $"{selected.Name}  —  {def?.Role ?? "열차 승무원"}",
-                HorizontalAlignment.Left, textMaxW, Mathf.RoundToInt(11f * scale), UiStyle.BrassBright);
+                HorizontalAlignment.Left, textMaxW, UiStyle.FontPx(11f, scale), UiStyle.BrassBright);
 
-            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 10f * scale, _detailRect.Position.Y + 34f * scale),
+            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 10f * scale, _detailRect.Position.Y + 38f * scale),
                 $"{prefText}  |  {settleText}",
-                HorizontalAlignment.Left, textMaxW, Mathf.RoundToInt(9.2f * scale), UiStyle.TextSecondary);
+                HorizontalAlignment.Left, textMaxW, UiStyle.FontPx(9.2f, scale), UiStyle.TextSecondary);
 
             if (!string.IsNullOrWhiteSpace(def?.Summary))
             {
-                int sumFontSize = Mathf.RoundToInt(9f * scale);
+                int sumFontSize = UiStyle.FontPx(9f, scale);
                 float sumMaxW = _detailRect.Size.X - 20f * scale;
                 var sumLines = GetCachedSummaryLines(font, selected.Id, def.Summary, sumFontSize, sumMaxW);
-                float sy = _detailRect.Position.Y + 51f * scale;
+                float sy = _detailRect.Position.Y + 57f * scale;
                 for (int s = 0; s < sumLines.Count; s++)
                 {
                     canvas.DrawString(font, new Vector2(_detailRect.Position.X + 10f * scale, sy), sumLines[s],
                         HorizontalAlignment.Left, sumMaxW, sumFontSize, UiStyle.TextMuted);
-                    sy += 13f * scale;
+                    sy += 15f * scale;
                 }
             }
 
@@ -469,12 +469,12 @@ public sealed class CrewView
         }
         else
         {
-            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 12f * scale, _detailRect.Position.Y + 26f * scale),
+            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 12f * scale, _detailRect.Position.Y + 28f * scale),
                 "구역별 현재 승무원 효과 미리보기", HorizontalAlignment.Left, _detailRect.Size.X - 24f * scale,
-                Mathf.RoundToInt(10.5f * scale), UiStyle.TextSecondary);
-            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 12f * scale, _detailRect.Position.Y + 46f * scale),
+                UiStyle.FontPx(10.5f, scale), UiStyle.TextSecondary);
+            canvas.DrawString(font, new Vector2(_detailRect.Position.X + 12f * scale, _detailRect.Position.Y + 50f * scale),
                 "승무원이 합류하면 왼쪽 목록에서 선택해 아래 칸에 배치하거나 무료로 이동할 수 있습니다.",
-                HorizontalAlignment.Left, _detailRect.Size.X - 24f * scale, Mathf.RoundToInt(9.2f * scale), UiStyle.TextMuted);
+                HorizontalAlignment.Left, _detailRect.Size.X - 24f * scale, UiStyle.FontPx(9.2f, scale), UiStyle.TextMuted);
         }
 
         // 하단: 4대 구역별 칸 배치 보드
@@ -482,8 +482,8 @@ public sealed class CrewView
         canvas.DrawRect(_zonesViewportRect, UiStyle.BrassDim, filled: false, width: Mathf.Max(1f, scale));
 
         float pad = 8f * scale;
-        float headerH = 20f * scale;
-        float carRowH = 28f * scale;
+        float headerH = 23f * scale;
+        float carRowH = 31f * scale;
         float rowGap = 4f * scale;
         float zoneGap = 8f * scale;
 
@@ -496,9 +496,9 @@ public sealed class CrewView
             string effectSummary = FormatZoneEffectSummary(sim, zone);
             if (cy + 14f * scale >= _zonesViewportRect.Position.Y && cy <= _zonesViewportRect.End.Y - 4f * scale)
             {
-                canvas.DrawString(font, new Vector2(_zonesViewportRect.Position.X + pad, cy + 13f * scale),
+                canvas.DrawString(font, new Vector2(_zonesViewportRect.Position.X + pad, cy + 16f * scale),
                     $"{UiStyle.ZoneName(zone)}  —  {effectSummary}",
-                    HorizontalAlignment.Left, rowW, Mathf.RoundToInt(9.5f * scale), UiStyle.ZoneAccent(zone).Lightened(0.25f));
+                    HorizontalAlignment.Left, rowW, UiStyle.FontPx(9.5f, scale), UiStyle.ZoneAccent(zone).Lightened(0.25f));
             }
             cy += headerH;
 
@@ -525,12 +525,12 @@ public sealed class CrewView
                     string carInfo = $"#{i + 1} Lv.{car.Level}  |  슬롯 {car.StoryCrew}/{EconomyRules.MaxStoryCrewPerCar} (×{car.CrewMultiplier:0.00})  |  {crewNames}";
 
                     float btnW = 92f * scale;
-                    float btnH = 20f * scale;
+                    float btnH = 23f * scale;
                     var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
 
-                    canvas.DrawString(font, new Vector2(rowRect.Position.X + 8f * scale, rowRect.Position.Y + 18f * scale),
+                    canvas.DrawString(font, new Vector2(rowRect.Position.X + 8f * scale, rowRect.Position.Y + 20f * scale),
                         carInfo, HorizontalAlignment.Left, Mathf.Max(40f * scale, btnRect.Position.X - rowRect.Position.X - 14f * scale),
-                        Mathf.RoundToInt(9.2f * scale), UiStyle.TextPrimary);
+                        UiStyle.FontPx(9.2f, scale), UiStyle.TextPrimary);
 
                     if (selected is not null)
                     {

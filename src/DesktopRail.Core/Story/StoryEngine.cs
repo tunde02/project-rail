@@ -122,6 +122,16 @@ public sealed class StoryEngine
     public int PendingCutsceneCount => _cutsceneQueue.Count;
     public int PendingBubbleCount => _bubbleQueue.Count;
 
+    /// <summary>
+    /// 사용자 확인을 기다리는 스토리 대화 수(15.2절). 말풍선 큐에는 스토리 대화만 들어가므로 PendingBubbleCount와 같다.
+    /// UI는 이 값이 0보다 크면 일반 뷰·접힌 탭에 대화 알림을 띄운다.
+    /// </summary>
+    public int PendingStoryDialogueCount => _bubbleQueue.Count;
+
+    /// <summary>지정한 항목이 확인 대기 중인 스토리 대화인지 확인한다(알림 중복 집계 제외용).</summary>
+    public bool IsPendingStoryDialogue(string entryId) =>
+        _bubbleQueue.Any(b => string.Equals(b.EntryId, entryId, StringComparison.Ordinal));
+
     public event Action? StateMutated;
     public event Action? StationHoldEntriesCleared;
 
@@ -220,21 +230,7 @@ public sealed class StoryEngine
             }
             else
             {
-                bool alreadyQueued = _bubbleQueue.Any(b => string.Equals(b.EntryId, entry.EntryId, StringComparison.Ordinal));
-                if (!alreadyQueued)
-                {
-                    _bubbleQueue.Enqueue(new NarrativePresentation(
-                        entry.EntryId,
-                        entry.SourceId,
-                        entry.Kind,
-                        CutsceneDisplayMode.Notification,
-                        entry.Title,
-                        entry.Lines,
-                        PlayAlertSound: false,
-                        entry.OccurredAtElapsedSeconds,
-                        Priority: 50));
-                }
-
+                EnqueueBubbleFromJournal(entry.EntryId);
                 if (_stationHoldEntryIds.Add(entry.EntryId))
                     rehydrated++;
             }
@@ -296,14 +292,31 @@ public sealed class StoryEngine
         return false;
     }
 
-    /// <summary>말풍선 표시가 끝났을 때 큐에서 제거하고, 이벤트 정차 연장 추적 항목이면 해소한다.</summary>
+    /// <summary>
+    /// 사용자가 스토리 대화를 끝까지 확인했을 때(마지막 줄 뒤 닫기) 큐에서 제거하고 일지를 읽음 처리하며,
+    /// 이벤트 정차 연장 추적 항목이면 해소한다(15.2절). UI는 자동 타이머로 이 메서드를 부르지 않는다.
+    /// </summary>
     public bool AcknowledgeBubble(string entryId)
     {
         if (_bubbleQueue.Count == 0) return false;
         if (!string.Equals(_bubbleQueue.Peek().EntryId, entryId, StringComparison.Ordinal))
             return false;
         _bubbleQueue.Dequeue();
-        ResolveStationHoldEntry(entryId);
+        StateMutated?.Invoke();
+        if (!MarkJournalRead(entryId))
+            ResolveStationHoldEntry(entryId);
+        return true;
+    }
+
+    /// <summary>큐 순서와 무관하게 지정한 대화를 말풍선 큐에서 뺀다(일지에서 직접 읽은 경우).</summary>
+    private bool RemoveQueuedBubble(string entryId)
+    {
+        if (!IsPendingStoryDialogue(entryId))
+            return false;
+        var keep = _bubbleQueue.Where(b => !string.Equals(b.EntryId, entryId, StringComparison.Ordinal)).ToList();
+        _bubbleQueue.Clear();
+        foreach (var b in keep)
+            _bubbleQueue.Enqueue(b);
         return true;
     }
 
@@ -393,9 +406,9 @@ public sealed class StoryEngine
         }
 
         var blockingIds = new List<string>();
-        string? storyEntryId = AdvancePassengerStory(chapter, sim, arrival);
+        var (storyEntryId, storyBlocking) = AdvancePassengerStory(chapter, sim, arrival);
         bool storyTriggered = storyEntryId is not null;
-        if (storyEntryId is not null)
+        if (storyEntryId is not null && storyBlocking)
             blockingIds.Add(storyEntryId);
 
         var arrivalEvents = chapter.Events
@@ -408,13 +421,17 @@ public sealed class StoryEngine
             FireEvent(chapter, ev, sim);
             bool isCutsceneChannel = ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial;
             // M5: Notification 모드 컷신은 비강제 알림 배지 전용이므로 이벤트 정차 연장 추적에서 제외
-            if (!isCutsceneChannel || ev.DisplayMode == CutsceneDisplayMode.Forced)
+            // 15.1절: 일상 대화(Ambient 등급) 말풍선 이벤트는 일지 전용이므로 정차를 늘리지 않는다
+            if (isCutsceneChannel
+                    ? ev.DisplayMode == CutsceneDisplayMode.Forced
+                    : ResolvePresentation(ev) == DialoguePresentation.Story)
                 blockingIds.Add(ev.Id);
         }
 
         // 핵심 사연·고우선 정차 이벤트가 없는 일반 정차에만 앰비언트 대사 출력 (M8: 해당 구간 장에서만)
-        if (!storyTriggered && arrivalEvents.Count == 0)
-            EmitAmbientLine(chapter, sim, arrival.StationIndex);
+        if (!storyTriggered && arrivalEvents.Count == 0
+            && EmitAmbientLine(chapter, sim, arrival.StationIndex) is { } storyAmbientId)
+            blockingIds.Add(storyAmbientId);
 
         var result = blockingIds.Count > 0
             ? new StationArrivalNarrativeResult(true, blockingIds)
@@ -446,8 +463,12 @@ public sealed class StoryEngine
         {
             if (string.Equals(_journal[i].EntryId, entryId, StringComparison.Ordinal))
             {
+                // 15.2절: 일지에서 직접 읽은 스토리 대화도 '확인'으로 보고 말풍선 대기열에서 뺀다.
+                bool removedBubble = RemoveQueuedBubble(entryId);
                 if (_journal[i].IsRead)
                 {
+                    if (removedBubble)
+                        StateMutated?.Invoke();
                     ResolveStationHoldEntry(entryId);
                     return false;
                 }
@@ -470,6 +491,12 @@ public sealed class StoryEngine
                 _journal[i] = _journal[i] with { IsRead = true };
                 changed = true;
             }
+        }
+        // 15.2절: '모두 읽음'은 사용자가 명시적으로 고른 확인이므로 대기 중인 스토리 대화도 함께 비운다.
+        if (_bubbleQueue.Count > 0)
+        {
+            _bubbleQueue.Clear();
+            changed = true;
         }
         bool hadHold = _stationHoldEntryIds.Count > 0;
         if (hadHold)
@@ -596,6 +623,7 @@ public sealed class StoryEngine
             PendingCutsceneIds = _pendingCutsceneIds.ToList(),
             ViewedCodexIds = _viewedCodexIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             PendingStationHoldEntryIds = _stationHoldEntryIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+            PendingStoryDialogueIds = _bubbleQueue.Select(b => b.EntryId).ToList(),
             Journal = _journal.ToList(),
             LastAlertElapsedSeconds = SnapshotJson.SanitizeFinite(_lastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),
             ChapterProgress = chapterSnapshots,
@@ -729,9 +757,38 @@ public sealed class StoryEngine
                 occurredAt,
                 ev.Priority));
         }
+
+        // 15.4절: 확인 대기 중이던 스토리 대화를 큐 순서대로 되살린다(일지에 미확인으로 남은 항목만, 고아·읽음 ID는 폐기).
+        foreach (var rawId in snapshot.PendingStoryDialogueIds ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(rawId)) continue;
+            EnqueueBubbleFromJournal(rawId.Trim());
+        }
     }
 
-    private string? AdvancePassengerStory(StoryChapterData chapter, TrainSimulation sim, StationArrivalEventArgs arrival)
+    /// <summary>미확인 일지 항목을 스토리 대화 말풍선으로 대기열에 다시 넣는다. 컷신 채널·읽음·없는 항목은 건너뛴다.</summary>
+    private bool EnqueueBubbleFromJournal(string entryId)
+    {
+        var entry = _journal.FirstOrDefault(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal));
+        if (entry is null || entry.IsRead || entry.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial)
+            return false;
+        if (IsPendingStoryDialogue(entry.EntryId))
+            return true;
+        _bubbleQueue.Enqueue(new NarrativePresentation(
+            entry.EntryId,
+            entry.SourceId,
+            entry.Kind,
+            CutsceneDisplayMode.Notification,
+            entry.Title,
+            entry.Lines,
+            PlayAlertSound: false,
+            entry.OccurredAtElapsedSeconds,
+            Priority: 50,
+            DialoguePresentation.Story));
+        return true;
+    }
+
+    private (string? EntryId, bool Blocking) AdvancePassengerStory(StoryChapterData chapter, TrainSimulation sim, StationArrivalEventArgs arrival)
     {
         var prog = GetOrCreateProgress(chapter.ChapterId);
         PassengerStoryDef? story = null;
@@ -756,7 +813,7 @@ public sealed class StoryEngine
                 .Where(s => !_completedStoryIds.Contains(s.Id) && s.StartAtSectionStop <= arrival.SectionStops)
                 .OrderBy(s => s.StartAtSectionStop)
                 .FirstOrDefault();
-            if (story is null) return null;
+            if (story is null) return (null, false);
             nextStepIndex = 1;
         }
 
@@ -765,7 +822,7 @@ public sealed class StoryEngine
         {
             _completedStoryIds.Add(story.Id);
             prog.ActiveStory = null;
-            return null;
+            return (null, false);
         }
 
         ApplyEffects(step.Effects, sim);
@@ -782,12 +839,15 @@ public sealed class StoryEngine
 
         string entryId = $"{story.Id}#step{step.StepIndex}";
         string title = $"{story.Title} ({step.StepIndex}/{story.Steps.Count})";
-        RecordJournal(entryId, story.Id, NarrativeKind.PassengerStory, title, step.Lines, sim.ElapsedSeconds);
+        var presentation = DialoguePresentationRules.Resolve(NarrativeKind.PassengerStory, story.Presentation);
+        bool isStory = presentation == DialoguePresentation.Story;
+        RecordJournal(entryId, story.Id, NarrativeKind.PassengerStory, title, step.Lines, sim.ElapsedSeconds, isRead: !isStory);
 
-        if (!IsAway)
+        if (isStory)
         {
-            bool playSound = ConsumeAlertCooldown(step.BypassAlertCooldown || step.IsFarewell, sim.ElapsedSeconds);
-            _bubbleQueue.Enqueue(new NarrativePresentation(
+            // 15.2절: 부재(잠금) 중에도 스토리 대화는 대기열에 쌓고(무음·쿨다운 비소비), 복귀 뒤 알림으로 확인받는다.
+            bool playSound = !IsAway && ConsumeAlertCooldown(step.BypassAlertCooldown || step.IsFarewell, sim.ElapsedSeconds);
+            EnqueueStoryBubble(new NarrativePresentation(
                 entryId,
                 story.Id,
                 NarrativeKind.PassengerStory,
@@ -796,11 +856,12 @@ public sealed class StoryEngine
                 step.Lines,
                 playSound,
                 sim.ElapsedSeconds,
-                story.Priority));
+                story.Priority,
+                DialoguePresentation.Story));
         }
 
         StateMutated?.Invoke();
-        return entryId;
+        return (entryId, isStory);
     }
 
     private bool CanFireEvent(StoryEventDef ev, TrainSimulation sim)
@@ -833,11 +894,14 @@ public sealed class StoryEngine
 
         ApplyEffects(ev.Effects, sim);
 
-        RecordJournal(ev.Id, ev.Id, ev.Kind, ev.Title, ev.Lines, sim.ElapsedSeconds);
-
         bool isCutsceneChannel = ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial;
+        var tier = isCutsceneChannel ? DialoguePresentation.Story : ResolvePresentation(ev);
+        bool isAmbientTier = tier == DialoguePresentation.Ambient;
+        RecordJournal(ev.Id, ev.Id, ev.Kind, ev.Title, ev.Lines, sim.ElapsedSeconds, isRead: isAmbientTier);
+
         // L-7: 부재 모드(IsAway=true)에서는 컷신·튜토리얼도 알림 쿨다운을 소비하지 않고 무음으로만 대기 등록
-        bool playSound = !IsAway && ConsumeAlertCooldown(ev.BypassAlertCooldown, sim.ElapsedSeconds);
+        // 15.1절: 일상 대화는 알림을 주지 않으므로 쿨다운도 소비하지 않는다
+        bool playSound = !IsAway && !isAmbientTier && ConsumeAlertCooldown(ev.BypassAlertCooldown, sim.ElapsedSeconds);
 
         var presentation = new NarrativePresentation(
             ev.Id,
@@ -848,7 +912,8 @@ public sealed class StoryEngine
             ev.Lines,
             playSound,
             sim.ElapsedSeconds,
-            ev.Priority);
+            ev.Priority,
+            tier);
 
         if (isCutsceneChannel)
         {
@@ -856,20 +921,25 @@ public sealed class StoryEngine
                 _pendingCutsceneIds.Add(ev.Id);
             EnqueueCutscene(presentation);
         }
-        else if (!IsAway)
+        else if (!isAmbientTier)
         {
-            _bubbleQueue.Enqueue(presentation);
+            // 15.2절: 부재(잠금) 중에도 스토리 대화는 대기열에 쌓아 복귀 뒤 알림으로 확인받는다.
+            EnqueueStoryBubble(presentation);
         }
 
         StateMutated?.Invoke();
         return presentation;
     }
 
-    private void EmitAmbientLine(StoryChapterData chapter, TrainSimulation sim, int stationIndex)
+    /// <summary>
+    /// 일반 정차 앰비언트 대사를 고른다(15.1절). 기본 등급(Ambient)은 알림·말풍선 없이 일지에 읽음 상태로만 남긴다.
+    /// 풀에 presentation: story가 지정된 경우에만 스토리 대화로 대기열에 넣고 그 ID를 반환한다(정차 연장 대상).
+    /// </summary>
+    private string? EmitAmbientLine(StoryChapterData chapter, TrainSimulation sim, int stationIndex)
     {
-        if (IsAway || chapter.AmbientPools.Count == 0) return;
+        if (IsAway || chapter.AmbientPools.Count == 0) return null;
 
-        var matching = new List<AmbientLineDef>();
+        var matching = new List<(AmbientPoolDef Pool, AmbientLineDef Entry)>();
         foreach (var pool in chapter.AmbientPools)
         {
             foreach (var entry in pool.Entries)
@@ -877,28 +947,52 @@ public sealed class StoryEngine
                 bool stationOk = entry.StationIndex is null || entry.StationIndex == stationIndex;
                 bool moodOk = entry.GirlStates.Count == 0 || entry.GirlStates.Contains(GirlMoodState, StringComparer.OrdinalIgnoreCase);
                 if (stationOk && moodOk)
-                    matching.Add(entry);
+                    matching.Add((pool, entry));
             }
         }
 
-        if (matching.Count == 0) return;
+        if (matching.Count == 0) return null;
 
         var prog = GetOrCreateProgress(chapter.ChapterId);
-        var chosen = matching[prog.AmbientCursor % matching.Count];
+        var (chosenPool, chosen) = matching[prog.AmbientCursor % matching.Count];
         prog.AmbientCursor++;
 
-        bool playSound = ConsumeAlertCooldown(bypassCooldown: false, sim.ElapsedSeconds);
+        var tier = DialoguePresentationRules.Resolve(NarrativeKind.Ambient, chosenPool.Presentation);
         string entryId = $"{chapter.ChapterId}#ambient#{sim.TotalStops}";
-        _bubbleQueue.Enqueue(new NarrativePresentation(
+        var lines = new List<DialogueLine> { chosen.Line };
+        RecordJournal(entryId, chapter.ChapterId, NarrativeKind.Ambient, chapter.Title, lines, sim.ElapsedSeconds,
+            isRead: tier == DialoguePresentation.Ambient);
+
+        if (tier == DialoguePresentation.Ambient)
+        {
+            StateMutated?.Invoke();
+            return null;
+        }
+
+        bool playSound = ConsumeAlertCooldown(bypassCooldown: false, sim.ElapsedSeconds);
+        EnqueueStoryBubble(new NarrativePresentation(
             entryId,
             chapter.ChapterId,
             NarrativeKind.Ambient,
             CutsceneDisplayMode.Notification,
             chapter.Title,
-            new[] { chosen.Line },
+            lines,
             playSound,
             sim.ElapsedSeconds,
-            Priority: 10));
+            Priority: 10,
+            DialoguePresentation.Story));
+        StateMutated?.Invoke();
+        return entryId;
+    }
+
+    private static DialoguePresentation ResolvePresentation(StoryEventDef ev) =>
+        DialoguePresentationRules.Resolve(ev.Kind, ev.Presentation);
+
+    private void EnqueueStoryBubble(NarrativePresentation item)
+    {
+        if (IsPendingStoryDialogue(item.EntryId))
+            return;
+        _bubbleQueue.Enqueue(item);
     }
 
     private void ApplyEffects(List<StoryEffectDef> effects, TrainSimulation sim)
@@ -942,7 +1036,8 @@ public sealed class StoryEngine
         NarrativeKind kind,
         string title,
         List<DialogueLine> lines,
-        double elapsedSeconds)
+        double elapsedSeconds,
+        bool isRead = false)
     {
         if (!_journalEntryIds.Add(entryId)) return;
         _journal.Add(new JournalEntry(
@@ -952,7 +1047,7 @@ public sealed class StoryEngine
             title,
             lines.ToList(),
             elapsedSeconds,
-            IsRead: false));
+            IsRead: isRead));
     }
 
     private bool ConsumeAlertCooldown(bool bypassCooldown, double elapsedSeconds)

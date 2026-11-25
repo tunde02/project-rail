@@ -67,14 +67,14 @@ public sealed class CutsceneOverlay
         float topPad = 14f * scale;
         float bottomLimit = hudRect.Position.Y - 12f * scale;
         float availableH = Mathf.Max(140f * scale, bottomLimit - topPad);
-        float panelH = Mathf.Min(248f * scale, availableH);
+        float panelH = Mathf.Min(270f * scale, availableH);
 
         float panelX = (winSize.X - panelW) * 0.5f;
         float panelY = topPad + (availableH - panelH) * 0.5f;
         _panelRect = new Rect2(panelX, panelY, panelW, panelH);
 
         float pad = 14f * scale;
-        float headerH = 34f * scale;
+        float headerH = 36f * scale;
         float footerH = 38f * scale;
         _dialogueHitRect = new Rect2(
             _panelRect.Position.X + pad,
@@ -83,7 +83,7 @@ public sealed class CutsceneOverlay
             Mathf.Max(40f * scale, _panelRect.Size.Y - headerH - footerH - 4f * scale));
 
         float btnY = _panelRect.End.Y - footerH + 4f * scale;
-        float btnH = 26f * scale;
+        float btnH = 27f * scale;
         float nextW = 94f * scale;
         float skipW = 76f * scale;
         float laterW = 72f * scale;
@@ -190,7 +190,7 @@ public sealed class CutsceneOverlay
         canvas.DrawRect(_panelRect.Grow(-3f * scale), UiStyle.BrassDim, filled: false, width: Mathf.Max(1f, scale));
 
         float pad = 14f * scale;
-        float headerH = 34f * scale;
+        float headerH = 36f * scale;
 
         // 상단 헤더: 종류 배지 + 제목 + 진행 카운터
         var headerBg = new Rect2(_panelRect.Position.X + 2f * scale, _panelRect.Position.Y + 2f * scale,
@@ -212,22 +212,22 @@ public sealed class CutsceneOverlay
             ? new Color(0.96f, 0.62f, 0.30f)
             : UiStyle.BrassBright;
 
-        var badgeRect = new Rect2(_panelRect.Position.X + pad, _panelRect.Position.Y + 7f * scale, 62f * scale, 20f * scale);
+        var badgeRect = new Rect2(_panelRect.Position.X + pad, _panelRect.Position.Y + 7f * scale, 70f * scale, 22f * scale);
         canvas.DrawRect(badgeRect, new Color(badgeCol.R * 0.25f, badgeCol.G * 0.25f, badgeCol.B * 0.25f, 0.95f));
         canvas.DrawRect(badgeRect, badgeCol, filled: false, width: Mathf.Max(1f, scale));
-        canvas.DrawString(font, badgeRect.Position + new Vector2(4f * scale, 14f * scale), badgeText,
-            HorizontalAlignment.Center, badgeRect.Size.X - 8f * scale, Mathf.RoundToInt(9.5f * scale), badgeCol);
+        canvas.DrawString(font, badgeRect.Position + new Vector2(4f * scale, 15.5f * scale), badgeText,
+            HorizontalAlignment.Center, badgeRect.Size.X - 8f * scale, UiStyle.FontPx(9.5f, scale), badgeCol);
 
         int totalLines = Math.Max(1, _current.Lines.Count);
         string stepText = $"{Math.Min(_lineIndex + 1, totalLines)} / {totalLines}";
-        float stepW = 54f * scale;
-        canvas.DrawString(font, new Vector2(badgeRect.End.X + 10f * scale, _panelRect.Position.Y + 22f * scale),
+        float stepW = 60f * scale;
+        canvas.DrawString(font, new Vector2(badgeRect.End.X + 10f * scale, _panelRect.Position.Y + 24f * scale),
             _current.Title, HorizontalAlignment.Left,
             Mathf.Max(40f, _panelRect.Size.X - (badgeRect.End.X - _panelRect.Position.X) - stepW - pad - 16f * scale),
-            Mathf.RoundToInt(11.5f * scale), UiStyle.TextPrimary);
+            UiStyle.FontPx(11.5f, scale), UiStyle.TextPrimary);
 
-        canvas.DrawString(font, new Vector2(_panelRect.End.X - pad - stepW, _panelRect.Position.Y + 22f * scale),
-            stepText, HorizontalAlignment.Right, stepW, Mathf.RoundToInt(10f * scale), UiStyle.TextSecondary);
+        canvas.DrawString(font, new Vector2(_panelRect.End.X - pad - stepW, _panelRect.Position.Y + 24f * scale),
+            stepText, HorizontalAlignment.Right, stepW, UiStyle.FontPx(10f, scale), UiStyle.TextSecondary);
 
         // 본문 영역: 좌측 초상화 메달 + 우측 화자명·대사
         if (_current.Lines.Count > 0)
@@ -249,20 +249,20 @@ public sealed class CutsceneOverlay
             }
 
             float textMaxW = Mathf.Max(80f * scale, _dialogueHitRect.End.X - textLeft - 8f * scale);
-            float cursorY = _dialogueHitRect.Position.Y + 22f * scale;
+            float cursorY = _dialogueHitRect.Position.Y + 24f * scale;
 
             // 화자명 + 감정 태그
             string speakerLabel = UiStyle.FormatSpeakerName(line);
             string? moodTag = UiStyle.FormatMoodTag(line.Mood);
             string headerLine = moodTag is not null ? $"{speakerLabel}  ·  {moodTag}" : speakerLabel;
             canvas.DrawString(font, new Vector2(textLeft, cursorY), headerLine,
-                HorizontalAlignment.Left, textMaxW, Mathf.RoundToInt(11f * scale), UiStyle.SpeakerColor(line.Speaker));
+                HorizontalAlignment.Left, textMaxW, UiStyle.FontPx(11f, scale), UiStyle.SpeakerColor(line.Speaker));
 
-            cursorY += 22f * scale;
+            cursorY += 25f * scale;
             int visibleLen = VisibleCharCount(line.Text);
             string shownText = visibleLen >= line.Text.Length ? line.Text : line.Text[..visibleLen];
-            int bodyFontSize = Mathf.RoundToInt(12f * scale);
-            float lineHeight = 20f * scale;
+            int bodyFontSize = UiStyle.FontPx(12f, scale);
+            float lineHeight = 23f * scale;
             int maxBodyLines = Math.Max(2, (int)((_dialogueHitRect.End.Y - cursorY + 12f * scale) / lineHeight));
 
             var wrapped = UiStyle.WrapText(font, shownText, bodyFontSize, textMaxW, maxBodyLines);
@@ -276,8 +276,8 @@ public sealed class CutsceneOverlay
         // 하단 안내 + 제어 버튼
         string hint = "대사 영역 클릭으로 다음 진행  |  카드 밖은 뒤 앱 클릭 투과";
         float hintMaxW = Mathf.Max(40f, (_laterBtnRect.Size.X > 1f ? _laterBtnRect.Position.X : _skipBtnRect.Position.X) - (_panelRect.Position.X + pad) - 8f * scale);
-        canvas.DrawString(font, new Vector2(_panelRect.Position.X + pad, _nextBtnRect.Position.Y + 17f * scale),
-            hint, HorizontalAlignment.Left, hintMaxW, Mathf.RoundToInt(9.5f * scale), UiStyle.TextMuted);
+        canvas.DrawString(font, new Vector2(_panelRect.Position.X + pad, _nextBtnRect.Position.Y + 18f * scale),
+            hint, HorizontalAlignment.Left, hintMaxW, UiStyle.FontPx(9.5f, scale), UiStyle.TextMuted);
 
         if (!IsForcedActive && _laterBtnRect.Size.X > 1f)
             UiStyle.DrawButton(canvas, _laterBtnRect, "나중에", enabled: true, highlighted: false, scale, font, 10f);

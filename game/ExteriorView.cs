@@ -55,9 +55,6 @@ public sealed class ExteriorView
     public bool IsBrakingToStop => _brakingToStop;
     public float BrakeProgress => _brakingToStop ? Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f) : 1f;
 
-    /// <summary>10.3절: 감속 초반(u &lt; 0.75) 동안만 말풍선 표시를 잠시 보류하고, 열차가 승강장에 안착할 무렵부터 띄운다.</summary>
-    public bool ShouldDelayBubble => _brakingToStop && BrakeProgress < 0.75f;
-
     /// <summary>접힘→펼침 전환·오프라인 복귀·다중 역 통과 시 누적 연출 없이 현재 Core 상태로 즉시 스냅한다(10.3절).</summary>
     public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize)
     {
@@ -403,11 +400,11 @@ public sealed class ExteriorView
         }
 
         // 역명판
-        var sign = new Rect2(stationX + sw * 0.22f, topY - 20f * scale, sw * 0.56f, 20f * scale);
+        var sign = new Rect2(stationX + sw * 0.22f, topY - 22f * scale, sw * 0.56f, 22f * scale);
         canvas.DrawRect(sign, new Color(0.14f, 0.12f, 0.18f, 0.98f));
         canvas.DrawRect(sign, brass, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        canvas.DrawString(ThemeDB.FallbackFont, sign.Position + new Vector2(6f * scale, 14f * scale), name,
-            HorizontalAlignment.Center, sign.Size.X - 12f * scale, Mathf.RoundToInt(10.5f * scale), new Color(0.96f, 0.90f, 0.76f));
+        canvas.DrawString(ThemeDB.FallbackFont, sign.Position + new Vector2(6f * scale, 15.5f * scale), name,
+            HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
     }
 
     private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale)
