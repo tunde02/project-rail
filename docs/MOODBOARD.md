@@ -33,10 +33,10 @@
 
 ---
 
-## 4. 과학자 & 태엽 소녀 캐릭터 시트 (v3 — 초상화 확정 / 전신 검토 대기)
+## 4. 과학자 & 태엽 소녀 캐릭터 시트 (v3 — 확정)
 - **과학자**: 20대 초반의 마르고 키 큰 청년. 자연스럽게 내려오는 약간 헝클어진 백발~은발 내림머리, 날카로운 붉은빛 눈, 한쪽 입꼬리를 올린 자신만만한 미소. 소매를 걷은 크림색 실험 가운(약품 얼룩, 정면 주머니의 펜·시험관, 측면 주머니는 비움), 짙은 조끼와 끈 넥타이. 손에는 플라스크나 수첩. "과학이면 뭐든 해낸다"는 천재의 자신감에 시니컬한 말투를 얹은 인물(GDD 5.2).
   - v1→v2→v3 변경 이유: v1은 고글·가죽 코트 때문에 조종사처럼 보였고, v2는 위로 솟구친 삐죽머리·청록 끝머리가 닥터스톤 센쿠와 너무 닮아 v3에서 자연스러운 백발~은발 내림머리로 바꿨다.
-- **태엽 소녀**: 도자기처럼 하얗고 갸름한 얼굴, 어깨 아래로 내려오는 애시 블론드 세미롱 머리(정수리 바보털, 사선 앞머리, 옆머리 일부를 뒤로 모아 뒤쪽에 작은 검은 리본으로 묶은 형태), 윗테가 없는 얇은 황동 밑테(언더림) 안경, 등의 큰 황동 태엽 열쇠(정면은 보는 사람 기준 왼쪽 고리 1개만 보임), 남색 원피스와 선명한 흰 옷깃·크림색 앞치마. 목표 키 비율은 소녀 머리 끝(아호게 제외)이 과학자 가슴 높이(약 70%)에 오는 비율.
+- **태엽 소녀**: 도자기처럼 하얗고 갸름한 얼굴, 어깨 아래로 내려오는 애시 블론드 세미롱 머리(정수리 바보털, 사선 앞머리, 옆머리 일부를 뒤로 모아 뒤쪽에 작은 검은 리본으로 묶은 형태), 윗테가 없고 두 렌즈 사이 콧등에 브리지가 이어진 얇은 황동 밑테(언더림) 안경(측면은 밑테 렌즈와 안경다리), 등의 큰 황동 태엽 열쇠(정면은 보는 사람 기준 왼쪽 고리 1개만 보임), 남색 원피스와 선명한 흰 옷깃·크림색 앞치마.
   - **리본 위치 규칙**: 옆머리에는 리본이 없고, 뒤쪽에 묶인 검은 리본이 정면 전신·초상화에서는 한쪽으로만 살짝 보이게 통일한다(측면 전신도 뒤쪽 묶음 위치 유지).
 - **표정 및 눈동자 색 변화**:
   - **감정 획득 전** (왼쪽 무표정 초상화, 정면·측면 전신): 감정 획득 후 눈동자 색에서 채도를 거의 없앤 **무채색에 가까운 회색** 눈동자와 일자 입술.
@@ -45,14 +45,28 @@
 
 ![태엽 소녀 초상화 2종 v3g (확정)](./moodboard/char_3_portraits_v3g.jpg)
 
-- **전신 스프라이트 레퍼런스 (검토 대기)**: **과학자는 `v3h` 체형 기준**, **태엽 소녀는 `v3i` 기반**으로 배율 변경 없이(`1:1`) 같은 바닥선에 합쳤다. `v3i` 소녀의 정면 안경 콧등 브리지·내측 테 연결과 측면 밑테 안경·안경다리를 보완한 버전(`char_3_girl_v3j_glasses.jpg`)과, 게임 옵션(안경 켜기/끄기)용 안경 제거 버전(`char_3_girl_v3j_noglasses.jpg`)을 각각 1회 생성해 `v3h` 과학자와 `1:1` 합성한 2종(`char_3_fullbody_v3j.jpg`, `char_3_fullbody_v3j_noglasses.jpg`)을 **검토 대기** 상태로 두었다(실측 `1440×810`: 소녀/과학자 키 비율 아호게 제외 `72.1%`·포함 `75.4%`, 머리 비율 `80.3%`, 도트 크기 `v3h` 약 `3px` · `v3i` 약 `2.5px`).
+- **전신 스프라이트 레퍼런스 (확정)**: 오너가 `v3j` 2종을 전신 스프라이트 최종 기준으로 확정했다. **과학자는 `v3h` 체형 기준**, **태엽 소녀는 `v3i` 기반**으로 배율 변경 없이(`1:1`) 같은 바닥선에 합쳤으며, 안경 수정본(`char_3_girl_v3j_glasses.jpg`)과 안경 제거본(`char_3_girl_v3j_noglasses.jpg`)을 각각 `v3h` 과학자와 합친 2종이다(실측 `1440×810`: 소녀/과학자 키 비율 아호게 제외 `72.1%`·포함 `75.4%`, 머리 비율 `80.3%`).
 
-![과학자와 태엽 소녀 전신 스프라이트 레퍼런스 v3j — 안경 있음 (검토 대기)](./moodboard/char_3_fullbody_v3j.jpg)
+![과학자와 태엽 소녀 전신 스프라이트 레퍼런스 v3j — 안경 있음 (확정)](./moodboard/char_3_fullbody_v3j.jpg)
 
-![과학자와 태엽 소녀 전신 스프라이트 레퍼런스 v3j — 안경 없음 (검토 대기)](./moodboard/char_3_fullbody_v3j_noglasses.jpg)
+![과학자와 태엽 소녀 전신 스프라이트 레퍼런스 v3j — 안경 없음 (확정)](./moodboard/char_3_fullbody_v3j_noglasses.jpg)
 
-- 보조 참고(검토 대기): [v3h 과학자 + v3i 소녀 1:1 비교 합성본 (`char_3_fullbody_v3j_mix.jpg`)](./moodboard/char_3_fullbody_v3j_mix.jpg) · [소녀 단독 안경 수정본 (`char_3_girl_v3j_glasses.jpg`)](./moodboard/char_3_girl_v3j_glasses.jpg) · [소녀 단독 안경 없음 (`char_3_girl_v3j_noglasses.jpg`)](./moodboard/char_3_girl_v3j_noglasses.jpg)
-- 이전 버전(`char_1_scientist_girl.jpg`, `char_2_scientist_girl.jpg`)과 v3 이전 시안(`char_3_scientist_girl.jpg`, `char_3_scientist_girl_v3b.jpg`, `char_3_scientist_girl_v3c.jpg`, `char_3_scientist_girl_v3d.jpg`, `char_3_scientist_girl_v3e.jpg`, `char_3_scientist_girl_v3f_base.jpg`, `char_3_scientist_girl_v3f.jpg`, `char_3_fullbody_v3g.jpg`, `char_3_scientist_girl_v3g.jpg`, `char_3_fullbody_v3h.jpg`, `char_3_fullbody_v3i.jpg`)은 참고·비교용으로 남겨 둔다. 특히 `char_3_scientist_girl_v3g.jpg`(v3g 합성 시트)는 **소녀를 키우는 방식이라 비율이 맞지 않아 쓰지 않음**. 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 v3 전신 확정 후 다음 재생성 때 맞춘다.
+- **확정 전신 소녀 단독 원본**: [안경 있음 (`char_3_girl_v3j_glasses.jpg`)](./moodboard/char_3_girl_v3j_glasses.jpg) · [안경 없음 (`char_3_girl_v3j_noglasses.jpg`)](./moodboard/char_3_girl_v3j_noglasses.jpg)
+- **남은 과제**:
+  - 실제 스프라이트를 만들 때 과학자(도트 약 `3px`)와 소녀(약 `2.5px`)를 같은 격자로 다시 찍어야 한다.
+  - 소녀 안경을 켜고 끄는 게임 옵션을 검토한다(오너 아이디어).
+  - 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 확정된 v3 인물과 칸별 차체 색으로 재생성한다.
+- **이전 시안** (참고·비교용 보관):
+  - `char_1_scientist_girl.jpg` (v1): 중년 과학자의 고글·가죽 코트가 조종사처럼 보임.
+  - `char_2_scientist_girl.jpg` (v2): 과학자의 위로 솟구친 삐죽머리·청록 끝머리가 닥터스톤 센쿠와 너무 닮음.
+  - `char_3_scientist_girl.jpg` (v3 1차, 비교 후보 `_v3b`·`_v3c`): 과학자 은발 내림머리·소녀 기본형 확보, 눈동자 호박색·옆머리 리본·배치 보완 필요.
+  - `char_3_scientist_girl_v3d.jpg`: 회색-녹색 눈동자·뒤쪽 리본 도입, 좌우 분할 배치·측면 주머니 소품·무표정 초상화 리본 잔존.
+  - `char_3_scientist_girl_v3e.jpg`: 2단 배치 재시도했으나 좌우 분할 유지, 웃는 초상화 피부 노란기·정면 태엽 시점 보완 필요.
+  - `char_3_scientist_girl_v3f_base.jpg` / `char_3_scientist_girl_v3f.jpg`: Python 2단 재배치 도입, 소녀 전신이 작고 초상화 홍조·코·정면 안경/리본/태엽 보완 필요.
+  - `char_3_fullbody_v3g.jpg` / `char_3_scientist_girl_v3g.jpg`: 초상화·전신 분리 생성, `v3g` 합성 시트는 소녀를 키우는 방식이라 비율과 도트 크기가 맞지 않아 쓰지 않음.
+  - `char_3_fullbody_v3h.jpg`: 과학자 체형·도트 밀도 기준 확보(확정 과학자 원본), 소녀가 과학자 키의 `86.8%`로 너무 큼.
+  - `char_3_fullbody_v3i.jpg`: 머리 크기 기준 가이드로 소녀 비율 확보(확정 소녀 기반), 정면 안경 브리지 단절·측면 안경 누락 및 과학자 포즈 이탈.
+  - `char_3_fullbody_v3j_mix.jpg`: `v3h` 과학자 + `v3i` 소녀 1:1 비율 검증용 중간 합성본(안경 수정 전).
 
 ---
 
@@ -143,7 +157,7 @@
     - 생성 시 전달한 레퍼런스(3장): `docs/moodboard/refs/v3i_proportion_guide.png`(레이아웃·비율 가이드), `docs/moodboard/refs/v3g_sci_pair.png`(과학자 디자인·포즈·도트 밀도), `docs/moodboard/refs/v3h_girl_pair.png`(`v3h`에서 크롭한 소녀 정면·측면 디자인 참고 전용, 크기 비참고 명시).
     - 생성 프롬프트:
       `16:9 high-density 16-bit/32-bit steampunk pixel art full-body character sprite reference sheet with crisp pixel clusters and sharp 1-pixel outlines, on a clean near-solid dark twilight navy-to-deep-purple gradient background (#16182C to #241D35) with subtle warm vignette and ONLY ONE thin continuous horizontal ground line near the bottom. Absolutely NO text, NO letters, NO numbers, NO labels, NO UI elements, and STRICTLY DO NOT draw any of the blue/gold guide boxes, horizontal tick marks, vertical axes, or dashed lines from the guide image in the final artwork — the background behind and above the characters must be completely clean smooth dark twilight sky. REFERENCE ROLES: (A) Use the first image (v3i_proportion_guide.png) strictly as an INVISIBLE spatial layout, head-size, and height proportion blueprint: place the two male scientist sprites standing on the ground line in the two left blue slots and the two clockwork girl sprites standing on the ground line in the two right gold slots. (B) Use the second image (v3g_sci_pair.png) as the design, pose, and pixel-density reference for the male scientist. (C) Use the third image (v3h_girl_pair.png) ONLY as the outfit, hair, face, and accessory design reference for the clockwork girl — STRICTLY DO NOT copy her oversized height or oversized head size from v3h_girl_pair.png; shrink her head and total height to strictly fit inside the gold head boxes and gold crown height line of v3i_proportion_guide.png. CRITICAL HEAD-BASED PROPORTION RULE: Measure both characters by head units. The male scientist's head (crown to chin, including hair) fits inside each blue head box and equals 1 head; the scientist is 7 heads tall from feet on the ground line to the top of his head. The clockwork girl's head (crown to chin, excluding her tiny ahoge cowlick) MUST be the same size or slightly smaller than the scientist's head (strictly NEVER larger than the scientist's head), fitting neatly inside each smaller gold head box of v3i_proportion_guide.png. The clockwork girl is 5 of her own heads tall from her feet on the ground line to the crown of her head, so her crown sits right on the gold crown height line aligned with the scientist's mid-chest height — leaving a large empty dark space above her head compared to the tall scientist. UNIFORM PIXEL DENSITY: Both the tall scientist and the smaller clockwork girl MUST share the exact same crisp pixel grid size, dot resolution, and 1-pixel outline thickness. LEFT TWO SPRITES — SCIENTIST (front-facing holding amber flask with pens/vials in pockets; right-facing side-profile writing in a small notebook with a completely CLEAN, EMPTY lab coat pocket — NO dropper, NO test tube, NO pen sticking out of the side-profile pocket): early-20s tall lean man matching v3g_sci_pair.png exactly (natural downward-falling messy pure silver-white hair, crimson eyes, confident smirk, rolled-up cream-white lab coat with subtle stains, dark vest, collared shirt, loose ribbon string tie, dark trousers, dark brown boots). RIGHT TWO SPRITES — CLOCKWORK GIRL (front-facing; left-facing side-profile, matching all design details of v3h_girl_pair.png but strictly obeying the smaller head size and 5-head chest-high stature of the gold slots in v3i_proportion_guide.png): pale porcelain skin, dainty slender face, blank emotionless expression with still straight lips, dim near-achromatic dull neutral grey eyes in BOTH front and side views (pre-emotion, zero green/amber/blue tint), delicate thin brass under-rim (bottom half-rim) glasses with NO top rim and NO tall goggle-like side rims, semi-long faded ash-blonde hair with diagonal side-swept bangs and tiny single ahoge cowlick, small black ribbon tied at the back of her half-up hair peeking subtly behind her hair outline in BOTH front view (peeking slightly on viewer's right / her left) and left-facing side profile (tied neatly at the back of her head), dark navy-blue knee-length dress with crisp white collar and white cuffs, light cream apron, muted socks/stockings, dark shoes. Brass wind-up key: on the front-facing girl sprite (third from left), keep ONLY ONE brass wind-up key loop peeking out on viewer's LEFT side (strictly NO wind-up key loop on viewer's right side); on the side-profile girl sprite (far right), keep the ornate brass wind-up key protruding clearly from her back to the right.`
-12. **`docs/moodboard/char_3_fullbody_v3j.jpg`**, **`docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`** (전신 스프라이트 레퍼런스 v3j — 2026-11-25, `1440×810`, `v3h` 과학자 + `v3i` 기반 소녀 1:1 합성, **검토 대기**)
+12. **`docs/moodboard/char_3_fullbody_v3j.jpg`**, **`docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`** (전신 스프라이트 레퍼런스 v3j — 2026-11-25, `1440×810`, `v3h` 과학자 + `v3i` 기반 소녀 1:1 합성, **확정**)
     - 준비 레퍼런스 조각 (`docs/moodboard/refs/`, 배율 조정 없음):
       - `v3i_girl_pair.png` (`1376×768`): `char_3_fullbody_v3i.jpg`에서 소녀 정면·측면만 추출해 원본 1:1 크기(`537×540px`)로 황혼 배경 중앙에 배치(시트 전체 미포함).
       - `v3g_portrait_glasses.png` (`506×300`): 확정 초상화 `char_3_portraits_v3g.jpg` 왼쪽 무표정 초상화의 안경·콧등 브리지 영역 크롭.
