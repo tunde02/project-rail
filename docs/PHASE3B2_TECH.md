@@ -937,6 +937,8 @@ Step 1~8 구현 커밋(`429b2f5`, `a0c2c9d`, `3763b60`)에 대한 Claude Opus �
 
 ### 14.3 일반 뷰 호버 반투명 제거 및 휠클릭 반투명(클릭 통과) 토글 (`Snapshots.cs`, `Native.cs`, `DesktopListener.cs`, `Main.cs`)
 
+> **2026-11-26 대체됨**: 반투명·클릭 통과 토글, `UiSettingsSnapshot.NormalBarPassThrough`, 마우스 Raw Input(휠클릭 감지)을 모두 제거했다. 휠클릭은 이제 "최소화 뷰로" 동작이다. `docs/VIEW_RENDER_STUDY.md` 18절을 본다. 아래는 기록으로 둔다.
+
 - **동작 변경 요약**:
   - 일반 뷰(`NormalBar`)에서 마우스 호버 시 자동으로 반투명화되던 로직을 제거해 **깜빡임을 해소**했다.
   - **기본값은 불투명(1.0) + 클릭 막음**(`UiSettingsSnapshot.NormalBarPassThrough = false`)이며, 마지막 선택은 `UiSettingsSnapshot.NormalBarPassThrough`에 저장되어 세이브/로드 왕복을 유지한다(필드 없는 구 세이브 JSON은 `false`로 하위 호환).

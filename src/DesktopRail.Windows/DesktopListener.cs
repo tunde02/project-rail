@@ -22,15 +22,11 @@ public sealed class DesktopListener : IDisposable
     /// 키를 누르고 있으면 자동 반복 이벤트가 계속 오므로, 이만큼 조용하면 눌린 키가 있을 수 없다.</summary>
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
-    /// <summary>전역 Raw Input 마우스 휠클릭(중버튼 누름) 시점의 화면 좌표.</summary>
-    public readonly record struct MiddleClickPoint(int X, int Y);
-
     private readonly StrokeCounter _counter;
     private readonly KeyRepeatFilter _filter = new();
     private readonly Stopwatch _sinceLastEvent = new();
     private readonly ManualResetEventSlim _ready = new();
     private readonly ConcurrentQueue<DesktopSystemEvent> _systemEvents = new();
-    private readonly ConcurrentQueue<MiddleClickPoint> _middleClicks = new();
     private Native.WndProc? _wndProc; // GC가 대리자를 수거하지 않게 붙잡아 둔다
     private Thread? _thread;
     private IntPtr _hwnd;
@@ -68,19 +64,6 @@ public sealed class DesktopListener : IDisposable
         var list = new List<DesktopSystemEvent>();
         while (_systemEvents.TryDequeue(out var ev))
             list.Add(ev);
-        return list;
-    }
-
-    /// <summary>
-    /// 전역 Raw Input 마우스(RIDEV_INPUTSINK)로 수신된 휠클릭(중버튼 누름) 화면 좌표를 모두 꺼낸다.
-    /// WS_EX_TRANSPARENT 클릭 통과 상태에서도 포커스를 빼앗지 않고 휠클릭 토글을 감지하기 위해 사용한다.
-    /// </summary>
-    public IReadOnlyList<MiddleClickPoint> DrainMiddleClicks()
-    {
-        if (_middleClicks.IsEmpty) return Array.Empty<MiddleClickPoint>();
-        var list = new List<MiddleClickPoint>();
-        while (_middleClicks.TryDequeue(out var pt))
-            list.Add(pt);
         return list;
     }
 
@@ -179,10 +162,6 @@ public sealed class DesktopListener : IDisposable
         if (!RegisterKeyboard())
             throw new InvalidOperationException($"RegisterRawInputDevices 실패: {Marshal.GetLastWin32Error()}");
 
-        // 마우스 Raw Input(RIDEV_INPUTSINK)은 클릭 통과 상태에서 휠클릭 토글을 감지하기 위해 등록한다.
-        // 등록 실패가 발생해도 키보드 감지와 앱 실행은 그대로 유지한다.
-        RegisterMouse();
-
         Native.WTSRegisterSessionNotification(_hwnd, Native.NOTIFY_FOR_THIS_SESSION); // 실패해도 키보드 감지는 계속한다
         Native.SetTimer(_hwnd, (UIntPtr)RegistrationTimerId, 1000, IntPtr.Zero);
         _sinceLastEvent.Start();
@@ -193,15 +172,6 @@ public sealed class DesktopListener : IDisposable
         var device = new[]
         {
             new Native.RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x06, dwFlags = Native.RIDEV_INPUTSINK, hwndTarget = _hwnd },
-        };
-        return Native.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>());
-    }
-
-    private bool RegisterMouse()
-    {
-        var device = new[]
-        {
-            new Native.RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x02, dwFlags = Native.RIDEV_INPUTSINK, hwndTarget = _hwnd },
         };
         return Native.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>());
     }
@@ -218,12 +188,6 @@ public sealed class DesktopListener : IDisposable
         {
             if (RegisterKeyboard())
                 Interlocked.Increment(ref _reRegistrations);
-        }
-
-        var mouse = FindRawInputRegistration(usagePage: 1, usage: 2);
-        if (!(mouse is { } m && m.hwndTarget == _hwnd && (m.dwFlags & Native.RIDEV_INPUTSINK) != 0))
-        {
-            RegisterMouse();
         }
     }
 
@@ -293,16 +257,13 @@ public sealed class DesktopListener : IDisposable
 
     private void MarkLayoutChanged() => Interlocked.Exchange(ref _layoutChanged, 1);
 
-    /// <summary>진단용: 이 프로세스의 키보드·마우스 Raw Input 등록이 아직 우리 창을 가리키는지와 마지막 키 이벤트 뒤 경과 시간.</summary>
+    /// <summary>진단용: 이 프로세스의 키보드 Raw Input 등록이 아직 우리 창을 가리키는지와 마지막 키 이벤트 뒤 경과 시간.</summary>
     public string Describe()
     {
         var kb = FindRawInputRegistration(usagePage: 1, usage: 6);
         string reg = kb is not { } d ? "keyboard=none"
             : $"keyboard target={(d.hwndTarget == _hwnd ? "ours" : $"0x{d.hwndTarget:X}")} flags=0x{d.dwFlags:X}";
-        var mouse = FindRawInputRegistration(usagePage: 1, usage: 2);
-        string mreg = mouse is not { } m ? "mouse=none"
-            : $"mouse target={(m.hwndTarget == _hwnd ? "ours" : $"0x{m.hwndTarget:X}")}";
-        return $"{reg} {mreg} reRegistered={ReRegistrations} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
+        return $"{reg} reRegistered={ReRegistrations} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
     }
 
     private unsafe void HandleRawInput(IntPtr hRawInput)
@@ -316,17 +277,6 @@ public sealed class DesktopListener : IDisposable
         if (Native.GetRawInputData(hRawInput, Native.RID_INPUT, (IntPtr)buffer, ref size, headerSize) != size) return;
 
         var header = (Native.RAWINPUTHEADER*)buffer;
-        if (header->dwType == Native.RIM_TYPEMOUSE)
-        {
-            if (size >= headerSize + (uint)sizeof(Native.RAWMOUSE))
-            {
-                var mouse = (Native.RAWMOUSE*)(buffer + headerSize);
-                if ((mouse->usButtonFlags & Native.RI_MOUSE_MIDDLE_BUTTON_DOWN) != 0 && Native.GetCursorPos(out var pt))
-                    _middleClicks.Enqueue(new MiddleClickPoint(pt.X, pt.Y));
-            }
-            return;
-        }
-
         if (header->dwType != Native.RIM_TYPEKEYBOARD) return;
         var kb = (Native.RAWKEYBOARD*)(buffer + headerSize);
 

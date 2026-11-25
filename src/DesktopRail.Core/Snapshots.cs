@@ -107,12 +107,14 @@ public sealed record AudioSettingsSnapshot(
 /// <summary>
 /// UI 설정 스냅샷.
 /// - ExteriorHeightPercent: 패널 5탭·외부 주행 공용 확장 창 높이(40~60%, 기본 45%).
-/// - NormalBarPassThrough: 일반 뷰 반투명(클릭 통과) 토글 상태(기본 false = 불투명·클릭 막음).
+/// - CollapsedTabX/Y: 최소화 뷰(접힘 미니 탭)를 드래그로 옮긴 위치(Godot 화면 좌표, 창 왼쪽 위). 없으면 기본 위치(기본 모니터 오른쪽 아래).
+/// 예전 세이브의 normalBarPassThrough(일반 뷰 반투명 토글, 2026-11-26 제거)는 읽어도 무시한다(알 수 없는 키는 건너뜀).
 /// </summary>
 public sealed record UiSettingsSnapshot(
     int ExteriorHeightPercent = 45,
     bool AlwaysOnTop = true,
-    bool NormalBarPassThrough = false);
+    int? CollapsedTabX = null,
+    int? CollapsedTabY = null);
 
 /// <summary>
 /// 통합 세이브 루트 스냅샷. SchemaVersion은 이 최상위 객체 한 곳에서만 관리한다(M5).
@@ -188,6 +190,38 @@ public static class SnapshotJson
         // M-1 & L-5: Deserialize 시 null 하위 객체·null 리스트 항목·비유한값·범위 이탈을 일괄 정규화
         return Sanitize(snapshot);
     }
+
+    /// <summary>
+    /// UI 설정만 따로 저장·읽기(Phase 3D 통합 세이브 전까지 user://ui_settings.json에 쓴다).
+    /// 깨진 파일은 null을 돌려 기본값으로 시작하게 한다.
+    /// </summary>
+    public static string SerializeUiSettings(UiSettingsSnapshot settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return JsonSerializer.Serialize(SanitizeUi(settings), Options);
+    }
+
+    public static UiSettingsSnapshot? DeserializeUiSettings(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var s = JsonSerializer.Deserialize<UiSettingsSnapshot>(json, Options);
+            return s is null ? null : SanitizeUi(s);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static UiSettingsSnapshot SanitizeUi(UiSettingsSnapshot u) => u with
+    {
+        ExteriorHeightPercent = SanitizeExteriorHeightPercent(u.ExteriorHeightPercent),
+        // 한쪽 좌표만 있으면 위치 없음으로 본다
+        CollapsedTabX = u.CollapsedTabX.HasValue && u.CollapsedTabY.HasValue ? u.CollapsedTabX : null,
+        CollapsedTabY = u.CollapsedTabX.HasValue && u.CollapsedTabY.HasValue ? u.CollapsedTabY : null,
+    };
 
     public static double SanitizeFinite(double value, double fallback = 0.0) =>
         double.IsNaN(value) || double.IsInfinity(value) ? fallback : value;
@@ -319,10 +353,7 @@ public static class SnapshotJson
             SfxVolume = SanitizeVolume(a.SfxVolume, 0.8f),
         };
 
-        var cleanUi = u with
-        {
-            ExteriorHeightPercent = SanitizeExteriorHeightPercent(u.ExteriorHeightPercent),
-        };
+        var cleanUi = SanitizeUi(u);
 
         return s with
         {
