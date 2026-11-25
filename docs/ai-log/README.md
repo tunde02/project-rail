@@ -72,6 +72,8 @@
 | Orca | 워커 디스패치, 봇(rail), 항목(item)으로 오너 결정 받기 | 2026-11-24 밤부터 |
 
 ## 목차
+> 전체 요약은 [SUMMARY.md](SUMMARY.md)(포트폴리오용 취합본)에 있다.
+
 | # | 날짜 | 기록 | 주 AI | 한 줄 요약 |
 |---|---|---|---|---|
 | 1 | 11-23 | [Phase 0 — 기획 인터뷰와 무드보드](2026-11-23_phase-0-기획-인터뷰와-무드보드.md) | Antigravity(Gemini Neon) | `/grill-me` 인터뷰 19문항으로 장르·엔진·UX 결정, 무드보드 3장 생성 |
@@ -89,6 +91,8 @@
 | 13 | 11-25 | [교차 검토 3회차 — Phase 3A 구현](2026-11-25_교차-검토-3-phase-3a-구현.md) | Claude(Orca 워커) | 높음 1·중간 6·낮음 13, 19건 수정·1건 보류 |
 | 14 | 11-25 | [Phase 3B — 서사 UI와 프레임 가드](2026-11-25_phase-3b-서사-ui.md) | Antigravity 워커 | 컷신·말풍선·확장 4탭·SessionFrameGuard, 테스트 77→92 |
 | 15 | 11-25 | [교차 검토 4회차 — Phase 3B 구현](2026-11-25_교차-검토-4-phase-3b-구현.md) | Claude(Orca 워커) | 높음 0·중간 5·낮음 9, 12건 수정·2건 보류 |
+| 16 | 11-25 | [캐릭터 시트 v3 반복](2026-11-25_캐릭터-시트-v3-반복.md) | rail 봇(Claude) + Antigravity 이미지 워커 | 6회 반복, 1회 생성 규칙·Python 배치·크롭 레퍼런스, 초상화 확정 |
+| 17 | 11-25 | [0구간 대본 톤 수정](2026-11-25_0구간-대본-톤-수정.md) | rail 봇(Claude) + Claude 워커 | 말없는 생일 파티 연출, 복선 연결, 테스트를 흐름 검증으로 (오너 검토 대기) |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
