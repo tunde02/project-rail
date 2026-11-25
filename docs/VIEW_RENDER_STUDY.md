@@ -590,7 +590,7 @@ B4로 갈 때는 검토 1·2·5번(히트박스·말풍선 좌표 전면 수정,
 
 | 상수 | 위치 | 기본 | 뜻 |
 |---|---|---|---|
-| `DefaultBrakeDurationSeconds` | `StationApproachMath` | 8초 | 감속 구간 길이(오너 기존 조정값) |
+| `DefaultBrakeDurationSeconds` | `StationApproachMath` | 8초(2026-11-26 7초로 변경, 19절) | 감속 구간 길이(오너 조정값) |
 | `EntryMarginDp` | `ArrivalSequence` | 16dp | 등장 위치(화면 오른쪽 밖 여유) |
 | `PreRollSeconds` | `ArrivalSequence` | 2초 | 시퀀스 직전 버프 속도(v0×m) → v0 맞춤 시간 |
 | `RateSmoothingSeconds` | `ArrivalSequence` | 0.5초 | 진행 속도 평활(출발·연료 정지·버프 변화) |
@@ -688,12 +688,15 @@ B4로 갈 때는 검토 1·2·5번(히트박스·말풍선 좌표 전면 수정,
 | 구간 | 1920px 100% | 3440px 100% | 화면상 움직임 |
 |---|---|---|---|
 | ① 예고 | 약 89.7초 | 약 74초 | 선로는 v0(68dp/s). 정류장은 화면 밖. 예고 요소가 지나간다 |
-| ② 느린 접근 | 약 22.3초 | 약 38초 | 정류장이 오른쪽 밖에서 등장. 화면 속도를 v0 → v0×0.4로 선형 감소 |
-| ③ 감속 | 8초 | 8초 | 감속 시작 속도 v0×0.4에서 EaseOutCubic으로 가운데 정차 |
+| ② 느린 접근 | 약 23.3초 | 약 39.3초 | 정류장이 오른쪽 밖에서 등장. 화면 속도를 v0 → 약 v0×0.36(3440px ×0.37)로 선형 감소 |
+| ③ 감속 | 7초 | 7초 | 감속 시작 속도(② 끝 속도)에서 EaseOutCubic으로 가운데 정차 |
 | 합계 | 120초 | 120초 | |
 
 - 전체 길이는 상수로 고정한다. 화면 폭에 따라 달라지는 ②의 길이를 ①이 흡수한다. ②가 아주 길어지면(극단적으로 넓은 화면) ①이 0이 되고 그만큼 길어진다.
-- 구간 경계에서 화면 속도가 끊기지 않는다(① 끝 v0 = ② 시작, ② 끝 v0×0.4 = ③ 시작).
+- 구간 경계에서 화면 속도가 끊기지 않는다(① 끝 v0 = ② 시작, ② 끝 속도 = ③ 시작).
+- **감속 7초(오너 결정, 2026-11-26)**: 2분 연출 확정 때 감속만 8초 → 7초로 줄였다. 예고·전체 길이는 그대로 두고 줄어든 1초는 느린 접근에 더했다.
+  - 접근 구간(②+③) 길이는 "감속 시작 속도 v0×0.4, 감속 8초"(`ApproachReferenceBrakeSeconds`) 기준으로 정한다.
+  - 그 안에서 감속을 7초로 두고 ② 끝 속도를 거리 공식으로 다시 푼다. 1920px에서 24.4px/s ≈ v0×0.36, 감속 거리 57px이다.
 - 정류장 x는 언제나 `정차 위치 + 남은 선로 거리`다. 예고 요소도 같은 선로 거리 좌표를 써서 정류장·선로와 미끄러지지 않는다.
 - 보이는 속도만 바뀐다. Core 경제 속도·정산 시점(도착 판정)은 그대로이고, 화면 정차 프레임 = Core 도착 프레임이다(17절 연동 그대로).
 
@@ -702,8 +705,8 @@ B4로 갈 때는 검토 1·2·5번(히트박스·말풍선 좌표 전면 수정,
 | 상수 | 위치 | 기본 | 뜻 |
 |---|---|---|---|
 | `SequenceSeconds` | `ArrivalSequence` | 120초 | 시퀀스 전체 길이 |
-| `SlowSpeedRatio` | `ArrivalSequence` | 0.4 | 느린 접근이 끝날 때 화면 속도 비율 |
-| `DefaultBrakeDurationSeconds` | `StationApproachMath` | 8초 | 감속 구간 |
+| `SlowSpeedRatio`, `ApproachReferenceBrakeSeconds` | `ArrivalSequence` | 0.4, 8초 | 접근 구간 길이를 정하는 기준(감속 시작 속도 비율, 기준 감속 시간) |
+| `DefaultBrakeDurationSeconds` | `StationApproachMath` | 7초 | 감속 구간(줄이면 그만큼 느린 접근이 길어진다) |
 | `EntryMarginDp`, `PreRollSeconds`, `RateSmoothingSeconds`, `MaxRate` | `ArrivalSequence` | 16dp, 2초, 0.5초, 12 | 17절과 같음 |
 | 예고 요소 위치 | `ArrivalPreview.PreviewFractions`, `HomeSignalDp`(250dp), `PlatformFenceDp`(26dp) | 아래 표 | |
 

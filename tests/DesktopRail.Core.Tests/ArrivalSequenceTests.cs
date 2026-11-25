@@ -6,7 +6,7 @@ using Xunit;
 namespace DesktopRail.Core.Tests;
 
 /// <summary>
-/// 정류장 도착 연출 시퀀스(docs/VIEW_RENDER_STUDY.md 17·19절): 예고 → 느린 접근 → 8초 감속의 약 2분 1배속 화면 움직임,
+/// 정류장 도착 연출 시퀀스(docs/VIEW_RENDER_STUDY.md 17·19절): 예고 → 느린 접근 → 7초 감속의 약 2분 1배속 화면 움직임,
 /// 남은 도착 시간 연동 진행도, 속도와 무관한 화면 연출, 가장자리 경우(예고 앞부분 생략·속도 변화·연료 정지·큰 dt),
 /// 예고 요소 배치, 최고 속도에서도 구간 시간이 시퀀스보다 긴지.
 /// </summary>
@@ -22,11 +22,26 @@ public sealed class ArrivalSequenceTests
         var p = Profile1080;
         Assert.Equal(ArrivalSequence.SequenceSeconds, p.TotalSeconds, precision: 6);
         Assert.Equal(120.0, ArrivalSequence.SequenceSeconds, precision: 9);
-        // 1080p 100%: 예고 약 90초 + 느린 접근 약 22초 + 감속 8초
+        // 1080p 100%: 예고 약 90초 + 느린 접근 약 23초 + 감속 7초
         Assert.InRange(p.PreviewSeconds, 85, 95);
-        Assert.InRange(p.SlowSeconds, 18, 26);
-        Assert.Equal(8.0, p.BrakeDurationSeconds, precision: 9);
-        Assert.Equal(p.V0 * ArrivalSequence.SlowSpeedRatio, p.SlowEndSpeed, precision: 9);
+        Assert.InRange(p.SlowSeconds, 19, 27);
+        Assert.Equal(7.0, p.BrakeDurationSeconds, precision: 9);
+        Assert.InRange(p.SlowEndSpeed, p.V0 * 0.3, p.V0 * ArrivalSequence.SlowSpeedRatio);
+    }
+
+    [Fact]
+    public void ShorterBrake_AddsFreedSecondToSlowApproach_KeepsPreviewAndTotal()
+    {
+        // 감속 8초 기준 구성과 비교: 감속이 1초 짧아진 만큼 느린 접근이 1초 길어지고 예고·전체 길이는 같다.
+        var p = Profile1080;
+        double v0 = p.V0, vRef = v0 * ArrivalSequence.SlowSpeedRatio;
+        double length = p.EntryX - p.CenterX;
+        double refBrakeDist = vRef * ArrivalSequence.ApproachReferenceBrakeSeconds / 3.0;
+        double refSlow = 2.0 * (length - refBrakeDist) / (v0 + vRef);
+        double refPreview = ArrivalSequence.SequenceSeconds - refSlow - ArrivalSequence.ApproachReferenceBrakeSeconds;
+        Assert.Equal(refSlow + (ArrivalSequence.ApproachReferenceBrakeSeconds - p.BrakeDurationSeconds), p.SlowSeconds, precision: 6);
+        Assert.Equal(refPreview, p.PreviewSeconds, precision: 6);
+        Assert.Equal(ArrivalSequence.SequenceSeconds, p.TotalSeconds, precision: 6);
     }
 
     [Fact]

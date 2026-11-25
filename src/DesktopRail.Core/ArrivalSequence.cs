@@ -7,7 +7,7 @@ namespace DesktopRail.Core;
 /// 1배속 기준 화면 움직임 하나(약 2분)를 정의한다.
 /// ① 예고: 선로는 기준 속도 v0로 달리고 역 실루엣·신호기·이정표·외곽 풍경이 차례로 지나간다.
 /// ② 느린 접근: 정류장이 화면 오른쪽 밖에서 나타나고 화면상 속도를 v0에서 v0×SlowSpeedRatio로 서서히 낮춘다.
-/// ③ 감속: 8초 EaseOutCubic으로 화면 가운데에 멈춘다.
+/// ③ 감속: 7초 EaseOutCubic으로 화면 가운데에 멈춘다.
 /// 현재 속도로 남은 거리를 달리는 데 걸리는 실제 시간(남은 도착 시간)이 시퀀스 길이와 같아지는 순간 시작하고,
 /// 진행도는 남은 도착 시간에 맞춰 적응하므로 속도가 도중에 바뀌어도 화면상 정차 순간이 Core 도착 판정과 같은 프레임에 온다.
 /// 보이는 속도만 바뀌고 Core 경제 속도·정산 시점은 그대로다.
@@ -17,11 +17,17 @@ public static class ArrivalSequence
     /// <summary>1배속 기준 시퀀스 전체 길이(초). 오너 조정값. 예고 구간이 화면 폭 차이를 흡수해 이 길이를 지킨다.</summary>
     public const double SequenceSeconds = 120.0;
 
-    /// <summary>느린 접근이 끝날 때(감속 시작)의 화면 속도 = v0 × 이 값.</summary>
+    /// <summary>
+    /// 접근 구간(느린 접근 + 감속) 길이를 정하는 기준: 감속 시작 속도 v0 × SlowSpeedRatio, 감속 ApproachReferenceBrakeSeconds초일 때의 길이.
+    /// 감속을 8초에서 7초로 줄이면서(2026-11-26) 줄어든 1초를 느린 접근에 더하기 위해 기준을 8초로 고정했다.
+    /// 실제 감속 시작 속도는 이 길이와 실제 감속 시간에 맞춰 다시 풀린다(1080p 약 0.36 × v0).
+    /// </summary>
     public const double SlowSpeedRatio = 0.4;
 
+    public const double ApproachReferenceBrakeSeconds = 8.0;
+
     /// <summary>
-    /// 감속 구간 길이(초). 기존 오너 조정값(8초)을 그대로 쓴다. 감속 거리 = 감속 시작 속도 × 이 값 / 3(선로 무슬립 C¹ 연속).
+    /// 감속 구간 길이(초). 오너 조정값(8초 → 2026-11-26 7초). 감속 거리 = 감속 시작 속도 × 이 값 / 3(선로 무슬립 C¹ 연속).
     /// 값은 StationApproachMath.DefaultBrakeDurationSeconds 한곳에서 바꾼다.
     /// </summary>
     public static double BrakeSeconds => StationApproachMath.DefaultBrakeDurationSeconds;
@@ -99,15 +105,31 @@ public static class ArrivalSequence
         double sequenceSeconds = SequenceSeconds, double baseScrollSpeed = StationApproachMath.BaseScrollSpeed)
     {
         double v0 = baseScrollSpeed * Math.Max(0.01, scale);
-        double vb = v0 * SlowSpeedRatio;
         double center = viewportX + viewportWidth * 0.5 - stationWidthPx * 0.5;
         double entry = viewportX + viewportWidth + EntryMarginDp * scale;
         double length = Math.Max(1.0, entry - center);
+
+        // 1) 기준 접근 길이: 감속 시작 속도 v0×SlowSpeedRatio, 감속 ApproachReferenceBrakeSeconds초
+        double vRef = v0 * SlowSpeedRatio;
+        double refBrakeDist = vRef * ApproachReferenceBrakeSeconds / 3.0;
+        double vb = vRef;
+        double brakeDist, brakeSec, slowSec;
+        if (refBrakeDist < length)
+        {
+            double refApproach = 2.0 * (length - refBrakeDist) / (v0 + vRef) + ApproachReferenceBrakeSeconds;
+            // 2) 같은 접근 길이 안에서 감속을 BrakeSeconds로 두고, 남는 시간은 느린 접근에 더한다.
+            //    느린 접근 거리 = length − vb·Tb/3, 시간 Ts = 2·거리/(v0+vb) → vb = (2·length − Ts·v0) / (Ts + 2·Tb/3)
+            double tb = BrakeSeconds;
+            double ts = refApproach - tb;
+            double solved = (2.0 * length - ts * v0) / (ts + 2.0 * tb / 3.0);
+            if (solved > 1e-3 && solved < v0)
+                vb = solved;
+        }
         // 화면이 아주 좁아 감속 거리보다 짧으면 감속만으로 채운다(감속 시작 속도 vb 유지).
-        double brakeDist = Math.Min(vb * BrakeSeconds / 3.0, length);
-        double brakeSec = 3.0 * brakeDist / vb;
+        brakeDist = Math.Min(vb * BrakeSeconds / 3.0, length);
+        brakeSec = 3.0 * brakeDist / vb;
         double slowDist = length - brakeDist;
-        double slowSec = slowDist > 0 ? 2.0 * slowDist / (v0 + vb) : 0.0;
+        slowSec = slowDist > 0 ? 2.0 * slowDist / (v0 + vb) : 0.0;
         double previewSec = Math.Max(0.0, sequenceSeconds - slowSec - brakeSec);
         return new Profile(v0, entry, center, previewSec, slowSec, vb, brakeDist, brakeSec);
     }
