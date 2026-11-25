@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Mutex = System.Threading.Mutex;
 using DesktopRail.Core;
+using DesktopRail.Core.Dev;
 using DesktopRail.Core.Story;
 using DesktopRail.Windows;
 using Godot;
@@ -26,6 +27,21 @@ public partial class Main : Node2D
     private enum ActiveView { NormalBar, ExteriorView, InteriorView, JournalView, CrewView }
     private enum TrayMenuId { ToggleOpen = 1, ExteriorMode, AlwaysOnTop, Autostart, InputLog, Quit }
     private enum ViewMenuId { ToNormal = 1, ToInterior, ToJournal, ToCrew, ToggleSize, ToggleStay, ToggleHud, Collapse }
+    private enum DevMenuId
+    {
+        Speed1 = 1,
+        Speed5,
+        Speed20,
+        Speed40,
+        Speed100,
+        Leg92,
+        NextStation,
+        NextStoryStop,
+        Plus1Hour,
+        GrantResources,
+        TriggerFuelStall,
+        SectionClimaxReady,
+    }
 
     private readonly record struct ViewSnapshot(DockState State, ActiveView View, bool HideHud);
 
@@ -104,6 +120,7 @@ public partial class Main : Node2D
     private Rect2 _sceneBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _offlineBadgeRect;
+    private Rect2 _devBtnRect;
     private bool _clickThrough;
 
     private string? _statusToastText;
@@ -119,6 +136,8 @@ public partial class Main : Node2D
     private PopupMenu? _trayHeightMenu;
     private PopupMenu? _viewMenu;
     private PopupMenu? _viewHeightMenu;
+    private PopupMenu? _devMenu;
+    private PopupMenu? _viewDevMenu;
     private double _redrawTimer;
     private double _simSpeedScale = 1.0;
 
@@ -127,15 +146,17 @@ public partial class Main : Node2D
     private double _devTimer;
     private bool _devDiag;
     private bool _devCycle;
+    private bool _devStoryMode;
+    private bool _noSaveMode;
     private double _diagTimer, _cycleTimer;
 
     private bool IsPanelExpandedView => _view is ActiveView.InteriorView or ActiveView.JournalView or ActiveView.CrewView;
 
     /// <summary>
-    /// M-D: Phase 3D 자동 저장 안전 모드 판정용.
-    /// 대본 로드 실패로 장이 0개인 세션은 기존 세이브 덮어쓰기를 막기 위해 자동 저장을 비활성화한다.
+    /// M-D / 12.1절: Phase 3D 자동 저장 안전 모드 판정용.
+    /// --no-save 격리 모드이거나 대본 로드 실패로 장이 0개인 세션은 기존 세이브 덮어쓰기를 막기 위해 자동 저장을 비활성화한다.
     /// </summary>
-    public bool CanAutoSave => _session is not null && _session.Story.GetLoadedChapters().Count > 0;
+    public bool CanAutoSave => !_noSaveMode && _session is not null && _session.Story.GetLoadedChapters().Count > 0;
 
     public override void _Ready()
     {
@@ -149,7 +170,11 @@ public partial class Main : Node2D
         _devStrokes = userArgs.Contains("--dev-strokes");
         _devDiag = userArgs.Contains("--dev-diag");
         _devCycle = userArgs.Contains("--dev-cycle");
+        _devStoryMode = userArgs.Contains("--dev-story");
+        _noSaveMode = userArgs.Contains("--no-save");
         if (userArgs.Contains("--dev-fast")) _simSpeedScale = 20.0;
+        if (_devStoryMode) _simSpeedScale = 40.0;
+        if (TryParseDevSpeed(userArgs, out double customSpeed)) _simSpeedScale = customSpeed;
         if (userArgs.Contains("--dev-log")) ToggleInputLog();
         if (userArgs.Contains("--dev-steal-raw"))
             GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
@@ -165,6 +190,29 @@ public partial class Main : Node2D
         ApplyState(DockState.Docked);
         SyncForcedCutscene();
         Callable.From(ReleaseStartupFocus).CallDeferred();
+    }
+
+    private static bool TryParseDevSpeed(string[] userArgs, out double speed)
+    {
+        speed = 1.0;
+        for (int i = 0; i < userArgs.Length; i++)
+        {
+            string arg = userArgs[i];
+            const string prefix = "--dev-speed=";
+            string? raw = null;
+            if (arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                raw = arg[prefix.Length..];
+            else if (string.Equals(arg, "--dev-speed", StringComparison.OrdinalIgnoreCase) && i + 1 < userArgs.Length)
+                raw = userArgs[i + 1];
+
+            if (raw is not null && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed)
+                && !double.IsNaN(parsed) && !double.IsInfinity(parsed))
+            {
+                speed = Math.Clamp(parsed, 1.0, 200.0);
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -183,6 +231,8 @@ public partial class Main : Node2D
 
         if (userArgs.Contains("--dev-rich"))
             Sim.GrantResources(50_000, 5_000);
+        else if (_devStoryMode)
+            Sim.GrantResources(3_000, 200);
 
         _session.Start();
 
@@ -532,6 +582,7 @@ public partial class Main : Node2D
             _handleRect = _hudRect;
             _stayBtnRect = _exteriorBtnRect = _expandedRect = _expandedCloseRect = new Rect2();
             _tabInteriorRect = _tabExteriorRect = _tabJournalRect = _tabCrewRect = new Rect2();
+            _devBtnRect = new Rect2();
         }
         else
         {
@@ -568,6 +619,30 @@ public partial class Main : Node2D
             {
                 _expandedRect = _expandedCloseRect = new Rect2();
                 _tabInteriorRect = _tabExteriorRect = _tabJournalRect = _tabCrewRect = new Rect2();
+            }
+
+            if (_devStoryMode)
+            {
+                float devW = Px(58), devH = Px(20);
+                if (state == DockState.Expanded && !_cutscene.IsActive && IsPanelExpandedView)
+                {
+                    _devBtnRect = new Rect2(_expandedCloseRect.Position.X - devW - Px(6), _expandedRect.Position.Y + Px(9), devW, devH);
+                }
+                else if (state == DockState.Expanded)
+                {
+                    _devBtnRect = new Rect2(_winSize.X - devW - Px(14), Px(10), devW, devH);
+                }
+                else
+                {
+                    float aboveY = _hudRect.Position.Y - devH - Px(4);
+                    _devBtnRect = aboveY >= Px(2)
+                        ? new Rect2(_hudRect.End.X - devW, aboveY, devW, devH)
+                        : new Rect2(_hudRect.End.X + Px(8), _hudRect.Position.Y, devW, devH);
+                }
+            }
+            else
+            {
+                _devBtnRect = new Rect2();
             }
         }
 
@@ -750,6 +825,7 @@ public partial class Main : Node2D
         var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
         bool cursorInWindow = windowRect.HasPoint(local);
         bool overBadge = IsOverNotificationBadge(local);
+        bool overDevBtn = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.HasPoint(local);
 
         float targetOpacity = 1.0f;
         bool clickThrough;
@@ -761,7 +837,7 @@ public partial class Main : Node2D
         else if (_cutscene.IsActive)
         {
             targetOpacity = 1.0f;
-            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || _hudRect.HasPoint(local) || overBadge);
+            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || _hudRect.HasPoint(local) || overBadge || overDevBtn);
         }
         else if (_view == ActiveView.ExteriorView)
         {
@@ -771,11 +847,11 @@ public partial class Main : Node2D
         else if (IsPanelExpandedView && _state == DockState.Expanded)
         {
             targetOpacity = 1.0f;
-            clickThrough = !_interior.IsDragging && !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local) || overBadge);
+            clickThrough = !_interior.IsDragging && !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local) || overBadge || overDevBtn);
         }
         else
         {
-            bool overHud = _hudRect.HasPoint(local) || overBadge;
+            bool overHud = _hudRect.HasPoint(local) || overBadge || overDevBtn;
             if (overHud)
             {
                 targetOpacity = 1.0f;
@@ -813,6 +889,15 @@ public partial class Main : Node2D
     public override void _UnhandledInput(InputEvent e)
     {
         double now = _clock.Elapsed.TotalSeconds;
+
+        // 0. --dev-story 전용 [DEV] 미니 버튼 클릭 (컷신/확장/외부/기본 바 공통)
+        if (_devStoryMode && _state != DockState.Collapsed
+            && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } devMb
+            && _devBtnRect.Size.X > 1f && _devBtnRect.HasPoint(devMb.Position))
+        {
+            ShowDevMenu();
+            return;
+        }
 
         // 1. 컷신 오버레이 활성 시 컷신 입력 최우선 처리
         if (_cutscene.IsActive)
@@ -1001,6 +1086,12 @@ public partial class Main : Node2D
                 return;
             }
         }
+
+        // 7. --dev-story 모드에서는 기본 바/확장 패널 우클릭으로도 뷰 메뉴([DEV] 테스트 단축 포함) 열기
+        if (_devStoryMode && !_cutscene.IsActive && mb.ButtonIndex == MouseButton.Right)
+        {
+            ShowViewContextMenu();
+        }
     }
 
     private void ShowStatusToast(string text, double now, double durationSeconds = 4.0)
@@ -1067,6 +1158,8 @@ public partial class Main : Node2D
             DrawString(ThemeDB.FallbackFont, new Vector2(_winSize.X - Px(230), _winSize.Y - Px(10)),
                 "우클릭: 뷰 메뉴  |  휠클릭: 일반 뷰",
                 HorizontalAlignment.Right, Px(218), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
+            if (_devStoryMode && _devBtnRect.Size.X > 1f)
+                DrawDevButton();
             return;
         }
 
@@ -1087,9 +1180,11 @@ public partial class Main : Node2D
             _bubble.Draw(this, winVec, _exterior.TrainBounds, _hudRect, panelCoversCenter, _scale);
         }
 
-        // 4. 좌측 하단 컴팩트 HUD + 우측 알림/우체통 배지
+        // 4. 좌측 하단 컴팩트 HUD + 우측 알림/우체통 배지 + (--dev-story 전용) [DEV] 버튼
         DrawCompactHud(brass, dark, now);
         DrawNotificationBadges(brass, now);
+        if (_devStoryMode && _devBtnRect.Size.X > 1f)
+            DrawDevButton();
 
         if (_statusToastText != null && now <= _statusToastUntil)
         {
@@ -1107,6 +1202,16 @@ public partial class Main : Node2D
             DrawString(ThemeDB.FallbackFont, _hudRect.Position + new Vector2(Px(10), -Px(6)), $"키보드 감지 실패: {_listenerError}",
                 HorizontalAlignment.Left, -1, Px(FontDp + 1), new Color(1, 0.4f, 0.4f));
         }
+    }
+
+    private void DrawDevButton()
+    {
+        var font = ThemeDB.FallbackFont;
+        DrawRect(_devBtnRect, new Color(0.24f, 0.14f, 0.08f, 0.94f));
+        DrawRect(_devBtnRect, UiStyle.AlertAmber, filled: false, width: Mathf.Max(1f, Px(1.4f)));
+        string label = $"DEV {_simSpeedScale:0}×";
+        DrawString(font, _devBtnRect.Position + new Vector2(Px(2), Px(14)), label,
+            HorizontalAlignment.Center, _devBtnRect.Size.X - Px(4), Px(FontDp - 1.5f), UiStyle.BrassBright);
     }
 
     private void DrawExpandedChrome(Color brass, Color dark, double now)
@@ -1143,7 +1248,8 @@ public partial class Main : Node2D
                 _ => "",
             };
             float infoLeft = _tabCrewRect.End.X + Px(12);
-            float infoMaxW = _expandedCloseRect.Position.X - infoLeft - Px(10);
+            float infoRight = (_devStoryMode && _devBtnRect.Size.X > 1f) ? _devBtnRect.Position.X : _expandedCloseRect.Position.X;
+            float infoMaxW = infoRight - infoLeft - Px(10);
             if (infoMaxW > Px(60))
             {
                 DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(24)), info,
@@ -1371,8 +1477,49 @@ public partial class Main : Node2D
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
+        if (_devStoryMode)
+        {
+            _viewDevMenu = BuildDevMenu("ViewDevMenu");
+            _viewMenu.AddChild(_viewDevMenu);
+            _viewMenu.AddSeparator();
+            _viewMenu.AddSubmenuNodeItem("[DEV] 테스트 단축", _viewDevMenu);
+
+            _devMenu = BuildDevMenu("DevMenu");
+            AddChild(_devMenu);
+            _devMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
+        }
         _viewMenu.IdPressed += OnViewMenu;
         _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
+    }
+
+    private PopupMenu BuildDevMenu(string name)
+    {
+        var menu = new PopupMenu { Name = name };
+        menu.AddRadioCheckItem("배속 1×", (int)DevMenuId.Speed1);
+        menu.AddRadioCheckItem("배속 5×", (int)DevMenuId.Speed5);
+        menu.AddRadioCheckItem("배속 20×", (int)DevMenuId.Speed20);
+        menu.AddRadioCheckItem("배속 40×", (int)DevMenuId.Speed40);
+        menu.AddRadioCheckItem("배속 100×", (int)DevMenuId.Speed100);
+        menu.AddSeparator();
+        menu.AddItem("다음 역 직전으로 이동 (92%)", (int)DevMenuId.Leg92);
+        menu.AddItem("다음 역 즉시 도착", (int)DevMenuId.NextStation);
+        menu.AddItem("다음 사연/이벤트 정류장으로 점프", (int)DevMenuId.NextStoryStop);
+        menu.AddItem("+1시간 경과 (첫 승무원 등)", (int)DevMenuId.Plus1Hour);
+        menu.AddItem("자원 지급 (+5,000G / +500톱니)", (int)DevMenuId.GrantResources);
+        menu.AddItem("연료 부족 정지 유발", (int)DevMenuId.TriggerFuelStall);
+        menu.AddItem("0구간 사연 4 완료 직전 점프 (28정차)", (int)DevMenuId.SectionClimaxReady);
+        menu.IdPressed += OnDevMenu;
+        return menu;
+    }
+
+    private void ShowDevMenu()
+    {
+        if (!_devStoryMode || _devMenu == null) return;
+        UpdateMenus();
+        Vector2I screenPos = DisplayServer.MouseGetPosition();
+        _devMenu.Position = screenPos;
+        _devMenu.ResetSize();
+        _devMenu.Popup();
     }
 
     private PopupMenu BuildHeightSubmenu(string name)
@@ -1431,6 +1578,15 @@ public partial class Main : Node2D
             if (hm == null) continue;
             foreach (int pct in ExteriorHeightOptions)
                 hm.SetItemChecked(hm.GetItemIndex(pct), pct == _exteriorHeightPercent);
+        }
+        foreach (var dm in new[] { _devMenu, _viewDevMenu })
+        {
+            if (dm == null) continue;
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed1), Math.Abs(_simSpeedScale - 1.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed5), Math.Abs(_simSpeedScale - 5.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed20), Math.Abs(_simSpeedScale - 20.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed40), Math.Abs(_simSpeedScale - 40.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed100), Math.Abs(_simSpeedScale - 100.0) < 0.01);
         }
     }
 
@@ -1508,6 +1664,73 @@ public partial class Main : Node2D
                 ApplyState(DockState.Collapsed);
                 break;
         }
+        UpdateMenus();
+        QueueRedraw();
+    }
+
+    private void OnDevMenu(long id)
+    {
+        if (!_devStoryMode) return;
+        double now = _clock.Elapsed.TotalSeconds;
+
+        switch ((DevMenuId)id)
+        {
+            case DevMenuId.Speed1:
+                _simSpeedScale = 1.0;
+                ShowStatusToast("[DEV] 배속 1×", now, 2.5);
+                break;
+            case DevMenuId.Speed5:
+                _simSpeedScale = 5.0;
+                ShowStatusToast("[DEV] 배속 5×", now, 2.5);
+                break;
+            case DevMenuId.Speed20:
+                _simSpeedScale = 20.0;
+                ShowStatusToast("[DEV] 배속 20×", now, 2.5);
+                break;
+            case DevMenuId.Speed40:
+                _simSpeedScale = 40.0;
+                ShowStatusToast("[DEV] 배속 40×", now, 2.5);
+                break;
+            case DevMenuId.Speed100:
+                _simSpeedScale = 100.0;
+                ShowStatusToast("[DEV] 배속 100×", now, 2.5);
+                break;
+            case DevMenuId.Leg92:
+                DevJumps.SetLegProgressRatio(_session, 0.92);
+                ShowStatusToast($"[DEV] {Sim.NextStationName} 직전(92%) 이동", now, 3.0);
+                break;
+            case DevMenuId.NextStation:
+                DevJumps.JumpToNextStation(_session);
+                ShowStatusToast($"[DEV] 다음 역 도착 (정차 {Sim.SectionStops}/{Sim.RequiredStopsForCurrentSection})", now, 3.0);
+                break;
+            case DevMenuId.NextStoryStop:
+                bool found = DevJumps.JumpToNextStoryStop(_session);
+                ShowStatusToast(found
+                    ? $"[DEV] 사연/이벤트 정류장 도착 (정차 {Sim.SectionStops}/{Sim.RequiredStopsForCurrentSection})"
+                    : "[DEV] 추가 사연/이벤트 정류장 없음", now, 3.5);
+                break;
+            case DevMenuId.Plus1Hour:
+                DevJumps.AdvanceElapsed(_session, 3600.0);
+                ShowStatusToast($"[DEV] +1시간 경과 (누적 {UiStyle.FormatElapsed(Sim.ElapsedSeconds)})", now, 3.5);
+                break;
+            case DevMenuId.GrantResources:
+                Sim.GrantResources(5_000, 500);
+                ShowStatusToast($"[DEV] +5,000G / +500톱니 지급 (보유 {Sim.Coins:0}G, {Sim.Gears:0}톱니)", now, 3.0);
+                break;
+            case DevMenuId.TriggerFuelStall:
+                DevJumps.TriggerFuelStall(_session);
+                ShowStatusToast("[DEV] 연료 부족 정지 유발", now, 3.5);
+                break;
+            case DevMenuId.SectionClimaxReady:
+                bool reached = DevJumps.JumpToSectionClimaxReady(_session);
+                ShowStatusToast(reached
+                    ? $"[DEV] 0구간 사연 4 완료 도달 (정차 {Sim.SectionStops}, 재료 {Story.CollectedMaterials.Count}종)"
+                    : "[DEV] 0구간 사연 4 도달 실패", now, 4.0);
+                break;
+        }
+
+        SyncForcedCutscene();
+        UpdateBadgeLayout();
         UpdateMenus();
         QueueRedraw();
     }

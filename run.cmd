@@ -12,7 +12,15 @@ if not defined GODOT (
 )
 
 set "ARGS=--dev-strokes --dev-diag"
-if /i "%~1"=="fast" set "ARGS=%ARGS% --dev-fast --dev-rich"
-if /i "%~1"=="rich" set "ARGS=%ARGS% --dev-rich"
+if /i "%~1"=="fast" (
+    set "ARGS=%ARGS% --dev-fast --dev-rich"
+    shift
+) else if /i "%~1"=="rich" (
+    set "ARGS=%ARGS% --dev-rich"
+    shift
+) else if /i "%~1"=="story" (
+    set "ARGS=%ARGS% --dev-story --no-save"
+    shift
+)
 
-"%GODOT%" --path "%~dp0game" -- %ARGS% %2 %3 %4
+"%GODOT%" --path "%~dp0game" -- %ARGS% %1 %2 %3 %4 %5
