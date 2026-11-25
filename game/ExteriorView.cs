@@ -153,9 +153,8 @@ public sealed class ExteriorView
         {
             _brakeElapsed += dt;
             float u = Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f);
-            float oneMinusU = 1f - u;
             // M2: 1×에서는 3*D_eff/T_eff == v0이므로 1×·고속 모두 (3*D/T)*(1-u)^2로 승강장과 레일 100% 무슬립 동기화
-            speedPx = (3.0f * _brakeStartDist / MathF.Max(0.01f, _brakeDuration)) * oneMinusU * oneMinusU;
+            speedPx = (float)StationApproachMath.ComputeBrakingSpeedPx(_brakeStartDist, _brakeDuration, u);
             _speedFactor = v0 > 1f ? Mathf.Clamp(speedPx / v0, 0f, 1.5f) : 0f;
 
             if (u >= 1.0f)
@@ -351,9 +350,7 @@ public sealed class ExteriorView
         {
             if (_brakingToStop)
             {
-                float oneMinusU = 1f - BrakeProgress;
-                // x(u) = BrakeStartX - D_eff * (1 - (1 - u)^3) = centerStationX + D_eff * (1 - u)^3
-                float brakeX = centerStationX + _brakeStartDist * oneMinusU * oneMinusU * oneMinusU;
+                float brakeX = (float)StationApproachMath.ComputeBrakingStationX(centerStationX, _brakeStartDist, BrakeProgress);
                 DrawSingleStation(canvas, brakeX, railY, sw, _brakeStationName, scale);
             }
             else
@@ -363,9 +360,9 @@ public sealed class ExteriorView
         }
         else if (_lastSpeedScale <= 1.01)
         {
-            // 1× 정상 속도(10.2절 M2): 침목과 정확히 같은 속도 v0로 우측 밖에서 진입해 BrakeStartX에서 감속 시작
-            float pixelsPerLeg = (float)(BaseScrollSpeed * (sim.CurrentLegDistance * 60.0) * scale);
-            float stationX = brakeStartX + (float)(1.0 - sim.LegProgressRatio) * pixelsPerLeg;
+            // 1× 정상 속도(10.2절 M2·H-1): BaseStopMinutes 단위 반영으로 침목과 정확히 같은 속도 v0로 진입
+            float stationX = (float)StationApproachMath.Compute1xApproachX(
+                sim.LegProgressRatio, sim.CurrentLegDistance, brakeStartX, scale);
             if (stationX <= viewport.End.X + 120f * scale)
                 DrawSingleStation(canvas, stationX, railY, sw, sim.NextStationName, scale);
         }

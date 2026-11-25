@@ -93,6 +93,9 @@ public sealed class GameSession
     /// <summary>
     /// 앱 시작 표준 복원 경로(M-2): 스냅샷을 복원하고 OfflineSinceUtc ?? SavedAtUtc 기준으로 즉시 오프라인 정산한다.
     /// autoClaimIfBelowReportThreshold=true면 정산 시간이 OfflineReportMinSeconds(5분) 미만일 때 조용히 자동 수령한다(오너 결정 4).
+    /// L-5 정책 메모: 실행 중 EnterOffline()은 장시간 방치 진행을 막지 않기 위해 홀드를 즉시 해제하지만,
+    /// 앱 종료 후 LoadAndSettle 복원에서는 오프라인 정산이 DockedAtStation 위치를 이동시키지 않으므로
+    /// 미확인 대화를 보존하기 위해 H2/H3 조건부 재수화를 유지한다(Phase 3D 저장 연결 시 최종 확인 대상).
     /// </summary>
     public static (GameSession Session, OfflineSettlement Settlement) LoadAndSettle(
         SaveGameSnapshot snapshot,

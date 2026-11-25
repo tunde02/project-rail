@@ -669,7 +669,7 @@ Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리하되, **�
   - 단순히 `LegProgressRatio 0.75→1.0`을 화면 폭에 매핑하면 1× 기준 225초 동안 승강장이 초당 ~2px로 기어가다가 도착 순간 초당 수백 px로 급가속해 레일 위를 미끄러지는 위화감이 생긴다.
   - `pixelsPerDistUnit = 68 * BaseStopMinutes * 60 * scale`과 `D_brake = v0 * T_brake / 3` 공식을 쓰면 1× 주행 중 승강장이 화면 우측 밖에서 **침목과 정확히 같은 속도 `v0`**로 등장해 `BrakeStartX`까지 들어온 뒤, 도착 순간 가속도 점프 없이 `v0 → 0`으로 부드럽게 멈춰 선다(`C¹` 속도 연속).
   - 반대로 40× 같은 고속 배속에서는 1역이 수십 초 안에 지나가므로 `0.75→1.0` 선형 예고 구간을 유지하되, 감속 중 지면 스크롤을 `(3 * D_eff / T_fast) * (1 - u)^2`로 승강장에 맞춰 슬립을 없앤다.
-- **구현 메모**: 1× 접근 공식의 `BaseStopMinutes` 대신 실제 구간 거리 `sim.CurrentLegDistance`를 사용해(`pixelsPerLeg = 68 * sim.CurrentLegDistance * 60 * scale`) 0구간 일반 역(15분, 설계식과 수치 동일)뿐 아니라 첫 역(`FirstStopDistance = 2분`)과 1~3구간에서도 `d(stationX)/dt == -v0` 무슬립 연속성을 유지했다.
+- **구현 메모 (H-1 정정)**: `TrainSimulation.CurrentLegDistance`의 단위는 분(minute)이 아니라 `EconomyRules.BaseStopMinutes`(15분) 기준 비율(첫 역 `FirstStopDistance = 0.67` ≈ 10.05분, 0구간 일반 역 `1.0` = 15분, 1구간 `1.25` = 18.75분)이다. 순수 수학 헬퍼 `StationApproachMath.PixelsPerLeg(currentLegDistance, scale)`에서 `68 * currentLegDistance * EconomyRules.BaseStopMinutes * 60 * scale`을 계산하도록 분리해 첫 역과 모든 구간에서 `d(stationX)/dt == -v0` 무슬립 연속성을 수치 미분 테스트(`StationApproachMathTests`)로 검증했다.
 
 ### 10.3 Core 시간 · 말풍선 · 엣지 케이스 처리
 
@@ -868,4 +868,35 @@ Phase 3B-2 설계 초안(v0.3.1, 1~12절)에 대해 Claude Opus 교차 검토에
 | **L6** | 경미 | 외부 주행 뷰에서 패널로 돌아오는 경로가 우클릭 메뉴뿐이라 발견성 부족 | **반영** | `ExteriorView` 우측 상단에 마우스 호버 시 나타나는 반투명 `[◀ 패널]` 복귀 버튼 추가(3.4절). |
 | **L7** | 경미 | 패널(40~45%)과 강제 컷신(55%) 전환 시 창 높이 변동(점프감) 우려 | **반영** | 강제 컷신 55% 유지(D6)를 확정하되 Step 5 플레이테스트 확인 항목으로 기록(8·9절). |
 | **L8** | 경미 | 업그레이드 호버 툴팁의 버프 반영 줄이 부수 효과(기관실 연료 소비 등)에 섞이면 오해 유발 | **반영** | 버프 반영 보조 줄을 주 지표(`Primary`)에만 한정해 표시하도록 명시(5.1·9절). |
+
+### 13.2 구현 교차 검토 반영 기록 (2026-11-25, Claude Opus)
+
+Step 1~8 구현 커밋(`429b2f5`, `a0c2c9d`, `3763b60`)에 대한 Claude Opus 독립 구현 교차 검토 지적 **10건**(높음 1 · 중간 2 · 낮음 7)과 추가 권장 테스트 **8건**을 검토해 반영했다.
+
+| 번호 | 심각도 | 지적 요지 | 처리 | 반영 요약 / 미반영 사유 |
+|---|---|---|---|---|
+| **H-1** | 높음 | 1× 정차 접근 공식에서 `CurrentLegDistance`를 분(minute) 단위로 오해해 `EconomyRules.BaseStopMinutes`(15분) 곱셈이 누락되어 승강장이 레일보다 15배 느리게 기어오다 도착 순간 급가속 | **반영** | 순수 수학 헬퍼 `src/DesktopRail.Core/StationApproachMath.cs`를 분리해 `PixelsPerLeg = 68 * currentLegDistance * EconomyRules.BaseStopMinutes * 60 * scale` 및 `ComputeBrakingStationX`/`ComputeBrakingSpeedPx`를 `ExteriorView.cs`에 적용, 10.2절 구현 메모 정정, `StationApproachMathTests` 수치 미분 테스트 추가. |
+| **M-1** | 중간 | `run.cmd`의 `shift`가 `%0`까지 밀어 저장소 루트가 아닌 폴더에서 `story`/`fast`/`rich` 실행 시 `%~dp0`가 현재 폴더로 바뀌는 회귀 | **반영** | `run.cmd` 시작 직후 `set "ROOT=%~dp0"`로 경로를 고정하고 모든 `shift`를 `shift /1`로 교체, 마지막 실행 줄을 `"%ROOT%game"`으로 변경. 저장소 밖 폴더(`docs/`)에서 기본/`story`/`fast`/`rich`/`story --dev-speed=100` 호출 시 `--path "...\phase-3b2\game"` 및 인자 전개 실측 검증 완료. |
+| **M-2** | 중간 | 패널 뷰(`_hudRect == Zero`)에서 지속 오류(`_storyLoadError`, `_listenerError`)가 패널 하단 배너로 폴백되어 구역 상세 96dp 푸터·도감 2행 카드를 상시 가림 | **반영** | `Main.cs`에서 `HasPersistentError`가 참이면 탭 바 바로 아래 20dp 전용 경고 스트립을 배치하고 `_expandedContentRect` 시작 Y를 `Px(42)→Px(62)`로 내려 본문 겹침 0px 달성. 일시 토스트는 헤더 중앙 요약 슬롯에 우선 표시하고, 좁은 창 폴백도 하단이 아닌 본문 상단 경계로 이동. |
+| **L-1** | 낮음 | 작은 화면(1280×720·125%)에서 패널 오른쪽 여유가 부족할 때 말풍선·배지 안쪽 폴백이 하단 구역 상세 푸터를 가릴 가능성 | **미반영 (실기 확인 항목 유지)** | 안쪽 폴백을 헤더 아래로 옮기면 도감 상단 컨트롤 바·구역 상세 단면 뷰포트 상단을 가리는 트레이드오프가 있으며, 1080p·1440p 기준에서는 패널 오른쪽 여유가 충분함. 보고서 제안대로 오너 실기 확인 항목(5절 #3)으로 두고 필요 시 좌표 조정. |
+| **L-2** | 낮음 | 우클릭 `창 크게 보기`(`ViewMenuId.ToggleSize`)가 패널 뷰에서 해제 시 작은 외부 뷰로 가고, 기본 바에서 켤 때 `hideHud`가 다른 외부 뷰 진입 경로와 불일치 | **반영** | `Main.cs` `OnViewMenu(ToggleSize)`에서 패널·확장 외부 뷰 해제 시 `SwitchToNormalBar()`, 기본 바에서 켤 때는 `SwitchToExteriorView(expanded: true, hideHud: true)`로 통일. |
+| **L-3** | 낮음 | `--dev-speed` CLI 옵션이 `--dev-story`/`--dev-fast` 없이 단독 전달돼도 배속이 변경됨 | **반영** | `Main.cs` `_Ready()`에서 `TryParseDevSpeed` 호출을 `(_devStoryMode || devFastMode)` 조건 안으로 제한. |
+| **L-4** | 낮음 | 시작 시 `CodexLoader.Validate`가 호출되지 않고, `new CodexCatalog(codexChapters)`가 `try/catch` 밖에 있어 중복 ID 시 시작 실패 위험 | **반영** | `Main.cs` `InitializeSession`에서 `CodexLoader.Validate(codexChapters, chapters)` 결과를 `GD.PushWarning`으로 기록하고 `new CodexCatalog(codexChapters)`를 `try/catch`로 감싸 예외 시 `CodexCatalog.Empty`로 안전 폴백. |
+| **L-5** | 낮음 | 실행 중 `EnterOffline`은 홀드를 해제하는 반면 앱 종료 후 `LoadAndSettle` 복원은 오프라인 정산 후에도 미확인 일지 조건부 재수화를 수행하는 정책 차이 | **미반영 (현행 정책 유지·문서화)** | `ApplyOffline`은 자원 정산만 수행하고 `DockedAtStation` 위치를 이동시키지 않으므로, 앱 종료 후 재실행 시 미확인 대화를 놓치지 않도록 H2/H3 재수화를 유지하는 기존 계약(`EventStationHoldTests`)을 보존함. `GameSession.LoadAndSettle` XML 주석에 의도를 명시하고 테스트 #7로 동작을 고정했으며, Phase 3D 저장 연결 시 오너 최종 확인 항목으로 기록(`docs/HANDOFF.md`). |
+| **L-6** | 낮음 | 패널 열림 동안 `InteriorView`가 매 프레임 `GetUpgradePreview`/`GetAddCarPreview`를 호출하고 `HoverTooltip`이 `LiveLine` 변경 시 본문·메타까지 재줄바꿈 | **반영** | `HoverTooltip.cs`에서 정적 `Body`/`Meta` 캐시와 동적 `LiveLine` 캐시를 분리. `InteriorView.cs`에 상태 키 기반 `GetCachedUpgradePreview`/`GetCachedAddCarPreview`를 도입해 변화 없는 프레임의 컬렉션 재할당 제거. |
+| **L-7** | 낮음 | ① `StoryEngine.HasReachedStoryStep` 조회가 `GetOrCreateProgress`로 빈 장 항목 생성, ② 좁은 창 `[DEV]` 폴백이 도감 `[다음 ▶]`과 겹칠 수 있음, ③ `docs/HANDOFF.md`의 Phase 3B-2 상태 미갱신 | **반영** | ① `StoryEngine.HasReachedStoryStep`을 `_chapterProgress.TryGetValue` 무부작용 조회로 변경, ② `Main.cs` 패널 확장 헤더에서 `_devStoryMode` 시 `[DEV]` 폭을 먼저 확보해 항상 헤더 내부 배치, ③ `docs/HANDOFF.md`를 구현·대본·교차 검토 완료(xUnit 135개, 오너 실기 확인 대기) 상태로 갱신. |
+
+#### 추가 권장 테스트 8건 처리 결과 (총 xUnit 125 → **135개**, 기존 125개 무수정)
+
+| # | 검토 권장 항목 | 처리 | 파일 / 검증 방법 |
+|---|---|---|---|
+| 1 | 1× 승강장 접근 속도 = 레일 속도 수치 미분 검증(첫 역·0/1구간) | **추가 (4케이스)** | `tests/DesktopRail.Core.Tests/StationApproachMathTests.cs` (`Approach1x_StationVelocityMatchesRailScrollSpeed_AcrossFirstStopAndSections` 3 `[InlineData]` + `BrakingToStop_VelocityMatchesDerivativeOfPosition_AndIsContinuousAtArrival`) |
+| 2 | 강제(`Forced`) 컷신 정차 이벤트 홀드 발동·`CompleteCutscene` 해제 | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`ForcedCutsceneOnStationArrival_HoldsUntilCompleteCutscene_ThenAutoDeparts`) |
+| 3 | `MarkJournalRead` / `MarkAllJournalRead` 경로 홀드 해제·자동 출발 | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`EventStationHold_MarkJournalReadAndMarkAllJournalRead_ReleaseHoldAndAutoDepart`) |
+| 4 | 도착 시 `StayOnNextStation == true` 유지 및 홀드 중 예약 해제 후 출발 | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`EventStation_ArrivingWithStayPreReserved_KeepsStayOrAutoDepartsWhenUnreservedDuringHold`) |
+| 5 | `DepartNow()` 직후 이전 역 말풍선 늦은 확인이 다음 홀드를 해제하지 않음 | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`LateAcknowledgeAfterDepartNow_DoesNotReleaseNextEventStationHold`) |
+| 6 | 큰 `dt` 1회(`Advance(3600)`)가 첫 이벤트 역에서 멈추고 `TotalStops == 1` | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`LargeSingleAdvance_WithAutoHoldEnabled_StopsAtFirstEventStation`) |
+| 7 | `LoadAndSettle` 재수화 vs 실행 중 `EnterOffline` 정책 고정(L-5) | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`LoadAndSettle_AfterLongOffline_RetainsRehydrationPolicyWhileRuntimeEnterOfflineReleasesHold`) |
+| 8 | `run.cmd` 저장소 밖 폴더 실행 확인 | **실측 검증 (xUnit 제외)** | 배치 스크립트 경로 해석 항목으로 xUnit 대상이 아님. 저장소 하위 폴더(`docs/`)에서 임시 mock 실행 파일로 원본 `run.cmd`의 기본/`story`/`fast`/`rich`/`story --dev-speed=100` 호출 시 `--path "...\phase-3b2\game"` 및 인자 전개 정상 확인. |
+
 

@@ -31,13 +31,16 @@ public sealed class HoverTooltip
     private Vector2 _cursorPos;
     private TooltipContent _content;
 
-    // 줄바꿈 캐시(내용·폭·폰트 크기가 바뀔 때만 재계산)
+    // 줄바꿈 캐시(L-6: 정적 본문·메타 캐시와 매 프레임 변하는 LiveLine 캐시를 분리)
     private string? _cacheKey;
     private string? _cacheBody;
     private string? _cacheMeta;
-    private string? _cacheLive;
     private float _cacheMaxWidth;
     private int _cacheBodyFontSize;
+    private int _cacheMetaFontSize;
+    private string? _cacheLive;
+    private float _cacheLiveMaxWidth;
+    private int _cacheLiveFontSize;
     private List<string> _wrappedBody = new();
     private List<string> _wrappedMeta = new();
     private List<string> _wrappedLive = new();
@@ -211,31 +214,43 @@ public sealed class HoverTooltip
 
     private void EnsureWrapCache(Font font, float innerMaxW, int bodyFontSize, int metaFontSize)
     {
-        if (string.Equals(_cacheKey, _content.Key, StringComparison.Ordinal)
+        bool staticValid = string.Equals(_cacheKey, _content.Key, StringComparison.Ordinal)
             && string.Equals(_cacheBody, _content.Body, StringComparison.Ordinal)
             && string.Equals(_cacheMeta, _content.Meta, StringComparison.Ordinal)
-            && string.Equals(_cacheLive, _content.LiveLine, StringComparison.Ordinal)
             && MathF.Abs(_cacheMaxWidth - innerMaxW) < 0.5f
-            && _cacheBodyFontSize == bodyFontSize)
+            && _cacheBodyFontSize == bodyFontSize
+            && _cacheMetaFontSize == metaFontSize;
+
+        if (!staticValid)
         {
-            return;
+            _cacheKey = _content.Key;
+            _cacheBody = _content.Body;
+            _cacheMeta = _content.Meta;
+            _cacheMaxWidth = innerMaxW;
+            _cacheBodyFontSize = bodyFontSize;
+            _cacheMetaFontSize = metaFontSize;
+
+            _wrappedBody = string.IsNullOrWhiteSpace(_content.Body)
+                ? new List<string>()
+                : UiStyle.WrapText(font, _content.Body, bodyFontSize, innerMaxW);
+            _wrappedMeta = string.IsNullOrWhiteSpace(_content.Meta)
+                ? new List<string>()
+                : UiStyle.WrapText(font, _content.Meta, metaFontSize, innerMaxW);
         }
 
-        _cacheKey = _content.Key;
-        _cacheBody = _content.Body;
-        _cacheMeta = _content.Meta;
-        _cacheLive = _content.LiveLine;
-        _cacheMaxWidth = innerMaxW;
-        _cacheBodyFontSize = bodyFontSize;
+        bool liveValid = string.Equals(_cacheLive, _content.LiveLine, StringComparison.Ordinal)
+            && MathF.Abs(_cacheLiveMaxWidth - innerMaxW) < 0.5f
+            && _cacheLiveFontSize == metaFontSize;
 
-        _wrappedBody = string.IsNullOrWhiteSpace(_content.Body)
-            ? new List<string>()
-            : UiStyle.WrapText(font, _content.Body, bodyFontSize, innerMaxW);
-        _wrappedMeta = string.IsNullOrWhiteSpace(_content.Meta)
-            ? new List<string>()
-            : UiStyle.WrapText(font, _content.Meta, metaFontSize, innerMaxW);
-        _wrappedLive = string.IsNullOrWhiteSpace(_content.LiveLine)
-            ? new List<string>()
-            : UiStyle.WrapText(font, _content.LiveLine, metaFontSize, innerMaxW);
+        if (!liveValid)
+        {
+            _cacheLive = _content.LiveLine;
+            _cacheLiveMaxWidth = innerMaxW;
+            _cacheLiveFontSize = metaFontSize;
+
+            _wrappedLive = string.IsNullOrWhiteSpace(_content.LiveLine)
+                ? new List<string>()
+                : UiStyle.WrapText(font, _content.LiveLine, metaFontSize, innerMaxW);
+        }
     }
 }

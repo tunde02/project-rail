@@ -334,4 +334,216 @@ public sealed class EventStationHoldTests
         Assert.True(session.Simulation.SectionStops >= 8);
         Assert.False(session.Simulation.IsEventHoldActive);
     }
+
+    [Fact]
+    public void ForcedCutsceneOnStationArrival_HoldsUntilCompleteCutscene_ThenAutoDeparts()
+    {
+        // 검토 4절 #2: 강제(Forced) 컷신 정차 이벤트의 홀드 발동 및 CompleteCutscene 해제·자동 출발
+        var chapter = new StoryChapterData
+        {
+            SchemaVersion = 1,
+            ChapterId = "test_forced_cutscene",
+            Section = 0,
+            Title = "강제 컷신 테스트 장",
+            Events = new List<StoryEventDef>
+            {
+                new()
+                {
+                    Id = "ev_forced_cutscene",
+                    Kind = NarrativeKind.Cutscene,
+                    DisplayMode = CutsceneDisplayMode.Forced,
+                    Title = "정차 강제 컷신",
+                    Priority = 90,
+                    Trigger = new StoryTriggerDef
+                    {
+                        Type = StoryTriggerType.OnStationArrival,
+                        Section = 0,
+                        MinSectionStops = 1,
+                    },
+                    Lines = new List<DialogueLine>
+                    {
+                        new() { Speaker = "narrator", Text = "정류장 강제 컷신입니다." },
+                    },
+                },
+            },
+        };
+
+        var session = GameSession.CreateNew(chapter, autoHoldOnEventStation: true);
+        AdvanceUntilNextStop(session);
+
+        Assert.Contains("ev_forced_cutscene", session.Story.PendingCutsceneIds);
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
+
+        // 60초 정차가 만료되어도 컷신 완료 전까지 DockedAtStation 유지
+        session.Advance(90.0, NoBuff);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
+        Assert.Equal(0.0, session.Simulation.DwellRemainingSeconds, precision: 9);
+        Assert.True(session.Simulation.IsEventHoldActive);
+
+        // CompleteCutscene 호출 즉시 홀드 해제 + Running 자동 출발
+        Assert.True(session.Story.CompleteCutscene("ev_forced_cutscene"));
+        Assert.False(session.Simulation.IsEventHoldActive);
+        Assert.False(session.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
+    }
+
+    [Fact]
+    public void EventStationHold_MarkJournalReadAndMarkAllJournalRead_ReleaseHoldAndAutoDepart()
+    {
+        // 검토 4절 #3-A: 일지 단건 읽음(MarkJournalRead)으로 홀드 해제·자동 출발
+        var sessionA = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        sessionA.Start();
+        AdvanceUntilNextStop(sessionA);
+        sessionA.Advance(90.0, NoBuff);
+        Assert.True(sessionA.Simulation.IsEventHoldActive);
+        Assert.True(sessionA.Story.TryPeekBubble(out var bubbleA));
+
+        Assert.True(sessionA.Story.MarkJournalRead(bubbleA!.EntryId));
+        Assert.False(sessionA.Simulation.IsEventHoldActive);
+        Assert.False(sessionA.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.Running, sessionA.Simulation.MotionState);
+
+        // 검토 4절 #3-B: 일지 전체 읽음(MarkAllJournalRead)으로 홀드 해제·자동 출발
+        var sessionB = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        sessionB.Start();
+        AdvanceUntilNextStop(sessionB);
+        sessionB.Advance(90.0, NoBuff);
+        Assert.True(sessionB.Simulation.IsEventHoldActive);
+
+        sessionB.Story.MarkAllJournalRead();
+        Assert.Equal(0, sessionB.Story.UnreadJournalCount);
+        Assert.False(sessionB.Simulation.IsEventHoldActive);
+        Assert.False(sessionB.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.Running, sessionB.Simulation.MotionState);
+    }
+
+    [Fact]
+    public void EventStation_ArrivingWithStayPreReserved_KeepsStayOrAutoDepartsWhenUnreservedDuringHold()
+    {
+        // 검토 4절 #4-A: 도착 전 StayOnNextStation == true(StayingAtStation + 홀드) -> 대화 종료 후에도 StayingAtStation 유지
+        var sessionKeep = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        sessionKeep.Start();
+        sessionKeep.Simulation.ToggleStay();
+        Assert.True(sessionKeep.Simulation.StayOnNextStation);
+
+        AdvanceUntilNextStop(sessionKeep);
+        Assert.Equal(TrainMotionState.StayingAtStation, sessionKeep.Simulation.MotionState);
+        Assert.True(sessionKeep.Simulation.IsEventHoldActive);
+        Assert.True(sessionKeep.Story.TryPeekBubble(out var bubbleKeep));
+
+        Assert.True(sessionKeep.Story.AcknowledgeBubble(bubbleKeep!.EntryId));
+        Assert.False(sessionKeep.Simulation.IsEventHoldActive);
+        Assert.Equal(TrainMotionState.StayingAtStation, sessionKeep.Simulation.MotionState);
+        Assert.True(sessionKeep.Simulation.StayOnNextStation);
+
+        // 검토 4절 #4-B: StayingAtStation + 홀드 중 ToggleStay()로 예약 해제 -> 대화 중엔 머물다 대화 종료 즉시 Running 출발
+        var sessionCancel = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        sessionCancel.Start();
+        sessionCancel.Simulation.ToggleStay();
+        AdvanceUntilNextStop(sessionCancel);
+        Assert.Equal(TrainMotionState.StayingAtStation, sessionCancel.Simulation.MotionState);
+        Assert.True(sessionCancel.Simulation.IsEventHoldActive);
+        Assert.True(sessionCancel.Story.TryPeekBubble(out var bubbleCancel));
+
+        sessionCancel.Simulation.ToggleStay();
+        Assert.False(sessionCancel.Simulation.StayOnNextStation);
+        Assert.True(sessionCancel.Simulation.IsEventHoldActive);
+        Assert.Equal(TrainMotionState.StayingAtStation, sessionCancel.Simulation.MotionState);
+
+        Assert.True(sessionCancel.Story.AcknowledgeBubble(bubbleCancel!.EntryId));
+        Assert.False(sessionCancel.Simulation.IsEventHoldActive);
+        Assert.Equal(TrainMotionState.Running, sessionCancel.Simulation.MotionState);
+    }
+
+    [Fact]
+    public void LateAcknowledgeAfterDepartNow_DoesNotReleaseNextEventStationHold()
+    {
+        // 검토 4절 #5: DepartNow() 직후 이전 역 말풍선을 뒤늦게 확인해도 다음 이벤트 역의 새 홀드가 조기 해제되지 않음
+        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        session.Start();
+
+        AdvanceUntilNextStop(session); // 1정차 = 사연 1 step 1
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.TryPeekBubble(out var firstBubble));
+        string firstEntryId = firstBubble!.EntryId;
+
+        // 말풍선 미소비 상태에서 비상 출발
+        session.DepartNow();
+        Assert.False(session.Simulation.IsEventHoldActive);
+        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
+
+        // 다음 이벤트 역(2정차 = 사연 1 step 2) 도착 -> 새 홀드 활성화
+        AdvanceUntilNextStop(session);
+        Assert.Equal(2, session.Simulation.TotalStops);
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.HasActiveStationHoldEntries);
+
+        // 1정차의 오래된 말풍선 ID를 늦게 확인해도 2정차 홀드는 그대로 유지되어야 함
+        session.Story.AcknowledgeBubble(firstEntryId);
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
+
+        // 2정차 항목을 확인해야 비로소 홀드가 해제됨
+        Assert.True(session.Story.MarkJournalRead("ch0_story_1#step2"));
+        Assert.False(session.Simulation.IsEventHoldActive);
+    }
+
+    [Fact]
+    public void LargeSingleAdvance_WithAutoHoldEnabled_StopsAtFirstEventStation()
+    {
+        // 검토 4절 #6: AutoHoldOnEventStation == true에서 큰 dt 1회 호출 시 첫 이벤트 역에서 정지해 TotalStops == 1 유지
+        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        session.Start();
+
+        session.Advance(3600.0, NoBuff);
+        Assert.Equal(1, session.Simulation.TotalStops);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.Equal(0.0, session.Simulation.DwellRemainingSeconds, precision: 9);
+    }
+
+    [Fact]
+    public void LoadAndSettle_AfterLongOffline_RetainsRehydrationPolicyWhileRuntimeEnterOfflineReleasesHold()
+    {
+        // 검토 4절 #7 (L-5 정책 고정):
+        // - 실행 중 EnterOffline → SettleOffline은 장시간 방치 진행 보호를 위해 홀드를 해제한 채 유지
+        // - 앱 종료 후 LoadAndSettle 복원은 오프라인 정산이 DockedAtStation을 이동시키지 않으므로
+        //   긴 오프라인(2시간) 뒤라도 미확인 일지가 남아 있으면 H2/H3 조건부 재수화로 대화를 보존
+        var ch0 = LoadStoryCh0();
+        var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
+
+        var session = GameSession.CreateNew(ch0, autoHoldOnEventStation: true);
+        session.Start();
+        AdvanceUntilNextStop(session);
+        session.Advance(90.0, NoBuff);
+        Assert.True(session.Simulation.IsEventHoldActive);
+
+        var snap = session.CaptureSnapshot(t0);
+
+        // 1) LoadAndSettle (2시간 오프라인 정산): DockedAtStation + 미확인 일지 → 재수화 유지
+        var (reloaded, settlement) = GameSession.LoadAndSettle(
+            snap,
+            new[] { ch0 },
+            t0.AddHours(2),
+            autoClaimIfBelowReportThreshold: true,
+            codex: null,
+            autoHoldOnEventStation: true);
+
+        Assert.True(settlement.AppliedSeconds >= 7200.0);
+        Assert.Equal(TrainMotionState.DockedAtStation, reloaded.Simulation.MotionState);
+        Assert.True(reloaded.Simulation.IsEventHoldActive);
+        Assert.True(reloaded.Story.HasActiveStationHoldEntries);
+
+        // 2) 실행 중 EnterOffline → SettleOffline (2시간): 홀드 즉시 해제, 재무장 안 함
+        session.EnterOffline(t0);
+        Assert.False(session.Simulation.IsEventHoldActive);
+        Assert.False(session.Story.HasActiveStationHoldEntries);
+        var runtimeSettlement = session.SettleOffline(t0.AddHours(2));
+        Assert.True(runtimeSettlement.AppliedSeconds >= 7200.0);
+        Assert.False(session.Simulation.IsEventHoldActive);
+        Assert.False(session.Story.HasActiveStationHoldEntries);
+    }
 }

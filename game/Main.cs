@@ -154,9 +154,12 @@ public partial class Main : Node2D
     private string? _statusToastText;
     private double _statusToastUntil;
     private string? _storyLoadError;
+    private bool _expandedHeaderToastDrawn;
     private int _cachedUnreadDialogueCount;
     private bool _unreadCacheDirty = true;
     private readonly HashSet<string> _pendingCutsceneIdScratch = new(StringComparer.Ordinal);
+
+    private bool HasPersistentError => _storyLoadError is not null || _listenerError is not null;
 
     private InputMinuteLog? _log;
     private StatusIndicator? _tray;
@@ -202,9 +205,12 @@ public partial class Main : Node2D
         _devCycle = userArgs.Contains("--dev-cycle");
         _devStoryMode = userArgs.Contains("--dev-story");
         _noSaveMode = userArgs.Contains("--no-save");
-        if (userArgs.Contains("--dev-fast")) _simSpeedScale = 20.0;
+        bool devFastMode = userArgs.Contains("--dev-fast");
+        if (devFastMode) _simSpeedScale = 20.0;
         if (_devStoryMode) _simSpeedScale = 40.0;
-        if (TryParseDevSpeed(userArgs, out double customSpeed)) _simSpeedScale = customSpeed;
+        // L-3: --dev-speed는 --dev-story 또는 --dev-fast와 함께 전달된 개발 실행에서만 허용
+        if ((_devStoryMode || devFastMode) && TryParseDevSpeed(userArgs, out double customSpeed))
+            _simSpeedScale = customSpeed;
         if (userArgs.Contains("--dev-log")) ToggleInputLog();
         if (userArgs.Contains("--dev-steal-raw"))
             GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
@@ -254,7 +260,21 @@ public partial class Main : Node2D
     {
         var chapters = LoadStoryChapters(out _storyLoadError);
         var codexChapters = LoadCodexChapters();
-        var codex = new CodexCatalog(codexChapters);
+        // L-4: 시작 시 스토리-도감 교차 검증 결과를 경고 로그로 남기고, 중복 ID 등 생성 예외 시 빈 도감으로 안전 폴백
+        var codexValidationErrors = CodexLoader.Validate(codexChapters, chapters);
+        for (int i = 0; i < codexValidationErrors.Count; i++)
+            GD.PushWarning($"도감 교차 검증 경고: {codexValidationErrors[i]}");
+
+        CodexCatalog codex;
+        try
+        {
+            codex = new CodexCatalog(codexChapters);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"도감 카탈로그 초기화 실패(빈 도감으로 계속 진행): {e.Message}");
+            codex = CodexCatalog.Empty;
+        }
         _session = GameSession.CreateNew(chapters, codex);
         _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
@@ -688,11 +708,14 @@ public partial class Main : Node2D
                 float bottomPad = Px(8);
                 float panelH = Mathf.Max(Px(120), win.Size.Y - topPad - bottomPad);
                 _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
+
+                // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문(푸터·도감 2행) 가림 0px 보장
+                float contentTopOffset = HasPersistentError ? Px(62) : Px(42);
                 _expandedContentRect = new Rect2(
                     _expandedRect.Position.X,
-                    _expandedRect.Position.Y + Px(42),
+                    _expandedRect.Position.Y + contentTopOffset,
                     _expandedRect.Size.X,
-                    Mathf.Max(Px(60), _expandedRect.Size.Y - Px(42)));
+                    Mathf.Max(Px(60), _expandedRect.Size.Y - contentTopOffset));
 
                 float hdrY = _expandedRect.Position.Y + Px(7);
                 float hdrH = Px(24);
@@ -705,10 +728,12 @@ public partial class Main : Node2D
                 _panelExteriorBtnRect = new Rect2(_expandedCloseRect.Position.X - extW - btnGap, hdrY, extW, hdrH);
                 _panelStayBtnRect = new Rect2(_panelExteriorBtnRect.Position.X - stayW - btnGap, hdrY, stayW, hdrH);
 
+                // L-7: 개발 모드 [DEV] 버튼 폭을 헤더에서 먼저 확보해 본문 우측 상단(도감 [다음 ▶])과의 겹침 제거
+                float devReserve = _devStoryMode ? Px(58) + Px(10) : 0f;
                 float tabStartX = _expandedRect.Position.X + Px(12);
                 float tabGap = Px(5);
-                float availTabsW = Mathf.Max(Px(200), _panelStayBtnRect.Position.X - tabStartX - Px(8));
-                float tabW = Mathf.Min(Px(80), (availTabsW - tabGap * 4f) / 5f);
+                float availTabsW = Mathf.Max(Px(160), _panelStayBtnRect.Position.X - devReserve - tabStartX - Px(8));
+                float tabW = Mathf.Clamp((availTabsW - tabGap * 4f) / 5f, Px(30), Px(80));
 
                 _tabInteriorRect = new Rect2(tabStartX, hdrY, tabW, hdrH);
                 _tabJournalRect = new Rect2(_tabInteriorRect.End.X + tabGap, hdrY, tabW, hdrH);
@@ -727,10 +752,8 @@ public partial class Main : Node2D
                 float devW = Px(58), devH = Px(20);
                 if (isPanelExpanded)
                 {
-                    if (_panelStayBtnRect.Position.X - _tabCodexRect.End.X >= devW + Px(16))
-                        _devBtnRect = new Rect2(_panelStayBtnRect.Position.X - devW - Px(6), _expandedRect.Position.Y + Px(9), devW, devH);
-                    else
-                        _devBtnRect = new Rect2(_expandedRect.End.X - devW - Px(12), _expandedContentRect.Position.Y + Px(2), devW, devH);
+                    float devX = Mathf.Max(_tabCodexRect.End.X + Px(4), _panelStayBtnRect.Position.X - devW - Px(6));
+                    _devBtnRect = new Rect2(devX, _expandedRect.Position.Y + Px(9), devW, devH);
                 }
                 else if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _exteriorReturnBtnRect.Size.X > 1f)
                 {
@@ -1349,6 +1372,7 @@ public partial class Main : Node2D
     public override void _Draw()
     {
         double now = _clock.Elapsed.TotalSeconds;
+        _expandedHeaderToastDrawn = false;
         var brass = UiStyle.Brass;
         var dark = new Color(0.10f, 0.09f, 0.14f, 0.94f);
 
@@ -1481,9 +1505,10 @@ public partial class Main : Node2D
 
     private void DrawStatusOrErrorBanner(double now)
     {
+        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
         string? text = null;
         Color color = UiStyle.BrassBright;
-        if (_statusToastText != null && now <= _statusToastUntil)
+        if (hasActiveToast)
         {
             text = _statusToastText;
             color = UiStyle.BrassBright;
@@ -1509,11 +1534,14 @@ public partial class Main : Node2D
         }
         else if (_expandedRect.Size.X > 1f)
         {
-            // H4: 컴팩트 HUD 숨김 시 패널 하단 안쪽 반투명 배너로 폴백
+            // M-2: 패널 뷰에서 지속 오류는 DrawExpandedChrome의 탭 바 아래 전용 20dp 스트립에 이미 표시됨(하단 푸터 가림 0px).
+            // 일시 토스트도 헤더 중앙 요약 공간에 표시됐으면 건너뛰고, 좁은 창에서만 상단 경계에 짧게 폴백 표시한다.
+            if (!hasActiveToast || _expandedHeaderToastDrawn) return;
+
             float bannerH = Px(20);
-            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(520));
-            var banner = new Rect2(_expandedRect.Position.X + Px(12), _expandedRect.End.Y - bannerH - Px(6), bannerW, bannerH);
-            DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.90f));
+            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(460));
+            var banner = new Rect2(_expandedRect.Position.X + Px(12), _expandedContentRect.Position.Y + Px(2), bannerW, bannerH);
+            DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.92f));
             DrawRect(banner, new Color(color.R, color.G, color.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
             DrawString(font, banner.Position + new Vector2(Px(8), Px(14)), text,
                 HorizontalAlignment.Left, banner.Size.X - Px(16), Px(FontDp - 1), color);
@@ -1543,6 +1571,23 @@ public partial class Main : Node2D
             new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(38)),
             UiStyle.BrassDim, Mathf.Max(1, Px(1)));
 
+        if (HasPersistentError)
+        {
+            // M-2: 탭 바 아래 전용 20dp 경고 스트립(ApplyState에서 _expandedContentRect를 Px(62)로 내려 본문 겹침 없음)
+            var errStrip = new Rect2(_expandedRect.Position.X + Px(6), _expandedRect.Position.Y + Px(40),
+                _expandedRect.Size.X - Px(12), Px(19));
+            string errText = _storyLoadError is not null
+                ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
+                : $"⚠ 키보드 감지 실패: {_listenerError}";
+            Color errColor = _storyLoadError is not null
+                ? new Color(1f, 0.55f, 0.32f)
+                : new Color(1f, 0.45f, 0.42f);
+            DrawRect(errStrip, new Color(0.18f, 0.08f, 0.08f, 0.92f));
+            DrawRect(errStrip, new Color(errColor.R, errColor.G, errColor.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
+            DrawString(font, errStrip.Position + new Vector2(Px(8), Px(13)), errText,
+                HorizontalAlignment.Left, errStrip.Size.X - Px(16), Px(FontDp - 1.2f), errColor);
+        }
+
         bool compactTabs = _expandedRect.Size.X < Px(640);
         int unreadDialogue = UnreadDialogueBadgeCount();
         string journalLabel = unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지";
@@ -1559,18 +1604,28 @@ public partial class Main : Node2D
         DrawTab(_tabResourceRect, compactTabs ? "자원" : "자원 효율", _view == ActiveView.ResourceView, brass, font, highlightDot: fuelStalled);
         DrawTab(_tabCodexRect, "도감", _view == ActiveView.CodexView, brass, font, highlightDot: unreadCodex > 0);
 
-        // M6: 별도 24dp 스트립 대신 헤더 중앙 빈 공간에 핵심 자원·운행 요약 통합
+        // M6 & M-2: 헤더 중앙 빈 공간에 핵심 자원·운행 요약 통합(일시 토스트 활성 시 임시 대체 표시해 본문 가림 제거)
         float infoLeft = _tabCodexRect.End.X + Px(10);
         bool devInHeader = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.Position.Y < _expandedContentRect.Position.Y;
         float infoRight = devInHeader ? _devBtnRect.Position.X - Px(6) : _panelStayBtnRect.Position.X - Px(6);
         float infoMaxW = infoRight - infoLeft;
+        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
         if (infoMaxW >= Px(140))
         {
-            string summary = infoMaxW >= Px(240)
-                ? $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}"
-                : $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | {Sim.TankRatio * 100:0}%";
-            DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), summary,
-                HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
+            if (hasActiveToast)
+            {
+                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), _statusToastText!,
+                    HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), UiStyle.BrassBright);
+                _expandedHeaderToastDrawn = true;
+            }
+            else
+            {
+                string summary = infoMaxW >= Px(240)
+                    ? $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}"
+                    : $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | {Sim.TankRatio * 100:0}%";
+                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), summary,
+                    HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
+            }
         }
 
         // 우측 3버튼: [머무르기] [외부 뷰] [∨]
@@ -2036,7 +2091,13 @@ public partial class Main : Node2D
                 SwitchToCodexView();
                 break;
             case ViewMenuId.ToggleSize:
-                SwitchToExteriorView(expanded: _state != DockState.Expanded, hideHud: _hideHudInExterior);
+                // L-2: 패널·확장 외부 뷰에서 해제하면 기본 바로 복귀, 기본 바에서 켜면 다른 외부 뷰 진입 경로와 동일하게 HUD 숨김 외부 뷰로 진입
+                if (IsPanelExpandedView || _state == DockState.Expanded)
+                    SwitchToNormalBar();
+                else if (_view == ActiveView.NormalBar)
+                    SwitchToExteriorView(expanded: true, hideHud: true);
+                else
+                    SwitchToExteriorView(expanded: true, hideHud: _hideHudInExterior);
                 break;
             case ViewMenuId.ToggleStay:
                 Sim.ToggleStay();

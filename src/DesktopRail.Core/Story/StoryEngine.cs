@@ -145,14 +145,14 @@ public sealed class StoryEngine
         return GetOrCreateProgress(ch.ChapterId).ActiveStory;
     }
 
-    /// <summary>사연이 완료되었거나 현재 진행 단계가 stepIndex(1-based) 이상에 도달했는지 판정한다(L5).</summary>
+    /// <summary>사연이 완료되었거나 현재 진행 단계가 stepIndex(1-based) 이상에 도달했는지 판정한다(L5, L-7 무부작용 조회).</summary>
     public bool HasReachedStoryStep(string storyId, int stepIndex)
     {
         if (string.IsNullOrWhiteSpace(storyId) || stepIndex < 1) return false;
         if (_completedStoryIds.Contains(storyId)) return true;
         if (!_storiesById.TryGetValue(storyId, out var pair)) return false;
+        if (!_chapterProgress.TryGetValue(pair.Chapter.ChapterId, out var prog)) return false;
 
-        var prog = GetOrCreateProgress(pair.Chapter.ChapterId);
         return prog.ActiveStory is { } active
                && string.Equals(active.StoryId, storyId, StringComparison.Ordinal)
                && active.CurrentStep >= stepIndex;

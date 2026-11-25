@@ -38,6 +38,36 @@ public sealed class InteriorView
     private string? _feedbackText;
     private double _feedbackUntil;
 
+    // L-6: 패널 열림 동안 매 프레임 GetUpgradePreview/GetAddCarPreview 재할당 방지용 캐시
+    private readonly record struct UpgradePreviewCacheKey(
+        ZoneType Zone,
+        int CarIndex,
+        int CarLevel,
+        int CarCount,
+        int TotalCars,
+        int MaxUnlockedSection,
+        int EngineLevel,
+        double EngineCrewMult,
+        double CarCrewMult,
+        int ZoneLevelSum,
+        double ZoneCrewSum);
+
+    private readonly record struct AddCarPreviewCacheKey(
+        ZoneType Zone,
+        int CarCount,
+        int TotalCars,
+        int MaxZoneLevel,
+        int MaxUnlockedSection,
+        int EngineLevel,
+        double EngineCrewMult,
+        int ZoneLevelSum,
+        double ZoneCrewSum);
+
+    private UpgradePreviewCacheKey _upgradeCacheKey;
+    private UpgradePreview? _cachedUpgradePreview;
+    private AddCarPreviewCacheKey _addCarCacheKey;
+    private AddCarPreview? _cachedAddCarPreview;
+
     private static readonly string[] ZoneTitles = { "연료실", "기관실", "여관/객차", "공방" };
     private static readonly Color[] ZoneAccents =
     {
@@ -391,9 +421,9 @@ public sealed class InteriorView
         float btnGap = 8f * scale;
         float btnW = (footer.Size.X - 20f * scale - btnGap * 2f) / 3f;
 
-        // 1) 업그레이드 버튼 (기본치 buff = 1.0 기준)
+        // 1) 업그레이드 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
         _upgradeBtnRect = new Rect2(footer.Position.X + 10f * scale, btnY, btnW, btnH);
-        var upPreview = sim.GetUpgradePreview(_selectedZone, _selectedIndex);
+        var upPreview = GetCachedUpgradePreview(sim, _selectedZone, _selectedIndex);
         string upLine1;
         string upLine2;
         Color upSubCol;
@@ -419,9 +449,9 @@ public sealed class InteriorView
         }
         DrawTwoLineActionButton(canvas, _upgradeBtnRect, upLine1, upLine2, upPreview.CanAfford, upSubCol, brass, font, scale);
 
-        // 2) 칸 증설 버튼 (기본치 buff = 1.0 기준)
+        // 2) 칸 증설 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
         _addCarBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
-        var addPreview = sim.GetAddCarPreview(_selectedZone);
+        var addPreview = GetCachedAddCarPreview(sim, _selectedZone);
         string addLine1;
         string addLine2;
         Color addSubCol;
@@ -527,7 +557,7 @@ public sealed class InteriorView
         // 1) 업그레이드 버튼 호버 (기본치 기준 Primary + SecondaryEffects, 버프 > 1.01이면 Primary 한정 병기 — L8)
         if (_upgradeBtnRect.Size.X > 1f && _upgradeBtnRect.HasPoint(localMouse))
         {
-            var basePrev = sim.GetUpgradePreview(_selectedZone, _selectedIndex);
+            var basePrev = GetCachedUpgradePreview(sim, _selectedZone, _selectedIndex);
             double zoneBuff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
 
             _tooltipSb.Clear();
@@ -577,7 +607,7 @@ public sealed class InteriorView
         // 2) 칸 증설 버튼 호버 (기본치 기준 Primary + 하중·소비·탱크·창고, 버프 > 1.01이면 Primary 한정 병기 — L8)
         if (_addCarBtnRect.Size.X > 1f && _addCarBtnRect.HasPoint(localMouse))
         {
-            var basePrev = sim.GetAddCarPreview(_selectedZone);
+            var basePrev = GetCachedAddCarPreview(sim, _selectedZone);
             if (basePrev.IsEngineFixed)
             {
                 content = new TooltipContent(
@@ -714,6 +744,90 @@ public sealed class InteriorView
             }
         }
         return sb is not null ? sb.ToString() : first;
+    }
+
+    private UpgradePreview GetCachedUpgradePreview(TrainSimulation sim, ZoneType zone, int carIndex)
+    {
+        var zoneCars = sim.CarsOf(zone);
+        var car = zoneCars[carIndex];
+        var engineCar = sim.CarsOf(ZoneType.Engine)[0];
+        int levelSum = 0;
+        double crewSum = 0.0;
+        for (int i = 0; i < zoneCars.Count; i++)
+        {
+            levelSum += zoneCars[i].Level;
+            crewSum += zoneCars[i].CrewMultiplier;
+        }
+
+        var key = new UpgradePreviewCacheKey(
+            zone,
+            carIndex,
+            car.Level,
+            zoneCars.Count,
+            sim.TotalCarCount,
+            sim.MaxUnlockedSection,
+            engineCar.Level,
+            engineCar.CrewMultiplier,
+            car.CrewMultiplier,
+            levelSum,
+            crewSum);
+
+        if (_cachedUpgradePreview is { } cached && key == _upgradeCacheKey)
+        {
+            bool canAffordNow = !cached.IsAtMaxLevel
+                && sim.Coins >= cached.CoinCost
+                && sim.Gears >= cached.GearCost;
+            if (canAffordNow == cached.CanAfford)
+                return cached;
+        }
+
+        var computed = sim.GetUpgradePreview(zone, carIndex);
+        _cachedUpgradePreview = computed;
+        _upgradeCacheKey = key;
+        return computed;
+    }
+
+    private AddCarPreview GetCachedAddCarPreview(TrainSimulation sim, ZoneType zone)
+    {
+        var zoneCars = sim.CarsOf(zone);
+        var engineCar = sim.CarsOf(ZoneType.Engine)[0];
+        int maxZoneLv = 0;
+        int levelSum = 0;
+        double crewSum = 0.0;
+        for (int i = 0; i < zoneCars.Count; i++)
+        {
+            int lv = zoneCars[i].Level;
+            if (lv > maxZoneLv) maxZoneLv = lv;
+            levelSum += lv;
+            crewSum += zoneCars[i].CrewMultiplier;
+        }
+
+        var key = new AddCarPreviewCacheKey(
+            zone,
+            zoneCars.Count,
+            sim.TotalCarCount,
+            maxZoneLv,
+            sim.MaxUnlockedSection,
+            engineCar.Level,
+            engineCar.CrewMultiplier,
+            levelSum,
+            crewSum);
+
+        if (_cachedAddCarPreview is { } cached && key == _addCarCacheKey)
+        {
+            bool canAffordNow = !cached.IsEngineFixed
+                && !cached.IsAtMaxCars
+                && cached.IsLevelUnlocked
+                && sim.Coins >= cached.CoinCost
+                && sim.Gears >= cached.GearCost;
+            if (canAffordNow == cached.CanAfford)
+                return cached;
+        }
+
+        var computed = sim.GetAddCarPreview(zone);
+        _cachedAddCarPreview = computed;
+        _addCarCacheKey = key;
+        return computed;
     }
 
     private void ShowFeedback(string text, double now)
