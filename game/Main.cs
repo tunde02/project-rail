@@ -237,6 +237,7 @@ public partial class Main : Node2D
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
+        InitDevPerf(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         TextureFilter = TextureFilterEnum.Nearest;
@@ -426,6 +427,7 @@ public partial class Main : Node2D
 
     public override void _Process(double delta)
     {
+        PerfFrame(delta);
         int[] strokes = _counter.Drain();
         double now = _clock.Elapsed.TotalSeconds;
         _buffs.Add(strokes, now);
@@ -557,7 +559,8 @@ public partial class Main : Node2D
 
     private void SyncForcedCutscene()
     {
-        if (_cutscene.IsActive || _state == DockState.Collapsed) return;
+        // 측정용 뷰 순환 중에는 강제 컷신(55% 고정)이 순환을 막지 않게 억제한다.
+        if (_devWindowCycle || _cutscene.IsActive || _state == DockState.Collapsed) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);
@@ -663,8 +666,13 @@ public partial class Main : Node2D
 
     // ---- 창 상태 & 레이아웃 ----
 
+    /// <summary>측정 기록에 남기는 창 크기 변경 방식 이름.</summary>
+    private const string ResizeModeName = "legacy";
+
     private void ApplyState(DockState state)
     {
+        long applyStart = Stopwatch.GetTimestamp();
+        Vector2I oldWinSize = _winSize;
         bool wasCollapsed = _state == DockState.Collapsed;
         _state = state;
         _tooltip.Hide();
@@ -679,6 +687,7 @@ public partial class Main : Node2D
         // L-C: 720p·125% 등 작은 화면·고DPI에서 18% 높이가 HUD(108dp+여백)보다 작아 _hudRect.Y가 음수가 되지 않게 최소 높이 보장
         int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
         int dockedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * DockedHeightRatio), minDockedH));
+        _dockedHeightPx = dockedH;
 
         // D2/M6/D6: 강제 컷신은 55% 고정 유지, 패널 5탭과 외부 주행 뷰는 40~60%(기본 45%) 공용 설정 적용
         int expandedH;
@@ -822,6 +831,7 @@ public partial class Main : Node2D
         UpdateHoverOpacityAndClickThrough(0.1f, force: true);
         UpdateMenus();
         QueueRedraw();
+        PerfNoteApply(oldWinSize, Stopwatch.GetElapsedTime(applyStart).TotalMilliseconds);
     }
 
     private int UnreadDialogueBadgeCount()
@@ -1462,6 +1472,13 @@ public partial class Main : Node2D
     // ---- 렌더링 ----
 
     public override void _Draw()
+    {
+        PerfBeginDraw();
+        DrawFrame();
+        PerfEndDraw();
+    }
+
+    private void DrawFrame()
     {
         double now = _clock.Elapsed.TotalSeconds;
         _expandedHeaderToastDrawn = false;
@@ -2383,6 +2400,7 @@ public partial class Main : Node2D
         _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
         _instanceMutex = null;
+        ShutdownDevPerf();
         GetTree().Quit();
     }
 }
