@@ -14,6 +14,7 @@ public sealed class ExteriorView
 {
     private struct SteamPuff
     {
+        /// <summary>x는 창 왼쪽 기준, y는 레일 기준선 기준(위가 음수). 창 높이가 바뀌어도 굴뚝과 이어진 채 남는다.</summary>
         public Vector2 Pos;
         public Vector2 Vel;
         public float Age;
@@ -52,6 +53,9 @@ public sealed class ExteriorView
     private string _brakeStationName = "";
 
     public Rect2 TrainBounds { get; private set; }
+
+    /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
+    private float _railY;
 
     /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
     public int BackgroundCommandCount { get; private set; }
@@ -221,7 +225,8 @@ public sealed class ExteriorView
         if (_puffTimer >= spawnInterval && _puffs.Count < 36 && TrainBounds.Size.X > 1f)
         {
             _puffTimer = 0f;
-            Vector2 chimney = new(TrainBounds.End.X - 18f * scale, TrainBounds.Position.Y + 4f * scale);
+            // 굴뚝 위치를 레일 기준 상대 좌표로 저장한다(뷰 전환으로 창 높이가 바뀌어도 연기가 하늘로 떨어져 나가지 않게).
+            Vector2 chimney = new(TrainBounds.End.X - 18f * scale, TrainBounds.Position.Y + 4f * scale - _railY);
             float boost = _departBurstTimer > 0f ? 1.45f : 1.0f;
             _puffs.Add(new SteamPuff
             {
@@ -246,6 +251,7 @@ public sealed class ExteriorView
         // 하늘과 원경은 창 높이가 아니라 레일 위 거리(dp)로 놓아, 창 높이가 바뀌어도 같은 화면 위치에 같은 색이 보인다.
         int railLocal = SkyLayout.RailBaselineY(Mathf.RoundToInt(h), scale);
         float railY = viewport.Position.Y + railLocal;
+        _railY = railY;
         float skyTop = viewport.Position.Y;
         int artPx = SkyLayout.ArtPixel(scale);
 
@@ -266,7 +272,7 @@ public sealed class ExteriorView
         DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll, scale);
 
         // 6. 증기 파티클
-        DrawSteamPuffs(canvas);
+        DrawSteamPuffs(canvas, railY);
 
         // 7. 화면 정중앙을 달리는 실제 편성 열차
         DrawTrain(canvas, viewport, railY, sim, buffs, now, scale);
@@ -440,14 +446,14 @@ public sealed class ExteriorView
         }
     }
 
-    private void DrawSteamPuffs(CanvasItem canvas)
+    private void DrawSteamPuffs(CanvasItem canvas, float railY)
     {
         foreach (var p in _puffs)
         {
             float alpha = Mathf.Clamp(1f - p.Age / p.Life, 0f, 1f) * 0.62f;
             var col = new Color(0.95f, 0.90f, 0.84f, alpha);
             float s = Mathf.Round(p.Size);
-            canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(p.Pos.Y - s * 0.5f), s, s), col);
+            canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s), col);
         }
     }
 
