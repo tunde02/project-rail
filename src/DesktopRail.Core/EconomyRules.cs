@@ -188,7 +188,7 @@ public static class EconomyRules
                 _ => "황동 종탑 중앙역",
             };
         }
-        return $"{k + 1}구간 {idx + 1}번 정류장";
+        return $"{k}구간 {idx + 1}번 정류장";
     }
 
     /// <summary>
