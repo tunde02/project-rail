@@ -464,7 +464,8 @@ public partial class Main : Node2D
             if (_devDiag)
             {
                 GD.Print($"offline settled: applied={frameOutcome.Settlement.AppliedSeconds:0}s fuel={frameOutcome.Settlement.FuelProduced:0.0} " +
-                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline}");
+                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline} " +
+                         $"storyHold={frameOutcome.Settlement.StoryHoldStationName ?? "-"}");
             }
 
             // L-B: 이전 미수령 밤사이 정산(5분 이상)이 새 짧은 정산에 의해 자동 수령된 경우 토스트 안내

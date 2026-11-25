@@ -52,13 +52,22 @@ public readonly record struct SpendResult(
     double SpentAmount,
     double RemainingGears);
 
-/// <summary>차고 정차(오프라인) 정산 결과.</summary>
+/// <summary>
+/// 차고 정차(오프라인) 정산 결과.
+/// StoryHoldStationName·StoryHoldEntryIds: 스토리 대화 확인을 기다리며 그 역에 서 있는 경우의 역 이름과 대화 ID(PHASE3B2_TECH 15.3절, UI 표시는 Phase 3D).
+/// </summary>
 public readonly record struct OfflineSettlement(
     double RawElapsedSeconds,
     double AppliedSeconds,
     double FuelProduced,
     double GearsProduced,
-    bool WasCapped);
+    bool WasCapped,
+    string? StoryHoldStationName = null,
+    IReadOnlyList<string>? StoryHoldEntryIds = null)
+{
+    /// <summary>스토리 대화 확인 대기 때문에 역에 멈춰 있는 상태로 정산되었는지.</summary>
+    public bool IsHeldForStoryDialogue => StoryHoldStationName is not null;
+}
 
 /// <summary>밤사이 정산 수령함 수령 결과.</summary>
 public readonly record struct OfflineClaimResult(

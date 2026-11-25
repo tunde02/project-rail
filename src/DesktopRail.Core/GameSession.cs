@@ -93,9 +93,9 @@ public sealed class GameSession
     /// <summary>
     /// 앱 시작 표준 복원 경로(M-2): 스냅샷을 복원하고 OfflineSinceUtc ?? SavedAtUtc 기준으로 즉시 오프라인 정산한다.
     /// autoClaimIfBelowReportThreshold=true면 정산 시간이 OfflineReportMinSeconds(5분) 미만일 때 조용히 자동 수령한다(오너 결정 4).
-    /// L-5 정책 메모: 실행 중 EnterOffline()은 장시간 방치 진행을 막지 않기 위해 홀드를 즉시 해제하지만,
-    /// 앱 종료 후 LoadAndSettle 복원에서는 오프라인 정산이 DockedAtStation 위치를 이동시키지 않으므로
-    /// 미확인 대화를 보존하기 위해 H2/H3 조건부 재수화를 유지한다(Phase 3D 저장 연결 시 최종 확인 대상).
+    /// L-5 → 15.3절(오너 지적으로 수정): 실행 중 EnterOffline()도 홀드를 풀지 않으며, 앱 종료 후 복원도
+    /// 오프라인 정산이 DockedAtStation 위치를 이동시키지 않으므로 H2/H3 조건부 재수화로 같은 역 대기를 이어 간다.
+    /// 반환 정산에는 대기 역 이름·대화 ID(StoryHoldStationName/StoryHoldEntryIds)가 실린다.
     /// </summary>
     public static (GameSession Session, OfflineSettlement Settlement) LoadAndSettle(
         SaveGameSnapshot snapshot,
@@ -119,6 +119,10 @@ public sealed class GameSession
 
         if (autoHoldOnEventStation)
             session.AutoHoldOnEventStation = true;
+
+        // 15.3절: 재수화가 실제로 일어나지 않았으면(이미 읽음·주행 중 등) 대기 정보를 지운다
+        if (settlement.IsHeldForStoryDialogue && !session.Simulation.IsEventHoldActive)
+            settlement = settlement with { StoryHoldStationName = null, StoryHoldEntryIds = null };
 
         return (session, settlement);
     }
@@ -163,13 +167,11 @@ public sealed class GameSession
     /// <summary>세션 시작 시 오프닝 등 Startup 이벤트를 평가한다.</summary>
     public void Start() => Story.EvaluateStartup(Simulation);
 
-    /// <summary>부재 모드 전환(화면 잠금 시작/해제 등, M4). 부재 진입 시 이벤트 정차 연장을 해제한다(11.1절).</summary>
-    public void SetAway(bool isAway)
-    {
-        Story.SetAway(isAway);
-        if (isAway)
-            ReleaseEventHoldAndTracking();
-    }
+    /// <summary>
+    /// 부재 모드 전환(화면 잠금 시작/해제 등, M4).
+    /// 15.3절(오너 지적으로 수정): 부재 진입은 이벤트 정차 연장을 풀지 않는다. 스토리 대화는 사용자가 직접 확인할 때까지 그 역에서 기다린다.
+    /// </summary>
+    public void SetAway(bool isAway) => Story.SetAway(isAway);
 
     /// <summary>정차·머무르기·이벤트 홀드 중 스토리 추적과 시뮬레이션 정차를 원자적으로 정리하고 즉시 출발한다(M4).</summary>
     public void DepartNow()
@@ -195,11 +197,11 @@ public sealed class GameSession
 
     /// <summary>
     /// 차고 정차·절전·종료로 오프라인 상태에 진입한다(H2).
-    /// 이미 OfflineSinceUtc가 설정되어 있으면 더 이른 최초 진입 시각을 보존하며, 활성 이벤트 정차 연장을 해제한다.
+    /// 이미 OfflineSinceUtc가 설정되어 있으면 더 이른 최초 진입 시각을 보존한다.
+    /// 15.3절(오너 지적으로 수정): 활성 이벤트 정차 연장은 풀지 않는다. 차고 정차는 열차를 움직이지 않으므로 복귀 뒤에도 같은 역에서 대화 확인을 기다린다.
     /// </summary>
     public void EnterOffline(DateTimeOffset utcNow)
     {
-        ReleaseEventHoldAndTracking();
         if (!OfflineSinceUtc.HasValue || utcNow < OfflineSinceUtc.Value)
         {
             OfflineSinceUtc = utcNow;
@@ -223,9 +225,28 @@ public sealed class GameSession
         if (elapsed > 0.0 && Simulation.HasPendingOfflineRewards)
             Simulation.ClaimOfflineRewards();
 
-        var result = Simulation.ApplyOffline(elapsed, autoClaim);
+        var result = WithStoryHoldInfo(Simulation.ApplyOffline(elapsed, autoClaim));
         MarkDirty();
         return result;
+    }
+
+    /// <summary>
+    /// 15.3절: 오프라인 정산 보고에 "스토리 대화 때문에 OO역에서 대기 중"을 남긴다(UI 표시는 Phase 3D).
+    /// 차고 정차 동안 열차는 원래 움직이지 않으므로 주행 거리는 늘지 않고, 연료·톱니 생산은 기존 오프라인 규칙을 따른다.
+    /// </summary>
+    private OfflineSettlement WithStoryHoldInfo(OfflineSettlement settlement)
+    {
+        IReadOnlyList<string>? ids = Simulation.IsEventHoldActive && Story.HasActiveStationHoldEntries
+            ? Story.PendingStationHoldEntryIds.OrderBy(x => x, StringComparer.Ordinal).ToList()
+            : _deferredRestoreHoldIds;
+        bool docked = Simulation.MotionState == TrainMotionState.DockedAtStation;
+        if (ids is not { Count: > 0 } || !docked)
+            return settlement;
+        return settlement with
+        {
+            StoryHoldStationName = Simulation.CurrentStationName,
+            StoryHoldEntryIds = ids,
+        };
     }
 
     /// <summary>수령함의 밤사이 정산 보상을 수령한다.</summary>
@@ -260,19 +281,13 @@ public sealed class GameSession
         _deferredRestoreHoldIds = null;
         if (pending is null || pending.Count == 0) return;
 
-        // H2·H3: DockedAtStation && AutoHoldOnEventStation && !IsAway && 미확인 일지 1건 이상일 때만 재수화
-        if (!_autoHoldOnEventStation || Story.IsAway || Simulation.MotionState != TrainMotionState.DockedAtStation)
+        // H2·H3: DockedAtStation && AutoHoldOnEventStation && 미확인 일지 1건 이상일 때만 재수화(부재 여부와 무관, 15.3절)
+        if (!_autoHoldOnEventStation || Simulation.MotionState != TrainMotionState.DockedAtStation)
             return;
 
         int rehydrated = Story.RehydrateStationHoldFromJournal(pending);
         if (rehydrated > 0)
             Simulation.EnterEventHold();
-    }
-
-    private void ReleaseEventHoldAndTracking()
-    {
-        Story.ClearStationHoldEntries();
-        Simulation.ReleaseEventHold();
     }
 
     private void OnStepElapsed(double _) =>
@@ -281,7 +296,9 @@ public sealed class GameSession
     private void OnStationArrived(StationArrivalEventArgs arrival)
     {
         var result = Story.OnStationArrived(Simulation, arrival);
-        if (_autoHoldOnEventStation && result.HasBlockingDialogue && !Story.IsAway)
+        // 15.3절(오너 지적으로 수정): 잠금(부재) 중 도착이나 큰 dt 한 번에도 스토리 대화 역에서 멈춘다.
+        // 남은 시간은 DockedAtStation으로 흘러 주행 거리는 늘지 않고, 정차 중 생산은 기존 규칙대로 계속된다.
+        if (_autoHoldOnEventStation && result.HasBlockingDialogue)
         {
             Simulation.EnterEventHold();
             Story.TrackStationHoldEntries(result.BlockingEntryIds);

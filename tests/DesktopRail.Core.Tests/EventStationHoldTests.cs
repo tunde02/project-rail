@@ -194,38 +194,42 @@ public sealed class EventStationHoldTests
     }
 
     [Fact]
-    public void AwayOrOffline_BypassAndReleaseEventHold()
+    public void AwayOrOffline_KeepEventHoldUntilUserConfirms()
     {
-        // 1. 부재 모드(IsAway == true) 중 이벤트 역 도착 -> 홀드 미발동
+        // PHASE3B2_TECH 15.3절(오너 지적으로 수정): 부재·오프라인도 스토리 대화 역에서 멈춘다(기존 '부재·오프라인은 홀드 해제' 규칙 철회).
+        // 1. 부재 모드(IsAway == true) 중 이벤트 역 도착 -> 홀드 발동, 확인 전까지 계속 정차
         var sessionAway = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
         sessionAway.Start();
         sessionAway.SetAway(true);
 
         AdvanceUntilNextStop(sessionAway);
-        Assert.False(sessionAway.Simulation.IsEventHoldActive);
-        Assert.False(sessionAway.Story.HasActiveStationHoldEntries);
+        Assert.True(sessionAway.Simulation.IsEventHoldActive);
+        Assert.True(sessionAway.Story.HasActiveStationHoldEntries);
+        sessionAway.Advance(1800.0, NoBuff);
+        Assert.Equal(1, sessionAway.Simulation.TotalStops);
+        Assert.Equal(TrainMotionState.DockedAtStation, sessionAway.Simulation.MotionState);
 
-        // 2. 홀드 중 SetAway(true) 호출 -> 즉시 홀드·추적 해제
+        // 2. 홀드 중 SetAway(true) 호출 -> 홀드·추적 유지
         var sessionMidAway = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
         sessionMidAway.Start();
         AdvanceUntilNextStop(sessionMidAway);
-        sessionMidAway.Advance(90.0, NoBuff); // 기본 60초 소진 후 홀드 대기 중
+        sessionMidAway.Advance(90.0, NoBuff);
         Assert.True(sessionMidAway.Simulation.IsEventHoldActive);
 
         sessionMidAway.SetAway(true);
-        Assert.False(sessionMidAway.Simulation.IsEventHoldActive);
-        Assert.False(sessionMidAway.Story.HasActiveStationHoldEntries);
-        Assert.Equal(TrainMotionState.Running, sessionMidAway.Simulation.MotionState);
+        Assert.True(sessionMidAway.Simulation.IsEventHoldActive);
+        Assert.True(sessionMidAway.Story.HasActiveStationHoldEntries);
+        Assert.Equal(TrainMotionState.DockedAtStation, sessionMidAway.Simulation.MotionState);
 
-        // 3. 홀드 중 EnterOffline() 호출 -> 즉시 홀드·추적 해제
+        // 3. 홀드 중 EnterOffline() 호출 -> 홀드·추적 유지
         var sessionOffline = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
         sessionOffline.Start();
         AdvanceUntilNextStop(sessionOffline);
         Assert.True(sessionOffline.Simulation.IsEventHoldActive);
 
         sessionOffline.EnterOffline(new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero));
-        Assert.False(sessionOffline.Simulation.IsEventHoldActive);
-        Assert.False(sessionOffline.Story.HasActiveStationHoldEntries);
+        Assert.True(sessionOffline.Simulation.IsEventHoldActive);
+        Assert.True(sessionOffline.Story.HasActiveStationHoldEntries);
     }
 
     [Fact]
@@ -506,12 +510,12 @@ public sealed class EventStationHoldTests
     }
 
     [Fact]
-    public void LoadAndSettle_AfterLongOffline_RetainsRehydrationPolicyWhileRuntimeEnterOfflineReleasesHold()
+    public void LoadAndSettle_AfterLongOffline_AndRuntimeOffline_BothKeepHoldAndReportStation()
     {
-        // 검토 4절 #7 (L-5 정책 고정):
-        // - 실행 중 EnterOffline → SettleOffline은 장시간 방치 진행 보호를 위해 홀드를 해제한 채 유지
-        // - 앱 종료 후 LoadAndSettle 복원은 오프라인 정산이 DockedAtStation을 이동시키지 않으므로
-        //   긴 오프라인(2시간) 뒤라도 미확인 일지가 남아 있으면 H2/H3 조건부 재수화로 대화를 보존
+        // 검토 4절 #7 (L-5) → PHASE3B2_TECH 15.3절(오너 지적으로 수정):
+        // - 실행 중 EnterOffline → SettleOffline도 홀드를 유지한다(기존 '실행 중 오프라인은 홀드 해제' 철회)
+        // - 앱 종료 후 LoadAndSettle 복원은 미확인 일지가 남아 있으면 H2/H3 조건부 재수화로 홀드 유지
+        // - 두 경로 모두 정산 결과에 대기 역 이름과 대화 ID를 남긴다
         var ch0 = LoadStoryCh0();
         var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
 
@@ -536,14 +540,18 @@ public sealed class EventStationHoldTests
         Assert.Equal(TrainMotionState.DockedAtStation, reloaded.Simulation.MotionState);
         Assert.True(reloaded.Simulation.IsEventHoldActive);
         Assert.True(reloaded.Story.HasActiveStationHoldEntries);
+        Assert.True(settlement.IsHeldForStoryDialogue);
+        Assert.Equal(reloaded.Simulation.CurrentStationName, settlement.StoryHoldStationName);
+        Assert.Contains("ch0_story_1#step1", settlement.StoryHoldEntryIds!);
 
-        // 2) 실행 중 EnterOffline → SettleOffline (2시간): 홀드 즉시 해제, 재무장 안 함
+        // 2) 실행 중 EnterOffline → SettleOffline (2시간): 홀드 유지 + 정산 보고에 대기 역 기록
         session.EnterOffline(t0);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.False(session.Story.HasActiveStationHoldEntries);
+        Assert.True(session.Simulation.IsEventHoldActive);
         var runtimeSettlement = session.SettleOffline(t0.AddHours(2));
         Assert.True(runtimeSettlement.AppliedSeconds >= 7200.0);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.False(session.Story.HasActiveStationHoldEntries);
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.HasActiveStationHoldEntries);
+        Assert.True(runtimeSettlement.IsHeldForStoryDialogue);
+        Assert.Equal(session.Simulation.CurrentStationName, runtimeSettlement.StoryHoldStationName);
     }
 }
