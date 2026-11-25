@@ -9,6 +9,8 @@ internal static class Native
 {
     public const int WM_DESTROY = 0x0002;
     public const int WM_CLOSE = 0x0010;
+    public const int WM_QUERYENDSESSION = 0x0011;
+    public const int WM_ENDSESSION = 0x0016;
     public const int WM_SETTINGCHANGE = 0x001A;
     public const int WM_DISPLAYCHANGE = 0x007E;
     public const int WM_INPUT = 0x00FF;
@@ -24,6 +26,7 @@ internal static class Native
     public static extern bool KillTimer(IntPtr hWnd, UIntPtr uIDEvent);
 
     public const int SPI_SETWORKAREA = 0x002F;
+    public const int PBT_APMSUSPEND = 0x0004;
     public const int PBT_APMRESUMEAUTOMATIC = 0x0012;
     public const int WTS_SESSION_LOCK = 0x7;
     public const int WTS_SESSION_UNLOCK = 0x8;

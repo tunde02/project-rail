@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DesktopRail.Core\DesktopRail.Core.csproj" />
+    <ProjectReference Include="..\..\src\DesktopRail.Windows\DesktopRail.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>
