@@ -33,21 +33,16 @@
 
 ---
 
-## 4. 과학자 & 태엽 소녀 캐릭터 시트 (v2)
-- **과학자**: 20대 초반의 마르고 키 큰 청년. 위로 삐죽삐죽 솟구친 잿빛 머리(끝으로 갈수록 옅은 청록), 날카로운 붉은빛 눈, 한쪽 입꼬리를 올린 자신만만한 미소. 소매를 걷은 크림색 실험 가운(약품 얼룩, 주머니의 펜·시험관), 짙은 조끼와 끈 넥타이. 손에는 플라스크나 수첩. "과학이면 뭐든 해낸다"는 천재의 자신감에 시니컬한 말투를 얹은 인물(GDD 5.2).
-  - v1에서 바꾼 이유: 황동 고글과 가죽 코트 때문에 과학자보다 비행기 조종사처럼 보였고, 나이도 많아 보였다.
-- **태엽 소녀**: 도자기처럼 하얀 얼굴, 턱선 길이의 층진 애시 블론드 단발(끝이 살짝 뻗친 잔머리, 정수리 바보털, 눈을 살짝 가리는 앞머리), 왼쪽 옆머리의 작은 검은 리본, 동그란 얇은 황동 테 안경, 옅은 청회색 눈. 등의 큰 황동 태엽 열쇠와 손목·팔꿈치 관절 이음매, 원피스와 앞치마. 키는 과학자 어깨 아래.
-- **표정 변화**: 아래 줄 왼쪽은 감정이 없는 무표정(안경 너머 빛 없는 청회색 눈), 오른쪽은 첫 감정 「기쁨」을 얻은 순간(옅은 미소, 안경 너머 호박빛으로 빛나는 눈). 감정이 늘수록 눈빛과 표정 폭이 넓어지는 방향의 기준점이다.
-- **다음 시안(v3)에서 맞출 것 (2026-11-25 기획 수정 반영 예정)**:
-  - 과학자: 닥터스톤 센쿠와 너무 닮아 위로 솟구친 삐죽머리·청록 끝머리를 없애고 **자연스러운 백발~은발 내림머리**로 변경(GDD 5.2).
-  - 태엽 소녀 머리·얼굴: 턱선 단발을 **어깨 아래로 내려오는 더 긴 세미롱 머리**로 늘리고, 하관이 넓어 보이던 초상화를 **갸름하고 단정한 턱선**으로 다듬기.
-  - 안경: 형태는 유지하되 **테의 윗부분을 그리지 않는 얇은 황동 밑테(언더림) 안경**으로 표현.
-  - 오른쪽 초상화(감정 획득 후): 오른쪽에서 봤을 때 입꼬리가 내려가 보이던 부분을 고쳐 **양쪽 입꼬리가 분명하게 올라간 따뜻한 미소**로 수정.
-  - 기존 잔여 수정: 남색 원피스 + 흰 옷깃, 측면 전신 눈 색(무표정 청회색) 통일.
+## 4. 과학자 & 태엽 소녀 캐릭터 시트 (v3)
+- **과학자**: 20대 초반의 마르고 키 큰 청년. 자연스럽게 내려오는 약간 헝클어진 백발~은발 내림머리, 날카로운 붉은빛 눈, 한쪽 입꼬리를 올린 자신만만한 미소. 소매를 걷은 크림색 실험 가운(약품 얼룩, 주머니의 펜·시험관), 짙은 조끼와 끈 넥타이. 손에는 플라스크나 수첩. "과학이면 뭐든 해낸다"는 천재의 자신감에 시니컬한 말투를 얹은 인물(GDD 5.2).
+  - v1→v2→v3 변경 이유: v1은 고글·가죽 코트 때문에 조종사처럼 보였고, v2는 위로 솟구친 삐죽머리·청록 끝머리가 닥터스톤 센쿠와 너무 닮아 v3에서 자연스러운 백발~은발 내림머리로 바꿨다.
+- **태엽 소녀**: 도자기처럼 하얗고 갸름한 얼굴, 어깨 아래로 내려오는 애시 블론드 세미롱 머리(정수리 바보털, 사선 앞머리, 왼쪽의 작은 검은 리본), 윗테가 없는 얇은 황동 밑테(언더림) 안경, 옅은 청회색 눈. 등의 큰 황동 태엽 열쇠, 남색 원피스와 선명한 흰 옷깃·크림색 앞치마. 키는 과학자 어깨 아래(비율·반소매 관절 이음매 참고는 `_v3b`·v2 기준).
+- **표정 변화**: 왼쪽 초상화는 감정이 없는 무표정(안경 너머 빛 없는 청회색 눈, 일자 입술), 오른쪽은 첫 감정 「기쁨」을 얻은 순간(양쪽 입꼬리가 대칭적으로 올라간 따뜻한 미소, 안경 너머 호박빛으로 빛나는 눈). 감정이 늘수록 눈빛과 표정 폭이 넓어지는 방향의 기준점이다.
+- **v3 후보 선정 이유**: 1차(`char_3_scientist_girl.jpg`)·2차(`_v3b`)·3차(`_v3c`) 세 후보 중, v3 인물 외형 요건(과학자 백발 내림머리, 소녀 세미롱·갸름한 하관·윗테 없는 밑테 안경·오른쪽 초상화 양쪽 입꼬리 상승·남색 원피스+흰 옷깃)을 모두 동시에 충족한 `char_3_scientist_girl.jpg`를 채택했다. 다만 1차 시안은 좌측 과학자 풀높이·우측 상단 소녀·우측 하단 초상화로 2단 동일 바닥선 구도가 어긋나고 긴소매로 팔 관절 이음매가 가려진 점(측면 눈은 호박색은 아니나 옅은 녹회색 기운)이 있어, 동일 바닥선 키 차이 비교·관절 이음매 참고용으로 `char_3_scientist_girl_v3b.jpg`(구도·측면 눈 일치, 단 보라회색 원피스·어두운 옷깃·넓은 하관 잔존)를 함께 보관한다.
 
-![과학자와 태엽 소녀 캐릭터 시트 v2](./moodboard/char_2_scientist_girl.jpg)
+![과학자와 태엽 소녀 캐릭터 시트 v3](./moodboard/char_3_scientist_girl.jpg)
 
-- v1 시트(`char_1_scientist_girl.jpg`, 고글 쓴 중년 과학자와 흑갈색 단발 소녀)는 비교용으로만 남겨 둔다. 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 다음 재생성 때 v2로 맞춘다.
+- 이전 버전(`char_1_scientist_girl.jpg`, `char_2_scientist_girl.jpg`)과 v3 비교 후보(`char_3_scientist_girl_v3b.jpg`, `char_3_scientist_girl_v3c.jpg`)는 참고·비교용으로 남겨 둔다. 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 다음 재생성 때 v3로 맞춘다.
 
 ---
 
@@ -96,7 +91,8 @@
    - 레퍼런스: `biome_2_noir.jpg`, `biome_1_twilight.jpg`, `char_1_scientist_girl.jpg`(시트 구성·배치만). 태엽 소녀의 헤어스타일은 사용자가 준 참고 그림의 특징을 글로만 옮겼고, 그림 자체는 넣지 않았다.
    - 과학자 지시의 핵심: `Early 20s young man, tall and lean build ... Wildly spiky hair shooting upward in jagged tufts, faded ash-grey transitioning to pale muted teal-green at the tips ... Sharp reddish-crimson eyes ... confident, slightly cocky one-sided smirk ... Cream-white lab coat with sleeves rolled up ... dark vest, collared shirt, and a loose ribbon string tie ... Strictly NO goggles ..., NO brown leather coat, NO aviator gear`
    - 태엽 소녀 지시의 핵심: `Chin-length layered bob in faded ash-blonde, with lightly flicked-out natural ends, a few stray wisps, a single short ahoge cowlick ..., and diagonal side-swept bangs slightly grazing over her eyes. A small black ribbon ... on the left side of her hair ... Thin round brass-rimmed glasses over pale blue-grey eyes.`
-5. **`docs/moodboard/char_3_scientist_girl.jpg`** (캐릭터 시트 v3 — 대기 중, 2026-11-25 서버 503으로 보류)
+5. **`docs/moodboard/char_3_scientist_girl.jpg`** (캐릭터 시트 v3 — 2026-11-25 생성·채택, 비교 후보 `_v3b`·`_v3c` 보관)
    - 레퍼런스(최대 3장): `biome_2_noir.jpg`(픽셀 밀도·선), `biome_1_twilight.jpg`(황혼 황동·호박색 색감), `char_2_scientist_girl.jpg`(시트 구도·의상 톤만 참고, 머리·안경·하관·미소는 아래 프롬프트로 전면 교체).
-   - 생성 프롬프트:
+   - 생성 프롬프트 (1차·채택본 `char_3_scientist_girl.jpg`에 그대로 사용):
      `16:9 high-density 16-bit/32-bit steampunk pixel art character design sheet with crisp pixel clusters, matching the pixel density and linework of biome_2_noir.jpg and the warm twilight brass-and-amber palette of biome_1_twilight.jpg. Clean near-solid dark twilight navy-to-deep-purple background (#16182C to #241D35) with subtle warm vignette. Absolutely no text, no letters, no numbers, no labels, no UI elements anywhere. Upper row shows four full-body standing sprites on the exact same horizontal ground line (the clockwork girl reaches below the scientist's shoulder). Upper left: two full-body standing sprites of an early-20s tall lean eccentric genius male scientist (front-facing holding a glass flask with amber liquid; right-facing side-profile writing in a small notebook) with natural downward-falling slightly messy pure silver-white hair (medium bangs falling gently over his forehead and hair resting softly around his ears and nape; strictly NO upward spiky hair, NO green or teal tips), sharp reddish-crimson eyes, confident one-sided smirk, cream-white lab coat with rolled-up sleeves and subtle stains, pens/test tube in pockets, dark vest, collared shirt, loose ribbon string tie, dark trousers and boots (strictly NO goggles or aviator gear). Upper right: two full-body standing sprites of a small delicate porcelain-skinned clockwork girl (front-facing; left-facing side-profile) with a slender dainty jawline and small chin, longer semi-long layered faded ash-blonde hair reaching past her shoulders to upper chest with diagonal side-swept bangs, tiny single ahoge cowlick, and a small black ribbon on her left side; thin brass under-rim (bottom half-rim) glasses with NO upper/top rim drawn above the eyes; dark navy-blue dress with crisp white collar, light cream apron, dark shoes, large ornate brass wind-up key protruding from her back, subtle wrist/elbow joint seams; dim emotionless pale blue-grey eyes in BOTH front and side-profile sprites (never amber in side-profile). Lower row centered below the sprites: two large square close-up face portraits of the clockwork girl side by side in thin dark brass pixel borders, both showing her longer shoulder-to-chest faded ash-blonde hair, slender pretty jawline and small chin, small black ribbon on her left side, thin brass under-rim glasses with NO top rim line above the lenses, and dark navy-blue dress with crisp white collar peeking at the bottom edge. Lower-left portrait shows her blank emotionless expression with still straight lips and dim dull pale blue-grey eyes with minimal catchlight. Lower-right portrait shows her first emotion of joy with a genuine gentle warm smile where BOTH left and right corners of her mouth clearly curve upward symmetrically (strictly never downturned on the right side), slightly warm cheeks, and eyes softly glowing warm golden-amber with bright catchlights.`
+   - 재시도 기록: 1차 시안에서 2단 동일 바닥선 구도가 어긋나 2단 구도 지시를 보강한 `_v3b`(구도·측면 눈 일치, 단 v2의 보라회색 원피스·넓은 하관 잔존)와 의상·하관 지시를 추가 보강한 `_v3c`(남색 원피스·흰 옷깃 일치, 단 초상화 풀림 안경·과학자 측면 삐죽머리·소녀 측면 호박색 눈으로 퇴행)를 추가 생성했으나, 인물 외형 요건 충족도가 가장 높은 1차 시안(`char_3_scientist_girl.jpg`)을 최종 채택했다.
