@@ -99,6 +99,7 @@ public partial class Main : Node2D
     private readonly JournalView _journal = new();
     private readonly CrewView _crew = new();
     private readonly ResourceView _resourceView = new();
+    private readonly CodexView _codexView = new();
     private readonly HoverTooltip _tooltip = new();
     private readonly CutsceneOverlay _cutscene = new();
     private readonly DialogueBubble _bubble = new();
@@ -445,13 +446,13 @@ public partial class Main : Node2D
         float visualDt = (float)Math.Clamp(delta, 0.0, 0.25);
         UpdateVisualizer(strokes, now, visualDt);
         if (_state != DockState.Collapsed)
-            _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y));
+            _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale);
 
         _cutscene.Update(visualDt);
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
 
-        // L-G: 접힘 중엔 말풍선만 보류해 펼쳤을 때 대사 유실을 막는다. Phase 3D 오디오 결합 시 접힘 알림음 정책(M4)을 확정한다.
-        bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive;
+        // L-G / 10.3절: 접힘 중 또는 정차 감속 초반(u < 0.75)에는 말풍선을 잠시 보류해 안착 호흡을 맞춘다.
+        bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive && !_exterior.ShouldDelayBubble;
         _bubble.Update(visualDt, Story, canShowBubble);
 
         UpdateBadgeLayout();
@@ -602,6 +603,7 @@ public partial class Main : Node2D
 
     private void ApplyState(DockState state)
     {
+        bool wasCollapsed = _state == DockState.Collapsed;
         _state = state;
         _tooltip.Hide();
         int screen = DisplayServer.GetPrimaryScreen();
@@ -639,6 +641,10 @@ public partial class Main : Node2D
         _winSize = win.Size;
         DisplayServer.WindowSetSize(win.Size);
         DisplayServer.WindowSetPosition(win.Position);
+
+        // 10.3절: 접힘 중 지난 도착은 감속 연출 없이 즉시 스냅하고 대기 말풍선을 바로 표시한다
+        if (wasCollapsed && state != DockState.Collapsed)
+            _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y));
 
         // 모든 확장/외부/보조 히트박스를 매 전환마다 명시적으로 초기화(H4 유령 클릭·M1 탭 잔류 차단)
         _expandedRect = _expandedContentRect = _expandedCloseRect = new Rect2();
@@ -1149,6 +1155,11 @@ public partial class Main : Node2D
                 QueueRedraw();
                 return;
             }
+            if (_view == ActiveView.CodexView && _codexView.HandleInput(e, _expandedContentRect, _session, now, _scale))
+            {
+                QueueRedraw();
+                return;
+            }
         }
 
         if (e is not InputEventMouseButton { Pressed: true } mb) return;
@@ -1587,21 +1598,9 @@ public partial class Main : Node2D
                 _resourceView.Draw(this, _expandedContentRect, _session, _buffs, _barDisplay, _barPeak, now, _scale);
                 break;
             case ActiveView.CodexView:
-                DrawPlaceholderTabBody($"도감 ({_session.Codex.CountUnlocked(Story)} / {_session.Codex.Entries.Count})", "Step 7에서 페이지 + 4×2 그리드 및 아이콘 확대 상세 뷰가 연결됩니다.", font, brass);
+                _codexView.Draw(this, _expandedContentRect, _session, now, _scale);
                 break;
         }
-    }
-
-    private void DrawPlaceholderTabBody(string title, string desc, Font font, Color brass)
-    {
-        float pad = Px(12);
-        var box = new Rect2(_expandedContentRect.Position.X + pad, _expandedContentRect.Position.Y, _expandedContentRect.Size.X - pad * 2f, Mathf.Max(Px(60), _expandedContentRect.Size.Y - pad));
-        DrawRect(box, UiStyle.SubPanelBg);
-        DrawRect(box, UiStyle.BrassDim, filled: false, width: Mathf.Max(1f, Px(1)));
-        DrawString(font, new Vector2(box.Position.X + Px(14), box.Position.Y + Px(28)), title,
-            HorizontalAlignment.Left, box.Size.X - Px(28), Px(FontDp + 2), UiStyle.BrassBright);
-        DrawString(font, new Vector2(box.Position.X + Px(14), box.Position.Y + Px(52)), desc,
-            HorizontalAlignment.Left, box.Size.X - Px(28), Px(FontDp - 0.5f), UiStyle.TextSecondary);
     }
 
     private string FormatMotionShort() => Sim.MotionState switch

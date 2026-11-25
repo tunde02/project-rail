@@ -669,6 +669,7 @@ Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리하되, **�
   - 단순히 `LegProgressRatio 0.75→1.0`을 화면 폭에 매핑하면 1× 기준 225초 동안 승강장이 초당 ~2px로 기어가다가 도착 순간 초당 수백 px로 급가속해 레일 위를 미끄러지는 위화감이 생긴다.
   - `pixelsPerDistUnit = 68 * BaseStopMinutes * 60 * scale`과 `D_brake = v0 * T_brake / 3` 공식을 쓰면 1× 주행 중 승강장이 화면 우측 밖에서 **침목과 정확히 같은 속도 `v0`**로 등장해 `BrakeStartX`까지 들어온 뒤, 도착 순간 가속도 점프 없이 `v0 → 0`으로 부드럽게 멈춰 선다(`C¹` 속도 연속).
   - 반대로 40× 같은 고속 배속에서는 1역이 수십 초 안에 지나가므로 `0.75→1.0` 선형 예고 구간을 유지하되, 감속 중 지면 스크롤을 `(3 * D_eff / T_fast) * (1 - u)^2`로 승강장에 맞춰 슬립을 없앤다.
+- **구현 메모**: 1× 접근 공식의 `BaseStopMinutes` 대신 실제 구간 거리 `sim.CurrentLegDistance`를 사용해(`pixelsPerLeg = 68 * sim.CurrentLegDistance * 60 * scale`) 0구간 일반 역(15분, 설계식과 수치 동일)뿐 아니라 첫 역(`FirstStopDistance = 2분`)과 1~3구간에서도 `d(stationX)/dt == -v0` 무슬립 연속성을 유지했다.
 
 ### 10.3 Core 시간 · 말풍선 · 엣지 케이스 처리
 
