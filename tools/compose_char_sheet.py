@@ -1,18 +1,17 @@
-"""Compose character sheet v3 into a clean 2-row sheet on a shared ground line.
+"""Compose character sheet v3 into a clean layout on a shared ground line.
 
-Supports two modes:
+Supports three modes:
 1. Single split-layout base image (legacy v3f mode):
    python tools/compose_char_sheet.py <base_input> <output>
-2. Separate portraits + full-body images (v3g+ mode):
+2. Separate portraits + full-body images (v3g mode):
    python tools/compose_char_sheet.py --portraits <portraits_img> --fullbody <fullbody_img> <output> [--girl-height-ratio 0.74]
+3. Mix full-body sprites 1:1 (NO scaling) from a scientist source and a girl source (v3j mode):
+   python tools/compose_char_sheet.py --sci-source <sci_img> --girl-source <girl_img> <output>
 
 Layout:
-- Top row: 2 square/near-square portraits (with frames) side by side, centered horizontally.
-- Bottom row: 4 full-body standing sprites (scientist front, scientist side,
-  girl front, girl side) aligned on one continuous horizontal ground line.
-  In dual-input mode, the girl sprites are scaled with nearest-neighbor so the
-  girl's head top reaches up to --girl-height-ratio (default 0.74, within 70-75%
-  of scientist height, below chest/shoulder ceiling).
+- 2-row mode: Top row has 2 portraits; bottom row has 4 full-body standing sprites.
+- Mix full-body mode: Single horizontal row of 4 full-body standing sprites (scientist front,
+  scientist side, girl front, girl side) at 1:1 original scale on one continuous ground line.
 - Background: freshly painted dark twilight navy-to-deep-purple gradient with
   subtle warm center vignette, with foreground masks eliminating rectangular edges.
 """
@@ -364,14 +363,14 @@ def find_girl_ground_y(src: Image.Image) -> int:
 
 
 def find_fullbody_ground_y(src: Image.Image) -> int:
-    """Locate the horizontal ground line near the bottom of a standalone 4-sprite fullbody image."""
+    """Locate the horizontal ground line near the bottom of a full-body sprite image."""
     w, h = src.size
     px = src.load()
     x0 = int(w * 0.12)
     x1 = int(w * 0.88)
     best_y = int(h * 0.945)
     best_score = -1
-    for y in range(int(h * 0.88), h - 4):
+    for y in range(int(h * 0.84), h - 3):
         score = 0
         for x in range(x0, x1):
             r, g, b = px[x, y]
@@ -381,22 +380,31 @@ def find_fullbody_ground_y(src: Image.Image) -> int:
         if score > best_score:
             best_score = score
             best_y = y
+    if best_score < int((x1 - x0) * 0.35):
+        # Fallback: no horizontal ground line detected; use bottom edge margin
+        return h - 8
     return best_y
 
 
-def find_four_sprite_rois(src: Image.Image, ground_y: int) -> list[tuple[int, int, int, int]]:
-    """Find 4 horizontal sprite ROIs above ground_y in a single-row full-body image."""
+def find_sprite_rois(
+    src: Image.Image,
+    ground_y: int,
+    *,
+    expected_counts: tuple[int, ...] = (4,),
+) -> list[tuple[int, int, int, int]]:
+    """Find N horizontal sprite ROIs above ground_y in a single-row full-body image."""
     w, h = src.size
     px = src.load()
-    y_limit = ground_y - 1
+    y_limit = max(24, ground_y - 1)
 
     occ = []
     for x in range(w):
-        bg = px[x, 10]
         cnt = 0
-        for y in range(20, y_limit):
+        for y in range(16, y_limit):
             r, g, b = px[x, y]
-            if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) > 42:
+            r2, g2, b2 = px[min(w - 1, x + 1), y]
+            r3, g3, b3 = px[x, min(h - 1, y + 1)]
+            if abs(r - r2) + abs(g - g2) + abs(b - b2) > 26 or abs(r - r3) + abs(g - g3) + abs(b - b3) > 26:
                 cnt += 1
         occ.append(cnt)
 
@@ -404,27 +412,46 @@ def find_four_sprite_rois(src: Image.Image, ground_y: int) -> list[tuple[int, in
     in_seg = False
     s0 = 0
     for x, c in enumerate(occ):
-        if c > 12 and not in_seg:
+        if c > 5 and not in_seg:
             in_seg = True
             s0 = x
-        elif c <= 12 and in_seg:
+        elif c <= 5 and in_seg:
             in_seg = False
-            if x - s0 >= 30:
+            if x - s0 >= 20:
                 segs.append((s0, x - 1))
-    if in_seg and w - s0 >= 30:
+    if in_seg and w - s0 >= 20:
         segs.append((s0, w - 1))
 
-    if len(segs) != 4:
-        raise RuntimeError(f"Expected 4 full-body sprites, detected {len(segs)}: {segs}")
+    # Merge tiny internal gaps (e.g. narrow gap between sprite hair and wind-up key)
+    merged: list[tuple[int, int]] = []
+    for sp in segs:
+        if merged and sp[0] - merged[-1][1] < 32:
+            merged[-1] = (merged[-1][0], sp[1])
+        else:
+            merged.append(sp)
+
+    # Filter out small noise blobs if still > max expected
+    merged = [sp for sp in merged if (sp[1] - sp[0] + 1) >= 45]
+
+    if len(merged) not in expected_counts:
+        raise RuntimeError(
+            f"Expected {expected_counts} full-body sprites, detected {len(merged)}: {merged}"
+        )
 
     rois: list[tuple[int, int, int, int]] = []
-    for idx, (x0, x1) in enumerate(segs):
-        left_bound = 4 if idx == 0 else (segs[idx - 1][1] + x0) // 2
-        right_bound = w - 4 if idx == 3 else (x1 + segs[idx + 1][0]) // 2
+    last_idx = len(merged) - 1
+    for idx, (x0, x1) in enumerate(merged):
+        left_bound = 4 if idx == 0 else (merged[idx - 1][1] + x0) // 2
+        right_bound = w - 4 if idx == last_idx else (x1 + merged[idx + 1][0]) // 2
         rx0 = max(left_bound, x0 - 24)
         rx1 = min(right_bound, x1 + 24)
-        rois.append((rx0, 12, rx1, y_limit))
+        rois.append((rx0, 8, rx1, y_limit))
     return rois
+
+
+def find_four_sprite_rois(src: Image.Image, ground_y: int) -> list[tuple[int, int, int, int]]:
+    """Find 4 horizontal sprite ROIs above ground_y in a single-row full-body image."""
+    return find_sprite_rois(src, ground_y, expected_counts=(4,))
 
 
 def _render_layout(
@@ -610,16 +637,129 @@ def compose_from_parts(
     }
 
 
+def compose_fullbody_mix(
+    sci_source_path: Path,
+    girl_source_path: Path,
+    output_path: Path,
+) -> dict[str, object]:
+    """Mix scientist (2 sprites) and girl (2 sprites) at 1:1 original scale on a shared ground line."""
+    sci_src = Image.open(sci_source_path).convert("RGB")
+    girl_src = Image.open(girl_source_path).convert("RGB")
+
+    sci_ground_y = find_fullbody_ground_y(sci_src)
+    sci_bg_sample_y = min(sci_src.height - 1, sci_ground_y + 10)
+    sci_rois = find_sprite_rois(sci_src, sci_ground_y, expected_counts=(2, 4))[:2]
+
+    girl_ground_y = find_fullbody_ground_y(girl_src)
+    girl_bg_sample_y = min(girl_src.height - 1, girl_ground_y + 10)
+    girl_rois = find_sprite_rois(girl_src, girl_ground_y, expected_counts=(2, 4))[-2:]
+
+    sci_front = extract_sprite_rgba(
+        sci_src, sci_rois[0], bg_threshold=28.0, clear_enclosed_bg_holes=False, bottom_sample_y=sci_bg_sample_y
+    )
+    sci_side = extract_sprite_rgba(
+        sci_src, sci_rois[1], bg_threshold=28.0, clear_enclosed_bg_holes=False, bottom_sample_y=sci_bg_sample_y
+    )
+    girl_front = extract_sprite_rgba(
+        girl_src, girl_rois[0], bg_threshold=28.0, clear_enclosed_bg_holes=True, bottom_sample_y=girl_bg_sample_y
+    )
+    girl_side = extract_sprite_rgba(
+        girl_src, girl_rois[1], bg_threshold=28.0, clear_enclosed_bg_holes=True, bottom_sample_y=girl_bg_sample_y
+    )
+
+    sprites = [sci_front, sci_side, girl_front, girl_side]
+    max_sprite_h = max(s.height for s in sprites)
+
+    top_margin = 44
+    bottom_margin = 44
+    needed_h = top_margin + max_sprite_h + bottom_margin
+    unit = math.ceil(needed_h / 9.0)
+    canvas_h = max(768, unit * 9)
+    canvas_w = (canvas_h * 16) // 9
+
+    pair_gap_sci = 96
+    pair_gap_girl = 104
+    center_gap = 148
+    total_s_w = (
+        sci_front.width
+        + pair_gap_sci
+        + sci_side.width
+        + center_gap
+        + girl_front.width
+        + pair_gap_girl
+        + girl_side.width
+    )
+    min_needed_w = total_s_w + 150
+    if canvas_w < min_needed_w:
+        unit_w = math.ceil(min_needed_w / 16.0)
+        canvas_w = unit_w * 16
+        canvas_h = unit_w * 9
+
+    canvas = make_twilight_background(canvas_w, canvas_h)
+    ground_y = canvas_h - bottom_margin
+    sx = (canvas_w - total_s_w) // 2
+
+    line_pad = 68
+    line_x0 = max(36, sx - line_pad)
+    line_x1 = min(canvas_w - 36, sx + total_s_w + line_pad)
+    draw = ImageDraw.Draw(canvas)
+    draw.line([(line_x0, ground_y + 2), (line_x1, ground_y + 2)], fill=(12, 10, 18), width=2)
+    draw.line([(line_x0, ground_y), (line_x1, ground_y)], fill=(126, 99, 86), width=2)
+
+    x_positions = [
+        sx,
+        sx + sci_front.width + pair_gap_sci,
+        sx + sci_front.width + pair_gap_sci + sci_side.width + center_gap,
+        sx + sci_front.width + pair_gap_sci + sci_side.width + center_gap + girl_front.width + pair_gap_girl,
+    ]
+    for sprite, x_pos in zip(sprites, x_positions):
+        y_pos = ground_y - sprite.height + 1
+        canvas.paste(sprite, (x_pos, y_pos), sprite)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    save_kwargs = {"quality": 95, "subsampling": 0} if output_path.suffix.lower() in (".jpg", ".jpeg") else {}
+    canvas.save(output_path, **save_kwargs)
+
+    sci_avg_h = (sci_front.height + sci_side.height) / 2.0
+    girl_avg_h = (girl_front.height + girl_side.height) / 2.0
+    return {
+        "canvas": (canvas_w, canvas_h),
+        "ground_y": ground_y,
+        "sci_sizes": (sci_front.size, sci_side.size),
+        "girl_sizes": (girl_front.size, girl_side.size),
+        "sci_heights": (sci_front.height, sci_side.height),
+        "girl_heights": (girl_front.height, girl_side.height),
+        "total_height_ratio": girl_avg_h / sci_avg_h,
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compose 2-row character sheet.")
-    parser.add_argument("paths", nargs="+", type=Path, help="Either <input> <output> or <output> with --portraits & --fullbody")
+    parser = argparse.ArgumentParser(description="Compose character sheet or mix full-body sprites.")
+    parser.add_argument(
+        "paths",
+        nargs="+",
+        type=Path,
+        help="Either <input> <output>, or <output> with --portraits/--fullbody or --sci-source/--girl-source",
+    )
     parser.add_argument("--portraits", type=Path, default=None, help="Standalone side-by-side portraits image path")
     parser.add_argument("--fullbody", type=Path, default=None, help="Standalone 4-sprite full-body image path")
     parser.add_argument("--girl-height-ratio", type=float, default=0.74, help="Target girl-to-scientist height ratio (default 0.74)")
     parser.add_argument("--portrait-scale", type=float, default=0.5, help="Nearest-neighbor scale for standalone portraits (default 0.5)")
+    parser.add_argument("--sci-source", type=Path, default=None, help="Source image for scientist front/side sprites (1:1 mix mode)")
+    parser.add_argument("--girl-source", type=Path, default=None, help="Source image for clockwork girl front/side sprites (1:1 mix mode)")
     args = parser.parse_args()
 
-    if args.portraits is not None or args.fullbody is not None:
+    if args.sci_source is not None or args.girl_source is not None:
+        if args.sci_source is None or args.girl_source is None or len(args.paths) != 1:
+            parser.error("Mix mode requires --sci-source <path> --girl-source <path> <output>")
+        info = compose_fullbody_mix(args.sci_source, args.girl_source, args.paths[0])
+        cw, ch = info["canvas"]
+        print(
+            f"Saved 1:1 full-body mix to {args.paths[0]} ({cw}x{ch}, ground_y={info['ground_y']}) | "
+            f"sci_heights={info['sci_heights']} girl_heights={info['girl_heights']} "
+            f"(total incl. ahoge ratio={info['total_height_ratio'] * 100:.1f}%)"
+        )
+    elif args.portraits is not None or args.fullbody is not None:
         if args.portraits is None or args.fullbody is None or len(args.paths) != 1:
             parser.error("Dual-input mode requires --portraits <path> --fullbody <path> <output>")
         info = compose_from_parts(
