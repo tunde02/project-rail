@@ -148,7 +148,7 @@ public sealed class InteriorView
         _zoom = clamped;
     }
 
-    public void Draw(CanvasItem canvas, Rect2 panelRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
+    public void Draw(CanvasItem canvas, Rect2 contentRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
         EnsureValidSelection(sim);
         var font = ThemeDB.FallbackFont;
@@ -158,10 +158,10 @@ public sealed class InteriorView
         float footerH = 82f * scale;
 
         _viewportRect = new Rect2(
-            panelRect.Position.X + pad,
-            panelRect.Position.Y + 42f * scale,
-            panelRect.Size.X - pad * 2f,
-            Mathf.Max(120f * scale, panelRect.Size.Y - 42f * scale - footerH - pad));
+            contentRect.Position.X + pad,
+            contentRect.Position.Y,
+            contentRect.Size.X - pad * 2f,
+            Mathf.Max(90f * scale, contentRect.Size.Y - footerH - pad));
 
         // 단면 뷰포트 배경
         canvas.DrawRect(_viewportRect, new Color(0.06f, 0.05f, 0.09f, 0.94f));
@@ -208,7 +208,7 @@ public sealed class InteriorView
             HorizontalAlignment.Center, _resetViewBtnRect.Size.X - 8f * scale, Mathf.RoundToInt(9.5f * scale), Colors.White);
 
         // 하단 관리 액션 바
-        var footer = new Rect2(panelRect.Position.X + pad, _viewportRect.End.Y + 8f * scale, panelRect.Size.X - pad * 2f, footerH - 8f * scale);
+        var footer = new Rect2(contentRect.Position.X + pad, _viewportRect.End.Y + 8f * scale, contentRect.Size.X - pad * 2f, footerH - 8f * scale);
         DrawManagementFooter(canvas, footer, sim, buffs, now, scale, font, brass, dark);
     }
 

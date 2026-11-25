@@ -67,17 +67,17 @@ public sealed class JournalView
     /// <summary>
     /// L-H: 레이아웃과 히트박스를 Draw 이전에 독립 계산해 탭 전환 직후 첫 클릭에도 정확한 히트박스를 보장한다.
     /// </summary>
-    public void UpdateLayout(Rect2 panelRect, GameSession session, float scale)
+    public void UpdateLayout(Rect2 contentRect, GameSession session, float scale)
     {
         var sim = session.Simulation;
         var story = session.Story;
 
         float pad = 12f * scale;
-        float contentTop = panelRect.Position.Y + 42f * scale;
-        float contentW = panelRect.Size.X - pad * 2f;
+        float contentTop = contentRect.Position.Y;
+        float contentW = contentRect.Size.X - pad * 2f;
 
         float barH = 30f * scale;
-        _summaryBarRect = new Rect2(panelRect.Position.X + pad, contentTop, contentW, barH);
+        _summaryBarRect = new Rect2(contentRect.Position.X + pad, contentTop, contentW, barH);
 
         float markReadW = 74f * scale;
         float filterGap = 4f * scale;
@@ -106,12 +106,12 @@ public sealed class JournalView
         }
 
         float bodyTop = _summaryBarRect.End.Y + 8f * scale;
-        float bodyH = Mathf.Max(80f * scale, panelRect.End.Y - bodyTop - pad);
+        float bodyH = Mathf.Max(80f * scale, contentRect.End.Y - bodyTop - pad);
         float splitGap = 10f * scale;
-        float leftW = Mathf.Round((contentW - splitGap) * 0.41f);
+        float leftW = Mathf.Round((contentW - splitGap) * 0.40f);
         float rightW = contentW - splitGap - leftW;
 
-        _leftAreaRect = new Rect2(panelRect.Position.X + pad, bodyTop, leftW, bodyH);
+        _leftAreaRect = new Rect2(contentRect.Position.X + pad, bodyTop, leftW, bodyH);
         _rightAreaRect = new Rect2(_leftAreaRect.End.X + splitGap, bodyTop, rightW, bodyH);
 
         var chapter = story.GetChapterForSection(sim.Section);

@@ -40,23 +40,23 @@ public sealed class CrewView
     /// <summary>
     /// L-H: 레이아웃과 히트박스를 Draw 이전에 독립 계산해 탭 전환 직후 첫 클릭에도 정확한 히트박스를 보장한다.
     /// </summary>
-    public void UpdateLayout(Rect2 panelRect, TrainSimulation sim, float scale)
+    public void UpdateLayout(Rect2 contentRect, TrainSimulation sim, float scale)
     {
         float pad = 12f * scale;
-        float contentTop = panelRect.Position.Y + 42f * scale;
-        float contentW = panelRect.Size.X - pad * 2f;
+        float contentTop = contentRect.Position.Y;
+        float contentW = contentRect.Size.X - pad * 2f;
 
         float barH = 30f * scale;
-        _summaryBarRect = new Rect2(panelRect.Position.X + pad, contentTop, contentW, barH);
+        _summaryBarRect = new Rect2(contentRect.Position.X + pad, contentTop, contentW, barH);
 
         float bodyTop = _summaryBarRect.End.Y + 8f * scale;
         float feedbackReserve = 20f * scale;
-        float bodyH = Mathf.Max(80f * scale, panelRect.End.Y - bodyTop - pad - feedbackReserve);
+        float bodyH = Mathf.Max(80f * scale, contentRect.End.Y - bodyTop - pad - feedbackReserve);
         float splitGap = 10f * scale;
         float leftW = Mathf.Round((contentW - splitGap) * 0.38f);
         float rightW = contentW - splitGap - leftW;
 
-        _leftAreaRect = new Rect2(panelRect.Position.X + pad, bodyTop, leftW, bodyH);
+        _leftAreaRect = new Rect2(contentRect.Position.X + pad, bodyTop, leftW, bodyH);
         _rightAreaRect = new Rect2(_leftAreaRect.End.X + splitGap, bodyTop, rightW, bodyH);
 
         _listViewportRect = _leftAreaRect;

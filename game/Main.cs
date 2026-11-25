@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Mutex = System.Threading.Mutex;
 using DesktopRail.Core;
+using DesktopRail.Core.Codex;
 using DesktopRail.Core.Dev;
 using DesktopRail.Core.Story;
 using DesktopRail.Windows;
@@ -13,20 +14,34 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// Phase 3B 루트 노드(docs/PHASE2_TECH.md 3절, docs/PHASE3_TECH.md 4.1·4.3절).
-/// - GameSession 파사드 + story_ch0.json 로드 + SessionFrameGuard(H1 프레임 순서·5초 델타 상한·벽시계 오프라인·잠금 부재 모드).
+/// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12절).
+/// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드 + 이벤트 정류장 정차 연장 연동.
 /// - 일반 뷰(NormalBar, 18%): 기본 불투명(1.0), HUD·배지 바깥 호버 시 창 전체 반투명(0.40) + 클릭 투과.
-/// - 외부 주행 뷰(ExteriorView, 40~60%): 불투명 유지, 우클릭 뷰 메뉴, 휠클릭 일반 뷰 복귀.
-/// - 확장 4탭(구역 상세 | 외부 주행 | 일지 | 승무원): 구역 상세·일지·승무원은 55% 높이 + 패널 밖 클릭 투과(M9).
-/// - 강제 컷신(오프닝·튜토리얼) 비포커스 자동 확장 + 우체통 알림 배지 + 비방해 말풍선.
+/// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴, 휠클릭 복귀.
+/// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김 + 패널 밖 클릭 투과.
+/// - 접힘 미니 탭(64×64dp): 이벤트 대기/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
 {
     private enum DockState { Collapsed, Docked, Expanded }
-    private enum ActiveView { NormalBar, ExteriorView, InteriorView, JournalView, CrewView }
+    private enum ActiveView { NormalBar, ExteriorView, InteriorView, JournalView, CrewView, ResourceView, CodexView }
     private enum TrayMenuId { ToggleOpen = 1, ExteriorMode, AlwaysOnTop, Autostart, InputLog, Quit }
-    private enum ViewMenuId { ToNormal = 1, ToInterior, ToJournal, ToCrew, ToggleSize, ToggleStay, ToggleHud, Collapse }
+    private enum ViewMenuId
+    {
+        ToNormal = 1,
+        ToInterior,
+        ToJournal,
+        ToCrew,
+        ToResource,
+        ToCodex,
+        ToLastPanel,
+        ToggleSize,
+        ToggleStay,
+        DepartNow,
+        ToggleHud,
+        Collapse,
+    }
     private enum DevMenuId
     {
         Speed1 = 1,
@@ -56,6 +71,7 @@ public partial class Main : Node2D
     private const int AutoHideGap = 2;
     private const float HoverFadeOpacity = 0.40f;
     private const string StoryChapter0ResPath = "res://data/story_ch0.json";
+    private const string CodexChapter0ResPath = "res://data/codex_ch0.json";
 
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
@@ -97,14 +113,17 @@ public partial class Main : Node2D
 
     private DockState _state = DockState.Docked;
     private ActiveView _view = ActiveView.NormalBar;
+    private ActiveView _lastPanelView = ActiveView.InteriorView;
     private ViewSnapshot? _preCutsceneState;
     private static readonly int[] ExteriorHeightOptions = { 40, 45, 50, 55, 60 };
-    private int _exteriorHeightPercent = 40; // 외부 주행 뷰 확장 높이(기본 40%, 5% 간격 최대 60%)
+    private int _exteriorHeightPercent = 45; // 확장 창 높이(패널 5탭·외부 주행 뷰 공용, 기본 45%, 5% 간격)
     private bool _hideHudInExterior;
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
     private Vector2I _winSize;
     private float _currentOpacity = 1.0f;
+    private float _exteriorReturnAlpha;
+    private bool _collapsedHovered;
 
     // UI 히트 영역(창 로컬 좌표)
     private Rect2 _hudRect;
@@ -112,11 +131,16 @@ public partial class Main : Node2D
     private Rect2 _stayBtnRect;
     private Rect2 _exteriorBtnRect;
     private Rect2 _expandedRect;
+    private Rect2 _expandedContentRect;
     private Rect2 _expandedCloseRect;
+    private Rect2 _panelStayBtnRect;
+    private Rect2 _panelExteriorBtnRect;
+    private Rect2 _exteriorReturnBtnRect;
     private Rect2 _tabInteriorRect;
-    private Rect2 _tabExteriorRect;
     private Rect2 _tabJournalRect;
     private Rect2 _tabCrewRect;
+    private Rect2 _tabResourceRect;
+    private Rect2 _tabCodexRect;
     private Rect2 _sceneBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _offlineBadgeRect;
@@ -150,7 +174,9 @@ public partial class Main : Node2D
     private bool _noSaveMode;
     private double _diagTimer, _cycleTimer;
 
-    private bool IsPanelExpandedView => _view is ActiveView.InteriorView or ActiveView.JournalView or ActiveView.CrewView;
+    private bool IsPanelExpandedView => _view is
+        ActiveView.InteriorView or ActiveView.JournalView or ActiveView.CrewView
+        or ActiveView.ResourceView or ActiveView.CodexView;
 
     /// <summary>
     /// M-D / 12.1절: Phase 3D 자동 저장 안전 모드 판정용.
@@ -222,7 +248,10 @@ public partial class Main : Node2D
     private void InitializeSession(string[] userArgs)
     {
         var chapters = LoadStoryChapters(out _storyLoadError);
-        _session = GameSession.CreateNew(chapters);
+        var codexChapters = LoadCodexChapters();
+        var codex = new CodexCatalog(codexChapters);
+        _session = GameSession.CreateNew(chapters, codex);
+        _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
         _unreadCacheDirty = true;
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);
@@ -242,42 +271,40 @@ public partial class Main : Node2D
 
     private void OnStoryStateMutated() => _unreadCacheDirty = true;
 
+    private static string? TryReadResOrAdjacentJson(string resPath, string fileName)
+    {
+        // 1순위: Godot 리소스 경로(개발 프로젝트 및 Export PCK 내부 모두 지원)
+        if (Godot.FileAccess.FileExists(resPath))
+        {
+            using var file = Godot.FileAccess.Open(resPath, Godot.FileAccess.ModeFlags.Read);
+            if (file is not null)
+                return file.GetAsText();
+        }
+
+        // 2순위(개발 폴백): 프로젝트 실제 파일 경로
+        string globalPath = ProjectSettings.GlobalizePath(resPath);
+        if (!string.IsNullOrWhiteSpace(globalPath) && File.Exists(globalPath))
+            return File.ReadAllText(globalPath);
+
+        // 3순위(Export 외부 파일 폴백, M-D): 실행 파일 옆 data/<fileName>
+        string? exeDir = Path.GetDirectoryName(OS.GetExecutablePath());
+        if (!string.IsNullOrWhiteSpace(exeDir))
+        {
+            string adjacentPath = Path.Combine(exeDir, "data", fileName);
+            if (File.Exists(adjacentPath))
+                return File.ReadAllText(adjacentPath);
+        }
+
+        return null;
+    }
+
     private static IReadOnlyList<StoryChapterData> LoadStoryChapters(out string? loadError)
     {
         loadError = null;
         var chapters = new List<StoryChapterData>();
         try
         {
-            string? json = null;
-
-            // 1순위: Godot 리소스 경로(개발 프로젝트 및 Export PCK 내부 모두 지원)
-            if (Godot.FileAccess.FileExists(StoryChapter0ResPath))
-            {
-                using var file = Godot.FileAccess.Open(StoryChapter0ResPath, Godot.FileAccess.ModeFlags.Read);
-                if (file is not null)
-                    json = file.GetAsText();
-            }
-
-            // 2순위(개발 폴백): 프로젝트 실제 파일 경로
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                string globalPath = ProjectSettings.GlobalizePath(StoryChapter0ResPath);
-                if (!string.IsNullOrWhiteSpace(globalPath) && File.Exists(globalPath))
-                    json = File.ReadAllText(globalPath);
-            }
-
-            // 3순위(Export 외부 파일 폴백, M-D): 실행 파일 옆 data/story_ch0.json
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                string? exeDir = Path.GetDirectoryName(OS.GetExecutablePath());
-                if (!string.IsNullOrWhiteSpace(exeDir))
-                {
-                    string adjacentPath = Path.Combine(exeDir, "data", "story_ch0.json");
-                    if (File.Exists(adjacentPath))
-                        json = File.ReadAllText(adjacentPath);
-                }
-            }
-
+            string? json = TryReadResOrAdjacentJson(StoryChapter0ResPath, "story_ch0.json");
             if (!string.IsNullOrWhiteSpace(json))
             {
                 var ch0 = StoryScriptLoader.LoadFromJson(json);
@@ -293,6 +320,25 @@ public partial class Main : Node2D
         {
             loadError = e.Message;
             GD.PushError($"스토리 대본 로드 실패({StoryChapter0ResPath}): {e.Message}");
+        }
+
+        return chapters;
+    }
+
+    private static IReadOnlyList<CodexChapterData> LoadCodexChapters()
+    {
+        var chapters = new List<CodexChapterData>();
+        try
+        {
+            string? json = TryReadResOrAdjacentJson(CodexChapter0ResPath, "codex_ch0.json");
+            if (!string.IsNullOrWhiteSpace(json))
+                chapters.Add(CodexLoader.LoadFromJson(json));
+            else
+                GD.PushWarning($"도감 데이터 파일 없음({CodexChapter0ResPath}): 빈 도감으로 시작합니다.");
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"도감 데이터 로드 실패({CodexChapter0ResPath}): {e.Message}");
         }
 
         return chapters;
@@ -430,10 +476,15 @@ public partial class Main : Node2D
             _redrawTimer = 0;
             QueueRedraw();
         }
-        else if ((_redrawTimer += delta) >= 0.5)
+        else
         {
-            _redrawTimer = 0;
-            QueueRedraw();
+            // 3.5절: 접힘 중 평상시 2Hz(0.5s) 절전, 이벤트/컷신 맥동 알림 활성 시에만 12Hz(0.08s)
+            double redrawInterval = (Sim.IsEventHoldActive || Story.PendingCutsceneCount > 0) ? 0.08 : 0.5;
+            if ((_redrawTimer += delta) >= redrawInterval)
+            {
+                _redrawTimer = 0;
+                QueueRedraw();
+            }
         }
     }
 
@@ -556,15 +607,23 @@ public partial class Main : Node2D
             usable = new Rect2I(usable.Position, usable.Size.X, usable.Size.Y - AutoHideGap);
 
         int collapsed = Px(CollapsedDp);
-        // M9: 구역 상세·일지·승무원 탭과 컷신 오버레이는 55% 높이, 외부 주행 뷰만 40~60% 가변 높이
-        float expandedRatio = (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
-            ? _exteriorHeightPercent / 100f
-            : ExpandedHeightRatio;
-
         // L-C: 720p·125% 등 작은 화면·고DPI에서 18% 높이가 HUD(108dp+여백)보다 작아 _hudRect.Y가 음수가 되지 않게 최소 높이 보장
         int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
         int dockedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * DockedHeightRatio), minDockedH));
-        int expandedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * expandedRatio), minDockedH));
+
+        // D2/M6/D6: 강제 컷신은 55% 고정 유지, 패널 5탭과 외부 주행 뷰는 40~60%(기본 45%) 공용 설정 적용
+        int expandedH;
+        if (_cutscene.IsActive)
+        {
+            expandedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * ExpandedHeightRatio), minDockedH));
+        }
+        else
+        {
+            int maxLegacyH = (int)(screenSize.Y * ExpandedHeightRatio);
+            int targetH = (int)(screenSize.Y * (_exteriorHeightPercent / 100f));
+            int minFloor = IsPanelExpandedView ? Mathf.Min(maxLegacyH, Px(340)) : minDockedH;
+            expandedH = Mathf.Min(usable.Size.Y, Mathf.Max(targetH, minFloor));
+        }
 
         Rect2I win = state switch
         {
@@ -576,73 +635,107 @@ public partial class Main : Node2D
         DisplayServer.WindowSetSize(win.Size);
         DisplayServer.WindowSetPosition(win.Position);
 
+        // 모든 확장/외부/보조 히트박스를 매 전환마다 명시적으로 초기화(H4 유령 클릭·M1 탭 잔류 차단)
+        _expandedRect = _expandedContentRect = _expandedCloseRect = new Rect2();
+        _panelStayBtnRect = _panelExteriorBtnRect = _exteriorReturnBtnRect = new Rect2();
+        _tabInteriorRect = _tabJournalRect = _tabCrewRect = _tabResourceRect = _tabCodexRect = new Rect2();
+        _devBtnRect = new Rect2();
+
         if (state == DockState.Collapsed)
         {
             _hudRect = new Rect2(0, 0, collapsed, collapsed);
             _handleRect = _hudRect;
-            _stayBtnRect = _exteriorBtnRect = _expandedRect = _expandedCloseRect = new Rect2();
-            _tabInteriorRect = _tabExteriorRect = _tabJournalRect = _tabCrewRect = new Rect2();
-            _devBtnRect = new Rect2();
+            _stayBtnRect = _exteriorBtnRect = new Rect2();
         }
         else
         {
-            var hud = HudDp * _scale;
-            _hudRect = new Rect2(Px(MarginDp), Mathf.Max(Px(4), win.Size.Y - hud.Y - Px(8)), hud.X, hud.Y);
-            float handle = Px(HandleDp);
-            _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
+            bool isPanelExpanded = state == DockState.Expanded && IsPanelExpandedView && !_cutscene.IsActive;
+            bool isPureExterior = !_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior;
+            bool showCompactHud = !isPanelExpanded && !isPureExterior;
 
-            float btnW = Px(58), btnH = Px(22);
-            _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(5), btnW, btnH);
-            _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
-
-            if (state == DockState.Expanded)
+            if (showCompactHud)
             {
-                float panelW = Mathf.Min(win.Size.X - Px(MarginDp) * 2, Px(920));
-                float topPad = Px(10);
-                float gap = Px(8);
-                float availableH = _hudRect.Position.Y - topPad - gap;
-                float panelH = Mathf.Max(Px(80), availableH);
-                if (panelH > availableH && availableH > 0) panelH = availableH;
-                _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
-                _expandedCloseRect = new Rect2(_expandedRect.End.X - handle - Px(8), _expandedRect.Position.Y + Px(8), handle, handle);
+                var hud = HudDp * _scale;
+                _hudRect = new Rect2(Px(MarginDp), Mathf.Max(Px(4), win.Size.Y - hud.Y - Px(8)), hud.X, hud.Y);
+                float handle = Px(HandleDp);
+                _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
 
-                float tabY = _expandedRect.Position.Y + Px(8);
-                float tabH = Px(24);
-                float tabW = Px(88);
-                float tabGap = Px(6);
-                _tabInteriorRect = new Rect2(_expandedRect.Position.X + Px(12), tabY, tabW, tabH);
-                _tabExteriorRect = new Rect2(_tabInteriorRect.End.X + tabGap, tabY, tabW, tabH);
-                _tabJournalRect = new Rect2(_tabExteriorRect.End.X + tabGap, tabY, tabW, tabH);
-                _tabCrewRect = new Rect2(_tabJournalRect.End.X + tabGap, tabY, tabW, tabH);
+                float btnW = Px(58), btnH = Px(22);
+                _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(5), btnW, btnH);
+                _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
             }
             else
             {
-                _expandedRect = _expandedCloseRect = new Rect2();
-                _tabInteriorRect = _tabExteriorRect = _tabJournalRect = _tabCrewRect = new Rect2();
+                // H4: 컴팩트 HUD 숨김 시 모든 HUD 버튼 히트박스를 비워 유령 클릭 0건 보장
+                _hudRect = _handleRect = _stayBtnRect = _exteriorBtnRect = new Rect2();
+            }
+
+            if (isPanelExpanded)
+            {
+                float panelW = Mathf.Min(win.Size.X - Px(MarginDp) * 2, Px(920));
+                float topPad = Px(10);
+                float bottomPad = Px(8);
+                float panelH = Mathf.Max(Px(120), win.Size.Y - topPad - bottomPad);
+                _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
+                _expandedContentRect = new Rect2(
+                    _expandedRect.Position.X,
+                    _expandedRect.Position.Y + Px(42),
+                    _expandedRect.Size.X,
+                    Mathf.Max(Px(60), _expandedRect.Size.Y - Px(42)));
+
+                float hdrY = _expandedRect.Position.Y + Px(7);
+                float hdrH = Px(24);
+                float closeW = Px(HandleDp);
+                float extW = Px(62);
+                float stayW = Px(68);
+                float btnGap = Px(5);
+
+                _expandedCloseRect = new Rect2(_expandedRect.End.X - closeW - Px(8), hdrY, closeW, hdrH);
+                _panelExteriorBtnRect = new Rect2(_expandedCloseRect.Position.X - extW - btnGap, hdrY, extW, hdrH);
+                _panelStayBtnRect = new Rect2(_panelExteriorBtnRect.Position.X - stayW - btnGap, hdrY, stayW, hdrH);
+
+                float tabStartX = _expandedRect.Position.X + Px(12);
+                float tabGap = Px(5);
+                float availTabsW = Mathf.Max(Px(200), _panelStayBtnRect.Position.X - tabStartX - Px(8));
+                float tabW = Mathf.Min(Px(80), (availTabsW - tabGap * 4f) / 5f);
+
+                _tabInteriorRect = new Rect2(tabStartX, hdrY, tabW, hdrH);
+                _tabJournalRect = new Rect2(_tabInteriorRect.End.X + tabGap, hdrY, tabW, hdrH);
+                _tabCrewRect = new Rect2(_tabJournalRect.End.X + tabGap, hdrY, tabW, hdrH);
+                _tabResourceRect = new Rect2(_tabCrewRect.End.X + tabGap, hdrY, tabW, hdrH);
+                _tabCodexRect = new Rect2(_tabResourceRect.End.X + tabGap, hdrY, tabW, hdrH);
+            }
+
+            if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
+            {
+                _exteriorReturnBtnRect = new Rect2(_winSize.X - Px(80), Px(10), Px(68), Px(22));
             }
 
             if (_devStoryMode)
             {
                 float devW = Px(58), devH = Px(20);
-                if (state == DockState.Expanded && !_cutscene.IsActive && IsPanelExpandedView)
+                if (isPanelExpanded)
                 {
-                    _devBtnRect = new Rect2(_expandedCloseRect.Position.X - devW - Px(6), _expandedRect.Position.Y + Px(9), devW, devH);
+                    if (_panelStayBtnRect.Position.X - _tabCodexRect.End.X >= devW + Px(16))
+                        _devBtnRect = new Rect2(_panelStayBtnRect.Position.X - devW - Px(6), _expandedRect.Position.Y + Px(9), devW, devH);
+                    else
+                        _devBtnRect = new Rect2(_expandedRect.End.X - devW - Px(12), _expandedContentRect.Position.Y + Px(2), devW, devH);
+                }
+                else if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _exteriorReturnBtnRect.Size.X > 1f)
+                {
+                    _devBtnRect = new Rect2(_exteriorReturnBtnRect.Position.X - devW - Px(6), Px(11), devW, devH);
                 }
                 else if (state == DockState.Expanded)
                 {
                     _devBtnRect = new Rect2(_winSize.X - devW - Px(14), Px(10), devW, devH);
                 }
-                else
+                else if (_hudRect.Size.X > 1f)
                 {
                     float aboveY = _hudRect.Position.Y - devH - Px(4);
                     _devBtnRect = aboveY >= Px(2)
                         ? new Rect2(_hudRect.End.X - devW, aboveY, devW, devH)
                         : new Rect2(_hudRect.End.X + Px(8), _hudRect.Position.Y, devW, devH);
                 }
-            }
-            else
-            {
-                _devBtnRect = new Rect2();
             }
         }
 
@@ -689,23 +782,29 @@ public partial class Main : Node2D
     }
 
     /// <summary>
-    /// L-C: 우측 공간이 부족한 작은 해상도·고DPI에서도 배지(특히 밤사이 정산)가 숨겨지지 않도록
-    /// HUD 우측 1단 → 우측 상단 2/3단 줄바꿈 → 폭 축약 순으로 배치한다.
+    /// L-C / H4: 컴팩트 HUD 표시 중에는 HUD 우측에 3종 배지를 배치하고,
+    /// 패널형 확장 뷰에서 HUD가 숨겨진 경우에는 패널 우측 하단(여유 부족 시 패널 우측 하단 안쪽 폴백)에
+    /// 밤사이 정산·새 장면 배지를 배치한다(놓친 대사는 상단 일지 탭 배지로 대체).
     /// </summary>
     private void UpdateBadgeLayout()
     {
         _sceneBadgeRect = _journalBadgeRect = _offlineBadgeRect = new Rect2();
-        bool hudVisible = _state != DockState.Collapsed && !(_view == ActiveView.ExteriorView && _hideHudInExterior && !_cutscene.IsActive);
-        if (!hudVisible) return;
+        if (_state == DockState.Collapsed) return;
 
-        float rightStartX = _hudRect.End.X + Px(8);
+        bool hasHud = _hudRect.Size.X > 1f;
+        bool isPanelExpanded = !hasHud && _expandedRect.Size.X > 1f && IsPanelExpandedView && !_cutscene.IsActive;
+        if (!hasHud && !isPanelExpanded) return;
+
+        Rect2 anchor = hasHud ? _hudRect : _expandedRect;
+        float rightStartX = anchor.End.X + Px(8);
         float maxRightX = _winSize.X - Px(8);
         float bh = Px(28);
         float rowGap = Px(4);
         float colGap = Px(6);
 
         float bx = rightStartX;
-        float by = _hudRect.End.Y - bh;
+        float by = anchor.End.Y - bh;
+        float innerFallbackY = anchor.End.Y - bh - Px(8);
 
         Rect2 PlaceBadge(float preferredW)
         {
@@ -734,6 +833,15 @@ public partial class Main : Node2D
                 }
             }
 
+            if (isPanelExpanded)
+            {
+                // H4: 패널 우측 여유가 부족하면 패널 우측 하단 안쪽 플로팅 배지로 폴백
+                float w = Mathf.Min(preferredW, _expandedRect.Size.X - Px(24));
+                var rect = new Rect2(_expandedRect.End.X - w - Px(10), Mathf.Max(_expandedContentRect.Position.Y + Px(4), innerFallbackY), w, bh);
+                innerFallbackY -= bh + rowGap;
+                return rect;
+            }
+
             // 극단적으로 좁은 창 폴백: HUD 좌측 상단 위로 배치
             float fallbackY = Mathf.Max(Px(4), _hudRect.Position.Y - bh - rowGap);
             float fallbackW = Mathf.Min(preferredW, _winSize.X - Px(16));
@@ -747,7 +855,7 @@ public partial class Main : Node2D
         if (Story.CountPendingCutscenes(CutsceneDisplayMode.Notification) > 0)
             _sceneBadgeRect = PlaceBadge(Px(108));
 
-        if (UnreadDialogueBadgeCount() > 0)
+        if (hasHud && UnreadDialogueBadgeCount() > 0)
             _journalBadgeRect = PlaceBadge(Px(112));
     }
 
@@ -776,33 +884,35 @@ public partial class Main : Node2D
     private void SwitchToExteriorView(bool expanded, bool hideHud = true)
     {
         DismissNonForcedCutsceneIfOpen();
+        if (IsPanelExpandedView)
+            _lastPanelView = _view;
         _view = ActiveView.ExteriorView;
         _hideHudInExterior = hideHud;
         ApplyState(expanded ? DockState.Expanded : DockState.Docked);
     }
 
-    private void SwitchToInteriorView()
+    private void SwitchToPanelView(ActiveView panelView)
     {
         DismissNonForcedCutsceneIfOpen();
-        _view = ActiveView.InteriorView;
+        _view = panelView;
+        _lastPanelView = panelView;
         _hideHudInExterior = false;
         ApplyState(DockState.Expanded);
     }
 
-    private void SwitchToJournalView()
-    {
-        DismissNonForcedCutsceneIfOpen();
-        _view = ActiveView.JournalView;
-        _hideHudInExterior = false;
-        ApplyState(DockState.Expanded);
-    }
+    private void SwitchToInteriorView() => SwitchToPanelView(ActiveView.InteriorView);
+    private void SwitchToJournalView() => SwitchToPanelView(ActiveView.JournalView);
+    private void SwitchToCrewView() => SwitchToPanelView(ActiveView.CrewView);
+    private void SwitchToResourceView() => SwitchToPanelView(ActiveView.ResourceView);
+    private void SwitchToCodexView() => SwitchToPanelView(ActiveView.CodexView);
 
-    private void SwitchToCrewView()
+    private void SwitchToLastPanelView()
     {
-        DismissNonForcedCutsceneIfOpen();
-        _view = ActiveView.CrewView;
-        _hideHudInExterior = false;
-        ApplyState(DockState.Expanded);
+        ActiveView target = _lastPanelView is ActiveView.InteriorView or ActiveView.JournalView
+            or ActiveView.CrewView or ActiveView.ResourceView or ActiveView.CodexView
+            ? _lastPanelView
+            : ActiveView.InteriorView;
+        SwitchToPanelView(target);
     }
 
     private int Px(float dp) => Mathf.RoundToInt(dp * _scale);
@@ -813,31 +923,42 @@ public partial class Main : Node2D
     private void ApplyOverlayStyle() => WindowStyles.ApplyOverlayStyle(NativeHandle());
 
     /// <summary>
-    /// 창 상태 × 뷰 모드 × 불투명/클릭 투과 규칙(PHASE2_TECH 3절, PHASE3_TECH 4.1절 M9):
-    /// - 컷신 재생 중: 불투명(1.0), 컷신 카드·HUD·배지 영역만 클릭 수신하고 바깥은 투과.
-    /// - 일반 뷰(NormalBar): HUD·배지 위 불투명 + 클릭 수신, 그 외 창 영역 호버 시 반투명(0.40) + 클릭 투과(말풍선도 투과).
-    /// - 외부 주행 뷰(ExteriorView): 불투명 유지 + 창 전체 클릭 수신.
-    /// - 구역 상세·일지·승무원 뷰(55%): 불투명 유지, 패널·HUD·배지 영역만 클릭 수신하고 바깥 여백은 투과.
+    /// 창 상태 × 뷰 모드 × 불투명/클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2절):
+    /// - 접힘(Collapsed): 64×64 미니 탭 위만 클릭 수신.
+    /// - 컷신 재생 중: 불투명(1.0), 컷신 카드·HUD·배지·[DEV] 영역만 클릭 수신하고 바깥은 투과.
+    /// - 일반 뷰(NormalBar): HUD·배지·[DEV] 위 불투명 + 클릭 수신, 그 외 창 영역 호버 시 반투명(0.40) + 클릭 투과.
+    /// - 외부 주행 뷰(ExteriorView): 불투명 유지 + 창 전체 클릭 수신 + 커서 진입 시 우상단 [◀ 패널] 페이드인.
+    /// - 확장 5탭(40~60% 공용): 불투명 유지, 패널·배지·[DEV] 영역만 클릭 수신하고 바깥 여백은 투과(HUD 숨김).
     /// </summary>
     private void UpdateHoverOpacityAndClickThrough(float dt, bool force = false)
     {
         Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
         var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
         bool cursorInWindow = windowRect.HasPoint(local);
+        bool overHudRect = _hudRect.Size.X > 1f && _hudRect.HasPoint(local);
         bool overBadge = IsOverNotificationBadge(local);
         bool overDevBtn = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.HasPoint(local);
+
+        _collapsedHovered = _state == DockState.Collapsed && overHudRect;
+
+        float returnTarget = (!_cutscene.IsActive && _state != DockState.Collapsed && _view == ActiveView.ExteriorView && cursorInWindow)
+            ? 1.0f : 0.0f;
+        float returnBlend = force ? 1f : (1f - Mathf.Exp(-dt * 14f));
+        _exteriorReturnAlpha = Mathf.Lerp(_exteriorReturnAlpha, returnTarget, returnBlend);
+        if (Mathf.Abs(_exteriorReturnAlpha - returnTarget) < 0.01f)
+            _exteriorReturnAlpha = returnTarget;
 
         float targetOpacity = 1.0f;
         bool clickThrough;
 
         if (_state == DockState.Collapsed)
         {
-            clickThrough = !_hudRect.HasPoint(local);
+            clickThrough = !overHudRect;
         }
         else if (_cutscene.IsActive)
         {
             targetOpacity = 1.0f;
-            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || _hudRect.HasPoint(local) || overBadge || overDevBtn);
+            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || overHudRect || overBadge || overDevBtn);
         }
         else if (_view == ActiveView.ExteriorView)
         {
@@ -847,11 +968,11 @@ public partial class Main : Node2D
         else if (IsPanelExpandedView && _state == DockState.Expanded)
         {
             targetOpacity = 1.0f;
-            clickThrough = !_interior.IsDragging && !(_hudRect.HasPoint(local) || _expandedRect.HasPoint(local) || overBadge || overDevBtn);
+            clickThrough = !_interior.IsDragging && !(overHudRect || _expandedRect.HasPoint(local) || overBadge || overDevBtn);
         }
         else
         {
-            bool overHud = _hudRect.HasPoint(local) || overBadge || overDevBtn;
+            bool overHud = overHudRect || overBadge || overDevBtn;
             if (overHud)
             {
                 targetOpacity = 1.0f;
@@ -940,29 +1061,37 @@ public partial class Main : Node2D
             return;
         }
 
-        // 3. 외부 주행 뷰에서 우클릭: 커서 위치에 뷰 전용 메뉴 팝업
-        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        // 3. 외부 주행 뷰: 우클릭 메뉴 / 우상단 호버 [◀ 패널] 버튼 좌클릭
+        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true } extMb)
         {
-            ShowViewContextMenu();
-            return;
+            if (extMb.ButtonIndex == MouseButton.Right)
+            {
+                ShowViewContextMenu();
+                return;
+            }
+            if (extMb.ButtonIndex == MouseButton.Left && _exteriorReturnBtnRect.Size.X > 1f && _exteriorReturnBtnRect.HasPoint(extMb.Position))
+            {
+                SwitchToLastPanelView();
+                return;
+            }
         }
 
-        // 4. 확장 패널 뷰별 입력 우선 처리(구역 상세 / 일지 / 승무원)
-        if (!_cutscene.IsActive && _state == DockState.Expanded)
+        // 4. 확장 패널 뷰별 입력 우선 처리(구역 상세 / 일지 / 승무원 / 자원 효율 / 도감)
+        if (!_cutscene.IsActive && _state == DockState.Expanded && IsPanelExpandedView)
         {
-            if (_view == ActiveView.InteriorView && _interior.HandleInput(e, _expandedRect, Sim, now, _scale))
+            if (_view == ActiveView.InteriorView && _interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
                 QueueRedraw();
                 return;
             }
-            if (_view == ActiveView.JournalView && _journal.HandleInput(e, _expandedRect, _session, _scale, out var requestedCut, out bool isReplay))
+            if (_view == ActiveView.JournalView && _journal.HandleInput(e, _expandedContentRect, _session, _scale, out var requestedCut, out bool isReplay))
             {
                 if (requestedCut is not null)
                     OpenCutscene(requestedCut, isReplay);
                 QueueRedraw();
                 return;
             }
-            if (_view == ActiveView.CrewView && _crew.HandleInput(e, _expandedRect, _session, now, _scale))
+            if (_view == ActiveView.CrewView && _crew.HandleInput(e, _expandedContentRect, _session, now, _scale))
             {
                 QueueRedraw();
                 return;
@@ -983,77 +1112,106 @@ public partial class Main : Node2D
             return;
         }
 
-        // 5. 확장 상태 상단 4탭 & 축소 버튼
-        if (!_cutscene.IsActive && _state == DockState.Expanded && mb.ButtonIndex == MouseButton.Left && !(_view == ActiveView.ExteriorView && _hideHudInExterior))
+        // 5. 확장 패널 상단 5탭 & 우측 3버튼([머무르기], [외부 뷰], [∨] 접기) — IsPanelExpandedView 가드 필수(3.4절)
+        if (!_cutscene.IsActive && _state == DockState.Expanded && IsPanelExpandedView)
         {
             if (ExpandedCloseHitRect().HasPoint(mb.Position))
             {
-                SwitchToNormalBar();
+                if (mb.ButtonIndex == MouseButton.Left)
+                    SwitchToNormalBar();
+                else if (mb.ButtonIndex == MouseButton.Right)
+                    ApplyState(DockState.Collapsed);
                 return;
             }
-            if (_tabInteriorRect.HasPoint(mb.Position))
-            {
-                SwitchToInteriorView();
-                return;
-            }
-            if (_tabExteriorRect.HasPoint(mb.Position))
-            {
-                SwitchToExteriorView(expanded: true, hideHud: false);
-                return;
-            }
-            if (_tabJournalRect.HasPoint(mb.Position))
-            {
-                SwitchToJournalView();
-                return;
-            }
-            if (_tabCrewRect.HasPoint(mb.Position))
-            {
-                SwitchToCrewView();
-                return;
-            }
-        }
 
-        // 6. 우체통/알림 배지 & HUD 버튼들
-        bool hudVisible = !(_view == ActiveView.ExteriorView && _hideHudInExterior && !_cutscene.IsActive);
-        if (hudVisible)
-        {
             if (mb.ButtonIndex == MouseButton.Left)
             {
-                if (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(mb.Position))
-                {
-                    if (!_cutscene.IsForcedActive && Story.TryPeekCutscene(CutsceneDisplayMode.Notification, out var notif) && notif is not null)
-                    {
-                        OpenCutscene(notif, isReplay: false);
-                        QueueRedraw();
-                    }
-                    return;
-                }
-                if (_journalBadgeRect.Size.X > 1f && _journalBadgeRect.HasPoint(mb.Position))
-                {
-                    if (!_cutscene.IsForcedActive)
-                    {
-                        _journal.FocusUnread(Story);
-                        SwitchToJournalView();
-                        QueueRedraw();
-                    }
-                    return;
-                }
-                if (_offlineBadgeRect.Size.X > 1f && _offlineBadgeRect.HasPoint(mb.Position))
-                {
-                    var claim = _session.ClaimOfflineRewards();
-                    double totalFuel = claim.FuelToTank + claim.FuelToSurplus;
-                    ShowStatusToast($"밤사이 정산 수령 완료 (+연료 {totalFuel:0.0}, +톱니 {claim.GearsClaimed:0.0})", now);
-                    UpdateBadgeLayout();
-                    QueueRedraw();
-                    return;
-                }
-                if (_stayBtnRect.HasPoint(mb.Position))
+                if (_panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(mb.Position))
                 {
                     Sim.ToggleStay();
                     QueueRedraw();
                     return;
                 }
-                if (_exteriorBtnRect.HasPoint(mb.Position))
+                if (_panelExteriorBtnRect.Size.X > 1f && _panelExteriorBtnRect.HasPoint(mb.Position))
+                {
+                    _lastPanelView = _view;
+                    SwitchToExteriorView(expanded: true, hideHud: true);
+                    return;
+                }
+                if (_tabInteriorRect.HasPoint(mb.Position))
+                {
+                    SwitchToInteriorView();
+                    return;
+                }
+                if (_tabJournalRect.HasPoint(mb.Position))
+                {
+                    SwitchToJournalView();
+                    return;
+                }
+                if (_tabCrewRect.HasPoint(mb.Position))
+                {
+                    SwitchToCrewView();
+                    return;
+                }
+                if (_tabResourceRect.HasPoint(mb.Position))
+                {
+                    SwitchToResourceView();
+                    return;
+                }
+                if (_tabCodexRect.HasPoint(mb.Position))
+                {
+                    SwitchToCodexView();
+                    return;
+                }
+            }
+        }
+
+        // 6A. 알림/우체통 배지(HUD 표시 중 및 패널형 확장 뷰 공통)
+        if (mb.ButtonIndex == MouseButton.Left)
+        {
+            if (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(mb.Position))
+            {
+                if (!_cutscene.IsForcedActive && Story.TryPeekCutscene(CutsceneDisplayMode.Notification, out var notif) && notif is not null)
+                {
+                    OpenCutscene(notif, isReplay: false);
+                    QueueRedraw();
+                }
+                return;
+            }
+            if (_journalBadgeRect.Size.X > 1f && _journalBadgeRect.HasPoint(mb.Position))
+            {
+                if (!_cutscene.IsForcedActive)
+                {
+                    _journal.FocusUnread(Story);
+                    SwitchToJournalView();
+                    QueueRedraw();
+                }
+                return;
+            }
+            if (_offlineBadgeRect.Size.X > 1f && _offlineBadgeRect.HasPoint(mb.Position))
+            {
+                var claim = _session.ClaimOfflineRewards();
+                double totalFuel = claim.FuelToTank + claim.FuelToSurplus;
+                ShowStatusToast($"밤사이 정산 수령 완료 (+연료 {totalFuel:0.0}, +톱니 {claim.GearsClaimed:0.0})", now);
+                UpdateBadgeLayout();
+                QueueRedraw();
+                return;
+            }
+        }
+
+        // 6B. 컴팩트 HUD 버튼들 — _hudRect.Size.X > 1f 단일 조건으로 유령 클릭 원천 차단(H4)
+        bool hudVisible = _hudRect.Size.X > 1f;
+        if (hudVisible)
+        {
+            if (mb.ButtonIndex == MouseButton.Left)
+            {
+                if (_stayBtnRect.Size.X > 1f && _stayBtnRect.HasPoint(mb.Position))
+                {
+                    Sim.ToggleStay();
+                    QueueRedraw();
+                    return;
+                }
+                if (_exteriorBtnRect.Size.X > 1f && _exteriorBtnRect.HasPoint(mb.Position))
                 {
                     if (_cutscene.IsForcedActive) return;
                     if (_view == ActiveView.ExteriorView)
@@ -1064,13 +1222,13 @@ public partial class Main : Node2D
                 }
             }
 
-            if (HandleHitRect().HasPoint(mb.Position))
+            if (_handleRect.Size.X > 1f && HandleHitRect().HasPoint(mb.Position))
             {
                 if (mb.ButtonIndex == MouseButton.Left)
                 {
                     if (_cutscene.IsForcedActive) return;
                     if (_state == DockState.Docked)
-                        SwitchToInteriorView();
+                        SwitchToLastPanelView();
                     else
                         SwitchToNormalBar();
                 }
@@ -1132,16 +1290,7 @@ public partial class Main : Node2D
 
         if (_state == DockState.Collapsed)
         {
-            DrawRect(_hudRect, dark);
-            DrawRect(_hudRect, brass, filled: false, width: Mathf.Max(1, Px(2)));
-            float pad = Px(8);
-            DrawGaugeBars(new Rect2(pad, pad, _hudRect.Size.X - pad * 2, _hudRect.Size.Y - pad * 2), compact: true);
-
-            // 접힌 미니 탭에서도 새 장면/미확인 대사/오프라인 정산이 있으면 우측 상단 알림 점 표시
-            bool hasAlert = Story.PendingCutsceneCount > 0 || UnreadDialogueBadgeCount() > 0
-                || (Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds);
-            if (hasAlert)
-                DrawCircle(new Vector2(_hudRect.End.X - Px(8), _hudRect.Position.Y + Px(8)), Px(4), UiStyle.AlertAmber);
+            DrawCollapsedMiniTab(brass, dark, now);
             return;
         }
 
@@ -1151,24 +1300,25 @@ public partial class Main : Node2D
         var fullViewport = new Rect2(Vector2.Zero, winVec);
         _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale);
 
-        // 외부 주행 뷰에서 HUD 숨김(순수 풍경) 시: 비방해 말풍선 + 은은한 조작 힌트만 표시
+        // 외부 주행 뷰에서 HUD 숨김(순수 풍경) 시: 비방해 말풍선 + 은은한 조작 힌트 + 호버 [◀ 패널] 버튼만 표시
         if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior)
         {
             _bubble.Draw(this, winVec, _exterior.TrainBounds, new Rect2(), panelCoversCenter: false, _scale);
             DrawString(ThemeDB.FallbackFont, new Vector2(_winSize.X - Px(230), _winSize.Y - Px(10)),
                 "우클릭: 뷰 메뉴  |  휠클릭: 일반 뷰",
                 HorizontalAlignment.Right, Px(218), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
+            DrawExteriorReturnButton();
             if (_devStoryMode && _devBtnRect.Size.X > 1f)
                 DrawDevButton();
             return;
         }
 
-        // 2. 컷신 오버레이 또는 확장 4탭 패널
+        // 2. 컷신 오버레이 또는 확장 5탭 패널 (IsPanelExpandedView 가드 필수 — 3.4절 M1)
         if (_cutscene.IsActive)
         {
             _cutscene.Draw(this, winVec, _hudRect, _scale);
         }
-        else if (_state == DockState.Expanded)
+        else if (_state == DockState.Expanded && IsPanelExpandedView)
         {
             DrawExpandedChrome(brass, dark, now);
         }
@@ -1177,30 +1327,131 @@ public partial class Main : Node2D
         if (!_cutscene.IsActive)
         {
             bool panelCoversCenter = _state == DockState.Expanded && IsPanelExpandedView;
-            _bubble.Draw(this, winVec, _exterior.TrainBounds, _hudRect, panelCoversCenter, _scale);
+            _bubble.Draw(this, winVec, _exterior.TrainBounds, _hudRect, panelCoversCenter, _scale, _expandedRect);
         }
 
-        // 4. 좌측 하단 컴팩트 HUD + 우측 알림/우체통 배지 + (--dev-story 전용) [DEV] 버튼
-        DrawCompactHud(brass, dark, now);
+        // 4. 컴팩트 HUD(숨김 상태 제외) + 알림/우체통 배지 + 외부 뷰 호버 복귀 버튼 + (--dev-story 전용) [DEV] 버튼
+        if (_hudRect.Size.X > 1f)
+            DrawCompactHud(brass, dark, now);
         DrawNotificationBadges(brass, now);
+        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
+            DrawExteriorReturnButton();
         if (_devStoryMode && _devBtnRect.Size.X > 1f)
             DrawDevButton();
 
+        DrawStatusOrErrorBanner(now);
+    }
+
+    private void DrawCollapsedMiniTab(Color brass, Color dark, double now)
+    {
+        var font = ThemeDB.FallbackFont;
+        bool eventHold = Sim.IsEventHoldActive;
+        int pendingCutscenes = Story.PendingCutsceneCount;
+        bool urgentAlert = eventHold || pendingCutscenes > 0;
+        int unreadDialogue = UnreadDialogueBadgeCount();
+        bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
+
+        DrawRect(_hudRect, dark);
+
+        float borderW = Mathf.Max(1f, Px(2));
+        if (urgentAlert)
+        {
+            // 3.5절: 이벤트 역 대기 또는 컷신 대기 시 1.8초 주기의 완만한 맥동(알파 0.65~1.0)
+            float pulse = 0.5f + 0.5f * Mathf.Sin((float)(now * Math.Tau / 1.8));
+            Color borderCol = brass.Lerp(UiStyle.BrassBright, _collapsedHovered ? 1f : pulse);
+            borderCol.A = _collapsedHovered ? 1f : (0.65f + 0.35f * pulse);
+            DrawRect(_hudRect, borderCol, filled: false, width: borderW);
+
+            float pad = Px(7);
+            float gaugeH = Mathf.Max(Px(16), _hudRect.Size.Y - pad * 2f - Px(13));
+            DrawGaugeBars(new Rect2(pad, pad, _hudRect.Size.X - pad * 2f, gaugeH), compact: true);
+
+            string statusLabel = eventHold ? "대화 대기" : "새 장면";
+            DrawString(font, new Vector2(Px(2), _hudRect.End.Y - Px(5)), statusLabel,
+                HorizontalAlignment.Center, _hudRect.Size.X - Px(4), Mathf.Max(7, Px(8.5f)), UiStyle.BrassBright);
+
+            int urgentCount = eventHold
+                ? Math.Max(1, Story.PendingStationHoldEntryIds.Count + pendingCutscenes)
+                : pendingCutscenes;
+            string badgeText = urgentCount > 9 ? "9+" : urgentCount.ToString();
+            Vector2 badgeCenter = new(_hudRect.End.X - Px(10), _hudRect.Position.Y + Px(10));
+            float badgeR = Px(9);
+            DrawCircle(badgeCenter, badgeR, UiStyle.UnreadDot);
+            DrawArc(badgeCenter, badgeR, 0f, Mathf.Tau, 18, UiStyle.BrassBright, Mathf.Max(1f, Px(1.1f)));
+            DrawString(font, new Vector2(badgeCenter.X - badgeR, badgeCenter.Y + Px(3.5f)), badgeText,
+                HorizontalAlignment.Center, badgeR * 2f, Mathf.Max(7, Px(8.5f)), new Color(0.08f, 0.06f, 0.10f));
+            return;
+        }
+
+        Color staticBorder = _collapsedHovered ? UiStyle.BrassBright : brass;
+        DrawRect(_hudRect, staticBorder, filled: false, width: borderW);
+        float basePad = Px(8);
+        DrawGaugeBars(new Rect2(basePad, basePad, _hudRect.Size.X - basePad * 2f, _hudRect.Size.Y - basePad * 2f), compact: true);
+
+        // 차순위: 일반 미확인 대사 또는 밤사이 정산(맥동 없는 정적 알림 점 + 건수)
+        int passiveCount = unreadDialogue + (hasOffline ? 1 : 0);
+        if (passiveCount > 0)
+        {
+            Vector2 dotCenter = new(_hudRect.End.X - Px(9), _hudRect.Position.Y + Px(9));
+            float dotR = Px(6.5f);
+            DrawCircle(dotCenter, dotR, UiStyle.AlertAmber);
+            string passiveText = passiveCount > 9 ? "9+" : passiveCount.ToString();
+            DrawString(font, new Vector2(dotCenter.X - dotR, dotCenter.Y + Px(3)), passiveText,
+                HorizontalAlignment.Center, dotR * 2f, Mathf.Max(6, Px(7.5f)), new Color(0.08f, 0.06f, 0.10f));
+        }
+    }
+
+    private void DrawExteriorReturnButton()
+    {
+        if (_exteriorReturnBtnRect.Size.X <= 1f || _exteriorReturnAlpha <= 0.02f) return;
+        var font = ThemeDB.FallbackFont;
+        float a = _exteriorReturnAlpha;
+        DrawRect(_exteriorReturnBtnRect, new Color(0.11f, 0.10f, 0.16f, 0.86f * a));
+        DrawRect(_exteriorReturnBtnRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, 0.85f * a),
+            filled: false, width: Mathf.Max(1f, Px(1.3f)));
+        DrawString(font, _exteriorReturnBtnRect.Position + new Vector2(Px(2), Px(15)), "◀ 패널",
+            HorizontalAlignment.Center, _exteriorReturnBtnRect.Size.X - Px(4), Px(FontDp - 1),
+            new Color(UiStyle.TextPrimary.R, UiStyle.TextPrimary.G, UiStyle.TextPrimary.B, a));
+    }
+
+    private void DrawStatusOrErrorBanner(double now)
+    {
+        string? text = null;
+        Color color = UiStyle.BrassBright;
         if (_statusToastText != null && now <= _statusToastUntil)
         {
-            DrawString(ThemeDB.FallbackFont, new Vector2(_hudRect.Position.X + Px(4), _hudRect.Position.Y - Px(6)),
-                _statusToastText, HorizontalAlignment.Left, _winSize.X - Px(40), Px(FontDp - 1), UiStyle.BrassBright);
+            text = _statusToastText;
+            color = UiStyle.BrassBright;
         }
         else if (_storyLoadError != null)
         {
-            DrawString(ThemeDB.FallbackFont, _hudRect.Position + new Vector2(Px(4), -Px(6)),
-                $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}",
-                HorizontalAlignment.Left, _winSize.X - Px(40), Px(FontDp - 1), new Color(1f, 0.55f, 0.32f));
+            text = $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}";
+            color = new Color(1f, 0.55f, 0.32f);
         }
         else if (_listenerError != null)
         {
-            DrawString(ThemeDB.FallbackFont, _hudRect.Position + new Vector2(Px(10), -Px(6)), $"키보드 감지 실패: {_listenerError}",
-                HorizontalAlignment.Left, -1, Px(FontDp + 1), new Color(1, 0.4f, 0.4f));
+            text = $"키보드 감지 실패: {_listenerError}";
+            color = new Color(1f, 0.4f, 0.4f);
+        }
+
+        if (text is null) return;
+
+        var font = ThemeDB.FallbackFont;
+        if (_hudRect.Size.X > 1f)
+        {
+            DrawString(font, new Vector2(_hudRect.Position.X + Px(4), _hudRect.Position.Y - Px(6)),
+                text, HorizontalAlignment.Left, _winSize.X - Px(40), Px(FontDp - 1), color);
+        }
+        else if (_expandedRect.Size.X > 1f)
+        {
+            // H4: 컴팩트 HUD 숨김 시 패널 하단 안쪽 반투명 배너로 폴백
+            float bannerH = Px(20);
+            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(520));
+            var banner = new Rect2(_expandedRect.Position.X + Px(12), _expandedRect.End.Y - bannerH - Px(6), bannerW, bannerH);
+            DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.90f));
+            DrawRect(banner, new Color(color.R, color.G, color.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
+            DrawString(font, banner.Position + new Vector2(Px(8), Px(14)), text,
+                HorizontalAlignment.Left, banner.Size.X - Px(16), Px(FontDp - 1), color);
         }
     }
 
@@ -1216,46 +1467,50 @@ public partial class Main : Node2D
 
     private void DrawExpandedChrome(Color brass, Color dark, double now)
     {
+        if (!IsPanelExpandedView || _expandedRect.Size.X <= 1f) return;
+
         var font = ThemeDB.FallbackFont;
         float borderW = Mathf.Max(1, Px(2));
 
-        if (IsPanelExpandedView)
-        {
-            DrawRect(_expandedRect, UiStyle.PanelBg);
-            DrawRect(_expandedRect, brass, filled: false, width: borderW);
-            DrawLine(_expandedRect.Position + new Vector2(0, Px(38)),
-                new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(38)),
-                UiStyle.BrassDim, Mathf.Max(1, Px(1)));
-        }
+        DrawRect(_expandedRect, UiStyle.PanelBg);
+        DrawRect(_expandedRect, brass, filled: false, width: borderW);
+        DrawLine(_expandedRect.Position + new Vector2(0, Px(38)),
+            new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(38)),
+            UiStyle.BrassDim, Mathf.Max(1, Px(1)));
 
+        bool compactTabs = _expandedRect.Size.X < Px(640);
         int unreadDialogue = UnreadDialogueBadgeCount();
         string journalLabel = unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지";
         int unassignedCrew = Sim.Crew.Count(c => !c.IsAssigned);
-        string crewLabel = unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : $"승무원 ({Sim.Crew.Count})";
+        string crewLabel = compactTabs
+            ? (unassignedCrew > 0 ? $"승무원!" : "승무원")
+            : (unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : $"승무원 ({Sim.Crew.Count})");
+        bool fuelStalled = Sim.MotionState == TrainMotionState.StalledOutOfFuel;
+        int unreadCodex = _session.Codex.CountUnread(Story);
 
-        DrawTab(_tabInteriorRect, "구역 상세", _view == ActiveView.InteriorView, brass, font, highlightDot: false);
-        DrawTab(_tabExteriorRect, "외부 주행", _view == ActiveView.ExteriorView, brass, font, highlightDot: false);
+        DrawTab(_tabInteriorRect, compactTabs ? "구역" : "구역 상세", _view == ActiveView.InteriorView, brass, font, highlightDot: false);
         DrawTab(_tabJournalRect, journalLabel, _view == ActiveView.JournalView, brass, font, highlightDot: unreadDialogue > 0);
         DrawTab(_tabCrewRect, crewLabel, _view == ActiveView.CrewView, brass, font, highlightDot: unassignedCrew > 0);
+        DrawTab(_tabResourceRect, compactTabs ? "자원" : "자원 효율", _view == ActiveView.ResourceView, brass, font, highlightDot: fuelStalled);
+        DrawTab(_tabCodexRect, "도감", _view == ActiveView.CodexView, brass, font, highlightDot: unreadCodex > 0);
 
-        if (IsPanelExpandedView)
+        // M6: 별도 24dp 스트립 대신 헤더 중앙 빈 공간에 핵심 자원·운행 요약 통합
+        float infoLeft = _tabCodexRect.End.X + Px(10);
+        bool devInHeader = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.Position.Y < _expandedContentRect.Position.Y;
+        float infoRight = devInHeader ? _devBtnRect.Position.X - Px(6) : _panelStayBtnRect.Position.X - Px(6);
+        float infoMaxW = infoRight - infoLeft;
+        if (infoMaxW >= Px(140))
         {
-            string info = _view switch
-            {
-                ActiveView.InteriorView => $"보유 {Sim.TotalCarCount}칸 | 하중 ×{Sim.LoadMultiplier:0.0} | 속도 ×{Sim.CurrentSpeedMultiplier:0.00}",
-                ActiveView.JournalView => $"{Sim.Section}구간 정차 {Sim.SectionStops}/{Sim.RequiredStopsForCurrentSection} | 기억 조각 {Story.MemoryFragments}",
-                ActiveView.CrewView => $"합류 {Sim.Crew.Count}명 | 배치 {Sim.Crew.Count(c => c.IsAssigned)}명",
-                _ => "",
-            };
-            float infoLeft = _tabCrewRect.End.X + Px(12);
-            float infoRight = (_devStoryMode && _devBtnRect.Size.X > 1f) ? _devBtnRect.Position.X : _expandedCloseRect.Position.X;
-            float infoMaxW = infoRight - infoLeft - Px(10);
-            if (infoMaxW > Px(60))
-            {
-                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(24)), info,
-                    HorizontalAlignment.Left, infoMaxW, Px(FontDp - 0.5f), new Color(0.86f, 0.82f, 0.72f));
-            }
+            string summary = infoMaxW >= Px(240)
+                ? $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}"
+                : $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | {Sim.TankRatio * 100:0}%";
+            DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(23)), summary,
+                HorizontalAlignment.Left, infoMaxW, Px(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
         }
+
+        // 우측 3버튼: [머무르기] [외부 뷰] [∨]
+        DrawStayHeaderButton(_panelStayBtnRect, brass, font);
+        DrawHeaderActionButton(_panelExteriorBtnRect, "외부 뷰", highlighted: false, eventAccent: false, brass, font);
 
         DrawRect(_expandedCloseRect, brass);
         var c = _expandedCloseRect.GetCenter();
@@ -1266,15 +1521,77 @@ public partial class Main : Node2D
         switch (_view)
         {
             case ActiveView.InteriorView:
-                _interior.Draw(this, _expandedRect, Sim, _buffs, now, _scale);
+                _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
                 break;
             case ActiveView.JournalView:
-                _journal.Draw(this, _expandedRect, _session, _scale);
+                _journal.Draw(this, _expandedContentRect, _session, _scale);
                 break;
             case ActiveView.CrewView:
-                _crew.Draw(this, _expandedRect, _session, now, _scale);
+                _crew.Draw(this, _expandedContentRect, _session, now, _scale);
+                break;
+            case ActiveView.ResourceView:
+                DrawPlaceholderTabBody("자원 효율", "Step 6에서 4그룹 키보드 버프 게이지 및 7종 자원 설명 뷰가 연결됩니다.", font, brass);
+                break;
+            case ActiveView.CodexView:
+                DrawPlaceholderTabBody($"도감 ({_session.Codex.CountUnlocked(Story)} / {_session.Codex.Entries.Count})", "Step 7에서 페이지 + 4×2 그리드 및 아이콘 확대 상세 뷰가 연결됩니다.", font, brass);
                 break;
         }
+    }
+
+    private void DrawPlaceholderTabBody(string title, string desc, Font font, Color brass)
+    {
+        float pad = Px(12);
+        var box = new Rect2(_expandedContentRect.Position.X + pad, _expandedContentRect.Position.Y, _expandedContentRect.Size.X - pad * 2f, Mathf.Max(Px(60), _expandedContentRect.Size.Y - pad));
+        DrawRect(box, UiStyle.SubPanelBg);
+        DrawRect(box, UiStyle.BrassDim, filled: false, width: Mathf.Max(1f, Px(1)));
+        DrawString(font, new Vector2(box.Position.X + Px(14), box.Position.Y + Px(28)), title,
+            HorizontalAlignment.Left, box.Size.X - Px(28), Px(FontDp + 2), UiStyle.BrassBright);
+        DrawString(font, new Vector2(box.Position.X + Px(14), box.Position.Y + Px(52)), desc,
+            HorizontalAlignment.Left, box.Size.X - Px(28), Px(FontDp - 0.5f), UiStyle.TextSecondary);
+    }
+
+    private string FormatMotionShort() => Sim.MotionState switch
+    {
+        TrainMotionState.DockedAtStation when Sim.IsEventHoldActive => "대화 중",
+        TrainMotionState.DockedAtStation => $"정차({Sim.DwellRemainingSeconds:0}s)",
+        TrainMotionState.StayingAtStation => "머무르는 중",
+        TrainMotionState.StalledOutOfFuel => "연료 정지",
+        _ => $"→ {Sim.NextStationName} {Sim.LegProgressRatio * 100:0}%",
+    };
+
+    private (string Label, bool Highlighted, bool EventAccent) GetStayButtonVisual(bool compact)
+    {
+        if (Sim.IsEventHoldActive)
+            return (Sim.StayOnNextStation ? (compact ? "대화✓" : "대화·머무름✓") : "대화 중", true, true);
+        if (Sim.MotionState == TrainMotionState.StayingAtStation)
+            return ("출발", true, false);
+        if (Sim.StayOnNextStation)
+            return ("머무름✓", true, false);
+        return (compact ? "머무름" : "머무르기", false, false);
+    }
+
+    private void DrawStayHeaderButton(Rect2 r, Color brass, Font font)
+    {
+        var (label, highlighted, eventAccent) = GetStayButtonVisual(compact: false);
+        DrawHeaderActionButton(r, label, highlighted, eventAccent, brass, font);
+    }
+
+    private void DrawHeaderActionButton(Rect2 r, string label, bool highlighted, bool eventAccent, Color brass, Font font)
+    {
+        Color bg = eventAccent
+            ? new Color(0.16f, 0.28f, 0.34f, 0.96f)
+            : (highlighted ? new Color(0.36f, 0.27f, 0.14f, 0.96f) : new Color(0.16f, 0.15f, 0.22f, 0.92f));
+        Color border = eventAccent
+            ? UiStyle.BrassBright
+            : (highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f));
+        Color textCol = eventAccent
+            ? new Color(0.84f, 0.95f, 1.00f)
+            : (highlighted ? new Color(1f, 0.95f, 0.80f) : UiStyle.TextPrimary);
+
+        DrawRect(r, bg);
+        DrawRect(r, border, filled: false, width: Mathf.Max(1f, Px(1.2f)));
+        DrawString(font, r.Position + new Vector2(Px(2), Px(16)), label,
+            HorizontalAlignment.Center, r.Size.X - Px(4), Px(FontDp - 1), textCol);
     }
 
     private void DrawTab(Rect2 r, string text, bool active, Color brass, Font font, bool highlightDot)
@@ -1330,13 +1647,7 @@ public partial class Main : Node2D
         DrawRect(_hudRect, dark);
         DrawRect(_hudRect, brass, filled: false, width: borderW);
 
-        string motionText = Sim.MotionState switch
-        {
-            TrainMotionState.DockedAtStation => $"정차({Sim.DwellRemainingSeconds:0}s)",
-            TrainMotionState.StayingAtStation => "머무르는 중",
-            TrainMotionState.StalledOutOfFuel => "연료 정지",
-            _ => $"→ {Sim.NextStationName} {Sim.LegProgressRatio * 100:0}%",
-        };
+        string motionText = FormatMotionShort();
         string topLine = $"{Sim.Coins:0}G  |  톱니 {Sim.Gears:0}  |  연료 {Sim.TankRatio * 100:0}%  |  {motionText}";
         DrawString(font, _hudRect.Position + new Vector2(Px(10), Px(17)), topLine,
             HorizontalAlignment.Left, _hudRect.Size.X - Px(76), Px(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
@@ -1355,22 +1666,26 @@ public partial class Main : Node2D
         DrawLine(c + new Vector2(-w, h * a), c + new Vector2(0, -h * a), dark, borderW);
         DrawLine(c + new Vector2(0, -h * a), c + new Vector2(w, h * a), dark, borderW);
 
-        // 머무르기 버튼
-        bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
-        string stayLabel = Sim.MotionState == TrainMotionState.StayingAtStation ? "출발" : (staying ? "머무름✓" : "머무름");
-        DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font);
+        // 머무르기 버튼 (11.3절 이벤트 역 대화 중 상태 포함)
+        var (stayLabel, staying, eventAccent) = GetStayButtonVisual(compact: true);
+        DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font, eventAccent);
 
         // 외부 주행 뷰 / 일반 뷰 전환 버튼
         bool isExt = _view == ActiveView.ExteriorView;
         DrawMiniButton(_exteriorBtnRect, isExt ? "일반뷰" : "외부뷰", isExt, brass, font);
     }
 
-    private void DrawMiniButton(Rect2 r, string label, bool highlighted, Color brass, Font font)
+    private void DrawMiniButton(Rect2 r, string label, bool highlighted, Color brass, Font font, bool eventAccent = false)
     {
-        DrawRect(r, highlighted ? new Color(0.36f, 0.27f, 0.14f, 0.95f) : new Color(0.16f, 0.15f, 0.21f, 0.92f));
-        DrawRect(r, highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f), filled: false, width: Mathf.Max(1, Px(1)));
+        Color bg = eventAccent
+            ? new Color(0.16f, 0.28f, 0.34f, 0.96f)
+            : (highlighted ? new Color(0.36f, 0.27f, 0.14f, 0.95f) : new Color(0.16f, 0.15f, 0.21f, 0.92f));
+        Color border = eventAccent ? UiStyle.BrassBright : (highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f));
+        Color fg = eventAccent ? new Color(0.84f, 0.95f, 1.00f) : (highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
+        DrawRect(r, bg);
+        DrawRect(r, border, filled: false, width: Mathf.Max(1, Px(1)));
         DrawString(font, r.Position + new Vector2(Px(2), Px(14)), label,
-            HorizontalAlignment.Center, r.Size.X - Px(4), Px(FontDp - 1), highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
+            HorizontalAlignment.Center, r.Size.X - Px(4), Px(FontDp - 1), fg);
     }
 
     private void DrawGaugeBars(Rect2 area, bool compact)
@@ -1444,12 +1759,12 @@ public partial class Main : Node2D
     {
         _trayMenu = new PopupMenu();
         AddChild(_trayMenu);
-        _trayHeightMenu = BuildHeightSubmenu("TrayExteriorHeight");
+        _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
         _trayMenu.AddChild(_trayHeightMenu);
 
         _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
         _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
-        _trayMenu.AddSubmenuNodeItem("외부 뷰 확장 높이", _trayHeightMenu);
+        _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu);
         _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
         _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
         _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
@@ -1463,17 +1778,22 @@ public partial class Main : Node2D
 
         _viewMenu = new PopupMenu();
         AddChild(_viewMenu);
-        _viewHeightMenu = BuildHeightSubmenu("ViewExteriorHeight");
+        _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
         _viewMenu.AddChild(_viewHeightMenu);
 
         _viewMenu.AddItem("일반 뷰로 전환 (휠클릭)", (int)ViewMenuId.ToNormal);
+        _viewMenu.AddItem("이전 확장 탭으로 돌아가기", (int)ViewMenuId.ToLastPanel);
+        _viewMenu.AddSeparator();
         _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
         _viewMenu.AddItem("일지 열기", (int)ViewMenuId.ToJournal);
         _viewMenu.AddItem("승무원 관리 열기", (int)ViewMenuId.ToCrew);
+        _viewMenu.AddItem("자원 효율 열기", (int)ViewMenuId.ToResource);
+        _viewMenu.AddItem("도감 열기", (int)ViewMenuId.ToCodex);
         _viewMenu.AddSeparator();
         _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
-        _viewMenu.AddSubmenuNodeItem("외부 뷰 확장 높이", _viewHeightMenu);
+        _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu);
         _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
+        _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
@@ -1526,7 +1846,7 @@ public partial class Main : Node2D
     {
         var menu = new PopupMenu { Name = name };
         foreach (int pct in ExteriorHeightOptions)
-            menu.AddRadioCheckItem(pct == 40 ? $"{pct}% (기본)" : $"{pct}%", pct);
+            menu.AddRadioCheckItem(pct == 45 ? $"{pct}% (기본)" : $"{pct}%", pct);
         menu.IdPressed += OnExteriorHeightSelected;
         return menu;
     }
@@ -1535,7 +1855,7 @@ public partial class Main : Node2D
     {
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent((int)percent);
         _session.UiSettings = _session.UiSettings with { ExteriorHeightPercent = _exteriorHeightPercent };
-        if (_view == ActiveView.ExteriorView && _state == DockState.Expanded && !_cutscene.IsActive)
+        if ((_view == ActiveView.ExteriorView || IsPanelExpandedView) && _state == DockState.Expanded && !_cutscene.IsActive)
             ApplyState(DockState.Expanded);
         else
             UpdateMenus();
@@ -1571,6 +1891,8 @@ public partial class Main : Node2D
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
             bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
+            bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation || Sim.IsEventHoldActive;
+            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
         }
         foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu })
@@ -1642,6 +1964,9 @@ public partial class Main : Node2D
             case ViewMenuId.ToNormal:
                 SwitchToNormalBar();
                 break;
+            case ViewMenuId.ToLastPanel:
+                SwitchToLastPanelView();
+                break;
             case ViewMenuId.ToInterior:
                 SwitchToInteriorView();
                 break;
@@ -1651,14 +1976,26 @@ public partial class Main : Node2D
             case ViewMenuId.ToCrew:
                 SwitchToCrewView();
                 break;
+            case ViewMenuId.ToResource:
+                SwitchToResourceView();
+                break;
+            case ViewMenuId.ToCodex:
+                SwitchToCodexView();
+                break;
             case ViewMenuId.ToggleSize:
                 SwitchToExteriorView(expanded: _state != DockState.Expanded, hideHud: _hideHudInExterior);
                 break;
             case ViewMenuId.ToggleStay:
                 Sim.ToggleStay();
                 break;
+            case ViewMenuId.DepartNow:
+                // M4: 비상 출발은 GameSession.DepartNow()로 스토리 홀드 추적과 시뮬레이션을 원자적으로 정리
+                _session.DepartNow();
+                break;
             case ViewMenuId.ToggleHud:
+                // M1: HUD 표시 토글 후 ApplyState를 반드시 재실행해 HUD/배지/클릭 영역을 즉시 재계산
                 _hideHudInExterior = !_hideHudInExterior;
+                ApplyState(_state);
                 break;
             case ViewMenuId.Collapse:
                 ApplyState(DockState.Collapsed);

@@ -83,7 +83,8 @@ public sealed class DialogueBubble
         Rect2 trainBounds,
         Rect2 hudRect,
         bool panelCoversCenter,
-        float scale)
+        float scale,
+        Rect2 expandedRect = default)
     {
         if (_current is null || _current.Lines.Count == 0) return;
 
@@ -106,9 +107,25 @@ public sealed class DialogueBubble
         float padY = 7f * scale;
         float lineH = 16f * scale;
 
-        float maxBubbleW = panelCoversCenter
-            ? Mathf.Clamp(winSize.X - hudRect.End.X - 36f * scale, 220f * scale, 410f * scale)
-            : Mathf.Min(winSize.X - 32f * scale, 410f * scale);
+        bool hudHiddenPanel = panelCoversCenter && hudRect.Size.X <= 1f && expandedRect.Size.X > 1f;
+        float panelRightSpace = hudHiddenPanel ? (winSize.X - expandedRect.End.X - 28f * scale) : 0f;
+        bool useRightOfPanel = hudHiddenPanel && panelRightSpace >= 200f * scale;
+
+        float maxBubbleW;
+        if (hudHiddenPanel)
+        {
+            maxBubbleW = useRightOfPanel
+                ? Mathf.Clamp(panelRightSpace, 200f * scale, 410f * scale)
+                : Mathf.Clamp(expandedRect.Size.X - 24f * scale, 180f * scale, 410f * scale);
+        }
+        else if (panelCoversCenter)
+        {
+            maxBubbleW = Mathf.Clamp(winSize.X - hudRect.End.X - 36f * scale, 220f * scale, 410f * scale);
+        }
+        else
+        {
+            maxBubbleW = Mathf.Min(winSize.X - 32f * scale, 410f * scale);
+        }
         if (maxBubbleW < 140f * scale) return;
 
         float maxTextW = maxBubbleW - padX * 2f;
@@ -134,7 +151,24 @@ public sealed class DialogueBubble
         bool drawTail = false;
         float tailTipX = 0f;
 
-        if (panelCoversCenter)
+        if (hudHiddenPanel)
+        {
+            if (useRightOfPanel)
+            {
+                // H4: 패널 우측 빈 공간 하단 정렬(알림 배지 위쪽 여백 확보)
+                float minX = expandedRect.End.X + 12f * scale;
+                float maxX = Mathf.Max(minX, winSize.X - bubbleW - 16f * scale);
+                bx = Mathf.Clamp(minX, minX, maxX);
+                by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 40f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
+            }
+            else
+            {
+                // 좁은 화면 폴백: 패널 하단 중앙 안쪽
+                bx = Mathf.Clamp(expandedRect.GetCenter().X - bubbleW * 0.5f, expandedRect.Position.X + 12f * scale, expandedRect.End.X - bubbleW - 12f * scale);
+                by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 12f * scale, expandedRect.Position.Y + 44f * scale, winSize.Y - bubbleH - 8f * scale);
+            }
+        }
+        else if (panelCoversCenter)
         {
             // 확장 패널(구역 상세·일지·승무원)이 중앙을 가릴 때는 HUD 우측 상단 라인에 배치(하단 알림 배지와 겹침 방지)
             bx = Mathf.Clamp(winSize.X - bubbleW - 18f * scale, hudRect.End.X + 12f * scale, winSize.X - bubbleW - 10f * scale);
