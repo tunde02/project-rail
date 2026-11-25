@@ -16,10 +16,10 @@ namespace DesktopRail.Game;
 /// <summary>
 /// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12·14절).
 /// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드 + 이벤트 정류장 정차 연장 연동.
-/// - 일반 뷰(NormalBar, 18%): 기본 불투명(1.0) + 클릭 막음, 휠클릭으로 반투명(0.40) + 클릭 통과 토글(배지·알림 유지).
+/// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(Main.MiniTab.cs).
 /// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
 /// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김 + 패널 밖 클릭 투과.
-/// - 접힘 미니 탭(64×64dp): 이벤트 대기/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
+/// - 최소화 뷰(접힘 미니 탭, 64×64dp): 드래그로 이동(위치 저장), 좌클릭으로 일반 뷰. 이벤트 대기/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
@@ -34,7 +34,6 @@ public partial class Main : Node2D
         ToggleOpen = 101,
         ExteriorMode,
         HeightSubmenu,
-        NormalBarPassThrough,
         AlwaysOnTop,
         Autostart,
         InputLog,
@@ -54,7 +53,6 @@ public partial class Main : Node2D
         ToggleStay,
         DepartNow,
         ToggleHud,
-        NormalBarPassThrough,
         Collapse,
         DevSubmenu,
     }
@@ -85,7 +83,6 @@ public partial class Main : Node2D
     private const int HandleHitDp = 36;
     private const int FontDp = 11;
     private const int AutoHideGap = 2;
-    private const float NormalBarPassThroughOpacity = 0.40f;
     private const string StoryChapter0ResPath = "res://data/story_ch0.json";
     private const string CodexChapter0ResPath = "res://data/codex_ch0.json";
 
@@ -139,10 +136,8 @@ public partial class Main : Node2D
     private int _exteriorHeightPercent = 45; // 확장 창 높이(패널 5탭·외부 주행 뷰 공용, 기본 45%, 5% 간격)
     private bool _hideHudInExterior;
     private bool _alwaysOnTop = true;
-    private bool _normalBarPassThrough; // 일반 뷰 반투명(클릭 통과) 토글 상태(기본 false = 불투명·클릭 막음)
     private float _scale = 1f;
     private Vector2I _winSize;
-    private float _currentOpacity = 1.0f;
     private float _exteriorReturnAlpha;
     private bool _collapsedHovered;
 
@@ -163,7 +158,7 @@ public partial class Main : Node2D
     private Rect2 _tabResourceRect;
     private Rect2 _tabCodexRect;
     private Rect2 _sceneBadgeRect;
-    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통, 반투명 클릭 통과 중에도 클릭 수신).</summary>
+    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통, 패널 밖 클릭 투과 중에도 클릭 수신).</summary>
     private Rect2 _dialogueBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _offlineBadgeRect;
@@ -237,6 +232,8 @@ public partial class Main : Node2D
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
+        InitResizeMode(userArgs);
+        InitDevPerf(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         TextureFilter = TextureFilterEnum.Nearest;
@@ -298,9 +295,9 @@ public partial class Main : Node2D
         _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
         _unreadCacheDirty = true;
+        LoadUiSettings();
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);
         _alwaysOnTop = _session.UiSettings.AlwaysOnTop;
-        _normalBarPassThrough = _session.UiSettings.NormalBarPassThrough;
         _frameGuard = new SessionFrameGuard(DateTimeOffset.UtcNow);
 
         if (userArgs.Contains("--dev-rich"))
@@ -426,6 +423,7 @@ public partial class Main : Node2D
 
     public override void _Process(double delta)
     {
+        PerfFrame(delta);
         int[] strokes = _counter.Drain();
         double now = _clock.Elapsed.TotalSeconds;
         _buffs.Add(strokes, now);
@@ -498,27 +496,8 @@ public partial class Main : Node2D
 
         UpdateBadgeLayout();
 
-        // 피드백 1차 #3: 클릭 통과(WS_EX_TRANSPARENT) + 비포커스(WS_EX_NOACTIVATE) 상태에서도
-        // 일반 뷰 창 영역 안에서의 휠클릭을 감지해 반투명(클릭 통과) ↔ 불투명(클릭 막음)을 토글한다.
-        if (_listener != null)
-        {
-            var middleClicks = _listener.DrainMiddleClicks();
-            if (middleClicks.Count > 0 && _state == DockState.Docked && _view == ActiveView.NormalBar && !_cutscene.IsActive)
-            {
-                Vector2I winPos = DisplayServer.WindowGetPosition();
-                for (int i = 0; i < middleClicks.Count; i++)
-                {
-                    var pt = middleClicks[i];
-                    if (pt.X >= winPos.X && pt.X < winPos.X + _winSize.X
-                        && pt.Y >= winPos.Y && pt.Y < winPos.Y + _winSize.Y)
-                    {
-                        ToggleNormalBarPassThrough(now);
-                    }
-                }
-            }
-        }
-
-        UpdateHoverOpacityAndClickThrough(visualDt);
+        UpdateMiniTabDrag();
+        UpdateHoverAndClickThrough(visualDt);
 
         if (_devStrokes) DevPrintStrokes(strokes, delta);
         if (_devDiag && (_diagTimer += delta) >= 3)
@@ -526,7 +505,7 @@ public partial class Main : Node2D
             _diagTimer = 0;
             Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
             string levels = string.Join("/", Enumerable.Range(1, 4).Select(g => _buffs[(KeyGroup)g].Level(now).ToString("0.00")));
-            GD.Print($"diag t={now:0} state={_state} view={_view} cut={_cutscene.IsActive} opacity={_currentOpacity:0.00} motion={Sim.MotionState} " +
+            GD.Print($"diag t={now:0} state={_state} view={_view} cut={_cutscene.IsActive} motion={Sim.MotionState} " +
                      $"sec={Sim.Section} stops={Sim.SectionStops} coins={Sim.Coins:0} gears={Sim.Gears:0} leg={Sim.LegProgressRatio * 100:0}% " +
                      $"crew={Sim.Crew.Count} unread={Story.UnreadJournalCount} pendingCut={Story.PendingCutsceneCount} bub={Story.PendingBubbleCount} away={_session.IsAway} " +
                      $"{WindowStyles.Describe(NativeHandle())} clickThrough={_clickThrough} mouseLocal={local} levels={levels} " +
@@ -557,7 +536,8 @@ public partial class Main : Node2D
 
     private void SyncForcedCutscene()
     {
-        if (_cutscene.IsActive || _state == DockState.Collapsed) return;
+        // 측정용 뷰 순환 중에는 강제 컷신(55% 고정)이 순환을 막지 않게 억제한다.
+        if (_devWindowCycle || _cutscene.IsActive || _state == DockState.Collapsed) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);
@@ -665,6 +645,8 @@ public partial class Main : Node2D
 
     private void ApplyState(DockState state)
     {
+        long applyStart = Stopwatch.GetTimestamp();
+        Vector2I oldWinSize = _winSize;
         bool wasCollapsed = _state == DockState.Collapsed;
         _state = state;
         _tooltip.Hide();
@@ -679,6 +661,7 @@ public partial class Main : Node2D
         // L-C: 720p·125% 등 작은 화면·고DPI에서 18% 높이가 HUD(108dp+여백)보다 작아 _hudRect.Y가 음수가 되지 않게 최소 높이 보장
         int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
         int dockedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * DockedHeightRatio), minDockedH));
+        _dockedHeightPx = dockedH;
 
         // D2/M6/D6: 강제 컷신은 55% 고정 유지, 패널 5탭과 외부 주행 뷰는 40~60%(기본 45%) 공용 설정 적용
         int expandedH;
@@ -692,17 +675,17 @@ public partial class Main : Node2D
             int targetH = (int)(screenSize.Y * (_exteriorHeightPercent / 100f));
             int minFloor = IsPanelExpandedView ? Mathf.Min(maxLegacyH, Px(340)) : minDockedH;
             expandedH = Mathf.Min(usable.Size.Y, Mathf.Max(targetH, minFloor));
+            _expandedHeightPx = Math.Max(_expandedHeightPx, expandedH);
         }
 
         Rect2I win = state switch
         {
-            DockState.Collapsed => new Rect2I(usable.End.X - collapsed, usable.End.Y - collapsed, collapsed, collapsed),
+            DockState.Collapsed => ResolveMiniTabRect(collapsed, usable, _session.UiSettings.CollapsedTabX, _session.UiSettings.CollapsedTabY),
             DockState.Expanded => BottomStrip(usable, expandedH),
             _ => BottomStrip(usable, dockedH),
         };
         _winSize = win.Size;
-        DisplayServer.WindowSetSize(win.Size);
-        DisplayServer.WindowSetPosition(win.Position);
+        ApplyWindowRect(win);
 
         // 10.3절: 접힘 중 지난 도착은 감속 연출 없이 즉시 스냅하고 대기 말풍선을 바로 표시한다
         if (wasCollapsed && state != DockState.Collapsed)
@@ -819,9 +802,10 @@ public partial class Main : Node2D
         UpdateBadgeLayout();
         ApplyOverlayStyle();
         _clickThrough = false;
-        UpdateHoverOpacityAndClickThrough(0.1f, force: true);
+        UpdateHoverAndClickThrough(0.1f, force: true);
         UpdateMenus();
         QueueRedraw();
+        PerfNoteApply(oldWinSize, Stopwatch.GetElapsedTime(applyStart).TotalMilliseconds);
     }
 
     private int UnreadDialogueBadgeCount()
@@ -959,7 +943,7 @@ public partial class Main : Node2D
         if (_bubble.Open(Story))
             _bubble.Update(0f, Story, canDisplay: _state != DockState.Collapsed && !_cutscene.IsActive);
         UpdateBadgeLayout();
-        UpdateHoverOpacityAndClickThrough(0.1f, force: true);
+        UpdateHoverAndClickThrough(0.1f, force: true);
         QueueRedraw();
     }
 
@@ -1028,15 +1012,13 @@ public partial class Main : Node2D
     private void ApplyOverlayStyle() => WindowStyles.ApplyOverlayStyle(NativeHandle());
 
     /// <summary>
-    /// 창 상태 × 뷰 모드 × 불투명/클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2·14절):
-    /// - 접힘(Collapsed): 64×64 미니 탭 위만 클릭 수신.
-    /// - 컷신 재생 중: 불투명(1.0), 컷신 카드·HUD·배지·[DEV] 영역만 클릭 수신하고 바깥은 투과.
-    /// - 일반 뷰(NormalBar): 호버 자동 반투명 없음(깜빡임 제거). 기본값 불투명(1.0)+클릭 막음,
-    ///   휠클릭 또는 메뉴로 반투명(0.40)+클릭 통과 전환(알림 배지·[DEV] 영역 클릭 및 대화 대기 알림·휠클릭 토글 유지).
-    /// - 외부 주행 뷰(ExteriorView): 불투명 유지 + 창 전체 클릭 수신 + 커서 진입 시 우상단 [◀ 패널] 페이드인.
-    /// - 확장 5탭(40~60% 공용): 불투명 유지, 패널·배지·[DEV] 영역만 클릭 수신하고 바깥 여백은 투과(HUD 숨김).
+    /// 창 상태 × 뷰 모드 × 클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2절, 2026-11-26 반투명 제거). 창은 늘 불투명이다.
+    /// - 최소화 뷰(Collapsed): 64×64 미니 탭 위만 클릭 수신(드래그 중에는 계속 수신).
+    /// - 컷신 재생 중: 컷신 카드·HUD·배지·[DEV] 영역만 클릭 수신하고 바깥은 투과.
+    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView): 창 전체 클릭 수신(외부 뷰는 커서 진입 시 우상단 [◀ 패널] 페이드인).
+    /// - 확장 5탭(40~60% 공용): 패널·배지·[DEV] 영역만 클릭 수신하고 바깥 여백은 투과(HUD 숨김).
     /// </summary>
-    private void UpdateHoverOpacityAndClickThrough(float dt, bool force = false)
+    private void UpdateHoverAndClickThrough(float dt, bool force = false)
     {
         Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
         var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
@@ -1054,73 +1036,33 @@ public partial class Main : Node2D
         if (Mathf.Abs(_exteriorReturnAlpha - returnTarget) < 0.01f)
             _exteriorReturnAlpha = returnTarget;
 
-        float targetOpacity = 1.0f;
         bool clickThrough;
 
         if (_state == DockState.Collapsed)
         {
-            clickThrough = !overHudRect;
+            clickThrough = !overHudRect && !_miniTabPressed;
         }
         else if (_cutscene.IsActive)
         {
-            targetOpacity = 1.0f;
             clickThrough = !(_cutscene.PanelRect.HasPoint(local) || overHudRect || overBadge || overDevBtn);
-        }
-        else if (_view == ActiveView.ExteriorView)
-        {
-            targetOpacity = 1.0f;
-            clickThrough = false;
         }
         else if (IsPanelExpandedView && _state == DockState.Expanded)
         {
-            targetOpacity = 1.0f;
             clickThrough = !_interior.IsDragging && !(overHudRect || _expandedRect.HasPoint(local) || overBadge || overDevBtn);
         }
         else
         {
-            if (_normalBarPassThrough)
-            {
-                targetOpacity = NormalBarPassThroughOpacity;
-                // 반투명(클릭 통과) 상태에서도 알림 배지·[DEV] 버튼은 클릭 수신을 유지한다.
-                clickThrough = !(overBadge || overDevBtn);
-            }
-            else
-            {
-                targetOpacity = 1.0f;
-                clickThrough = false;
-            }
+            clickThrough = false;
         }
-
-        // 부드러운 알파 전환 (약 0.12초)
-        float blend = force ? 1f : (1f - Mathf.Exp(-dt * 18f));
-        _currentOpacity = Mathf.Lerp(_currentOpacity, targetOpacity, blend);
-        if (Mathf.Abs(_currentOpacity - targetOpacity) < 0.01f)
-            _currentOpacity = targetOpacity;
-        Modulate = new Color(1f, 1f, 1f, _currentOpacity);
 
         bool restored = WindowStyles.SetClickThrough(NativeHandle(), clickThrough);
         if (restored && (_devDiag || _devStrokes))
             GD.Print($"style: overlay style was stripped and restored (state={_state})");
         if (_devDiag && (force || clickThrough != _clickThrough))
-            GD.Print($"clickThrough -> {clickThrough} view={_view} passThrough={_normalBarPassThrough} cut={_cutscene.IsActive} opacity={_currentOpacity:0.00} mouseLocal={local}");
+            GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} mouseLocal={local}");
         _clickThrough = clickThrough;
 
         UpdateHoverTooltip(dt, local, cursorInWindow, _clock.Elapsed.TotalSeconds);
-    }
-
-    private void ToggleNormalBarPassThrough(double now)
-    {
-        _normalBarPassThrough = !_normalBarPassThrough;
-        _session.UiSettings = _session.UiSettings with { NormalBarPassThrough = _normalBarPassThrough };
-        ShowStatusToast(
-            _normalBarPassThrough
-                ? "반투명 · 클릭 통과 켜짐 (휠클릭으로 해제)"
-                : "불투명 · 클릭 막음 (휠클릭으로 전환)",
-            now,
-            2.8);
-        UpdateHoverOpacityAndClickThrough(0.1f, force: true);
-        UpdateMenus();
-        QueueRedraw();
     }
 
     private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)
@@ -1175,6 +1117,20 @@ public partial class Main : Node2D
         if (e is InputEventMouseButton { Pressed: true })
             _tooltip.Hide();
 
+        // 최소화 뷰: 좌클릭 누름·뗌·끌기(드래그로 이동, 짧게 누르면 일반 뷰로). Main.MiniTab.cs
+        if (_state == DockState.Collapsed)
+        {
+            HandleMiniTabInput(e);
+            return;
+        }
+
+        // 휠클릭: 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(컷신·말풍선보다 먼저)
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
+        {
+            CollapseToMiniTab();
+            return;
+        }
+
         // 0. --dev-story 전용 [DEV] 미니 버튼 클릭 (컷신/확장/외부/기본 바 공통)
         if (_devStoryMode && _state != DockState.Collapsed
             && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } devMb
@@ -1213,16 +1169,6 @@ public partial class Main : Node2D
         {
             UpdateBadgeLayout();
             QueueRedraw();
-            return;
-        }
-
-        // 2. 휠클릭(중간 버튼): 일반 뷰 반투명(클릭 통과) ↔ 불투명(클릭 막음) 토글
-        // 정상 실행 시에는 DesktopListener의 Raw Input 마우스 경로가 클릭 통과 중에도 단일하게 처리하며,
-        // 리스너 초기화 실패 시에만 Godot 입력 이벤트 폴백으로 처리한다.
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
-        {
-            if (_listener is null && !_cutscene.IsActive && _state == DockState.Docked && _view == ActiveView.NormalBar)
-                ToggleNormalBarPassThrough(now);
             return;
         }
 
@@ -1273,16 +1219,6 @@ public partial class Main : Node2D
         {
             GD.Print($"click {mb.ButtonIndex} at {mb.Position} state={_state} view={_view} cut={_cutscene.IsActive} {WindowStyles.Describe(NativeHandle())}");
             GetTree().CreateTimer(0.5).Timeout += () => GD.Print($"after click 0.5s: state={_state} {WindowStyles.Describe(NativeHandle())}");
-        }
-
-        if (_state == DockState.Collapsed)
-        {
-            SwitchToNormalBar();
-            SyncForcedCutscene();
-            // 15.2절: 접힌 탭의 대화 알림을 눌렀으면 펼치면서 바로 대화를 연다(강제 컷신이 먼저면 컷신 뒤에 알림으로 남음)
-            if (!_cutscene.IsActive && Story.PendingStoryDialogueCount > 0)
-                OpenStoryDialogue();
-            return;
         }
 
         // 5. 확장 패널 상단 5탭 & 우측 3버튼([머무르기], [외부 뷰], [∨] 접기) — IsPanelExpandedView 가드 필수(3.4절)
@@ -1424,7 +1360,7 @@ public partial class Main : Node2D
             }
         }
 
-        // 7. 일반 뷰(불투명)·확장 패널 우클릭으로 뷰 컨텍스트 메뉴 열기(확장 창 높이·반투명 전환 등 접근)
+        // 7. 일반 뷰·확장 패널 우클릭으로 뷰 컨텍스트 메뉴 열기(확장 창 높이 등 접근)
         if (!_cutscene.IsActive && mb.ButtonIndex == MouseButton.Right)
         {
             ShowViewContextMenu();
@@ -1463,6 +1399,13 @@ public partial class Main : Node2D
 
     public override void _Draw()
     {
+        PerfBeginDraw();
+        DrawFrame();
+        PerfEndDraw();
+    }
+
+    private void DrawFrame()
+    {
         double now = _clock.Elapsed.TotalSeconds;
         _expandedHeaderToastDrawn = false;
         var brass = UiStyle.Brass;
@@ -1476,7 +1419,7 @@ public partial class Main : Node2D
 
         var winVec = new Vector2(_winSize.X, _winSize.Y);
 
-        // 1. 외부 주행 배경 (기본 불투명; 일반 뷰 반투명 모드 시 Main.Modulate가 창 전체를 반투명화)
+        // 1. 외부 주행 배경 (불투명)
         var fullViewport = new Rect2(Vector2.Zero, winVec);
         _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale);
 
@@ -1504,7 +1447,7 @@ public partial class Main : Node2D
             DrawExpandedChrome(brass, dark, now);
         }
 
-        // 3. 비방해 말풍선 (컷신 재생 중엔 숨김, 일반 뷰 반투명 모드 시 창과 함께 반투명, 클릭 투과)
+        // 3. 비방해 말풍선 (컷신 재생 중엔 숨김)
         if (!_cutscene.IsActive)
         {
             bool panelCoversCenter = _state == DockState.Expanded && IsPanelExpandedView;
@@ -1999,7 +1942,6 @@ public partial class Main : Node2D
         // 피드백 1차 #1: AddSubmenuNodeItem에 id=-1(기본값)을 쓰면 항목 인덱스(0..N)가 ID로 자동 부여되어
         // 다른 항목 ID와 충돌하므로 101+ 대역의 명시적 ID를 항상 지정한다.
         _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
-        _trayMenu.AddCheckItem("반투명 · 클릭 통과 (휠클릭)", (int)TrayMenuId.NormalBarPassThrough);
         _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
         _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
         _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
@@ -2027,12 +1969,11 @@ public partial class Main : Node2D
         _viewMenu.AddSeparator();
         _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
         _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
-        _viewMenu.AddCheckItem("반투명 · 클릭 통과 (휠클릭)", (int)ViewMenuId.NormalBarPassThrough);
         _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
         _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddSeparator();
-        _viewMenu.AddItem("미니 탭으로 접기", (int)ViewMenuId.Collapse);
+        _viewMenu.AddItem("최소화 (휠클릭)", (int)ViewMenuId.Collapse);
         if (_devStoryMode)
         {
             _viewDevMenu = BuildDevMenu("ViewDevMenu");
@@ -2099,6 +2040,7 @@ public partial class Main : Node2D
     {
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent((int)percent);
         _session.UiSettings = _session.UiSettings with { ExteriorHeightPercent = _exteriorHeightPercent };
+        SaveUiSettings();
         if ((_view == ActiveView.ExteriorView || IsPanelExpandedView) && _state == DockState.Expanded && !_cutscene.IsActive)
             ApplyState(DockState.Expanded);
         else
@@ -2123,7 +2065,6 @@ public partial class Main : Node2D
         if (_trayMenu != null)
         {
             _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ExteriorMode), _view == ActiveView.ExteriorView);
-            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.NormalBarPassThrough), _normalBarPassThrough);
             _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.AlwaysOnTop), _alwaysOnTop);
             int autoIdx = _trayMenu.GetItemIndex((int)TrayMenuId.Autostart);
             bool exported = !OS.HasFeature("editor");
@@ -2134,7 +2075,6 @@ public partial class Main : Node2D
         if (_viewMenu != null)
         {
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
-            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.NormalBarPassThrough), _normalBarPassThrough);
             bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
             bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation || Sim.IsEventHoldActive;
@@ -2183,12 +2123,10 @@ public partial class Main : Node2D
                 if (_view == ActiveView.ExteriorView) SwitchToNormalBar();
                 else SwitchToExteriorView(expanded: true, hideHud: true);
                 break;
-            case TrayMenuId.NormalBarPassThrough:
-                ToggleNormalBarPassThrough(_clock.Elapsed.TotalSeconds);
-                return;
             case TrayMenuId.AlwaysOnTop:
                 _alwaysOnTop = !_alwaysOnTop;
                 _session.UiSettings = _session.UiSettings with { AlwaysOnTop = _alwaysOnTop };
+                SaveUiSettings();
                 DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
                 ApplyOverlayStyle();
                 break;
@@ -2240,9 +2178,6 @@ public partial class Main : Node2D
                 else
                     SwitchToExteriorView(expanded: true, hideHud: _hideHudInExterior);
                 break;
-            case ViewMenuId.NormalBarPassThrough:
-                ToggleNormalBarPassThrough(_clock.Elapsed.TotalSeconds);
-                return;
             case ViewMenuId.ToggleStay:
                 Sim.ToggleStay();
                 break;
@@ -2256,7 +2191,7 @@ public partial class Main : Node2D
                 ApplyState(_state);
                 break;
             case ViewMenuId.Collapse:
-                ApplyState(DockState.Collapsed);
+                CollapseToMiniTab();
                 break;
         }
         UpdateMenus();
@@ -2383,6 +2318,7 @@ public partial class Main : Node2D
         _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
         _instanceMutex = null;
+        ShutdownDevPerf();
         GetTree().Quit();
     }
 }

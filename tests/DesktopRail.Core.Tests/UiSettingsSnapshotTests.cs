@@ -6,59 +6,77 @@ using Xunit;
 namespace DesktopRail.Core.Tests;
 
 /// <summary>
-/// 오너 실기 피드백 1차 #3: UiSettingsSnapshot.NormalBarPassThrough 기본값·저장 왕복·구 세이브 하위 호환 검증.
+/// UI 설정 스냅샷: 기본값, 최소화 뷰 위치의 세이브·UI 설정 파일 왕복, 예전 반투명 키(normalBarPassThrough) 무시.
 /// </summary>
 public sealed class UiSettingsSnapshotTests
 {
     [Fact]
-    public void UiSettingsSnapshot_DefaultsToOpaqueBlockingNormalBar()
+    public void UiSettingsSnapshot_Defaults()
     {
         var settings = new UiSettingsSnapshot();
 
-        Assert.False(settings.NormalBarPassThrough);
         Assert.Equal(45, settings.ExteriorHeightPercent);
         Assert.True(settings.AlwaysOnTop);
+        Assert.Null(settings.CollapsedTabX);
+        Assert.Null(settings.CollapsedTabY);
     }
 
     [Fact]
-    public void UiSettingsSnapshot_NormalBarPassThrough_RoundTripsThroughGameSessionAndJson()
+    public void CollapsedTabPosition_RoundTripsThroughGameSessionAndJson()
     {
         var session = GameSession.CreateNew(Array.Empty<StoryChapterData>(), CodexCatalog.Empty);
-        Assert.False(session.UiSettings.NormalBarPassThrough);
-
         session.UiSettings = session.UiSettings with
         {
             ExteriorHeightPercent = 55,
             AlwaysOnTop = false,
-            NormalBarPassThrough = true,
+            CollapsedTabX = -1200,
+            CollapsedTabY = 340,
         };
 
         var captured = session.CaptureSnapshot(DateTimeOffset.UtcNow);
         string json = SnapshotJson.Serialize(captured);
-        var loaded = SnapshotJson.Deserialize(json);
-        Assert.NotNull(loaded);
+        var restored = GameSession.FromSnapshot(SnapshotJson.Deserialize(json), Array.Empty<StoryChapterData>(), CodexCatalog.Empty);
 
-        var restored = GameSession.FromSnapshot(loaded!, Array.Empty<StoryChapterData>(), CodexCatalog.Empty);
-        Assert.True(restored.UiSettings.NormalBarPassThrough);
+        Assert.Equal(-1200, restored.UiSettings.CollapsedTabX);
+        Assert.Equal(340, restored.UiSettings.CollapsedTabY);
         Assert.Equal(55, restored.UiSettings.ExteriorHeightPercent);
         Assert.False(restored.UiSettings.AlwaysOnTop);
     }
 
     [Fact]
-    public void UiSettingsSnapshot_LegacyJsonWithoutPassThroughField_DefaultsToFalse()
+    public void UiSettingsFile_RoundTrips_AndSanitizes()
     {
+        var s = new UiSettingsSnapshot(ExteriorHeightPercent: 52, CollapsedTabX: 100, CollapsedTabY: 200);
+        var back = SnapshotJson.DeserializeUiSettings(SnapshotJson.SerializeUiSettings(s));
+        Assert.NotNull(back);
+        Assert.Equal(50, back!.ExteriorHeightPercent);
+        Assert.Equal(100, back.CollapsedTabX);
+        Assert.Equal(200, back.CollapsedTabY);
+
+        // 한쪽 좌표만 있으면 위치 없음
+        var half = SnapshotJson.DeserializeUiSettings("{ \"collapsedTabX\": 10 }");
+        Assert.Null(half!.CollapsedTabX);
+        Assert.Null(half.CollapsedTabY);
+
+        Assert.Null(SnapshotJson.DeserializeUiSettings("{ 깨진"));
+        Assert.Null(SnapshotJson.DeserializeUiSettings(""));
+    }
+
+    [Fact]
+    public void LegacyPassThroughKey_IsIgnored()
+    {
+        const string legacyUi = "{ \"exteriorHeightPercent\": 50, \"alwaysOnTop\": true, \"normalBarPassThrough\": true }";
+        var ui = SnapshotJson.DeserializeUiSettings(legacyUi);
+        Assert.NotNull(ui);
+        Assert.Equal(50, ui!.ExteriorHeightPercent);
+        Assert.Null(ui.CollapsedTabX);
+
         var session = GameSession.CreateNew(Array.Empty<StoryChapterData>(), CodexCatalog.Empty);
-        var snapshot = session.CaptureSnapshot(DateTimeOffset.UtcNow);
-        string json = SnapshotJson.Serialize(snapshot);
-
-        // 구 버전 세이브처럼 normalBarPassThrough 필드가 없는 JSON으로 축소
-        string legacyJson = json.Replace(",\n    \"normalBarPassThrough\": false", string.Empty)
-                                .Replace(",\r\n    \"normalBarPassThrough\": false", string.Empty);
-        Assert.DoesNotContain("normalBarPassThrough", legacyJson);
-
-        var loaded = SnapshotJson.Deserialize(legacyJson);
-        Assert.NotNull(loaded);
-        Assert.NotNull(loaded!.Ui);
-        Assert.False(loaded.Ui.NormalBarPassThrough);
+        string json = SnapshotJson.Serialize(session.CaptureSnapshot(DateTimeOffset.UtcNow));
+        Assert.DoesNotContain("normalBarPassThrough", json);
+        string legacySave = json.Replace("\"alwaysOnTop\": true", "\"alwaysOnTop\": true,\n    \"normalBarPassThrough\": true");
+        Assert.Contains("normalBarPassThrough", legacySave);
+        var loaded = SnapshotJson.Deserialize(legacySave);
+        Assert.True(loaded.Ui.AlwaysOnTop);
     }
 }

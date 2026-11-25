@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using DesktopRail.Core;
+using Godot;
+
+namespace DesktopRail.Game;
+
+/// <summary>
+/// --dev-perf 측정 기록기(docs/VIEW_RENDER_STUDY.md 11절).
+/// user://perf/ 아래에 프레임별 CSV, 뷰 전환 CSV, 깜빡임 판정 CSV, 종료 요약 txt를 남긴다.
+/// </summary>
+public sealed class PerfRecorder : IDisposable
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private readonly StreamWriter _frames;
+    private readonly StreamWriter _transitions;
+    private readonly StreamWriter _flicker;
+    private readonly StreamWriter _probe;
+    private readonly string _summaryPath;
+    private readonly string _label;
+
+    private readonly List<double> _frameMs = new();
+    private readonly List<double> _processMs = new();
+    private readonly List<double> _drawMs = new();
+    private readonly List<double> _renderCpuMs = new();
+    private readonly List<double> _renderGpuMs = new();
+    private readonly List<double> _bgCmds = new();
+    private readonly List<double> _drawCalls = new();
+    private readonly List<double> _primitives = new();
+    private readonly List<double> _postTransitionMs = new();
+    private readonly List<double> _applyMs = new();
+    private int _transitionCount;
+    private int _resizeCount;
+    private int _flickerTransitions;
+    private readonly Dictionary<int, bool> _transitionMoving = new();
+    private readonly int[] _probedBy = new int[2];   // [정지, 주행]
+    private readonly int[] _flashBy = new int[2];
+    private readonly int[] _resizeProbedBy = new int[2];
+    private readonly Dictionary<int, bool> _transitionResized = new();
+    private int _flashTotal;
+    private int _transitionsWithFlash;
+
+    // 진행 중인 전환: 직후 3프레임 간격을 모아 한 줄로 쓴다.
+    private string? _pendingRow;
+    private readonly List<double> _pendingPost = new(3);
+
+    public string Directory { get; }
+
+    public PerfRecorder(string label)
+    {
+        _label = label;
+        Directory = ProjectSettings.GlobalizePath("user://perf");
+        System.IO.Directory.CreateDirectory(Directory);
+        string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", Inv);
+        string prefix = Path.Combine(Directory, $"perf_{stamp}_{label}");
+        _frames = new StreamWriter(prefix + "_frames.csv");
+        _transitions = new StreamWriter(prefix + "_transitions.csv");
+        _flicker = new StreamWriter(prefix + "_flicker.csv");
+        _probe = new StreamWriter(prefix + "_probe.csv");
+        _summaryPath = prefix + "_summary.txt";
+        _frames.WriteLine("t_s,frame_ms,process_ms,draw_cpu_ms,render_cpu_ms,render_gpu_ms,bg_cmds,draw_calls,primitives,objects,state,view,win_w,win_h,since_transition");
+        _transitions.WriteLine("id,t_s,from,to,motion,speed_px,old_w,old_h,new_w,new_h,size_changed,resize_mode,apply_ms,post1_ms,post2_ms,post3_ms");
+        _probe.WriteLine("transition_id,t_rel_ms,mean_luma,diff_prev,diff_pre_transition");
+        _flicker.WriteLine("transition_id,samples,pre_samples,baseline_diff,threshold,flashes,longest_flash_ms,max_diff_after,settle_ms");
+    }
+
+    public int FramesSinceTransition { get; private set; } = int.MaxValue;
+
+    public void RecordFrame(double t, double frameMs, double processMs, double drawMs, double renderCpuMs, double renderGpuMs,
+        int bgCmds, long drawCalls, long primitives, long objects, string state, string view, Vector2I win)
+    {
+        if (FramesSinceTransition != int.MaxValue) FramesSinceTransition++;
+        _frames.WriteLine(string.Join(",",
+            F(t), F(frameMs), F(processMs), F(drawMs), F(renderCpuMs), F(renderGpuMs),
+            bgCmds.ToString(Inv), drawCalls.ToString(Inv), primitives.ToString(Inv), objects.ToString(Inv),
+            state, view, win.X.ToString(Inv), win.Y.ToString(Inv),
+            FramesSinceTransition == int.MaxValue ? "" : FramesSinceTransition.ToString(Inv)));
+
+        _frameMs.Add(frameMs);
+        _processMs.Add(processMs);
+        _drawMs.Add(drawMs);
+        _renderCpuMs.Add(renderCpuMs);
+        _renderGpuMs.Add(renderGpuMs);
+        _bgCmds.Add(bgCmds);
+        _drawCalls.Add(drawCalls);
+        _primitives.Add(primitives);
+
+        if (_pendingRow is not null)
+        {
+            _pendingPost.Add(frameMs);
+            _postTransitionMs.Add(frameMs);
+            if (_pendingPost.Count >= 3) FlushPending();
+        }
+    }
+
+    /// <returns>전환 번호.</returns>
+    public int NoteTransition(double t, string from, string to, Vector2I oldSize, Vector2I newSize, string resizeMode, double applyMs,
+        string motion, float speedPx)
+    {
+        if (_pendingRow is not null) FlushPending();
+        _transitionCount++;
+        bool sizeChanged = oldSize != newSize;
+        if (sizeChanged) _resizeCount++;
+        _applyMs.Add(applyMs);
+        FramesSinceTransition = 0;
+        _transitionMoving[_transitionCount] = speedPx > 0.5f;
+        _transitionResized[_transitionCount] = sizeChanged;
+        _pendingRow = string.Join(",",
+            _transitionCount.ToString(Inv), F(t), from, to, motion, F(speedPx),
+            oldSize.X.ToString(Inv), oldSize.Y.ToString(Inv), newSize.X.ToString(Inv), newSize.Y.ToString(Inv),
+            sizeChanged ? "1" : "0", resizeMode, F(applyMs));
+        return _transitionCount;
+    }
+
+    public void RecordFlicker(int transitionId, FlickerAnalysis.Report r, IReadOnlyList<FlickerAnalysis.ProbeFrame> frames, double transitionMs)
+    {
+        // 원자료: 캡처 프레임마다 평균 휘도, 직전 프레임과의 차, 전환 직전 프레임과의 차
+        byte[]? anchor = null;
+        for (int i = 0; i < frames.Count && frames[i].TimeMs < transitionMs; i++) anchor = frames[i].Luma;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var f = frames[i];
+            double mean = 0;
+            for (int k = 0; k < f.Luma.Length; k++) mean += f.Luma[k];
+            mean /= Math.Max(1, f.Luma.Length);
+            _probe.WriteLine(string.Join(",",
+                transitionId.ToString(Inv), F(f.TimeMs - transitionMs), F(mean),
+                i > 0 ? F(FlickerAnalysis.Diff(frames[i - 1].Luma, f.Luma)) : "",
+                anchor is not null ? F(FlickerAnalysis.Diff(anchor, f.Luma)) : ""));
+        }
+        _probe.Flush();
+
+        _flickerTransitions++;
+        int m = _transitionMoving.TryGetValue(transitionId, out bool mv) && mv ? 1 : 0;
+        if (_transitionResized.TryGetValue(transitionId, out bool rs) && rs)
+        {
+            _resizeProbedBy[m]++;
+            _probedBy[m]++;
+            if (r.FlashCount > 0) _flashBy[m]++;
+        }
+        _flashTotal += r.FlashCount;
+        if (r.FlashCount > 0) _transitionsWithFlash++;
+        _flicker.WriteLine(string.Join(",",
+            transitionId.ToString(Inv), r.SampleCount.ToString(Inv), r.PreSampleCount.ToString(Inv),
+            F(r.BaselineDiff), F(r.Threshold), r.FlashCount.ToString(Inv), F(r.LongestFlashMs), F(r.MaxDiffAfter), F(r.SettleMs)));
+        _flicker.Flush();
+    }
+
+    private void FlushPending()
+    {
+        if (_pendingRow is null) return;
+        var cells = new string[3];
+        for (int i = 0; i < 3; i++) cells[i] = i < _pendingPost.Count ? F(_pendingPost[i]) : "";
+        _transitions.WriteLine(_pendingRow + "," + string.Join(",", cells));
+        _transitions.Flush();
+        _pendingRow = null;
+        _pendingPost.Clear();
+    }
+
+    public void Dispose()
+    {
+        FlushPending();
+        _frames.Dispose();
+        _transitions.Dispose();
+        _flicker.Dispose();
+        _probe.Dispose();
+        using var s = new StreamWriter(_summaryPath);
+        s.WriteLine($"label={_label} frames={_frameMs.Count} transitions={_transitionCount} resizes={_resizeCount}");
+        Line(s, "frame_ms", _frameMs);
+        Line(s, "process_ms", _processMs);
+        Line(s, "draw_cpu_ms", _drawMs);
+        Line(s, "render_cpu_ms", _renderCpuMs);
+        Line(s, "render_gpu_ms", _renderGpuMs);
+        Line(s, "bg_cmds", _bgCmds);
+        Line(s, "draw_calls", _drawCalls);
+        Line(s, "primitives", _primitives);
+        Line(s, "apply_ms", _applyMs);
+        Line(s, "post_transition_frame_ms", _postTransitionMs);
+        s.WriteLine($"flicker: probed_transitions={_flickerTransitions} flashes={_flashTotal} transitions_with_flash={_transitionsWithFlash}");
+        s.WriteLine($"flicker_resize_moving: probed={_resizeProbedBy[1]} with_flash={_flashBy[1]}");
+        s.WriteLine($"flicker_resize_stopped: probed={_resizeProbedBy[0]} with_flash={_flashBy[0]}");
+    }
+
+    private static void Line(StreamWriter s, string name, List<double> v) =>
+        s.WriteLine($"{name}: mean={F(PerfStats.Mean(v))} p95={F(PerfStats.Percentile(v, 95))} max={F(PerfStats.Percentile(v, 100))}");
+
+    private static string F(double v) => v.ToString("0.###", Inv);
+}

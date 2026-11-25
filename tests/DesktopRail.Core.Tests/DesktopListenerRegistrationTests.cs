@@ -5,13 +5,13 @@ using Xunit;
 namespace DesktopRail.Core.Tests;
 
 /// <summary>
-/// 오너 실기 피드백 1차 #3: DesktopListener가 키보드와 마우스 Raw Input(RIDEV_INPUTSINK)을
-/// 충돌 없이 동시에 등록·유지하는지 Win32 실측으로 검증한다(가상 입력 미발생).
+/// DesktopListener가 키보드 Raw Input(RIDEV_INPUTSINK)을 등록·유지하는지 Win32 실측으로 검증한다(가상 입력 미발생).
+/// 마우스 Raw Input(휠클릭 반투명 토글용)은 2026-11-26 반투명 제거와 함께 등록하지 않는다.
 /// </summary>
 public sealed class DesktopListenerRegistrationTests
 {
     [Fact]
-    public void DesktopListener_RegistersBothKeyboardAndMouseRawInputSink()
+    public void DesktopListener_RegistersKeyboardRawInputSinkOnly()
     {
         if (!OperatingSystem.IsWindows())
             return;
@@ -23,8 +23,7 @@ public sealed class DesktopListenerRegistrationTests
         string desc = listener.Describe();
         Assert.Contains("keyboard target=ours", desc);
         Assert.Contains("flags=0x100", desc);
-        Assert.Contains("mouse target=ours", desc);
+        Assert.DoesNotContain("mouse", desc);
         Assert.Contains("thread=alive", desc);
-        Assert.Empty(listener.DrainMiddleClicks());
     }
 }

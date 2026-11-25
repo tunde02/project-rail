@@ -633,6 +633,8 @@ Core 계약과 데이터 무결성을 먼저 테스트로 잠근 뒤, 테스트 
 
 ## 10. 정차 연출 (피드백 8번)
 
+> **2026-11-26 대체됨**: 이 절의 2단계 매핑(1× 원거리 접근 + 내부 도착 뒤 8초 감속, 고배속 내부 거리 75~100% 선형 접근)은 `docs/VIEW_RENDER_STUDY.md` 17절 "정류장 도착 시퀀스"로 바뀌었다. 감속 8초 상수와 선로 무슬립 원칙은 시퀀스 안에 그대로 남았다. 아래는 기록으로 둔다.
+
 ### 10.1 현재 동작의 한계 (`game/ExteriorView.cs`)
 
 현재 `ExteriorView`는 `sim.LegProgressRatio >= 0.60`부터 `SmoothOut`으로 정류장을 `viewport.End.X + 40dp → centerStationX`까지 끌어당기고(`ExteriorView.cs:257-264`), `LegProgressRatio > 0.90`에서 속도를 미리 줄이다가(`ExteriorView.cs:71-75`) `ArriveAtStation()` 순간 `centerStationX`에 멈춘다.
@@ -934,6 +936,8 @@ Step 1~8 구현 커밋(`429b2f5`, `a0c2c9d`, `3763b60`)에 대한 Claude Opus �
   - 고속 배속 이벤트 역·머무름 정차의 최소 감속 시간도 `1.4s → min(T_eff, 2.0s)`로 완만하게 상향했다.
 
 ### 14.3 일반 뷰 호버 반투명 제거 및 휠클릭 반투명(클릭 통과) 토글 (`Snapshots.cs`, `Native.cs`, `DesktopListener.cs`, `Main.cs`)
+
+> **2026-11-26 대체됨**: 반투명·클릭 통과 토글, `UiSettingsSnapshot.NormalBarPassThrough`, 마우스 Raw Input(휠클릭 감지)을 모두 제거했다. 휠클릭은 이제 "최소화 뷰로" 동작이다. `docs/VIEW_RENDER_STUDY.md` 18절을 본다. 아래는 기록으로 둔다.
 
 - **동작 변경 요약**:
   - 일반 뷰(`NormalBar`)에서 마우스 호버 시 자동으로 반투명화되던 로직을 제거해 **깜빡임을 해소**했다.

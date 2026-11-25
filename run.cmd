@@ -19,6 +19,9 @@ if /i "%~1"=="fast" (
 ) else if /i "%~1"=="rich" (
     set "ARGS=%ARGS% --dev-rich"
     shift /1
+) else if /i "%~1"=="perf" (
+    set "ARGS=--dev-perf --dev-window-mode=cycle --dev-cycle-seconds=2 --dev-flicker-probe --dev-probe-region=full --dev-perf-seconds=121 --no-save"
+    shift /1
 ) else if /i "%~1"=="story" (
     set "ARGS=%ARGS% --dev-story --no-save"
     shift /1

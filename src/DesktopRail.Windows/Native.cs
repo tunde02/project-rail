@@ -73,10 +73,7 @@ internal static class Native
     public const uint RIDEV_REMOVE = 0x00000001;
     public const uint RIDEV_INPUTSINK = 0x00000100;
     public const uint RID_INPUT = 0x10000003;
-    public const uint RIM_TYPEMOUSE = 0;
     public const uint RIM_TYPEKEYBOARD = 1;
-
-    public const ushort RI_MOUSE_MIDDLE_BUTTON_DOWN = 0x0010;
 
     public const ushort RI_KEY_BREAK = 1;
     public const ushort RI_KEY_E0 = 2;
@@ -96,6 +93,8 @@ internal static class Native
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_FRAMECHANGED = 0x0020;
+    public const uint SWP_NOCOPYBITS = 0x0100;
+    public const uint SWP_NOOWNERZORDER = 0x0200;
 
     public delegate IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
@@ -132,19 +131,6 @@ internal static class Native
         public uint dwSize;
         public IntPtr hDevice;
         public IntPtr wParam;
-    }
-
-    /// <summary>WinUser.h tagRAWMOUSE (usFlags 뒤 2바이트 패딩 후 union ulButtons/usButtonFlags).</summary>
-    [StructLayout(LayoutKind.Explicit)]
-    public struct RAWMOUSE
-    {
-        [FieldOffset(0)] public ushort usFlags;
-        [FieldOffset(4)] public ushort usButtonFlags;
-        [FieldOffset(6)] public ushort usButtonData;
-        [FieldOffset(8)] public uint ulRawButtons;
-        [FieldOffset(12)] public int lLastX;
-        [FieldOffset(16)] public int lLastY;
-        [FieldOffset(20)] public uint ulExtraInformation;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -259,9 +245,9 @@ internal static class Native
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmFlush();
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
-
-    [DllImport("user32.dll")]
-    public static extern bool GetCursorPos(out POINT lpPoint);
 }

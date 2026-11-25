@@ -9,7 +9,7 @@ namespace DesktopRail.Game;
 /// - 피드백 2차: 자동으로 넘기지 않는다. 사용자가 대화 알림을 눌러 Open()한 뒤 말풍선을 클릭해 한 줄씩 넘기고,
 ///   마지막 줄 다음 클릭에서 닫으며 AcknowledgeBubble(확인 완료)을 호출한다. 대기 중인 대화가 더 있으면 이어서 연다.
 /// - StoryEngine의 비파괴 TryPeekBubble 큐와 연동해 확인 전 유실을 방지한다.
-/// - 말풍선 영역(HitRect)만 클릭을 받으며, 일반 뷰 반투명(클릭 통과) 모드에서도 이 영역은 클릭을 수신한다.
+/// - 말풍선 영역(HitRect)이 클릭을 받는다(패널 밖 여백이 클릭 투과인 확장 뷰에서도 이 영역은 클릭을 수신한다).
 /// </summary>
 public sealed class DialogueBubble
 {

@@ -4,17 +4,17 @@ using Xunit;
 namespace DesktopRail.Core.Tests;
 
 /// <summary>
-/// 오너 실기 피드백 1차 #2·2차: 정차 감속 연출 단일 상수(DefaultBrakeDurationSeconds = 8.0s) 및
+/// 오너 실기 피드백 1차 #2·2차·2분 시퀀스 확정: 정차 감속 연출 단일 상수(DefaultBrakeDurationSeconds = 7.0s) 및
 /// 뷰포트 경계 클램프 포함 C¹ 무슬립 연속성 검증.
 /// </summary>
 public sealed class StationBrakeMetricsTests
 {
     [Fact]
-    public void DefaultBrakeDuration_IsEightSecondsAndScalesBrakeDistanceProportionally()
+    public void DefaultBrakeDuration_IsSevenSecondsAndScalesBrakeDistanceProportionally()
     {
-        // 피드백 2차: 5.6초 → 8.0초. 감속 거리·시간은 상수에 비례한다(1× 넓은 창, 비클램프).
-        Assert.Equal(8.0, StationApproachMath.DefaultBrakeDurationSeconds, precision: 9);
-        const double ratio = 8.0 / 2.8;
+        // 피드백 2차 5.6초 → 8.0초 → 2분 시퀀스 확정 7.0초. 감속 거리·시간은 상수에 비례한다(1× 넓은 창, 비클램프).
+        Assert.Equal(7.0, StationApproachMath.DefaultBrakeDurationSeconds, precision: 9);
+        const double ratio = 7.0 / 2.8;
 
         const double scale = 1.0;
         const double speedMult = 1.0;

@@ -14,6 +14,7 @@ public sealed class ExteriorView
 {
     private struct SteamPuff
     {
+        /// <summary>x는 창 왼쪽 기준, y는 레일 기준선 기준(위가 음수). 창 높이가 바뀌어도 굴뚝과 이어진 채 남는다.</summary>
         public Vector2 Pos;
         public Vector2 Vel;
         public float Age;
@@ -24,6 +25,7 @@ public sealed class ExteriorView
     private const float StationWidthDp = 320.0f;
 
     private readonly List<SteamPuff> _puffs = new(40);
+    private readonly SkyLayerRenderer _sky = new();
     private readonly List<(ZoneType Zone, int IndexInZone, TrainCar Car)> _orderedCarsScratch = new();
     private readonly Random _rng = new(42);
 
@@ -32,54 +34,71 @@ public sealed class ExteriorView
     private float _puffTimer;
     private float _animTime;
 
-    // 감속 정차 · 가속 출발 · 정류장 통과 물리 상태(docs/PHASE3B2_TECH.md 10절, M2·D7)
+    // 정류장 도착 시퀀스 · 가속 출발 · 정류장 통과 상태(docs/VIEW_RENDER_STUDY.md 17절, 이전 10절 2단계 정차를 대체)
     private bool _initialized;
     private int _lastTotalStops;
     private double _lastSpeedScale = 1.0;
     private TrainMotionState _prevMotion = TrainMotionState.Running;
-    private float _speedFactor = 1.0f;       // 0(정지) ~ 1(정상 속도)
+    private float _speedFactor = 1.0f;       // 0(정지) ~ 1(기준 속도 v0) — 증기 분출 간격·출발 가속에 쓴다
     private float _departBurstTimer;         // 출발 시 진한 증기 분출 시간
     private bool _hasDepartingStation;
     private float _departingStationX;
     private string _departingStationName = "";
     private float _lastStationWidth = 320f;
 
-    // 2단계 정차 연출(BrakingToStop) 상태
-    private bool _brakingToStop;
-    private float _brakeElapsed;
-    private float _brakeDuration = (float)StationApproachMath.DefaultBrakeDurationSeconds;
-    private float _brakeStartDist;
-    private string _brakeStationName = "";
+    private readonly ArrivalSequenceTracker _arrival = new();
+    private ArrivalSequence.Profile _profile;
+
+    // 도착 예고 연출(docs/VIEW_RENDER_STUDY.md 19절)
+    private List<ArrivalPreview.Item> _previewItems = new();
+    private double _previewMaxDistance = double.PositiveInfinity; // 예고 앞부분을 건너뛰고 시작했을 때 이미 화면 안이었을 요소는 숨긴다
+    private float _silhouetteStartTime = -100f;                    // 시퀀스 도중 시작이면 실루엣을 서서히 드러낸다
+    private bool _hasDepartingSilhouette;
+    private float _departingSilhouetteX;
+    private float _silhouetteFactor;
+    private const float SilhouetteWidthDp = 260f;
 
     public Rect2 TrainBounds { get; private set; }
-    public bool IsBrakingToStop => _brakingToStop;
-    public float BrakeProgress => _brakingToStop ? Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f) : 1f;
 
-    /// <summary>접힘→펼침 전환·오프라인 복귀·다중 역 통과 시 누적 연출 없이 현재 Core 상태로 즉시 스냅한다(10.3절).</summary>
+    /// <summary>--dev-perf 측정용: 마지막 Update의 선로 스크롤 속도(px/s). 0이면 화면이 멈춰 있다.</summary>
+    public float LastSpeedPx { get; private set; }
+
+    /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
+    private float _railY;
+
+    /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
+    public int BackgroundCommandCount { get; private set; }
+
+    private static double RemainingArrivalSeconds(TrainSimulation sim, double speedScale) =>
+        ArrivalSequence.RemainingRealSeconds(
+            sim.CurrentLegDistance - sim.DistanceProgress,
+            sim.CurrentSpeedMultiplier,
+            speedScale,
+            sim.MotionState == TrainMotionState.Running);
+
+    /// <summary>
+    /// 접힘→펼침 전환·오프라인 복귀·다중 역 통과 시 누적 연출 없이 현재 Core 상태로 즉시 스냅한다.
+    /// 정차 중이면 정차 위치, 주행 중이면 남은 도착 시간에 해당하는 시퀀스 위치(시퀀스 밖이면 정류장 없음).
+    /// </summary>
     public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize)
     {
         _initialized = true;
         _lastTotalStops = sim.TotalStops;
         _prevMotion = sim.MotionState;
-        _brakingToStop = false;
-        _brakeElapsed = 0f;
         _hasDepartingStation = false;
         _departBurstTimer = 0f;
         _lastStationWidth = StationWidthDp * scale;
         _speedFactor = sim.MotionState == TrainMotionState.Running ? 1.0f : 0.0f;
-    }
-
-    private static (float CenterX, float Width, float V0, float EffDist, float EffDuration) ComputeBrakeMetrics(
-        TrainSimulation sim, float scale, float viewportX, float viewportWidth)
-    {
-        float sw = StationWidthDp * scale;
-        float centerX = viewportX + viewportWidth * 0.5f - sw * 0.5f;
-        var m = StationApproachMath.ComputeBrakeMetrics(
-            sim.CurrentSpeedMultiplier,
-            scale,
-            centerX,
-            viewportX + viewportWidth);
-        return (centerX, sw, (float)m.V0, (float)m.EffectiveDistance, (float)m.EffectiveDuration);
+        _profile = ArrivalSequence.CreateProfile(scale, 0, viewportSize.X, StationWidthDp * scale);
+        bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
+        if (atStation)
+            _arrival.CompleteOnArrival(_profile.TotalSeconds);
+        else
+            _arrival.SnapTo(_profile.TotalSeconds, RemainingArrivalSeconds(sim, _lastSpeedScale));
+        // 스냅은 창이 막 보이거나 오래 비운 뒤라 이미 화면 안에 있는 요소도 그대로 보여 준다.
+        _previewMaxDistance = double.PositiveInfinity;
+        _silhouetteStartTime = -100f;
+        _hasDepartingSilhouette = false;
     }
 
     public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize, double speedScale = 1.0)
@@ -94,10 +113,14 @@ public sealed class ExteriorView
         bool wasAtStation = _prevMotion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         bool isAtStation = motion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         int deltaStops = sim.TotalStops - _lastTotalStops;
-        var (centerX, sw, v0, dEff, tEff) = ComputeBrakeMetrics(sim, scale, 0f, viewportSize.X);
-        _lastStationWidth = sw;
+        _lastStationWidth = StationWidthDp * scale;
+        _profile = ArrivalSequence.CreateProfile(scale, 0, viewportSize.X, _lastStationWidth);
+        _previewItems = ArrivalPreview.Items(_profile, scale);
+        _silhouetteFactor = (float)ArrivalPreview.SilhouetteFactor(_profile, _profile.EntryX, SilhouetteRestX(scale));
+        double total = _profile.TotalSeconds;
+        double remaining = RemainingArrivalSeconds(sim, speedScale);
 
-        // 10.3절 엣지 케이스: 1프레임에 2역 이상 통과(오프라인·큰 dt) 또는 리셋(음수) 시 즉시 스냅
+        // 엣지 케이스: 1프레임에 2역 이상 통과(오프라인·큰 dt) 또는 리셋(음수) 시 즉시 스냅
         if (deltaStops > 1 || deltaStops < 0)
         {
             SnapToCurrentState(sim, scale, viewportSize);
@@ -106,84 +129,81 @@ public sealed class ExteriorView
         }
         else if (deltaStops == 1 && isAtStation)
         {
-            // 10.2절: 내부 도착 순간 BrakingToStop 연출 시작 (1×는 C¹ 연속, 고속은 T_fast 동기화)
-            _brakingToStop = true;
-            _brakeElapsed = 0f;
-            _brakeStartDist = dEff;
-            _brakeStationName = sim.CurrentStationName;
+            // Core 도착 판정 = 시퀀스 끝(정차 위치). 진행이 조금 늦었으면 여기서 맞춘다(감속 끝이라 눈에 띄지 않음).
+            _arrival.CompleteOnArrival(total);
             _hasDepartingStation = false;
-
-            float maxBrakeDur = (float)StationApproachMath.DefaultBrakeDurationSeconds;
-            if (speedScale > 1.01)
-            {
-                float tFast = Mathf.Clamp((float)(EconomyRules.DwellSeconds / speedScale) * 0.60f, 0.35f, maxBrakeDur);
-                if (sim.IsEventHoldActive || sim.StayOnNextStation)
-                    tFast = MathF.Max(tFast, MathF.Min(maxBrakeDur, 2.0f));
-                _brakeDuration = tFast;
-            }
-            else
-            {
-                _brakeDuration = MathF.Max(0.15f, tEff);
-            }
         }
         else if (wasAtStation && motion == TrainMotionState.Running)
         {
-            // 정류장에서 막 출발한 순간: 현재 정류장 위치(감속 중 취소 포함)를 그대로 남겨 두고 가속 출발
-            float departX = _brakingToStop
-                ? centerX + _brakeStartDist * MathF.Pow(1f - BrakeProgress, 3f)
-                : centerX;
-            _brakingToStop = false;
+            // 정류장에서 막 출발한 순간: 정차 위치의 정류장을 남겨 두고 가속 출발
             _hasDepartingStation = true;
             _departingStationName = sim.CurrentStationName;
-            _departingStationX = departX;
+            _departingStationX = (float)_profile.CenterX;
+            _hasDepartingSilhouette = true;
+            _departingSilhouetteX = SilhouetteRestX(scale);
+            _arrival.Reset();
             _speedFactor = 0.0f;
             _departBurstTimer = 1.8f;
         }
-        else if (!isAtStation)
-        {
-            _brakingToStop = false;
-        }
 
+        float v0 = (float)_profile.V0;
         float speedPx;
-        if (_brakingToStop && isAtStation)
+        if (isAtStation)
         {
-            _brakeElapsed += dt;
-            float u = Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f);
-            // M2: 1×에서는 3*D_eff/T_eff == v0이므로 1×·고속 모두 (3*D/T)*(1-u)^2로 승강장과 레일 100% 무슬립 동기화
-            speedPx = (float)StationApproachMath.ComputeBrakingSpeedPx(_brakeStartDist, _brakeDuration, u);
-            _speedFactor = v0 > 1f ? Mathf.Clamp(speedPx / v0, 0f, 1.5f) : 0f;
-
-            if (u >= 1.0f)
-            {
-                _brakingToStop = false;
-                _speedFactor = 0f;
-                speedPx = 0f;
-            }
+            speedPx = 0f;
+            _speedFactor = 0f;
         }
         else
         {
-            if (isAtStation)
-                _hasDepartingStation = false;
-
-            // 주행 중에는 도착 직전 사전 감속 없이 일정 속도(1.0)로 달려 BrakeStartX에서 v0로 자연스럽게 감속 시작
-            float targetFactor = motion == TrainMotionState.Running ? 1.0f : 0.0f;
-            if (targetFactor > _speedFactor)
-                _speedFactor = Mathf.Min(targetFactor, _speedFactor + dt / 3.2f); // 3.2초 부드러운 출발 가속
+            // 주행·연료 정지 중: 남은 도착 시간이 시퀀스 길이 안으로 들어오면 시퀀스를 진행한다.
+            // 진행 속도 = (전체 − tau) / 남은 시간 → 속도가 일정하면 1(배속과 관계없이 같은 화면 연출).
+            bool wasActive = _arrival.Active;
+            // 남은 시간이 2분보다 짧으면(첫 역·고배속·출발 직후) 예고를 앞에서부터 건너뛴다.
+            _arrival.Step(dt, total, remaining, initialRate: _speedFactor, maxSkipSeconds: _profile.PreviewSeconds);
+            if (!wasActive && _arrival.Active)
+            {
+                bool skipped = _arrival.StartTau > 1e-6;
+                // 건너뛴 경우: 시작 순간 이미 화면 안에 있을 선로 요소는 숨기고(갑자기 나타나지 않게), 실루엣은 서서히 드러낸다.
+                _previewMaxDistance = skipped
+                    ? _profile.Remaining(_arrival.StartTau) - (_profile.EntryX - _profile.CenterX)
+                    : double.PositiveInfinity;
+                _silhouetteStartTime = skipped ? _animTime : -100f;
+            }
+            if (_arrival.Active)
+            {
+                speedPx = (float)(_profile.Speed(_arrival.Tau) * _arrival.Rate);
+                _speedFactor = v0 > 1f ? Mathf.Clamp(speedPx / v0, 0f, 1.5f) : 0f;
+            }
             else
-                _speedFactor = Mathf.Max(targetFactor, _speedFactor - dt * 1.8f); // 연료 부족 정지 관성 감속
+            {
+                float targetFactor = motion == TrainMotionState.Running ? 1.0f : 0.0f;
+                if (targetFactor > _speedFactor)
+                    _speedFactor = Mathf.Min(targetFactor, _speedFactor + dt / 3.2f); // 3.2초 부드러운 출발 가속
+                else
+                    _speedFactor = Mathf.Max(targetFactor, _speedFactor - dt * 1.8f); // 연료 부족 정지 관성 감속
 
-            speedPx = (float)(StationApproachMath.BaseScrollSpeed * sim.CurrentSpeedMultiplier * _speedFactor * scale);
+                // 시퀀스 직전 PreRollSeconds 동안 버프 배율 속도를 기준 속도 v0로 맞춰 정류장 등장 순간 미끄러지지 않게 한다.
+                double m = ArrivalSequence.PreRollSpeedFactor(sim.CurrentSpeedMultiplier, remaining, total);
+                speedPx = (float)(v0 * m * _speedFactor);
+            }
         }
 
         _scroll += speedPx * dt;
+        LastSpeedPx = speedPx;
         _wheelPhase += (speedPx / MathF.Max(1f, 10f * scale)) * dt;
 
         // 출발 뒤 남겨진 정류장이 선로 속도와 똑같이 왼쪽으로 지나가며 화면 밖으로 퇴장
         if (_hasDepartingStation)
         {
             _departingStationX -= speedPx * dt;
-            if (_departingStationX + _lastStationWidth < -80f * scale)
+            if (_departingStationX + _lastStationWidth < -80f * scale - (float)ArrivalPreview.HomeSignalDp * scale)
                 _hasDepartingStation = false;
+        }
+        if (_hasDepartingSilhouette)
+        {
+            _departingSilhouetteX -= speedPx * _silhouetteFactor * dt;
+            if (_departingSilhouetteX + SilhouetteWidthDp * scale < 0f)
+                _hasDepartingSilhouette = false;
         }
 
         if (_departBurstTimer > 0f)
@@ -210,7 +230,7 @@ public sealed class ExteriorView
             : motion switch
             {
                 TrainMotionState.Running => Mathf.Clamp(0.20f / (float)Math.Max(0.4, sim.CurrentSpeedMultiplier * _speedFactor), 0.06f, 0.30f),
-                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => _brakingToStop ? 0.24f : 0.45f,
+                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => 0.45f,
                 _ => 0.85f,
             };
 
@@ -218,7 +238,8 @@ public sealed class ExteriorView
         if (_puffTimer >= spawnInterval && _puffs.Count < 36 && TrainBounds.Size.X > 1f)
         {
             _puffTimer = 0f;
-            Vector2 chimney = new(TrainBounds.End.X - 18f * scale, TrainBounds.Position.Y + 4f * scale);
+            // 굴뚝 위치를 레일 기준 상대 좌표로 저장한다(뷰 전환으로 창 높이가 바뀌어도 연기가 하늘로 떨어져 나가지 않게).
+            Vector2 chimney = new(TrainBounds.End.X - 18f * scale, TrainBounds.Position.Y + 4f * scale - _railY);
             float boost = _departBurstTimer > 0f ? 1.45f : 1.0f;
             _puffs.Add(new SteamPuff
             {
@@ -236,21 +257,21 @@ public sealed class ExteriorView
 
     public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
+        BackgroundCommandCount = 0;
         float w = viewport.Size.X;
         float h = viewport.Size.Y;
-        float railY = viewport.Position.Y + h - 36f * scale;
+        // B1(docs/VIEW_RENDER_STUDY.md 10절): 레일 기준선은 정수이고 배경·고가선·열차가 공유한다.
+        // 하늘과 원경은 창 높이가 아니라 레일 위 거리(dp)로 놓아, 창 높이가 바뀌어도 같은 화면 위치에 같은 색이 보인다.
+        int railLocal = SkyLayout.RailBaselineY(Mathf.RoundToInt(h), scale);
+        float railY = viewport.Position.Y + railLocal;
+        _railY = railY;
         float skyTop = viewport.Position.Y;
-        float skyH = Mathf.Max(40f * scale, railY - skyTop);
 
-        // 1. 불투명 황혼 그라데이션 하늘 + 상단 황동 테두리선
-        DrawTwilightSky(canvas, viewport.Position.X, skyTop, w, skyH);
+        // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
+        //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
+        BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
+            afterFarRidge: c => DrawStationSilhouette(c, viewport.Position.X, railY, sim, scale));
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
-
-        // 2. 원경 구름 바다 (0.14x 패럴랙스)
-        DrawClouds(canvas, viewport.Position.X, skyTop + skyH * 0.24f, w, skyH * 0.56f, _scroll * 0.14f, scale);
-
-        // 3. 원경 스팀펑크 도시/첨탑 실루엣 (0.30x)
-        DrawSkyline(canvas, viewport.Position.X, railY - 12f * scale, w, _scroll * 0.30f, scale);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale);
@@ -259,116 +280,166 @@ public sealed class ExteriorView
         DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll, scale);
 
         // 6. 증기 파티클
-        DrawSteamPuffs(canvas);
+        DrawSteamPuffs(canvas, railY);
 
         // 7. 화면 정중앙을 달리는 실제 편성 열차
         DrawTrain(canvas, viewport, railY, sim, buffs, now, scale);
     }
 
-    private static void DrawTwilightSky(CanvasItem canvas, float x, float y, float w, float h)
-    {
-        const int bands = 12;
-        Color[] palette =
-        {
-            new(0.11f, 0.11f, 0.21f, 1.0f),
-            new(0.16f, 0.13f, 0.27f, 1.0f),
-            new(0.25f, 0.17f, 0.32f, 1.0f),
-            new(0.43f, 0.25f, 0.35f, 1.0f),
-            new(0.68f, 0.38f, 0.33f, 1.0f),
-            new(0.84f, 0.55f, 0.37f, 1.0f),
-        };
-        float bandH = h / bands;
-        for (int i = 0; i < bands; i++)
-        {
-            float t = (float)i / (bands - 1) * (palette.Length - 1);
-            int idx = Mathf.Clamp((int)t, 0, palette.Length - 2);
-            Color col = palette[idx].Lerp(palette[idx + 1], t - idx);
-            canvas.DrawRect(new Rect2(x, y + i * bandH, w, bandH + 1f), col);
-        }
-    }
-
-    private static void DrawClouds(CanvasItem canvas, float x, float y, float w, float h, double offset, float scale)
-    {
-        double spacing = 220.0 * scale;
-        long baseTile = (long)Math.Floor(offset / spacing);
-        float shift = (float)(offset - baseTile * spacing);
-        var cloudMain = new Color(0.92f, 0.72f, 0.54f, 0.30f);
-        var cloudShade = new Color(0.30f, 0.20f, 0.34f, 0.32f);
-
-        int count = Mathf.CeilToInt(w / (float)spacing) + 3;
-        for (int i = -1; i <= count; i++)
-        {
-            float cx = x + i * (float)spacing - shift;
-            long worldIdx = baseTile + i;
-            int seed = (int)(Math.Abs(worldIdx * 73L + 19L) % 10000L);
-            float cy = y + (seed % 5) * (h * 0.16f);
-            float cw = (70f + ((seed / 5) % 3) * 26f) * scale;
-            float ch = (14f + ((seed / 15) % 2) * 6f) * scale;
-            canvas.DrawRect(new Rect2(cx, cy + 4f * scale, cw, ch), cloudShade);
-            canvas.DrawRect(new Rect2(cx + 8f * scale, cy, cw - 16f * scale, ch), cloudMain);
-            canvas.DrawRect(new Rect2(cx + cw * 0.25f, cy - 6f * scale, cw * 0.42f, 8f * scale), cloudMain);
-        }
-    }
-
-    private static void DrawSkyline(CanvasItem canvas, float x, float baseY, float w, double offset, float scale)
-    {
-        double tile = 180.0 * scale;
-        float shift = (float)(offset - Math.Floor(offset / tile) * tile);
-        var sil = new Color(0.16f, 0.13f, 0.23f, 0.72f);
-        var lamp = new Color(0.95f, 0.74f, 0.36f, 0.80f);
-
-        for (float sx = x - shift - (float)tile; sx < x + w + (float)tile; sx += (float)tile)
-        {
-            canvas.DrawRect(new Rect2(sx + 10f * scale, baseY - 34f * scale, 28f * scale, 34f * scale), sil);
-            canvas.DrawRect(new Rect2(sx + 18f * scale, baseY - 52f * scale, 8f * scale, 18f * scale), sil);
-            canvas.DrawRect(new Rect2(sx + 54f * scale, baseY - 46f * scale, 22f * scale, 46f * scale), sil);
-            canvas.DrawRect(new Rect2(sx + 61f * scale, baseY - 62f * scale, 8f * scale, 16f * scale), sil);
-            canvas.DrawRect(new Rect2(sx + 63f * scale, baseY - 54f * scale, 4f * scale, 4f * scale), lamp);
-            canvas.DrawRect(new Rect2(sx + 104f * scale, baseY - 26f * scale, 46f * scale, 26f * scale), sil);
-            canvas.DrawRect(new Rect2(sx + 114f * scale, baseY - 18f * scale, 4f * scale, 5f * scale), lamp);
-            canvas.DrawRect(new Rect2(sx + 130f * scale, baseY - 18f * scale, 4f * scale, 5f * scale), lamp);
-        }
-    }
-
     private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale)
     {
-        var (centerStationX, sw, _, dEff, _) = ComputeBrakeMetrics(sim, scale, viewport.Position.X, viewport.Size.X);
-        _lastStationWidth = sw;
-        float brakeStartX = centerStationX + dEff;
+        float sw = StationWidthDp * scale;
+        float ox = viewport.Position.X;
+
+        bool atStationNow = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
+
+        // 0) 예고 요소(이정표·신호기·가로등·창고·울타리): 정류장과 같은 선로 좌표에 묶여 미끄러지지 않는다.
+        if (atStationNow)
+            DrawPreviewItems(canvas, ox + (float)_profile.CenterX, railY, sim, scale, double.PositiveInfinity, stopped: true);
+        else if (_arrival.Active)
+            DrawPreviewItems(canvas, ox + (float)_profile.StationX(_arrival.Tau), railY, sim, scale, _previewMaxDistance, stopped: false);
+        if (_hasDepartingStation)
+            DrawPreviewItems(canvas, ox + _departingStationX, railY, sim, scale, (ArrivalPreview.HomeSignalDp + 1) * scale, stopped: false);
 
         // 1) 방금 출발해 뒤로 멀어지는 정류장
         if (_hasDepartingStation)
-            DrawSingleStation(canvas, _departingStationX, railY, sw, _departingStationName, scale);
+            DrawSingleStation(canvas, ox + _departingStationX, railY, sw, _departingStationName, scale);
 
-        // 2) 정차 중(감속 연출 BrakingToStop 포함) 또는 주행 중 접근 중인 다음 정류장
+        // 2) 정차 중이면 정차 위치, 주행 중 도착 시퀀스가 진행 중이면 시퀀스 위치(오른쪽 밖에서 등장 → 감속 → 정차 위치)
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         if (atStation)
+            DrawSingleStation(canvas, ox + (float)_profile.CenterX, railY, sw, sim.CurrentStationName, scale);
+        else if (_arrival.Active)
+            DrawSingleStation(canvas, ox + (float)_profile.StationX(_arrival.Tau), railY, sw, sim.NextStationName, scale);
+    }
+
+    private float SilhouetteRestX(float scale) =>
+        (float)_profile.CenterX + StationWidthDp * scale * 0.5f - SilhouetteWidthDp * scale * 0.5f;
+
+    // ---- 도착 예고 연출 요소(코드로 그리는 도트, docs/VIEW_RENDER_STUDY.md 19절) ----
+
+    private static float S(float dp, float scale) => SkyLayout.DpToSnappedPx(dp, scale);
+
+    private void DrawPreviewItems(CanvasItem canvas, float stationX, float railY, TrainSimulation sim, float scale, double maxDistance, bool stopped)
+    {
+        float w = canvas.GetViewportRect().Size.X;
+        foreach (var item in _previewItems)
         {
-            if (_brakingToStop)
+            if (item.DistancePx > maxDistance) continue;
+            float x = Mathf.Floor(stationX - (float)item.DistancePx);
+            if (x > w + 120f * scale || x < -160f * scale) continue;
+            switch (item.Kind)
             {
-                float brakeX = (float)StationApproachMath.ComputeBrakingStationX(centerStationX, _brakeStartDist, BrakeProgress);
-                DrawSingleStation(canvas, brakeX, railY, sw, _brakeStationName, scale);
+                case ArrivalPreview.Kind.DistanceSign: DrawDistanceSign(canvas, x, railY, sim.NextStationName, scale); break;
+                case ArrivalPreview.Kind.OuterSignal: DrawSignal(canvas, x, railY, scale, 64f, new Color(1f, 0.78f, 0.25f)); break;
+                case ArrivalPreview.Kind.HomeSignal:
+                    DrawSignal(canvas, x, railY, scale, 76f, stopped ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.40f, 0.95f, 0.55f));
+                    break;
+                case ArrivalPreview.Kind.LampPost: DrawLampPost(canvas, x, railY, scale); break;
+                case ArrivalPreview.Kind.Warehouse: DrawWarehouse(canvas, x, railY, scale); break;
+                case ArrivalPreview.Kind.PlatformFence: DrawFence(canvas, x - S(40, scale), railY, scale); break;
             }
-            else
-            {
-                DrawSingleStation(canvas, centerStationX, railY, sw, sim.CurrentStationName, scale);
-            }
         }
-        else if (_lastSpeedScale <= 1.01)
+    }
+
+    private static readonly Color PreviewIron = new(0.17f, 0.14f, 0.20f, 1f);
+    private static readonly Color PreviewBrass = new(0.80f, 0.62f, 0.32f, 1f);
+
+    private static void DrawDistanceSign(CanvasItem canvas, float x, float railY, string stationName, float scale)
+    {
+        float pw = S(78, scale), ph = S(18, scale), postH = S(30, scale);
+        canvas.DrawRect(new Rect2(x + pw * 0.5f - S(2, scale), railY - postH, S(4, scale), postH), PreviewIron);
+        var plate = new Rect2(x, railY - postH - ph, pw, ph);
+        canvas.DrawRect(plate, new Color(0.13f, 0.11f, 0.17f, 0.97f));
+        canvas.DrawRect(plate, PreviewBrass, filled: false, width: Mathf.Max(1f, S(1, scale)));
+        // 오른쪽 화살촉(진행 방향): 도트 3칸 계단
+        float a = S(3, scale);
+        for (int i = 0; i < 3; i++)
+            canvas.DrawRect(new Rect2(plate.End.X - S(10, scale) + i * a, plate.Position.Y + ph * 0.5f - a * (2 - i) * 0.5f - a * 0.5f, a, a * (3 - i)), PreviewBrass);
+        canvas.DrawString(ThemeDB.FallbackFont, new Vector2(plate.Position.X + S(4, scale), plate.Position.Y + ph - S(5, scale)),
+            stationName, HorizontalAlignment.Left, pw - S(16, scale), Mathf.Max(8, Mathf.RoundToInt(9f * scale)), new Color(0.95f, 0.88f, 0.70f));
+    }
+
+    private static void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp)
+    {
+        float h = S(heightDp, scale);
+        canvas.DrawRect(new Rect2(x, railY - h, S(4, scale), h), PreviewIron);                       // 기둥
+        canvas.DrawRect(new Rect2(x - S(4, scale), railY - S(4, scale), S(12, scale), S(4, scale)), PreviewIron); // 받침
+        for (float yy = railY - h + S(26, scale); yy < railY - S(8, scale); yy += S(8, scale))         // 사다리 가로대
+            canvas.DrawRect(new Rect2(x + S(4, scale), yy, S(4, scale), S(1, scale)), PreviewIron);
+        var head = new Rect2(x - S(5, scale), railY - h - S(2, scale), S(14, scale), S(24, scale));
+        canvas.DrawRect(head, new Color(0.10f, 0.09f, 0.13f, 1f));
+        canvas.DrawRect(head, PreviewBrass, filled: false, width: Mathf.Max(1f, S(1, scale)));
+        var lampRect = new Rect2(head.Position.X + S(4, scale), head.Position.Y + S(4, scale), S(6, scale), S(6, scale));
+        canvas.DrawRect(lampRect.Grow(S(3, scale)), new Color(lamp.R, lamp.G, lamp.B, 0.22f)); // 도트 후광(원 대신 사각형: 꼭짓점·배치 절약)
+        canvas.DrawRect(lampRect, lamp);
+        canvas.DrawRect(new Rect2(lampRect.Position.X, lampRect.End.Y + S(4, scale), S(6, scale), S(6, scale)), new Color(0.22f, 0.20f, 0.24f));
+    }
+
+    private static void DrawLampPost(CanvasItem canvas, float x, float railY, float scale)
+    {
+        float h = S(56, scale);
+        canvas.DrawRect(new Rect2(x, railY - h, S(3, scale), h), PreviewIron);
+        canvas.DrawRect(new Rect2(x - S(6, scale), railY - h, S(14, scale), S(2, scale)), PreviewIron);
+        var glow = new Color(1.0f, 0.82f, 0.45f, 1f);
+        var lampRect = new Rect2(x - S(7, scale), railY - h + S(2, scale), S(6, scale), S(6, scale));
+        canvas.DrawRect(lampRect.Grow(S(4, scale)), new Color(1f, 0.78f, 0.40f, 0.16f));
+        canvas.DrawRect(lampRect, glow);
+    }
+
+    private static void DrawWarehouse(CanvasItem canvas, float x, float railY, float scale)
+    {
+        float bw = S(96, scale), bh = S(42, scale);
+        canvas.DrawRect(new Rect2(x, railY - bh, bw, bh), new Color(0.27f, 0.18f, 0.20f, 1f));                 // 벽돌 벽
+        canvas.DrawRect(new Rect2(x - S(4, scale), railY - bh - S(8, scale), bw + S(8, scale), S(9, scale)), new Color(0.20f, 0.16f, 0.22f, 1f)); // 지붕
+        for (float yy = railY - bh + S(6, scale); yy < railY - S(4, scale); yy += S(8, scale))                 // 벽돌 줄눈
+            canvas.DrawRect(new Rect2(x, yy, bw, S(1, scale)), new Color(0.20f, 0.13f, 0.15f, 1f));
+        canvas.DrawRect(new Rect2(x + S(12, scale), railY - S(26, scale), S(24, scale), S(26, scale)), new Color(0.15f, 0.12f, 0.15f, 1f)); // 화물 문
+        canvas.DrawRect(new Rect2(x + S(58, scale), railY - S(30, scale), S(14, scale), S(10, scale)), new Color(0.95f, 0.74f, 0.38f, 0.9f)); // 창
+    }
+
+    private static void DrawFence(CanvasItem canvas, float x, float railY, float scale)
+    {
+        float fw = S(40, scale), fh = S(14, scale);
+        for (float px = x; px <= x + fw; px += S(8, scale))
+            canvas.DrawRect(new Rect2(px, railY - fh, S(2, scale), fh), PreviewIron);
+        canvas.DrawRect(new Rect2(x, railY - fh + S(3, scale), fw + S(2, scale), S(2, scale)), PreviewBrass);
+        canvas.DrawRect(new Rect2(x, railY - S(5, scale), fw + S(2, scale), S(2, scale)), PreviewIron);
+    }
+
+    /// <summary>원경 역 건물 실루엣(시계탑 + 양 날개). 원경 산등성이와 도시 실루엣 사이 깊이에 그린다(아래는 도시·안개 층이 가린다).</summary>
+    private void DrawStationSilhouette(CanvasItem canvas, float ox, float railY, TrainSimulation sim, float scale)
+    {
+        bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
+        if (atStation)
+            DrawSilhouetteAt(canvas, ox + SilhouetteRestX(scale), railY, scale, 1f);
+        else if (_arrival.Active)
         {
-            // 1× 정상 속도(10.2절 M2·H-1): BaseStopMinutes 단위 반영으로 침목과 정확히 같은 속도 v0로 진입
-            float stationX = (float)StationApproachMath.Compute1xApproachX(
-                sim.LegProgressRatio, sim.CurrentLegDistance, brakeStartX, scale);
-            if (stationX <= viewport.End.X + 120f * scale)
-                DrawSingleStation(canvas, stationX, railY, sw, sim.NextStationName, scale);
+            float x = (float)ArrivalPreview.SilhouetteX(_profile, _arrival.Tau, _silhouetteFactor, SilhouetteRestX(scale));
+            float alpha = Mathf.Clamp((_animTime - _silhouetteStartTime) / 1.5f, 0f, 1f);
+            DrawSilhouetteAt(canvas, ox + x, railY, scale, alpha);
         }
-        else if (sim.LegProgressRatio >= 0.75)
-        {
-            // 고속 배속(> 1×, 10.2절): 0.75→1.0 구간에서 화면 우측 끝→BrakeStartX 선형 예고 접근
-            float t = Mathf.Clamp((float)((sim.LegProgressRatio - 0.75) / 0.25), 0f, 1f);
-            float approachX = Mathf.Lerp(viewport.End.X + 20f * scale, brakeStartX, t);
-            DrawSingleStation(canvas, approachX, railY, sw, sim.NextStationName, scale);
-        }
+        if (_hasDepartingSilhouette)
+            DrawSilhouetteAt(canvas, ox + _departingSilhouetteX, railY, scale, 1f);
+    }
+
+    private static void DrawSilhouetteAt(CanvasItem canvas, float x, float railY, float scale, float alpha)
+    {
+        if (alpha <= 0.01f) return;
+        x = Mathf.Floor(x);
+        var sil = new Color(0.21f, 0.15f, 0.27f, 0.88f * alpha);
+        var win = new Color(0.95f, 0.72f, 0.38f, 0.55f * alpha);
+        float baseY = railY - S(30, scale);
+        float W = S(SilhouetteWidthDp, scale);
+        canvas.DrawRect(new Rect2(x, baseY - S(70, scale), W, S(70, scale)), sil);                                  // 본관
+        canvas.DrawRect(new Rect2(x + S(10, scale), baseY - S(84, scale), W - S(20, scale), S(14, scale)), sil);    // 지붕
+        float tx = x + W * 0.5f - S(22, scale);
+        canvas.DrawRect(new Rect2(tx, baseY - S(150, scale), S(44, scale), S(70, scale)), sil);                     // 시계탑
+        canvas.DrawRect(new Rect2(tx + S(8, scale), baseY - S(168, scale), S(28, scale), S(18, scale)), sil);       // 탑 지붕
+        canvas.DrawRect(new Rect2(tx + S(20, scale), baseY - S(182, scale), S(4, scale), S(14, scale)), sil);       // 첨탑
+        canvas.DrawRect(new Rect2(tx + S(14, scale), baseY - S(132, scale), S(16, scale), S(16, scale)), new Color(0.98f, 0.86f, 0.55f, 0.75f * alpha)); // 시계(도트 사각)
+        for (int i = 0; i < 6; i++)                                                                                // 아치 창
+            canvas.DrawRect(new Rect2(x + S(18 + i * 40, scale), baseY - S(52, scale), S(10, scale), S(16, scale)), win);
     }
 
     private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale)
@@ -434,14 +505,14 @@ public sealed class ExteriorView
         }
     }
 
-    private void DrawSteamPuffs(CanvasItem canvas)
+    private void DrawSteamPuffs(CanvasItem canvas, float railY)
     {
         foreach (var p in _puffs)
         {
             float alpha = Mathf.Clamp(1f - p.Age / p.Life, 0f, 1f) * 0.62f;
             var col = new Color(0.95f, 0.90f, 0.84f, alpha);
             float s = Mathf.Round(p.Size);
-            canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(p.Pos.Y - s * 0.5f), s, s), col);
+            canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s), col);
         }
     }
 
