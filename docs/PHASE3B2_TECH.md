@@ -1,8 +1,9 @@
-# Phase 3B-2 기술 설계 — 확장 뷰 개편, 설명 UI, 업그레이드 전후 정보, 도감, 정차 연출, 강제 머무름, 테스트 단축
+# Phase 3B-2 기술 설계 — 확장 뷰 개편, 설명 UI, 업그레이드 전후 정보, 도감, 정차 연출, 강제 머무름, 테스트 단축 (v0.3.2)
 
 > Phase 3B(서사 UI·확장 뷰 4탭) 구현 이후 수집된 오너 플레이테스트 피드백 10건 전체를 반영하는 개편 설계다.
-> - **1/2 범위 (1~9절)**: 피드백 1~7번 — 확장 뷰 5탭 개편, 우측 버튼 배치, 외부 주행 버그 수정, 게이지 뷰 숨김·창 높이 축소, 자원·구역 설명 UI, 업그레이드 전후 정보, 도감(Codex).
-> - **2/2 범위 (10~12절 + 1·7·8·9절 통합)**: 피드백 8~10번 — 정차 연출(내부 거리 ↔ 정차 연출 분리), 이벤트 정류장 강제 머무름, 테스트 단축(`.\run.cmd story` / `--dev-story`를 Phase 3C에서 앞당김).
+> - **1/2 범위 (1~9절)**: 피드백 1~7번 — 확장 뷰 5탭 개편, 우측 버튼 배치, 외부 주행 버그 수정, 게이지 뷰 숨김·확장 창 높이(40~60% 통합), 자원·구역 설명 UI, 업그레이드 전후 정보, 도감(Codex).
+> - **2/2 범위 (10~12절)**: 피드백 8~10번 — 정차 연출(선로 속도 동기화 2단계 감속), 이벤트 정류장 정차 연장·접힘 알림 UI, 테스트 단축(`.\run.cmd story` / `--dev-story`).
+> - **개정 (v0.3.2)**: 타 계열 모델(Claude Opus) 교차 검토 지적 **19건(H1~H4, M1~M7, L1~L8)**과 오너 확정 결정 3건(대화 종료까지 정차 연장, 접힘 중 대화 대기+알림 UI, 확장 창 높이 40~60% 공용화)을 전량 반영해 확정했다(상세 처리 기록은 13절).
 >
 > 이 문서는 `docs/PHASE3_TECH.md` 4.1·4.2절을 보완·개정한다. 기획 수준 변경점은 `docs/GDD.md`와 `docs/HANDOFF.md`에 함께 반영했다.
 
@@ -16,25 +17,25 @@
 |---|---|---|---|---|
 | **1** | 확장 뷰 탭 개편 | 기존 4탭(`구역 상세 \| 외부 주행 \| 일지 \| 승무원`)을 `구역 상세 \| 일지 \| 승무원 \| 자원 효율`로 개편(도감은 5번째 탭 추가, 3.1절) | 3절 | 확장 뷰 상단에 `구역 상세 \| 일지 \| 승무원 \| 자원 효율 \| 도감` 5탭이 렌더링되고 각 탭 전환·히트박스·읽지 않음 배지가 정상 동작 |
 | **2** | 확장 뷰 상단 버튼 | 확장 뷰 우측 접기 버튼 왼쪽에 `머무르기`, `외부 뷰` 버튼 배치(`외부 주행` 탭을 버튼으로 승격) | 3절 | 접기(`∨`) 버튼 왼쪽에 `[머무르기]`, `[외부 뷰]` 버튼이 배치되고, 머무르기 상태 토글 및 외부 뷰 진입이 즉시 동작 |
-| **3** | 외부 주행 버그 수정 | 확장 뷰에서 `외부 주행` 클릭 시 배경 패널 없이 탭 버튼들만 허공에 덩그러니 남는 버그 제거 | 2·3절 | 어느 경로(확장 뷰 `외부 뷰` 버튼·일반 바 `외부뷰` 버튼·트레이 메뉴)로 외부 뷰에 진입해도 확장 탭 바가 허공에 남지 않으며, 일반 뷰·확장 뷰로 안전하게 복귀 가능 |
-| **4** | 게이지 뷰 숨김 & 높이 축소 | 확장 뷰가 열리면 하단 컴팩트 HUD(자원 게이지 뷰)를 숨겨 화면 점유 높이를 낮춤 | 3절 | 패널형 확장 뷰 열림 시 하단 컴팩트 HUD가 숨겨지고 창 높이가 기존 55% → 43%로 축소되며, 기본 바(`Docked`) 복귀 시 컴팩트 HUD가 정상 복원됨. 핵심 자원·알림 배지 정보 유실 없음 |
-| **5** | 설명 UI | 새 `자원 효율` 탭의 각 자원과 `구역 상세` 탭의 각 구역에 대한 설명 UI(호버 툴팁 등) 추가 | 4절 | `자원 효율` 탭의 7종 자원·4그룹 키보드 게이지 및 `구역 상세` 탭의 4대 구역에 마우스 호버 시 화면 경계 안에서 깔끔하게 클램핑된 툴팁이 표시됨(드래그 중 자동 숨김) |
-| **6** | 업그레이드 전후 정보 | 모든 업그레이드(시설 업그레이드·칸 증설)에 항상 Before/After 수치 정보 표시 | 5절 | `InteriorView`에서 칸 선택 시 시설 업그레이드와 칸 증설 모두 `현재값 → 다음값 (+증감)` 전후 수치가 상시 표시되고, Core `GetUpgradePreview`/`GetAddCarPreview` 단위 테스트 통과 |
-| **7** | 도감 (Codex) | 재료·물건(회중시계 등)에 대한 소녀의 감상/일지를 모은 도감(페이지 + 그리드뷰, 클릭 시 아이콘 확대 + 감상 상세) 추가 | 6절 | 0구간 재료 4종 + 핵심 물건 5종이 `codex_ch0.json` 스키마로 로드·교차 검증되고, 페이지+그리드 탐색 및 항목 클릭 확대 상세 보기, 미확인 상태 저장 스냅샷 연동이 동작(감상문 텍스트는 `TODO(대본)`, 아이콘은 임시 프로시저럴 그래픽) |
-| **8** | 정차 연출 | 정류장은 정차 연출 시작 거리(`BrakeStartX`)까지 일정 속도로 접근하고, 내부 도착 순간 승강장에 스윽 감속해 멈추는 연출 재생 | 10절 | 주행 중 `0.75→1.0` 구간에서 정류장이 `BrakeStartX`까지 선형 접근하고, 내부 도착(`TotalStops` 증가) 시 Core 정산 시점을 바꾸지 않은 채 `EaseOutCubic` 감속 정차 연출이 1×·고속 배속·오프라인/큰 `dt` 스냅에서 모두 자연스럽게 동작 |
-| **9** | 이벤트 정류장 강제 머무름 | 대화(핵심 사연·정차 스토리 이벤트)가 발생하는 정류장은 사용자 머무르기 설정과 무관하게 강제로 머무르고, 대화 종료 후 사용자 설정에 따라 출발/유지 | 11절 | `AutoHoldOnEventStation = true`에서 핵심 사연·전조 역 도착 시 `StayingAtStation`(`IsEventHoldActive = true`) 진입, 대화 완료 후 `StayOnNextStation`에 따라 자동 출발 또는 머무름 유지. 부재(`IsAway`)·스냅샷 복원 데드락 0건, 기존 92개 테스트 무수정 통과 |
-| **10** | 테스트 단축 | `.\run.cmd story`(40배속 + `--dev-story` + `--no-save`)와 디버그 점프 메뉴를 이번 단계로 앞당겨 빠른 반복 테스트 지원 | 12절 | `.\run.cmd story`로 40배속·초기 자원(3,000G/200톱니)·`[DEV]` 메뉴(배속 조절, 92% 직전 이동, 다음 역 도착, 다음 사연 점프, +1시간, 자원 지급, 연료 정지, 28정차 직전)가 개발 모드에서만 활성화되고 일반 실행엔 노출 0건 |
+| **3** | 외부 주행 버그 수정 | 확장 뷰에서 `외부 주행` 클릭 시 배경 패널 없이 탭 버튼들만 허공에 덩그러니 남는 버그 제거 | 2·3절 | 어느 경로(확장 뷰 `외부 뷰` 버튼·일반 바 `외부뷰` 버튼·트레이 메뉴·**외부 뷰 우클릭 `HUD 숨기기` 토글**, M1)로 외부 뷰에 진입·전환해도 확장 탭 바가 허공에 남지 않으며, 우상단 호버 `[◀ 패널]`(L6)·우클릭 메뉴·휠클릭으로 안전하게 복귀 가능 |
+| **4** | 게이지 뷰 숨김 & 확장 창 높이 공용화 | 확장 뷰가 열리면 하단 컴팩트 HUD(자원 게이지 뷰)를 숨겨 높이를 낮추고, 기존 40~60%(5% 단위) 높이 설정을 패널 탭과 외부 뷰 모두에 적용 | 3절 | 패널형 확장 뷰 열림 시 하단 컴팩트 HUD와 모든 버튼 히트박스(`_handleRect` 등, H4)가 숨겨져 유령 클릭 0건. 우클릭/트레이 `확장 창 높이`(40~60%, 기본 45%)가 패널 5탭과 외부 뷰에 공통 적용되며 40%에서도 레이아웃 깨짐 없음 |
+| **5** | 설명 UI | 새 `자원 효율` 탭의 각 자원과 `구역 상세` 탭의 각 구역에 대한 설명 UI(호버 툴팁 등) 추가 | 4절 | `ui_glossary.json`(수치 자리표시자 `{fuelStepPct}` 등 `EconomyRules` 주입, M7)으로 7종 자원·4그룹 게이지·4대 구역 호버 툴팁이 화면 경계 안에 클램핑되어 표시됨(드래그 중 자동 숨김) |
+| **6** | 업그레이드 전후 정보 | 모든 업그레이드(시설 업그레이드·칸 증설)에 항상 Before/After 수치 정보 표시 | 5절 | `InteriorView`에서 칸 선택 시 시설 업그레이드와 칸 증설 모두 기본치 전후 수치가 상시 표시(호버 시 주 지표에만 버프 반영 병기, L8)되고, Core `MetricId` 기반(L1) 프리뷰 단위 테스트 통과 |
+| **7** | 도감 (Codex) | 재료·물건(회중시계 등)에 대한 소녀의 감상/일지를 모은 도감(페이지 + 그리드뷰, 클릭 시 아이콘 확대 + 감상 상세) 추가 | 6절 | 0구간 재료 4종 + 세계관/사연 물건 5종(오프닝 `태엽 소녀의 등 태엽` L4, 물건 등장 단계 해금 `storyStepReached` L5)이 `codex_ch0.json`으로 로드·교차 검증되고 페이지+그리드·확대 상세·미확인 저장 연동 동작(감상문 `"TODO(대본)"`, 임시 아이콘) |
+| **8** | 정차 연출 | 정류장이 선로 스크롤과 같은 속도로 접근하다가 내부 도착 순간 승강장에 스윽 감속해 멈추는 연출 재생 | 10절 | 1×에서 지면 스크롤과 일치하는 속도(`v0`)로 `BrakeStartX = centerStationX + v0·T/3`까지 접근(M2)하고, 내부 도착 시 Core 정산 시점을 유지한 채 `EaseOutCubic` 감속 정차 연출이 1×·고속 배속·오프라인/큰 `dt` 스냅에서 미끄러짐 없이 동작 |
+| **9** | 이벤트 정류장 정차 연장 & 접힘 알림 | 핵심 사연·정차 이벤트 역은 대화가 끝날 때까지 `DockedAtStation` 정차를 연장하고(자동 출발, H1), 창이 접혀 있으면 펼쳐서 확인할 때까지 대기하며 접힘 알림 UI 표시(H3 오너 결정) | 3.5·11절 | `AutoHoldOnEventStation = true`에서 `DwellRemainingSeconds <= 0 && !IsEventHoldActive` 조건으로 자동 출발, 접힘 미니 탭에 맥동·배지·`"대화 대기"` 알림 UI 표시, 잠금(`IsAway`)·오프라인 예외 준수, 3D 저장→복원 시 대기·알림 복구 및 데드락 0건(H2), 기존 92개 테스트 무수정 통과 |
+| **10** | 테스트 단축 | `.\run.cmd story`(40배속 + `--dev-story` + `--no-save`)와 디버그 점프 메뉴를 이번 단계로 앞당겨 빠른 반복 테스트 지원 | 12절 | `.\run.cmd story`로 40배속·초기 자원(3,000G/200톱니)·`DesktopRail.Core.Dev.DevJumps`(L2)·클릭 가능한 `[DEV]` 메뉴(M3)가 개발 모드에서만 활성화되고 일반 실행엔 노출 0건 |
 
 ### 1.2 설계 범위 구분 및 제약
 
 - **변경 계층**:
-  - `src/DesktopRail.Core`: 업그레이드/칸 증설 프리뷰 API, 도감 카탈로그·로더·파생 해금 평가기, `StoryStateSnapshot.ViewedCodexIds`, 이벤트 정류장 강제 머무름(`IsEventHoldActive`, `AutoHoldOnEventStation`, `StationArrivalNarrativeResult`), 디버그 점프 헬퍼(`DebugJumpToNextStation`, `DebugJumpToNextStoryStop`, `DebugAdvanceElapsed`, `DebugTriggerFuelStall`, `DebugJumpToSectionClimaxReady`).
-  - `game/`: 확장 뷰 5탭 크롬·창 높이·외부 뷰 전환 개편(`Main.cs`), `ResourceView`, `CodexView`, `CodexIconDrawer`, `HoverTooltip`, `UiGlossary`, `InteriorView`(구역 설명 + Before/After), `ExteriorView`(2단계 정차 연출), `run.cmd` `story` 프리셋 및 `[DEV]` 팝업 메뉴, `game/data/codex_ch0.json`, `game/data/ui_glossary.json`.
+  - `src/DesktopRail.Core`: `MetricId` 기반 업그레이드/칸 증설 프리뷰 API, 도감 모델·로더·파생 해금(`storyStepReached` 포함), `StoryStateSnapshot.ViewedCodexIds` 및 `PendingStationHoldEntryIds`, `UiSettingsSnapshot.ExteriorHeightPercent` 기본값 45%(확장 창 높이 공용화), 이벤트 정류장 정차 연장(`IsEventHoldActive`, `AutoHoldOnEventStation`, `StationArrivalNarrativeResult`), `DesktopRail.Core.Dev.DevJumps` 디버그 점프 정적 유틸리티.
+  - `game/`: 확장 뷰 5탭 크롬·헤더 요약 통합·40~60% 공용 높이·접힘 알림 UI·외부 뷰 전환/호버 복귀(`Main.cs`), `ResourceView`, `CodexView`, `CodexIconDrawer`, `HoverTooltip`, `UiGlossary`, `InteriorView`(구역 설명 + Before/After), `ExteriorView`(선로 동기화 2단계 정차 연출), `run.cmd` `story` 프리셋 및 `[DEV]` 팝업 메뉴, `game/data/codex_ch0.json`, `game/data/ui_glossary.json`.
 - **제약 사항**:
-  - 기존 Phase 1~3A xUnit 테스트 **92개는 무수정 통과**를 유지한다.
+  - 기존 Phase 1~3B xUnit 테스트 **92개는 무수정 통과**를 유지한다.
   - 도감의 소녀 감상문은 `AGENTS.md` 대본 작성 규칙에 따라 `"TODO(대본)"`으로 비워 두고, 별도의 Gemini 대본 작업으로 채운다.
   - 도감 아이콘은 프로시저럴 임시 그림으로 구현하되, 추후 도트 스프라이트(`Texture2D`) 교체 지점을 분리해 둔다.
-  - Core 정산 시점과 `tools/economy_sim.py` 공식은 변경하지 않는다(정차 연출은 프레젠테이션 레이어에 한정하고, 강제 머무름의 플레이타임 편차는 허용 오차 내임을 11.4절에 기록했다).
+  - Core 정산 시점과 `tools/economy_sim.py` 공식은 변경하지 않는다(H1 'B 변형' 채택으로 1배속 정상 플레이 경제 영향은 **0**).
 
 ---
 
@@ -116,15 +117,13 @@ private bool IsPanelExpandedView => _view is
   2. 오너 피드백 원문에서도 *"도감 형식으로 보여주는 탭을 추가"*로 독립 탭을 기대하고 있다.
   3. 패널 최대 폭 `920dp` 기준 5개 탭(`80dp × 5 + 간격 4×5dp = 420dp`)과 우측 버튼 3개(`머무르기 68dp + 외부 뷰 62dp + 접기 22dp + 간격 = 164dp`)를 배치해도 중앙에 약 `310dp`의 여유가 남는다. 작은 해상도(패널 폭 `< 640dp`)에서는 탭 폭을 비례 축소하고 라벨을 축약(`구역`, `일지`, `승무원`, `자원`, `도감`)해 겹침을 막는다.
 
-### 3.2 확장 뷰 헤더 버튼 배치 및 공통 상태 스트립
+### 3.2 확장 뷰 헤더 버튼 배치 및 헤더 중앙 요약 통합 (M6)
 
-오너 확인 사항에 따라 확장 패널 우측 상단 접기(`∨`) 버튼의 **왼쪽에 `[머무르기]`와 `[외부 뷰]` 버튼**을 배치한다.
+오너 확인 사항에 따라 확장 패널 우측 상단 접기(`∨`) 버튼의 **왼쪽에 `[머무르기]`와 `[외부 뷰]` 버튼**을 배치한다. 40% 확장 높이에서도 본문 가용 세로 공간을 확보하기 위해 별도 상태 스트립(24dp)을 두지 않고 **헤더 중앙 빈 공간(920dp 기준 약 310dp)에 핵심 자원·운행 요약을 통합**한다(M6 반영).
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ [구역 상세] [일지(2)] [승무원(!1)] [자원 효율] [도감●]              [머무르기] [외부 뷰] [∨]  │  ← 헤더 38dp
-├─────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 금화 1,240G │ 톱니 85/720 │ 연료 78% │ 기억 조각 4 │ → 황동 종탑역 64% (0구간 12/28정차)        │  ← 공통 상태 스트립 24dp
+│ [구역 상세] [일지(2)] [승무원(!1)] [자원 효율] [도감●]  1,240G│톱니85│연료78%│→종탑64%  [머무르기][외부 뷰][∨] │  ← 헤더 38dp
 ├─────────────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                                 │
 │                                     활성 탭 본문 영역 (contentRect)                               │
@@ -133,53 +132,65 @@ private bool IsPanelExpandedView => _view is
 ```
 
 - **우측 상단 버튼 3종 동작**:
-  - `[머무르기]` (`68×24dp`, `[외부 뷰]` 왼쪽): `Sim.MotionState == StayingAtStation`이면 라벨 `출발`(황동 강조), `Sim.StayOnNextStation`이면 `머무름✓`(황동 강조), 그 외 `머무르기`. 좌클릭 시 `Sim.ToggleStay()` 호출. *(2/2에서 강제 머무름 규칙이 추가될 때 이 버튼의 잠금 상태·툴팁만 확장하면 되도록 단일 제어점으로 유지한다.)*
+  - `[머무르기]` (`68×24dp`, `[외부 뷰]` 왼쪽): 상태별 라벨 및 동작은 11.3절(이벤트 정류장 정차 연장 연동)을 따른다.
   - `[외부 뷰]` (`62×24dp`, `[∨]` 왼쪽): 좌클릭 시 직전 패널 탭을 `_lastPanelView`에 저장하고 `SwitchToExteriorView(expanded: true, hideHud: true)`로 전환한다.
   - `[∨]` 접기 버튼 (`22×24dp`, 최우측): 좌클릭 시 `SwitchToNormalBar()`(기본 바 18% 복귀), 우클릭 시 `ApplyState(DockState.Collapsed)`(우측 하단 미니 탭으로 최소화). 확장 뷰에서 하단 HUD 손잡이가 숨겨지므로 우클릭 최소화 경로를 접기 버튼에 함께 둔다.
-- **공통 상태 스트립(`24dp`)을 패널 상단에 두는 이유**: 하단 컴팩트 HUD(게이지 뷰)를 숨겨도 사용자가 구역 상세·승무원·도감을 조작하는 동안 금화, 톱니, 연료 비율, 현재 운행 상태와 정차 진행도를 한눈에 확인해야 업그레이드/배치 판단이 가능하기 때문이다.
-- **`contentRect` 전달 규약 변경**: 기존 `InteriorView`/`JournalView`/`CrewView`가 각자 `panelRect.Position.Y + 42dp`를 하드코딩하던 방식을 정리하고, `Main.cs`가 헤더+상태 스트립(`62dp`)을 제외한 **`_expandedContentRect`**를 계산해 5개 뷰 모두에 전달한다(이유: 헤더 높이 변경 시 모든 탭이 한 번에 정렬되고 매직 넘버 중복을 제거한다).
+- **헤더 중앙 요약 표시 규칙 (M6)**:
+  - 920dp 기준 탭 우측 끝과 `[머무르기]` 좌측 끝 사이 빈 공간(`infoMaxW`)에 핵심 자원 요약을 1줄로 출력한다:
+    - `infoMaxW >= 240dp`: `1,240G | 톱니 85 | 연료 78% | → 종탑역 64%`
+    - `140dp <= infoMaxW < 240dp`: `1,240G | 톱니 85 | 78%`
+    - `infoMaxW < 140dp`: 생략(자원 상세는 `자원 효율` 탭에서 확인)
+  - 별도 24dp 스트립 대신 헤더 중앙에 통합하는 이유: 세로 24dp를 절약해 사용자가 확장 창 높이를 최솟값인 `40%`로 설정해도 `InteriorView` 단면 뷰포트·`CodexView` 4×2 그리드가 충분히 넓게 유지된다.
+- **`contentRect` 전달 규약 변경**: 기존 `InteriorView`/`JournalView`/`CrewView`가 각자 `panelRect.Position.Y + 42dp`를 하드코딩하던 방식을 정리하고, `Main.cs`가 헤더(`38dp`)와 상단 여백(`4dp`)을 제외한 **`_expandedContentRect`**(`panelRect.Position.Y + 42dp`부터 하단까지)를 계산해 5개 뷰 모두에 전달한다.
 
-### 3.3 게이지 뷰(컴팩트 HUD) 숨김 및 창 높이 축소
+### 3.3 게이지 뷰(컴팩트 HUD) 숨김, 유령 클릭 차단(H4), 확장 창 높이 40~60% 공용화(오너 결정·M6)
 
-- **게이지 뷰 숨김 규칙**:
-  - `IsPanelExpandedView && _state == DockState.Expanded && !_cutscene.IsActive` 상태에서는 하단 컴팩트 HUD(`_hudRect`, `DrawCompactHud`)를 **렌더링하지 않고 히트박스도 비운다(`_hudRect = new Rect2()`)**.
-  - `Docked`(기본 바, 18%) 상태에서는 기존과 동일하게 하단 컴팩트 HUD(4그룹 스펙트럼 게이지 + 요약 1줄 + 손잡이/머무름/외부뷰 버튼)를 표시한다(이유: 평소 작업 중 18% 바로 띄워 둘 때는 키보드 반응 게이지와 원클릭 컨트롤이 바로 보여야 하기 때문이다).
-  - 컷신 오버레이(`_cutscene.IsActive`) 활성 시에는 Phase 3B에서 검증된 레이아웃 회귀를 피하기 위해 기존 `55%` 높이·컷신 카드 계약을 그대로 유지한다.
+- **게이지 뷰 숨김 및 유령 클릭 차단 규칙 (H4)**:
+  - `IsPanelExpandedView && _state == DockState.Expanded && !_cutscene.IsActive` 상태에서는 하단 컴팩트 HUD를 렌더링하지 않고, **`_hudRect`뿐 아니라 `_handleRect`, `_stayBtnRect`, `_exteriorBtnRect`도 모두 `new Rect2()`로 초기화**한다.
+  - `_UnhandledInput()` 6단계(`Main.cs:932`)의 `hudVisible` 판정을 **`_hudRect.Size.X > 1f`**로 통일한다. 이로써 패널 푸터 빈 곳을 클릭했을 때 숨겨진 `_stayBtnRect`/`_exteriorBtnRect`가 반응하는 유령 클릭을 원천 차단한다.
+  - **`_hudRect` 좌표를 참조하는 모든 UI의 숨김 시 대체 기준점 명시 (H4)**:
+    - **상태 토스트 / 대본 로드 오류 / 키보드 감지 오류 문구**(`Main.cs:1094-1109`): `_hudRect.Size.X > 1f`이면 기존 `_hudRect.Position + (4dp, -6dp)`, 숨김 상태이면 **`_expandedRect` 하단 우측 안쪽**(`_expandedRect.Position + (12dp, _expandedRect.Size.Y - 8dp)` 반투명 배너)에 표시해 창 밖 음수 좌표(`y = -6`) 유실을 막는다.
+    - **비방해 말풍선**(`DialogueBubble.cs:110, 140-141`): 패널형 확장 뷰에서 `_hudRect`가 비어 있을 때는 `_expandedRect`를 기준으로 **패널 우측 빈 공간(`_expandedRect.End.X + 12dp` ~ `winSize.X - 16dp`) 하단 정렬**에 띄우고, 우측 여유 폭이 `200dp` 미만인 좁은 화면에서는 패널 하단 중앙 안쪽(반투명 배경)으로 폴백한다.
+    - **알림 배지**(`UpdateBadgeLayout()`, `Main.cs:623`): `_hudRect.Size.X > 1f`(기본 바·컷신·HUD 켜진 외부 뷰)이면 기존대로 `_hudRect.End.X + 8dp`에 배치한다. 패널형 확장 뷰에서 `_hudRect`가 숨겨진 경우에는 **`_expandedRect.End.X + 8dp`, 하단 정렬(`_expandedRect.End.Y - bh`)**에 `🌙 밤사이 정산`, `▶ 새 장면` 배지를 배치한다(`✉ 놓친 대사`는 상단 `일지 (N)` 탭과 중복되므로 패널형 확장 뷰에서는 생략). 우측 공간이 `72dp` 미만이면 패널 우측 하단 안쪽 플로팅 배지로 폴백한다.
+  - `UpdateHoverOpacityAndClickThrough()`: 패널형 확장 뷰에서 `_hudRect`가 비어 있으므로 클릭 수신 영역은 `_expandedRect || overBadge || overDevBtn`만으로 축소되고 바깥 여백은 모두 클릭 투과된다.
 
-- **창 높이 변화 비교 (1920×1080, 100% DPI 기준)**:
+- **확장 창 높이 40~60% (5% 단위) 공용화 (오너 결정, D2 철회 · M6 반영)**:
+  - 기존 코드의 `_exteriorHeightPercent`(`Main.cs:85-86, 509-512`)는 `ExteriorView`에만 적용되고 패널 탭은 `55%`로 고정되어 있었다. 오너 결정에 따라 **기존 40~60%(5% 단위) 설정을 패널형 5탭과 외부 주행 뷰 모두에 공통 적용**하고, 트레이·우클릭 메뉴 이름을 `외부 뷰 확장 높이` → **`확장 창 높이`**로 변경한다.
+  - **기본값 & 세이브 호환**: 기존 저장값(`UiSettingsSnapshot.ExteriorHeightPercent`, JSON 키는 하위 호환을 위해 유지하되 주석·코드 명칭으로 공용 의미 명시)이 있으면 그대로 따르고, 저장값이 없는 새 세션의 기본값은 **`45%`**로 둔다(기존 `40` → `45`).
+  - **강제 컷신 예외(D6 유지)**: `_cutscene.IsActive`일 때만 Phase 3B 검증 레이아웃 회귀를 피하기 위해 `55%` 고정을 유지한다(패널 40~60% 설정과 55% 사이의 일시적 높이 전환은 체험 확인 항목으로 기록, L7).
+  - **최소 높이 상한 가드 및 40% 레이아웃 안전 조건 (M6)**:
+    - 저해상도·고DPI(예: 720p 125%)에서 최소 높이가 기존 55% 높이를 넘어서는 역전을 막기 위해, 패널 확장 창 높이는 `int maxLegacyH = (int)(screenSize.Y * 0.55f); int targetH = (int)(screenSize.Y * expandedHeightPercent / 100f); int minFloor = Math.Min(maxLegacyH, Px(340)); int expandedH = Math.Min(usable.Size.Y, Math.Max(targetH, minFloor));`로 계산한다.
+    - `40%` 높이(1080p 기준 `432px` → 패널 `414px`, 본문 `372px`)에서도 모든 5탭이 깨지지 않도록 ① 헤더 1단 통합(38dp, 별도 상태 스트립 제거), ② `InteriorView` 푸터 `96dp` 압축(단면 뷰포트 `268px` 확보), ③ `CodexView` 4×2 카드 높이의 가용 높이 비례 축소를 의무화한다.
 
-| 상태 / 뷰 | 기존 창 높이 | 개편 후 창 높이 | 하단 게이지 뷰 | 패널 본문 가용 높이 | 변화 이유 |
-|---|---|---|---|---|---|
-| `Collapsed` | 64×64dp | 64×64dp (유지) | 미니 3막대 | — | 최소 점유 유지 |
-| `Docked` (`NormalBar`) | 18% (`194px`) | 18% (`194px`, 유지) | 표시 (`448×108dp`) | — | 일상 방치·키보드 반응 피드백 유지 |
-| `Expanded` (패널형 5탭) | **55%** (`594px`) | **43%** (`464px`, 최소 `360dp`) | **숨김** | `~446px` (기존 `~452px`와 동등) | 하단 HUD `124dp` 제거분만큼 창 높이를 낮춰 작업 공간 침범을 **130px(화면 12%p)** 축소 |
-| `Expanded` (`ExteriorView`) | 40~60% 가변 (기본 40%) | 40~60% 가변 (유지) | 기본 숨김(메뉴 토글 가능) | — | 순수 풍경 감상 높이 사용자 설정 유지 |
+| 상태 / 뷰 | 기존 창 높이 | 개편 후 창 높이 | 하단 게이지 뷰 | 비고 |
+|---|---|---|---|---|
+| `Collapsed` | 64×64dp | 64×64dp (유지) | 미니 3막대 + 알림 UI(3.5절) | 최소 점유 유지 |
+| `Docked` (`NormalBar`) | 18% (`194px`) | 18% (`194px`, 유지) | 표시 (`448×108dp`) | 일상 방치·키보드 반응 유지 |
+| `Expanded` (패널형 5탭) | 55% 고정 (`594px`) | **40~60% 사용자 설정 (기본 45%, `486px`)** | **숨김** (히트박스 전체 초기화) | 40%에서도 깨지지 않는 최소 조건 보장(M6) |
+| `Expanded` (`ExteriorView`) | 40~60% (기본 40%) | **40~60% 사용자 설정 공용 (기본 45%)** | 기본 숨김(메뉴 토글 가능) | 패널 탭과 단일 설정 공유 |
+| `Expanded` (강제 컷신 활성) | 55% 고정 | 55% 고정 (유지, D6) | 기존 유지 | Phase 3B 회귀 방지 |
 
-- **게이지 뷰 숨김 시 알림 배지 및 클릭 투과 처리**:
-  - `UpdateBadgeLayout()`: `_hudRect.Size.X > 1f`(기본 바·컷신·HUD 켜진 외부 뷰)이면 기존대로 `_hudRect.End.X + 8dp` 우측에 배치한다. 반대로 패널형 확장 뷰에서 `_hudRect`가 숨겨진 경우에는 **`_expandedRect.End.X + 8dp`, 하단 정렬(`_expandedRect.End.Y - bh`)**에 `🌙 밤사이 정산`, `▶ 새 장면` 배지를 배치한다(`✉ 놓친 대사`는 상단 `일지 (N)` 탭과 중복되므로 패널형 확장 뷰에서는 생략하고 기본 바에서만 노출). 화면이 좁아 패널 오른쪽 공간이 `72dp` 미만이면 패널 우측 하단 바깥 대신 **상태 스트립 우측 안쪽**에 컴팩트 배지로 폴백한다.
-  - `UpdateHoverOpacityAndClickThrough()`: 패널형 확장 뷰에서 `_hudRect`가 비어 있으므로 클릭 수신 영역은 자연스럽게 `_expandedRect || overBadge`만으로 축소되고, 패널 바깥과 하단 여백은 모두 클릭 투과된다.
+### 3.4 외부 뷰 전환 및 복귀 상태 흐름 (M1 · L6 반영)
 
-### 3.4 외부 뷰 전환 및 복귀 상태 흐름
-
-외부 주행 버그(2.3절)를 구조적으로 없애기 위해 다음 불변식을 도입한다.
+외부 주행 버그(2.3절) 및 세 번째 진입 경로(M1: 외부 뷰 우클릭 `HUD 숨기기` 해제)를 구조적으로 없애기 위해 다음 불변식을 도입한다.
 
 1. **`DrawExpandedChrome` 및 확장 탭/헤더 입력 가드 강화**:
    - `ApplyState()`에서 `_expandedRect`, 5개 탭, `[머무르기]`, `[외부 뷰]`, `[∨]` 좌표는 **`state == DockState.Expanded && IsPanelExpandedView && !_cutscene.IsActive`**일 때만 계산하고, 그 외(`ExteriorView` 포함)에는 모두 빈 `Rect2()`로 초기화한다.
    - `_Draw()`의 `DrawExpandedChrome()` 호출과 `_UnhandledInput()`의 확장 헤더 클릭 처리도 동일하게 **`IsPanelExpandedView`**를 필수 전제로 둔다.
-   - 결과적으로 `ExteriorView`에서는 `_hideHudInExterior`가 `true`든 `false`든 **확장 탭 바가 절대로 그려지거나 클릭되지 않는다**.
+   - `ViewMenuId.ToggleHud`(`Main.cs:1504-1506`) 처리 후 **반드시 `ApplyState(_state)`를 호출**해 배지·HUD·클릭 영역을 즉시 재계산한다(M1). 이로써 외부 뷰에서 `HUD 숨기기`를 꺼도 탭 바가 허공에 뜨지 않고 좌측 하단 컴팩트 HUD + 알림 배지만 깔끔하게 나타난다.
 2. **외부 뷰 진입 경로 단일화**:
    - 확장 뷰 `[외부 뷰]` 버튼, 기본 바 `[외부뷰]` 버튼, 트레이 메뉴 `외부 주행 뷰` 모두 `SwitchToExteriorView(expanded: true, hideHud: true)`로 통일한다.
-   - 사용자가 외부 뷰 우클릭 메뉴에서 `HUD 숨기기`를 해제(`_hideHudInExterior = false`)하면, 탭 바 없이 **좌측 하단 컴팩트 HUD + 알림 배지만** 깔끔하게 표시된다.
-3. **우클릭 뷰 메뉴(`ViewMenuId`) 확장**:
-   - 기존 `구역 상세 / 일지 / 승무원 열기` 항목에 **`자원 효율 열기`**, **`도감 열기`**, 그리고 **`이전 확장 탭으로 돌아가기`**(직전 `_lastPanelView` 복원)를 추가한다.
+3. **우상단 호버 `[◀ 패널]` 복귀 버튼 추가 (L6) & 우클릭 뷰 메뉴 확장**:
+   - `ExteriorView`에서 커서가 창 안에 들어오면 우측 상단(`winSize.X - 80dp, 10dp`, `68×22dp`)에 은은한 반투명 **`[◀ 패널]`** 버튼을 페이드인 표시한다(클릭 시 `_lastPanelView`가 있으면 해당 탭, 없으면 `InteriorView`로 즉시 복귀). 우클릭 메뉴를 모르는 사용자도 1클릭으로 패널로 돌아올 수 있다.
+   - 우클릭 뷰 메뉴(`ViewMenuId`)에 **`자원 효율 열기`**, **`도감 열기`**, **`이전 확장 탭으로 돌아가기`**, 그리고 **`즉시 출발`**(`ViewMenuId.DepartNow`, M4)을 추가하고, 높이 서브메뉴 이름을 **`확장 창 높이`**로 변경한다.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Docked_NormalBar : 앱 시작 (18%, 게이지 뷰 표시)
 
-    state "Collapsed (64×64dp)" as Collapsed
+    state "Collapsed (64×64dp + 알림 UI)" as Collapsed
     state "Docked / NormalBar (18%, 게이지 뷰 표시)" as Docked_NormalBar
-    state "Expanded / Panel 5탭 (43%, 게이지 뷰 숨김)" as Expanded_Panel {
+    state "Expanded / Panel 5탭 (40~60% 공용·기본 45%, 게이지 뷰 숨김)" as Expanded_Panel {
         [*] --> InteriorView : 구역 상세
         InteriorView --> JournalView : 일지 탭
         JournalView --> CrewView : 승무원 탭
@@ -187,21 +198,38 @@ stateDiagram-v2
         ResourceView --> CodexView : 도감 탭
         CodexView --> InteriorView : 구역 상세 탭
     }
-    state "Expanded / ExteriorView (40~60%, 탭 바 없음)" as Expanded_Exterior
+    state "Expanded / ExteriorView (40~60% 공용, 탭 바 없음)" as Expanded_Exterior
 
     Docked_NormalBar --> Expanded_Panel : 손잡이 좌클릭 / 배지 클릭
     Expanded_Panel --> Docked_NormalBar : [∨] 좌클릭 / 휠클릭
     Expanded_Panel --> Collapsed : [∨] 우클릭
     Docked_NormalBar --> Collapsed : 손잡이 우클릭
-    Collapsed --> Docked_NormalBar : 클릭
+    Collapsed --> Docked_NormalBar : 클릭 (대화 대기 시 말풍선 즉시 재생)
 
     Expanded_Panel --> Expanded_Exterior : 헤더 [외부 뷰] 클릭\n(_lastPanelView 저장, hideHud=true)
     Docked_NormalBar --> Expanded_Exterior : HUD [외부뷰] / 트레이 메뉴\n(hideHud=true)
 
     Expanded_Exterior --> Docked_NormalBar : 휠클릭 / 우클릭 [일반 뷰]
-    Expanded_Exterior --> Expanded_Panel : 우클릭 [구역·일지·승무원·자원·도감 열기]
+    Expanded_Exterior --> Expanded_Panel : 우상단 호버 [◀ 패널] / 우클릭 탭 열기
     Expanded_Exterior --> Collapsed : 우클릭 [접기]
 ```
+
+### 3.5 접힘(`Collapsed`) 미니 탭 알림 UI (오너 결정 · H3)
+
+오너 결정에 따라 **창을 접어 둔 상태(`Collapsed`)에서 이벤트 역에 도착하면 펼쳐서 대화를 확인할 때까지 열차가 대기**한다(11.1절). 사용자가 이를 "멈춘 버그"가 아니라 **"대화가 와서 기다리는 의도된 대기"**로 즉시 알아차릴 수 있도록 64×64dp 미니 탭에 전용 알림 UI를 둔다.
+
+- **우선순위별 시각 표현 (`Main._Draw()` Collapsed 분기)**:
+  1. **최우선 — 이벤트 역 대화 대기(`Sim.IsEventHoldActive`) 또는 컷신 대기(`Story.PendingCutsceneCount > 0`)**:
+     - 미니 탭 테두리를 `UiStyle.Brass` ↔ `UiStyle.BrassBright` 사이로 완만하게 맥동(주기 `1.8초`, 알파 `0.65~1.0` — 눈부심 방지).
+     - 우측 상단에 주황-황동 말풍선/알림 배지 원(`지름 18dp`) + 대기 건수 숫자(`N`, 9 초과 시 `9+`) 표시.
+     - 미니 게이지 영역을 상단으로 `12dp` 축소하고 하단에 1줄 라벨 **`"대화 대기"`**(이벤트 역 대기 시) 또는 **`"새 장면"`**(컷신 대기 시)을 `UiStyle.BrassBright`(`8.5dp`)로 표시한다.
+  2. **차순위 — 일반 미확인 대사 또는 밤사이 정산(열차는 정상 주행 중)**:
+     - 기존 정적 우측 상단 알림 점(`UiStyle.AlertAmber`, 맥동 없음) + 건수 소형 배지만 표시해 "열차가 멈춰 기다리는 상태"와 시각적으로 명확히 구분한다.
+- **비포커스 · 클릭 투과 · 저전력 성능 규칙**:
+  - `WS_EX_NOACTIVATE`와 `clickThrough = !_hudRect.HasPoint(local)` 규칙을 100% 유지한다. 알림이 와도 포커스를 빼앗거나 창을 자동으로 펼치지 않는다.
+  - **저전력 리드로우**: 접힘 상태의 평상시 절전 주기(`0.5초` = 2Hz, `Main.cs:383`)를 유지하되, **맥동 알림(`Sim.IsEventHoldActive || Story.PendingCutsceneCount > 0`)이 활성인 동안에만 `0.08초`(약 12Hz) 주기로 리드로우**해 상시 실행 CPU/GPU 부하를 최소화한다.
+  - 사용자가 미니 탭을 클릭하면 `NormalBar`(18%)로 펼쳐지며, 대기 중이던 말풍선(`DialogueBubble`)이 즉시 재생되고 소비 완료 후 열차가 자동 출발한다.
+  - **호버 안내**: 미니 탭 위에 마우스를 올리면(클릭 투과 해제 구간) 64×64 창 자체에 짧은 상태 라벨 강조(테두리 밝기 상승)를 주며, 클릭 한 번으로 즉시 확인할 수 있다. *(창 크기 자체가 64×64dp이므로 창 밖 툴팁은 띄우지 않는다.)*
 
 ---
 
@@ -234,13 +262,13 @@ stateDiagram-v2
   - 카드에 호버하면 해당 키보드 그룹의 **매칭 키 범위, 버프 효과(최대 +50% · 비방해 보너스 원칙), 세지 않는 키 안내**를 툴팁으로 띄운다.
 - **하단 영역(높이 약 56%) — 7종 자원 카드 그리드 (4열 × 2행)**:
 
-| 자원 ID | 표시명 | 카드 내 표시 정보 | 호버 툴팁 핵심 내용 (GDD 4.4.2 기준) |
+| 자원 ID | 표시명 | 카드 내 표시 정보 | 호버 툴팁 핵심 내용 (GDD 4.4.2 기준, 수치는 `EconomyRules` 치환) |
 |---|---|---|---|
-| `res_fuel` | 연료 (석탄) | `탱크량 / 용량 (%)`, `생산 - 소비 / 분`, 초과 적립량 | 연료실 생산·역 구매 / 기관실 연소·초과분 역 판매 / 바닥 시 선로 위 정지 후 30분치 채워지면 자동 출발 |
+| `res_fuel` | 연료 (석탄) | `탱크량 / 용량 (%)`, `생산 - 소비 / 분`, 초과 적립량 | 연료실 생산·역 구매 / 기관실 연소·초과분 역 판매 / 바닥 시 선로 위 정지 후 `{restartMinutes}분치` 채워지면 자동 출발 |
 | `res_steam` | 증기압 | 현재 속도 배율 `×N.NN`, 하중 배율 `×N.N` | 기관실이 연료를 태워 생성 / 주행 속도로 직결 / 비축 불가 실시간 수치 |
 | `res_distance` | 주행 거리 | `현재 진행도 / 구간 거리 (%)`, 다음 역 이름 | 속도 × 시간으로 누적 / 역 도착 판정 / 구간·역마다 초기화 |
 | `res_coins` | 금화 | 보유량 `N G`, 직전 역 정산액 | 여관 운임·정차 보너스·남는 연료 판매 / 업그레이드·칸 증설·승무원 배치·연료 구매 / 상한 없음 |
-| `res_gears` | 톱니 | `보유량 / 창고 용량`, 분당 생산량 | 공방 자동 제작 / 업그레이드·칸 증설·감정 조율 장치 / 공방 창고 용량(24시간분)까지 저장 |
+| `res_gears` | 톱니 | `보유량 / 창고 용량`, 분당 생산량 | 공방 자동 제작 / 업그레이드·칸 증설·감정 조율 장치 / 공방 창고 용량(`{storeHours}시간분`)까지 저장 |
 | `res_memory` | 기억 조각 | 보유 개수 `N개` | 승객 사연 해결·역 탐험 획득 / 감정 재료 조합·회상 요소 / 거래 불가·상한 없음 |
 | `res_material` | 감정 재료 | 현재 구간 수집 `N / M종` | 핵심 사연 완료 보상 / 공방 감정 조율 장치에 투입해 감정 해금 / 거래 불가 |
 
@@ -251,19 +279,21 @@ stateDiagram-v2
 - **호버 트리거 위치**:
   1. 각 칸 단면 제목 우측의 `[?]` 정보 배지(폭 `16dp`) 및 칸 제목 영역(`높이 24dp`). 칸 하단 본체는 드래그 Pan·클릭 선택 전용으로 유지해 조작 간섭을 없앤다.
   2. 하단 관리 푸터 좌측의 선택된 구역 헤더 라벨(`연료실 #1 Lv.3/13` 등).
-- **4대 구역 설명 항목**:
-  - `zone_fuel` (**연료실**): 분당 연료 자동 생산 + 탱크 보급, 그룹 1(왼손 자음) 버프, 레벨업 시 생산량 `+15%/Lv`(완만), 칸 증설 시 하중 `+20%` 및 탱크 용량 증가.
-  - `zone_engine` (**기관실**): 연료를 태워 증기압·주행 속도 생성, 그룹 2(오른손 모음) 버프, 레벨업 시 속도 `+5%/Lv`(소비도 비례 증가), **1칸 고정**.
-  - `zone_inn` (**여관/객차**): 역 도착 시 좌석×탑승률×거리×운임으로 금화 정산 및 사연 승객 동행, 그룹 3(제어 키, 구간 평균) 버프, 5레벨마다 `×1.5` 마일스톤.
-  - `zone_workshop` (**공방**): 분당 톱니 자동 제작 및 창고(24시간분) 확장 + 감정 조율 장치 위치, 그룹 4(숫자·특수) 버프, 5레벨마다 `×1.5` 마일스톤.
+- **4대 구역 설명 항목** *(수치는 모두 `EconomyRules` 상수에서 런타임 치환 — M7)*:
+  - `zone_fuel` (**연료실**): 분당 연료 자동 생산 + 탱크 보급, 그룹 1(왼손 자음) 버프(최대 `+{maxBuffPct}%`), 레벨업 시 생산량 `+{fuelStepPct}%/Lv`(완만), 칸 증설 시 하중 `+{loadPerExtraCarPct}%` 및 탱크 용량 증가.
+  - `zone_engine` (**기관실**): 연료를 태워 증기압·주행 속도 생성, 그룹 2(오른손 모음) 버프(최대 `+{maxBuffPct}%`), 레벨업 시 속도 `+{engineStepPct}%/Lv`(소비도 비례 증가), **1칸 고정**.
+  - `zone_inn` (**여관/객차**): 역 도착 시 좌석×탑승률×거리×운임으로 금화 정산 및 사연 승객 동행, 그룹 3(제어 키, 구간 평균) 버프, 5레벨마다 `×{milestoneMult}` 마일스톤.
+  - `zone_workshop` (**공방**): 분당 톱니 자동 제작 및 창고(`{storeHours}시간분`) 확장 + 감정 조율 장치 위치, 그룹 4(숫자·특수) 버프, 5레벨마다 `×{milestoneMult}` 마일스톤.
 
-### 4.4 설명 문구의 데이터 분리 결정
+### 4.4 설명 문구의 데이터 분리 · 수치 치환 · 폴백 규칙 (D5 · M7 반영)
 
-- **결정**: 설명 정적 문구는 **`game/data/ui_glossary.json`**으로 분리하고, 로드 실패 시 C# 기본 테이블(`game/UiGlossary.cs`)로 안전 폴백한다.
-- **데이터로 분리하는 이유**:
-  1. 프로젝트에 이미 `game/data/story_ch0.json` 및 Export 필터 `data/*.json`(`PHASE3_TECH.md` 4.3절) 규약이 있어 추가 인프라 부담이 작다.
-  2. GDD 4.4 수치·용어 조정이나 문구 다듬기, 향후 다국어 번역 확장 시 C# 재컴파일 없이 JSON만 수정하면 된다.
-  3. 다만 `ui_glossary.json`은 세이브 진행도와 무관한 UI 보조 텍스트이므로, 로드 실패 시 `CanAutoSave = false` 안전 모드를 유발하지 않고 경고 로그와 함께 C# 기본 한국어 문구로 폴백한다.
+- **결정**: 정적 설명 문구는 **`game/data/ui_glossary.json`** 단일 원본으로 관리한다. **중복 C# 전체 폴백 테이블은 두지 않으며**(D5 확정), 대신 **xUnit 테스트로 필수 키·플레이스홀더 유효성을 빌드 단계에서 보증**하고, 런타임 파일 로드 실패 시 경고 로그와 함께 단문 폴백(`"설명을 불러오지 못했습니다."`)을 표시한다.
+- **수치 하드코딩 금지 (M7 반영)**:
+  - 경제 공식 상수가 JSON 문구에 하드코딩되면 밸런스 조정 시 문서·코드·JSON이 어긋나는 드리프트가 발생한다.
+  - `ui_glossary.json` 문구 안의 공식 수치는 `{token}` 플레이스홀더로 표기하고, 로더(`game/UiGlossary.cs`)가 로드 시 `EconomyRules` 상수에서 1회 치환해 캐시한다.
+  - 지원 토큰(전부 `EconomyRules` 기준): `{fuelStepPct}`(`15`), `{engineStepPct}`(`5`), `{milestoneMult}`(`1.5`), `{restartMinutes}`(`30`), `{storeHours}`(`24`), `{loadPerExtraCarPct}`(`20`), `{maxBuffPct}`(`50`).
+  - 알 수 없는 `{...}` 토큰이 남아 있거나 필수 키(자원 7종 + 구역 4종 + 키보드 그룹 4종 = 15개)가 누락되면 xUnit 데이터 무결성 테스트가 즉시 실패한다.
+- **안전 모드 비유발**: `ui_glossary.json`은 세이브 진행도와 무관한 UI 보조 텍스트이므로, 로드 실패 시 `CanAutoSave = false` 안전 모드를 유발하지 않고 경고 로그 + 단문 폴백만 표시한다.
 
 ```json
 {
@@ -272,14 +302,14 @@ stateDiagram-v2
     "res_fuel": {
       "title": "연료 (석탄)",
       "tag": "소모 자원",
-      "body": "기관실이 태워 열차를 달리는 동력원입니다. 바닥나면 선로 위에 잠시 멈추지만, 연료실이 30분치를 채우면 스스로 다시 출발합니다.",
+      "body": "기관실이 태워 열차를 달리는 동력원입니다. 바닥나면 선로 위에 잠시 멈추지만, 연료실이 {restartMinutes}분치를 채우면 스스로 다시 출발합니다.",
       "meta": "획득: 연료실 자동 생산, 역 구매  |  사용: 주행 연소, 초과분 역 판매"
     },
     "zone_engine": {
       "title": "기관실",
       "tag": "키보드 그룹 2 (오른손 모음)",
       "body": "연료를 태워 증기압과 주행 속도를 높입니다. 속도가 빠를수록 연료 소비도 함께 늘어납니다.",
-      "meta": "성장: 레벨당 속도 +5%  |  특징: 1칸 고정"
+      "meta": "성장: 레벨당 속도 +{engineStepPct}%  |  특징: 1칸 고정"
     }
   }
 }
@@ -293,9 +323,10 @@ stateDiagram-v2
 
 플레이어가 비용 대비 효용과 부작용(기관실 연료 소비 증가, 칸 증설 하중 증가)을 누르기 전에 즉시 판단할 수 있도록, **시설 업그레이드**와 **칸 증설** 모두에 전후 수치를 항상 노출한다.
 
-- **기준 수치 정책 — 기본치(`buff = 1.0`, 승무원 배율 포함) 우선**:
+- **기준 수치 정책 — 기본치(`buff = 1.0`, 승무원 배율 포함) 우선 (L8 반영)**:
   - 상시 표시되는 Before/After는 키보드 버프를 제외한 **기본치(승무원 보너스 반영)** 기준으로 계산한다.
-  - 이유: 키보드 버프(`×1.00 ~ ×1.50`)는 타이핑에 따라 매초 변동하므로 버튼 안 숫자가 계속 흔들리면 전후 비교 가독성이 떨어진다. 현재 키보드 버프가 활성 중(`> 1.01`)일 때는 버튼 호버 툴팁 하단에 `현재 버프 반영 시: Before → After`를 보조 줄로 함께 표시한다.
+  - 이유: 키보드 버프(`×1.00 ~ ×1.50`)는 타이핑에 따라 매초 변동하므로 버튼 안 숫자가 계속 흔들리면 전후 비교 가독성이 떨어진다.
+  - 현재 키보드 버프가 활성 중(`> 1.01`)일 때는 버튼 호버 툴팁 하단에 **`현재 버프 반영 시(주 지표): Before → After`**를 보조 줄로 함께 표시한다. 이때 **주 지표(`Primary`)에만 버프 반영 줄을 노출**하고 부수 효과(`SecondaryEffects`, 예: 기관실 연료 소비량·정지 재출발 기준 등)에는 버프를 섞지 않아 오해를 막는다(L8).
 - **구역별 표시 지표 표**:
 
 | 액션 | 구역 | 주 지표 (버튼 2행 상시 표시) | 부수 효과 (버튼 2행 축약 + 호버 툴팁 상세) |
@@ -307,28 +338,41 @@ stateDiagram-v2
 | **칸 증설** (`N → N+1칸`) | 연료실 / 여관 / 공방 | 구역 주 산출(연료·총 좌석·톱니) `A → B (+Δ)` | **하중 배율 `×A → ×B (+0.2)`**, 연료 소비 `A → B /분`, 탱크 용량 `A → B`, (공방) 창고 용량 `A → B` |
 | **칸 증설** | 기관실 | `기관실 1칸 고정` | — |
 
-- **`InteriorView` 하단 푸터 레이아웃 변경**:
-  - 기존 푸터 높이 `82dp` → **`104dp`**로 22dp 확대한다(3.3절에서 게이지 뷰를 숨겨 패널 내부 여유가 확보되므로 단면 뷰포트 가독성 손실이 거의 없다).
-  - 각 액션 버튼(`높이 50dp`, 2줄 레이아웃):
+- **`InteriorView` 하단 푸터 레이아웃 변경 (M6 반영)**:
+  - 기존 푸터 높이 `82dp` → **`96dp`**로 14dp만 확대한다(당초 `104dp`안에서 `8dp` 압축해 40% 최소 확장 창 높이에서도 단면 뷰포트 높이를 충분히 보존).
+  - 각 액션 버튼(`높이 46dp`, 2줄 레이아웃):
     - **1행 (액션·레벨·비용)**: `업그레이드 Lv.4 → Lv.5 ★  (62G, 10톱니)` / `칸 증설 1 → 2칸  (2000G, 300톱니)`
     - **2행 (전후 수치, 상시 표시)**: `좌석 7.0 → 12.0석 (+5.0)` / `총 좌석 16.0 → 20.0석 · 하중 ×1.0 → ×1.2`
   - **특수 상태 표시**:
     - 구간 최대 레벨 도달: 1행 `구간 최대 레벨 (Lv.13/13)`, 2행 `다음 감정 해금 시 상한 확장`
     - 칸 증설 레벨 미달(`Lv < 10`): 1행 `칸 증설 (Lv.10 해금)`, 2행에 예상 변화(`예상 +4.0석 · 하중 +0.2`)를 흐린 색(`TextMuted`)으로 미리 보여 성장 동기를 제공한다.
-  - 버튼 위에 마우스를 올리면 4.1절의 `HoverTooltip`으로 **모든 부수 효과(`SecondaryEffects`)**와 **현재 키보드 버프 반영 전후값**을 자세히 띄운다.
+  - 버튼 위에 마우스를 올리면 4.1절의 `HoverTooltip`으로 **모든 부수 효과(`SecondaryEffects`)**와 **현재 키보드 버프 반영 주 지표(`Primary`)**를 자세히 띄운다.
 
-### 5.2 Core API 설계 (`TrainSimulation` 읽기 전용 프리뷰)
+### 5.2 Core API 설계 (`TrainSimulation` 읽기 전용 프리뷰, L1 반영)
 
-UI가 공식을 재구현해 `EconomyRules`/`TrainSimulation`과 어긋나는 것을 막기 위해, 전후 수치 계산을 `DesktopRail.Core`의 순수 조회 메서드로 제공한다.
+UI가 공식을 재구현해 `EconomyRules`/`TrainSimulation`과 어긋나는 것을 막기 위해, 전후 수치 계산을 `DesktopRail.Core`의 순수 조회 메서드로 제공한다. **Core에는 한국어 UI 문자열(`Label`, `Unit`)을 넣지 않고 `MetricId` enum과 원시 수치(`Before`, `After`)만 반환**하며(L1), 표시명·단위 포맷팅은 `game/` 계층(`MetricFormatter`)이 담당한다.
 
 ```csharp
 // src/DesktopRail.Core/UpgradePreview.cs (신규 DTO)
 namespace DesktopRail.Core;
 
+public enum MetricId
+{
+    FuelProductionPerMin,
+    CarProductionMultiplier,
+    TrainSpeedMultiplier,
+    FuelBurnPerMin,
+    RestartFuelThreshold,
+    CarSeats,
+    TotalSeats,
+    GearProductionPerMin,
+    GearStorageCapacity,
+    LoadMultiplier,
+    FuelTankCapacity,
+}
+
 public readonly record struct MetricDelta(
-    string MetricId,
-    string Label,
-    string Unit,
+    MetricId Id,
     double Before,
     double After)
 {
@@ -376,7 +420,7 @@ public sealed record AddCarPreview(
 
 ## 6. 도감 (Codex)
 
-### 6.1 데이터 스키마 (`game/data/codex_ch0.json`) 및 해금 조건
+### 6.1 데이터 스키마 (`game/data/codex_ch0.json`) 및 해금 조건 (L5 반영)
 
 소녀가 여행 중 마주친 재료와 물건에 대해 남겨 둔 관찰 기록·감상을 다장 확장 가능한 JSON 데이터로 분리한다(`story_ch0.json`과 동일한 `game/data/codex_ch{N}.json` 패턴).
 
@@ -387,17 +431,18 @@ public sealed record AddCarPreview(
   "section": 0,
   "entries": [
     {
-      "id": "codex_mat_joy_spark",
-      "category": "material",
-      "name": "태엽 불꽃",
-      "subtitle": "감정 재료 · 0구간",
-      "iconKey": "mat_joy_spark",
-      "order": 1,
+      "id": "codex_art_pocket_watch",
+      "category": "artifact",
+      "name": "베르너의 회중시계",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_pocket_watch",
+      "order": 2,
       "unlockCondition": {
-        "type": "hasMaterial",
-        "targetId": "mat_joy_spark"
+        "type": "storyStepReached",
+        "targetId": "ch0_story_1",
+        "stepIndex": 2
       },
-      "unlockHint": "황혼의 구름 고가선의 첫 번째 승객 사연을 마치면 기록됩니다.",
+      "unlockHint": "첫 번째 승객 베르너가 회중시계 이야기를 꺼내면 기록됩니다.",
       "relatedStoryId": "ch0_story_1",
       "relatedPassenger": "베르너 (회중시계 수리공)",
       "summary": "TODO(대본)",
@@ -410,28 +455,31 @@ public sealed record AddCarPreview(
 - **지원하는 해금 조건 타입 (`CodexUnlockConditionType`)**:
   - `hasMaterial`: `StoryEngine.CollectedMaterials.Contains(targetId)`
   - `completedStory`: `StoryEngine.CompletedStoryIds.Contains(targetId)`
+  - **`storyStepReached` (L5 추가)**: `StoryEngine.HasReachedStoryStep(targetId, stepIndex)` — `stepIndex`는 `story_ch0.json`의 1-based `stepIndex`이며, 해당 사연이 완료(`CompletedStoryIds`)되었거나 진행 중인 사연 단계가 `stepIndex` 이상에 도달했을 때 `true`를 반환한다.
+    - 이유: 물건(`artifact`)과 감정 재료(`material`)가 모두 사연 완료(step 4) 시점에 동시에 2개씩 해금되면 도감의 발견 리듬이 뭉개진다. `storyStepReached`를 도입하면 소녀가 대사 중 그 물건을 처음 마주한 정차에 도감에 먼저 기록되고, 사연을 마치고 배웅할 때 감정 재료가 해금되는 자연스러운 2박자 해금 경험을 줄 수 있다.
   - `firedEvent`: `StoryEngine.FiredEventIds.Contains(targetId)`
   - `hasFlag`: `StoryEngine.Flags.Contains(targetId)`
   - `unlockedEmotion`: `StoryEngine.UnlockedEmotionIds.Contains(targetId)`
 - **교차 검증 규칙 (`CodexLoader.Validate`)**:
   - 모든 `entry.id`의 전역 유일성, `category` 유효값(`material` | `artifact`), `unlockCondition.targetId`가 로드된 `StoryChapterData`의 실제 재료·사연·이벤트·플래그·감정 ID와 일치하는지 시작 시 및 xUnit 테스트에서 검증한다.
-  - 이유: `story_ch0.json` ID가 바뀌었을 때 도감 항목이 영구 잠금되는 고아 버그를 테스트 단계에서 즉시 잡기 위함이다.
+  - `storyStepReached`인 경우 `stepIndex >= 1`이고 해당 `PassengerStoryDef.Steps`에 존재하는 `stepIndex`인지까지 함께 검증한다.
+  - 이유: `story_ch0.json` ID나 단계 번호가 바뀌었을 때 도감 항목이 영구 잠금되는 고아 버그를 테스트 단계에서 즉시 잡기 위함이다.
 
-### 6.2 0구간 항목 목록 (총 9종: 재료 4 + 물건 5)
+### 6.2 0구간 항목 목록 (총 9종: 재료 4 + 물건 5, L4 · L5 반영)
 
-`game/data/story_ch0.json`에 등장하는 감정 재료 4종과 핵심 서사 물건 5종을 기준으로 구성한다. **소녀의 감상문(`girlNote`)과 항목 요약(`summary`)은 `AGENTS.md` 대본 작성 규칙에 따라 `"TODO(대본)"`으로 비워 두고 별도의 Gemini 대본 작업으로 채운다.**
+`game/data/story_ch0.json`에 실제로 등장하는 감정 재료 4종과 핵심 서사 물건 5종을 기준으로 구성한다. **소녀의 감상문(`girlNote`)과 항목 요약(`summary`) 및 1번 항목의 최종 명칭 검수는 `AGENTS.md` 대본 작성 규칙에 따라 `"TODO(대본)"`으로 비워 두고 별도의 Gemini 대본 작업으로 채운다.**
 
-| # | 항목 ID | 분류 | 표시명 | `iconKey` (임시 그림) | 해금 조건 (`type` : `targetId`) | 출처 / 비고 |
+| # | 항목 ID | 분류 | 표시명 | `iconKey` (임시 그림) | 해금 조건 (`type` : `targetId` / `stepIndex`) | 출처 / 비고 |
 |---|---|---|---|---|---|---|
-| 1 | `codex_art_bunker_key` | `artifact` | 고철 열차의 시동 열쇠 | `art_bunker_key` | `hasFlag` : `opening_done` | 오프닝 완료 직후 해금 — 게임 시작 직후 도감 탭을 열어도 빈 화면이 아닌 1개 항목을 바로 체험 가능 |
-| 2 | `codex_mat_joy_spark` | `material` | 태엽 불꽃 | `mat_joy_spark` | `hasMaterial` : `mat_joy_spark` | 사연 1(베르너) 배웅 보상 |
-| 3 | `codex_art_pocket_watch` | `artifact` | 베르너의 회중시계 | `art_pocket_watch` | `completedStory` : `ch0_story_1` | 사연 1 핵심 물건(오너 피드백 예시) |
-| 4 | `codex_mat_joy_letter` | `material` | 봉인 왁스 조각 | `mat_joy_letter` | `hasMaterial` : `mat_joy_letter` | 사연 2(클라라) 배웅 보상 |
-| 5 | `codex_art_mail_bundle` | `artifact` | 미배달 우편 꾸러미 | `art_mail_bundle` | `completedStory` : `ch0_story_2` | 사연 2 핵심 물건 |
-| 6 | `codex_mat_joy_melody` | `material` | 오르골 빗살 | `mat_joy_melody` | `hasMaterial` : `mat_joy_melody` | 사연 3(미노) 배웅 보상 |
-| 7 | `codex_art_music_box` | `artifact` | 미노의 작은 오르골 | `art_music_box` | `completedStory` : `ch0_story_3` | 사연 3 핵심 물건 |
-| 8 | `codex_mat_joy_candle` | `material` | 밀랍 초 조각 | `mat_joy_candle` | `hasMaterial` : `mat_joy_candle` | 사연 4(마르타) 배웅 보상 |
-| 9 | `codex_art_birthday_cake` | `artifact` | 마르타의 생일 케이크 | `art_birthday_cake` | `completedStory` : `ch0_story_4` | 사연 4 핵심 물건 |
+| 1 | `codex_art_girl_clockwork` | `artifact` | 태엽 소녀의 등 태엽 *(가칭, 대본 검수)* | `art_girl_clockwork` | `hasFlag` : `opening_done` | **(L4 반영)** 기존 `고철 열차의 시동 열쇠`는 `story_ch0.json`에 미등장하므로 오프닝("태엽으로 움직이는 소녀")·사연 3("누나 등에 있는 건 내 오르골 태엽이랑…")에 직접 등장하는 상징 물건으로 교체. 오프닝 완료 직후 1개 항목을 바로 체험 가능 |
+| 2 | `codex_art_pocket_watch` | `artifact` | 베르너의 회중시계 | `art_pocket_watch` | `storyStepReached` : `ch0_story_1` / `stepIndex: 2` | **(L5)** 사연 1(베르너) 회중시계 첫 언급 시점 해금 |
+| 3 | `codex_mat_joy_spark` | `material` | 태엽 불꽃 | `mat_joy_spark` | `hasMaterial` : `mat_joy_spark` | 사연 1(베르너) step 4 배웅 보상 |
+| 4 | `codex_art_mail_bundle` | `artifact` | 미배달 우편 꾸러미 | `art_mail_bundle` | `storyStepReached` : `ch0_story_2` / `stepIndex: 1` | **(L5)** 사연 2(클라라) 우편물 첫 등장 시점 해금 |
+| 5 | `codex_mat_joy_letter` | `material` | 봉인 왁스 조각 | `mat_joy_letter` | `hasMaterial` : `mat_joy_letter` | 사연 2(클라라) step 4 배웅 보상 |
+| 6 | `codex_art_music_box` | `artifact` | 미노의 작은 오르골 | `art_music_box` | `storyStepReached` : `ch0_story_3` / `stepIndex: 1` | **(L5)** 사연 3(미노) 오르골 첫 등장 시점 해금 |
+| 7 | `codex_mat_joy_melody` | `material` | 오르골 빗살 | `mat_joy_melody` | `hasMaterial` : `mat_joy_melody` | 사연 3(미노) step 4 배웅 보상 |
+| 8 | `codex_art_birthday_cake` | `artifact` | 마르타의 생일 케이크 | `art_birthday_cake` | `storyStepReached` : `ch0_story_4` / `stepIndex: 1` | **(L5)** 사연 4(마르타) 케이크 첫 등장 시점 해금 |
+| 9 | `codex_mat_joy_candle` | `material` | 밀랍 초 조각 | `mat_joy_candle` | `hasMaterial` : `mat_joy_candle` | 사연 4(마르타) step 4 배웅 보상 |
 
 - **9종으로 구성한 이유**: 4×2(8칸) 페이지 그리드에서 자연스럽게 2페이지(1페이지 8칸 + 2페이지 1칸)가 만들어져, 0구간 프로토타입 범위 안에서 페이지 전환 UX까지 실전 검증할 수 있다.
 
@@ -443,8 +491,8 @@ public sealed record AddCarPreview(
 ├───────────────────────────────────────────────────────────────────────────────────────────────┤
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                      │
 │  │  [아이콘] ●  │  │  [아이콘]    │  │  [실루엣 ?]  │  │  [실루엣 ?]  │                      │
-│  │ 시동 열쇠    │  │ 태엽 불꽃    │  │    ???       │  │    ???       │                      │
-│  │ 물건 · 0구간 │  │ 재료 · 0구간 │  │ 사연 1 완료  │  │ 사연 2 완료  │                      │
+│  │ 소녀의 등태엽 │  │ 회중시계     │  │    ???       │  │    ???       │                      │
+│  │ 물건 · 0구간 │  │ 물건 · 0구간 │  │ 사연 1 완료  │  │ 사연 2 진행  │                      │
 │  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘                      │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                      │
 │  │  [실루엣 ?]  │  │  [실루엣 ?]  │  │  [실루엣 ?]  │  │  [실루엣 ?]  │                      │
@@ -453,26 +501,27 @@ public sealed record AddCarPreview(
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **그리드 & 페이지 전환**:
-  - 상단 컨트롤 바: 수집률(`해금 / 전체`), 카테고리 필터 3종(`전체`, `재료`, `물건`), 페이지 이동 `[◀ 이전]  {page}/{totalPages}  [다음 ▶]`.
-  - 본문 그리드: 한 페이지당 **4열 × 2행 = 8카드** 배치(패널 폭이 `560dp` 미만인 좁은 화면에서는 3열 × 2행 = 6카드로 반응형 축소). 마우스 휠 업/다운으로도 페이지 전환 지원.
+- **그리드 & 페이지 전환 (40~60% 가변 높이 대응)**:
+  - 상단 컨트롤 바(`30dp`): 수집률(`해금 / 전체`), 카테고리 필터 3종(`전체`, `재료`, `물건`), 페이지 이동 `[◀ 이전]  {page}/{totalPages}  [다음 ▶]`.
+  - 본문 그리드: 한 페이지당 **4열 × 2행 = 8카드** 배치(패널 폭이 `560dp` 미만인 좁은 화면에서는 3열 × 2행 = 6카드로 반응형 축소).
+  - **40% 확장 높이 반응형 축소**: 카드 높이는 `contentRect` 가용 높이에서 상단 컨트롤 바·패딩을 뺀 뒤 2행 균등 분할하며, 아이콘 크기를 `MathF.Clamp(cardHeight * 0.42f, 36f, 48f)`로 비례 조정해 40% 최소 확장 창에서도 2행 8카드가 클리핑 없이 온전히 표시된다. 마우스 휠 업/다운으로도 페이지 전환 지원.
   - 카드 상태:
-    - **해금됨**: 임시 아이콘(`48×48dp`), 항목명, 분류 태그(`재료` / `물건`), 아직 열어 보지 않은 항목은 우측 상단 주황 점(`UiStyle.UnreadDot`).
+    - **해금됨**: 임시 아이콘(`36~48dp`), 항목명, 분류 태그(`재료` / `물건`), 아직 열어 보지 않은 항목은 우측 상단 주황 점(`UiStyle.UnreadDot`).
     - **미해금(잠김)**: 어두운 실루엣 아이콘(`?`), 이름 `???`, 하단에 짧은 해금 힌트 1줄(`unlockHint`). 클릭 시 상세 보기는 열리지 않고 잠금 힌트를 강조 표시한다.
 - **항목 클릭 시 상세 보기 (아이콘 확대 + 감상문)**:
   - 해금된 카드를 클릭하면 `CodexCatalog.MarkViewed(entry.Id)`를 호출해 미확인 점을 지우고, `contentRect` 전체 위에 **상세 보기 카드(인라인 오버레이)**를 표시한다.
-  - 좌측(폭 38%): **아이콘 확대 프레임(`128×128dp` 이상, 그리드 대비 약 2.7× 확대)** + 분류/구간 배지 + 관련 승객/사연 태그.
+  - 좌측(폭 38%): **아이콘 확대 프레임(`112~140dp` 반응형, 그리드 대비 약 2.7× 확대)** + 분류/구간 배지 + 관련 승객/사연 태그.
   - 우측(폭 62%): 항목 제목, 요약(`summary`), 구분선, **"태엽 소녀의 기록"** 헤더 + 스크롤 가능한 감상문 본문(`girlNote`, 현재 `"TODO(대본)"` 플레이스홀더 문구 안내).
   - 하단 우측: `[◀ 이전 항목]`, `[다음 항목 ▶]`(해금된 항목 간 빠른 탐색), `[목록으로 (ESC / 닫기)]` 버튼. 닫으면 원래 보던 페이지·필터로 즉시 복귀한다.
 - **임시 아이콘 구조 (`game/CodexIconDrawer.cs`)**:
   - `DrawIcon(CanvasItem canvas, Rect2 rect, string iconKey, bool locked, float scale)` 단일 진입점으로 분리한다.
-  - 1차 구현은 `iconKey`별 스팀펑크 벡터 도형(황동 열쇠, 주황 불꽃 톱니, 회중시계 다이얼+바늘, 붉은 왁스 봉인, 묶인 편지, 황동 오르골 빗살, 작은 오르골 상자, 밀랍 초+불꽃, 촛불 얹은 작은 케이크)을 `CanvasItem`으로 직접 그린다.
+  - 1차 구현은 `iconKey`별 스팀펑크 벡터 도형(황동 등 태엽 키, 주황 불꽃 톱니, 회중시계 다이얼+바늘, 붉은 왁스 봉인, 묶인 편지, 황동 오르골 빗살, 작은 오르골 상자, 밀랍 초+불꽃, 촛불 얹은 작은 케이크)을 `CanvasItem`으로 직접 그린다.
   - 추후 도트 스프라이트 시트/아이콘 PNG가 완성되면 `CodexIconDrawer` 내부에서 `res://assets/icons/{iconKey}.png` 존재 시 `DrawTextureRect`로 교체하고 없을 때만 프로시저럴 폴백하도록 설계해 호출부(`CodexView`) 변경을 0으로 만든다.
 
 ### 6.4 저장 (Phase 3D) 연결
 
 - **해금 상태는 파생 계산(Derived State)**:
-  - 도감 항목의 해금 여부는 별도 `UnlockedCodexIds` 배열에 중복 저장하지 않고, **`CodexCatalog.IsUnlocked(entry, StoryEngine)`**가 `StoryEngine`의 기존 영속 상태(`CollectedMaterials`, `CompletedStoryIds`, `FiredEventIds`, `Flags`, `UnlockedEmotionIds`)로부터 매번 결정론적으로 계산한다.
+  - 도감 항목의 해금 여부는 별도 `UnlockedCodexIds` 배열에 중복 저장하지 않고, **`CodexCatalog.IsUnlocked(entry, StoryEngine)`**가 `StoryEngine`의 기존 영속 상태(`CollectedMaterials`, `CompletedStoryIds`, `ActiveStories` 진행 단계, `FiredEventIds`, `Flags`, `UnlockedEmotionIds`)로부터 매번 결정론적으로 계산한다.
   - 이유: 세이브 데이터 이중 관리에 따른 불일치(재료는 있는데 도감은 잠김 등)를 원천 차단하고, 추후 `codex_ch0.json`에 새 물건이 추가되어도 기존 세이브 파일 마이그레이션 없이 즉시 해금된다.
 - **읽음(미확인 점 제거) 상태만 영속화**:
   - `StoryStateSnapshot` (`src/DesktopRail.Core/Snapshots.cs:76`)에 **`public List<string> ViewedCodexIds { get; init; } = new();`** 1개 필드만 추가한다.
@@ -489,20 +538,22 @@ public sealed record AddCarPreview(
 
 | 파일 | 변경 구분 | 추가·변경 API 요약 |
 |---|---|---|
-| `src/DesktopRail.Core/UpgradePreview.cs` | 신규 | `MetricDelta(MetricId, Label, Unit, Before, After)` + `Delta`, `UpgradePreview`, `AddCarPreview` 불변 레코드 |
-| `src/DesktopRail.Core/TrainSimulation.cs` | 확장 | `GetUpgradePreview(ZoneType, int, double = 1.0)`, `GetAddCarPreview(ZoneType, double = 1.0, double = 1.0)`<br>**(2/2)** `bool IsEventHoldActive`, `EnterEventHold()`, `ReleaseEventHold()`, `ToggleStay()`(홀드 중 예약만 토글), `DebugSetLegProgressRatio(double)` |
-| `src/DesktopRail.Core/Codex/CodexModels.cs` | 신규 | `CodexCategory { Material, Artifact }`, `CodexUnlockConditionType { HasMaterial, CompletedStory, FiredEvent, HasFlag, UnlockedEmotion }`, `CodexUnlockCondition`, `CodexEntryDef`, `CodexChapterData` |
-| `src/DesktopRail.Core/Codex/CodexLoader.cs` | 신규 | `LoadFromJson(string json)`, `Validate(IReadOnlyList<CodexChapterData>, IReadOnlyList<StoryChapterData>)` |
+| `src/DesktopRail.Core/UpgradePreview.cs` | 신규 | **(L1)** `MetricId` enum, `MetricDelta(MetricId Id, double Before, double After)` + `Delta`(한국어 문자열 제외), `UpgradePreview`, `AddCarPreview` 불변 레코드 |
+| `src/DesktopRail.Core/TrainSimulation.cs` | 확장 | `GetUpgradePreview(ZoneType, int, double = 1.0)`, `GetAddCarPreview(ZoneType, double = 1.0, double = 1.0)`<br>**(H1·M4)** `bool IsEventHoldActive`, `EnterEventHold()`(`DockedAtStation` 유지), `ReleaseEventHold()`(`!IsEventHoldActive` 시 no-op, `DwellRemainingSeconds <= 0`이면 자동 출발/머무름 전환), `ToggleStay()`(홀드 중 예약만 토글), `AdvanceSection()`(홀드 해제 포함), `internal SetLegProgressRatioForDev(double)` |
+| `src/DesktopRail.Core/Codex/CodexModels.cs` | 신규 | `CodexCategory { Material, Artifact }`, `CodexUnlockConditionType { HasMaterial, CompletedStory, StoryStepReached, FiredEvent, HasFlag, UnlockedEmotion }`**(L5)**, `CodexUnlockCondition` (`StepIndex` 포함), `CodexEntryDef`, `CodexChapterData` |
+| `src/DesktopRail.Core/Codex/CodexLoader.cs` | 신규 | `LoadFromJson(string json)`, `Validate(IReadOnlyList<CodexChapterData>, IReadOnlyList<StoryChapterData>)` (`storyStepReached` 단계 유효성 검증 포함) |
 | `src/DesktopRail.Core/Codex/CodexCatalog.cs` | 신규 | `Entries`, `IsUnlocked(string id, StoryEngine story)`, `IsUnread(string id, StoryEngine story)`, `CountUnlocked(StoryEngine)`, `CountUnread(StoryEngine)`, `GetFiltered(CodexCategory? category)` |
-| `src/DesktopRail.Core/Story/StoryEngine.cs` | 확장 | `IReadOnlySet<string> ViewedCodexIds`, `bool MarkCodexViewed(string entryId)`(신규 마킹 시 `StateMutated` 발행), 스냅샷 `ViewedCodexIds`<br>**(2/2)** `StationArrivalNarrativeResult` 반환(`OnStationArrived`), `TrackStationHoldEntries(...)` / `ClearStationHoldEntries()`, `event Action? StationHoldEntriesCleared`, `HasActiveStationHoldEntries` |
-| `src/DesktopRail.Core/Snapshots.cs` | 확장 | `StoryStateSnapshot.ViewedCodexIds` (`List<string>`, 기본 빈 리스트, `SchemaVersion = 1` 유지), `SnapshotJson.Sanitize` 정규화 |
-| `src/DesktopRail.Core/GameSession.cs` | 확장 | 선택적 `CodexCatalog? codex = null` + `public CodexCatalog Codex { get; }`<br>**(2/2)** `public bool AutoHoldOnEventStation { get; set; } = false;`(기본 `false`로 기존 헤드리스 테스트 보호), `SetAway(true)`/`EnterOffline()` 시 이벤트 홀드 자동 해제, 디버그 점프 헬퍼(`DebugJumpToNextStation`, `DebugJumpToNextStoryStop`, `DebugAdvanceElapsed`, `DebugTriggerFuelStall`, `DebugJumpToSectionClimaxReady`) |
+| `src/DesktopRail.Core/GlossaryTokens.cs` | 신규 | **(M7·D5)** `EconomyRules` 상수 기반 플레이스홀더 치환(`Format(string template)`) 및 미지 토큰 검증(`ValidateTemplate(string)`) 순수 헬퍼 |
+| `src/DesktopRail.Core/Story/StoryEngine.cs` | 확장 | `IReadOnlySet<string> ViewedCodexIds`, `bool MarkCodexViewed(string entryId)`(신규 마킹 시 `StateMutated` 발행), **`bool HasReachedStoryStep(string storyId, int stepIndex)`(L5)**<br>**(H2·H3·M5)** `StationArrivalNarrativeResult` 반환(`OnStationArrived`, `Notification` 컷신 제외), `TrackStationHoldEntries(...)` / `ClearStationHoldEntries()`, `RehydrateStationHoldFromJournal(IReadOnlyList<string> entryIds)`, `event Action? StationHoldEntriesCleared`, `HasActiveStationHoldEntries` |
+| `src/DesktopRail.Core/Snapshots.cs` | 확장 | `StoryStateSnapshot.ViewedCodexIds` (`List<string>`), **`StoryStateSnapshot.PendingStationHoldEntryIds` (`List<string>`, H2·H3)**, **`UiSettingsSnapshot.ExteriorHeightPercent` 기본값 `45`(40~60% 클램프, 기존 저장값 보존)** — 모두 `SchemaVersion = 1` 유지, `SnapshotJson.Sanitize` 정규화 |
+| `src/DesktopRail.Core/GameSession.cs` | 확장 | 선택적 `CodexCatalog? codex = null` + `public CodexCatalog Codex { get; }`<br>**(H1·H2·H3·M4)** `public bool AutoHoldOnEventStation { get; set; } = false;`, **`public void DepartNow()`**(스토리 홀드 추적 + 시뮬레이션 출발 원자 처리), `SetAway(true)`/`EnterOffline()` 시 이벤트 홀드 해제, `RestoreSnapshot`/`FromSnapshot` 시 `DockedAtStation` + 미확인 일지 존재 조건부 홀드 재수화 |
+| `src/DesktopRail.Core/Dev/DevJumps.cs` | 신규 | **(L2)** `GameSession` 공개 표면에서 분리된 정적 디버그 헬퍼: `SetLegProgressRatio`, `JumpToNextStation`, `JumpToNextStoryStop`, `AdvanceElapsed`(임시 홀드 우회·복원), `TriggerFuelStall`, `JumpToSectionClimaxReady` |
 
 ### 7.2 xUnit 테스트 계획 (`tests/DesktopRail.Core.Tests`)
 
 | 테스트 파일 | 테스트 케이스 | 검증 내용 |
 |---|---|---|
-| `UpgradePreviewTests.cs` | `UpgradePreview_AllFourZones_MatchesActualPostUpgradeValues` | 4개 구역 각각 `GetUpgradePreview`의 `After`가 실제 `TryUpgrade` 직후 `TrainSimulation` 측정값과 `1e-9` 이내 일치(공식 불일치 방지) |
+| `UpgradePreviewTests.cs` (11개) | `UpgradePreview_AllFourZones_MatchesActualPostUpgradeValues` | 4개 구역 각각 `GetUpgradePreview`의 `After`가 실제 `TryUpgrade` 직후 `TrainSimulation` 측정값과 `1e-9` 이내 일치(공식 불일치 방지, `MetricId` 검증) |
 | `UpgradePreviewTests.cs` | `UpgradePreview_InnAndWorkshop_FlagsMilestoneAtLevel5` | Lv.4→5 시 `IsMilestoneLevel == true` 및 `×1.5` 도약 수치 반영 확인 |
 | `UpgradePreviewTests.cs` | `UpgradePreview_Engine_IncludesFuelBurnAndRestartThresholdDelta` | 기관실 업그레이드 시 `Primary`(속도) 외 `SecondaryEffects`에 연료 소비·재출발 기준 증가 포함 확인 |
 | `UpgradePreviewTests.cs` | `UpgradePreview_Workshop_IncludesGearStorageCapacityDelta` | 공방 업그레이드 시 `SecondaryEffects`에 창고 용량(24h분) 증가 포함 확인 |
@@ -513,58 +564,66 @@ public sealed record AddCarPreview(
 | `UpgradePreviewTests.cs` | `AddCarPreview_NonEngine_MatchesActualPostAddCarAndLoadDelta` | 연료실·여관·공방 칸 증설 프리뷰의 주 산출·`LoadMultiplier(+0.2)`·`FuelBurnPerMin`·`TankCapacity`가 실제 `TryAddCar` 후 값과 일치 |
 | `UpgradePreviewTests.cs` | `AddCarPreview_Engine_MarksEngineFixed` | 기관실에 대해 `IsEngineFixed == true`, `CanAfford == false` 반환 |
 | `UpgradePreviewTests.cs` | `AddCarPreview_BeforeUnlockLevel_StillProvidesExpectedDeltas` | Lv.10 미만일 때 `IsLevelUnlocked == false`이지만 예상 증감(`Primary`, 하중)을 정상 계산해 UI 미리보기 지원 |
-| `CodexTests.cs` | `CodexCh0Json_LoadsAndPassesCrossValidationWithStoryCh0` | 실제 `game/data/codex_ch0.json`과 `game/data/story_ch0.json` 교차 검증 통과, 항목 9종(재료 4 + 물건 5) 확인 |
-| `CodexTests.cs` | `CodexLoader_UnknownTargetIdOrDuplicateId_FailsValidation` | 존재하지 않는 `targetId`·중복 `id`·잘못된 `category`에 검증 실패 확인 |
-| `CodexTests.cs` | `CodexCatalog_DerivedUnlock_TracksOpeningAndAllFourStories` | 오프닝(`opening_done`) → 사연 1~4 순차 완료 시 0→1→3→5→7→9종으로 파생 해금이 정확히 증가 |
+| `CodexTests.cs` (6개) | `CodexCh0Json_LoadsAndPassesCrossValidationWithStoryCh0` | 실제 `game/data/codex_ch0.json`과 `game/data/story_ch0.json` 교차 검증 통과, 항목 9종(재료 4 + 물건 5, 1번 `codex_art_girl_clockwork`) 확인 |
+| `CodexTests.cs` | `CodexLoader_UnknownTargetIdOrInvalidStepOrDuplicateId_FailsValidation` | 존재하지 않는 `targetId`·유효 범위 밖 `stepIndex`·중복 `id`·잘못된 `category`에 검증 실패 확인 |
+| `CodexTests.cs` | `CodexCatalog_StoryStepReached_UnlocksArtifactsBeforeStoryCompletion` | **(L5)** 사연 1 step 2에서 `베르너의 회중시계` 먼저 해금 → step 4 완료 시 `태엽 불꽃` 해금 등 2박자 파생 해금 검증 |
+| `CodexTests.cs` | `CodexCatalog_DerivedUnlock_TracksOpeningAndAllFourStories` | 오프닝(`opening_done`) → 사연 1~4 순차 완료 시 0→1→…→9종으로 파생 해금이 정확히 증가 |
 | `CodexTests.cs` | `CodexCatalog_MarkViewed_UpdatesUnreadCountAndSetsSessionDirty` | 해금 직후 `CountUnread` 증가 → `MarkCodexViewed` 호출 시 0 감소 + `GameSession.IsDirty == true`, 중복 호출 시 `false` |
-| `CodexTests.cs` | `SnapshotJson_ViewedCodexIds_RoundTripsAndBackwardsCompatible` | `ViewedCodexIds` 저장/복원 라운드트립 및 `ViewedCodexIds` 키가 없는 구 `SchemaVersion=1` JSON 역직렬화 하위 호환 검증 |
-| `EventStationHoldTests.cs` | `EventStation_EntersHoldAndAutoDepartsAfterDialogueConsumed` | `AutoHoldOnEventStation = true`에서 사연 역 도착 시 `StayingAtStation` + `IsEventHoldActive == true` 진입, `AcknowledgeBubble` 완료 시 `Running` 자동 출발 |
-| `EventStationHoldTests.cs` | `EventStation_ToggleStayDuringDialogue_KeepsStayingAfterDialogueEnds` | 대화 중 `ToggleStay()` 호출 시 즉시 출발하지 않고 `StayOnNextStation = true`만 예약, 대화 종료 후에도 `StayingAtStation` 유지 |
+| `CodexTests.cs` | `SnapshotJson_ViewedCodexIds_RoundTripsAndBackwardsCompatible` | `ViewedCodexIds` 저장/복원 라운드트립 및 구 `SchemaVersion=1` JSON 역직렬화 하위 호환 검증 |
+| `EventStationHoldTests.cs` (9개) | `EventStation_ExtendsDwellUntilDialogueConsumed_ThenAutoDeparts` | **(H1)** 사연 역 도착 시 `DockedAtStation` 유지 + `IsEventHoldActive == true`, 대화가 60초 전 끝나면 60초 채우고 출발, 60초 이후 끝나면 완료 즉시 `Running` 자동 출발 |
+| `EventStationHoldTests.cs` | `EventStation_ToggleStayDuringDialogue_KeepsStayingAfterDialogueEnds` | 대화 중 `ToggleStay()` 호출 시 즉시 출발하지 않고 `StayOnNextStation = true`만 예약, 대화·정차 종료 후 `StayingAtStation` 유지 |
 | `EventStationHoldTests.cs` | `AmbientStation_DoesNotTriggerEventHold` | 일반 앰비언트 역 도착 시 `DockedAtStation`(60초) 유지, `IsEventHoldActive == false` 확인 |
-| `EventStationHoldTests.cs` | `AwayOrOfflineOrSnapshotRestore_NeverDeadlocksEventHold` | `IsAway == true` 미발동, 홀드 중 `SetAway(true)`/`EnterOffline()` 해제, `FromSnapshot` 복원 시 `IsEventHoldActive == false` 초기화 검증 |
+| `EventStationHoldTests.cs` | `NotificationCutscene_DoesNotTriggerEventHold` | **(M5)** `displayMode == notification` 컷신은 이벤트 홀드 추적에서 제외됨을 검증 |
+| `EventStationHoldTests.cs` | `DepartNowAndAdvanceSection_ClearHoldAndTracking_ReleaseNoOpWhenInactive` | **(M4)** `GameSession.DepartNow()`·`AdvanceSection()` 시 홀드+스토리 추적 원자 정리, `!IsEventHoldActive`에서 `ReleaseEventHold()` no-op 검증 |
+| `EventStationHoldTests.cs` | `AwayOrOffline_BypassAndReleaseEventHold` | `IsAway == true` 미발동, 홀드 중 `SetAway(true)`/`EnterOffline()` 해제 검증 |
+| `EventStationHoldTests.cs` | `SnapshotRestore_WithUnreadPendingHoldAtDockedStation_RehydratesAndHoldsSafely` | **(H2·H3)** 접힘 대기 중 저장→복원 시 `DockedAtStation` + 미확인 일지 재수화 → 대화 확인 후 자동 출발 검증 |
+| `EventStationHoldTests.cs` | `SnapshotRestore_WhenAlreadyReadOrNotDocked_NeverDeadlocksEventHold` | **(H2)** 이미 읽은 항목·구 세이브·주행 중 복원 시 `IsEventHoldActive == false`로 영구 정지 0건 보장 |
 | `EventStationHoldTests.cs` | `EventHoldDisabledByDefault_PreservesHeadlessMultiStopAdvance` | 기본 `AutoHoldOnEventStation == false`에서 말풍선 미소비 상태의 다중 정차 진행이 기존과 동일하게 동작 |
-| `DebugShortcutTests.cs` | `DebugJumpToNextStation_ArrivesCleanlyWithArrivalSettlement` | 주행·정차·정지 상태에서 `DebugJumpToNextStation` 호출 시 `TotalStops + 1`, 운임 정산·스토리 평가 정상 동작 |
-| `DebugShortcutTests.cs` | `DebugJumpToNextStoryStop_SkipsAmbientAndHoldsAtStoryStation` | 일반 정차를 건너뛰어 다음 핵심 사연/전조 정차까지 진행 후 목표 역에서만 `IsEventHoldActive == true` 유지 |
-| `DebugShortcutTests.cs` | `DebugTriggerFuelStall_FiresFirstStallTutorialCutscene` | `DebugTriggerFuelStall` 호출 시 `StalledOutOfFuel` 전환 및 `ch0_first_stall_tutorial` 강제 컷신 큐잉 확인 |
-| `DebugShortcutTests.cs` | `DebugJumpToSectionClimaxReady_ReachesStop28WithAllMaterialsAndCodex` | 0구간 사연 4 완료(28정차) 도달 시 감정 재료 4/4·도감 9/9 해금·조율 가능 상태 확인 |
+| `DebugShortcutTests.cs` (5개) | `DevJumps_JumpToNextStation_ArrivesCleanlyWithArrivalSettlement` | 주행·정차·정지 상태에서 `DevJumps.JumpToNextStation` 호출 시 `TotalStops + 1`, 운임 정산·스토리 평가 정상 동작 |
+| `DebugShortcutTests.cs` | `DevJumps_JumpToNextStoryStop_SkipsAmbientAndHoldsAtStoryStation` | 일반 정차를 건너뛰어 다음 핵심 사연/전조 정차까지 진행 후 목표 역에서만 `IsEventHoldActive == true` 유지 |
+| `DebugShortcutTests.cs` | `DevJumps_AdvanceElapsed_BypassesIntermediateEventHoldsAndRestoresSetting` | **(L2)** `AutoHoldOnEventStation == true` 상태에서 `DevJumps.AdvanceElapsed(3600)` 호출 시 중간 이벤트 역에서 멈추지 않고 완주 후 설정 복원 |
+| `DebugShortcutTests.cs` | `DevJumps_TriggerFuelStall_FiresFirstStallTutorialCutscene` | `DevJumps.TriggerFuelStall` 호출 시 `StalledOutOfFuel` 전환 및 `ch0_first_stall_tutorial` 강제 컷신 큐잉 확인 |
+| `DebugShortcutTests.cs` | `DevJumps_JumpToSectionClimaxReady_ReachesStop28WithAllMaterialsAndCodex` | 0구간 사연 4 완료(28정차) 도달 시 감정 재료 4/4·도감 9/9 해금·조율 가능 상태 확인 |
+| `GlossaryDataTests.cs` (2개) | `UiGlossaryJson_ContainsAllRequiredKeysAndValidPlaceholders` | **(M7·D5)** `game/data/ui_glossary.json` 필수 15개 키 존재 및 모든 `{token}`이 `EconomyRules` 값으로 오류 없이 치환됨 검증 |
+| `GlossaryDataTests.cs` | `GlossaryTokens_UnknownPlaceholder_FailsValidation` | **(M7)** 오타·미등록 `{...}` 토큰이 검증에서 즉시 실패함 확인 |
 
-- **회귀 검증 기준**: 구현 완료 시 `dotnet test DesktopRail.slnx` 실행 결과 기존 92개 + 신규 25개(1/2 16개 + 2/2 9개) = **총 117개 테스트 전량 통과(경고 0·오류 0)** 및 `dotnet build game/DesktopRail.Game.csproj` 성공.
+- **회귀 검증 기준**: 구현 완료 시 `dotnet test DesktopRail.slnx` 실행 결과 기존 92개 + 신규 33개(`UpgradePreview` 11 + `Codex` 6 + `EventStationHold` 9 + `DebugShortcut` 5 + `GlossaryData` 2) = **총 125개 테스트 전량 통과(경고 0·오류 0)** 및 `dotnet build game/DesktopRail.Game.csproj` 성공.
 
 ---
 
 ## 8. 구현 순서 (전체 범위)
 
-Core 계약과 데이터 무결성을 먼저 테스트로 잠근 뒤, 테스트 단축 도구를 초기에 붙여 이후 UI 개편·도감·정차 연출·강제 머무름을 수십 초 단위로 빠르게 검증할 수 있게 순서를 배치한다.
+Core 계약과 데이터 무결성을 먼저 테스트로 잠근 뒤, 테스트 단축 도구를 초기에 붙여 이후 UI 개편·접힘 알림·도감·정차 연출·강제 머무름을 수십 초 단위로 빠르게 검증할 수 있게 순서를 배치한다.
 
 | 단계 | 작업 내용 | 주요 파일 | 단계 검증 |
 |---|---|---|---|
-| **Step 1** | Core 업그레이드·칸 증설 프리뷰 API 구현 + 단위 테스트 | `UpgradePreview.cs`, `TrainSimulation.cs`, `UpgradePreviewTests.cs` | `dotnet test` (92 + 11 = 103개 통과) |
-| **Step 2** | Core 도감 모델·로더·파생 해금 카탈로그 + `ViewedCodexIds` 스냅샷 + `game/data/codex_ch0.json`(감상문 `"TODO(대본)"`) + 교차 검증 테스트 | `Codex/*`, `StoryEngine.cs`, `Snapshots.cs`, `GameSession.cs`, `game/data/codex_ch0.json`, `CodexTests.cs` | `dotnet test` (총 108개 통과) |
-| **Step 3** | Core 이벤트 정류장 강제 머무름(`IsEventHoldActive`, `AutoHoldOnEventStation`, `StationArrivalNarrativeResult`) + Core 디버그 점프 헬퍼 + 단위 테스트 | `TrainSimulation.cs`, `StoryEngine.cs`, `GameSession.cs`, `EventStationHoldTests.cs`, `DebugShortcutTests.cs` | `dotnet test` (총 117개 통과, 기존 92개 무수정) |
-| **Step 4** | 테스트 단축(`run.cmd story`, `--dev-story`, `--dev-speed`, `--no-save`, `[DEV]` 팝업/우클릭 메뉴) 연결 | `run.cmd`, `Main.cs` | `dotnet build` + `.\run.cmd story`로 40×·92% 이동·다음 역·다음 사연·+1h·자원 지급·연료 정지 동작 확인 |
-| **Step 5** | 확장 뷰 크롬 개편(5탭 + 우측 `[머무르기]`/`[외부 뷰]`/`[∨]`) + 외부 주행 버그 수정 + 게이지 뷰 숨김(43% 높이) + 공통 상태 스트립 + 알림 배지 재배치 + `AutoHoldOnEventStation = true` 연동 | `Main.cs`, `InteriorView.cs`, `JournalView.cs`, `CrewView.cs` | `dotnet build` + `.\run.cmd story`로 외부 뷰 탭 잔류 0건, 높이 축소, 이벤트 역 강제 머무름·버튼 연동 확인 |
-| **Step 6** | 공통 호버 툴팁(`HoverTooltip`) + 설명 데이터(`ui_glossary.json`, `UiGlossary.cs`) + `자원 효율` 탭(`ResourceView`) + `InteriorView` 구역 설명 호버 및 Before/After 푸터 적용 | `HoverTooltip.cs`, `UiGlossary.cs`, `game/data/ui_glossary.json`, `ResourceView.cs`, `InteriorView.cs`, `Main.cs` | `dotnet build` + `.\run.cmd story`로 4구역 Before/After·호버 툴팁 경계 클램핑 확인 |
-| **Step 7** | `도감` 탭(`CodexView`) + 임시 프로시저럴 아이콘(`CodexIconDrawer`) + `ExteriorView` 2단계 정차 연출(`BrakeStartX` 선형 접근 → 도착 시 `EaseOutCubic` 감속 + 말풍선 호흡) 구현 | `CodexView.cs`, `CodexIconDrawer.cs`, `ExteriorView.cs`, `Main.cs` | `dotnet test` + `dotnet build` + `.\run.cmd story`로 도감 9종 해금·확대 상세 및 `1×`/`40×` 정차 연출 확인 |
-| **Step 8** | 별도 Gemini 대본 작업으로 `codex_ch0.json`의 `"TODO(대본)"` 감상문·요약 채우기 *(Step 3~7 구현과 독립 병렬 가능)* | `game/data/codex_ch0.json` | `CodexTests` 재실행 + 오너 톤 검수 |
+| **Step 1** | Core 업그레이드·칸 증설 프리뷰 API(`MetricId` enum 기반, L1) 구현 + 단위 테스트 | `UpgradePreview.cs`, `TrainSimulation.cs`, `UpgradePreviewTests.cs` | `dotnet test` (92 + 11 = **103개** 통과) |
+| **Step 2** | Core 도감 모델(`storyStepReached` 포함, L5)·로더·파생 해금 카탈로그 + `ViewedCodexIds` 스냅샷 + `game/data/codex_ch0.json`(`codex_art_girl_clockwork`, L4, 감상문 `"TODO(대본)"`) + 교차 검증 테스트 | `Codex/*`, `StoryEngine.cs`, `Snapshots.cs`, `GameSession.cs`, `game/data/codex_ch0.json`, `CodexTests.cs` | `dotnet test` (103 + 6 = **109개** 통과) |
+| **Step 3** | Core 이벤트 정류장 강제 머무름('B 변형' `DockedAtStation` 유지, `PendingStationHoldEntryIds` 재수화, `Notification` 컷신 제외, `GameSession.DepartNow`/`AdvanceSection` 정리 — H1·H2·H3·M4·M5) + `DesktopRail.Core.Dev.DevJumps`(L2) + `UiSettingsSnapshot` 기본 45% + 단위 테스트 | `TrainSimulation.cs`, `StoryEngine.cs`, `Snapshots.cs`, `GameSession.cs`, `Dev/DevJumps.cs`, `EventStationHoldTests.cs`, `DebugShortcutTests.cs` | `dotnet test` (109 + 14 = **123개** 통과, 기존 92개 무수정) |
+| **Step 4** | 테스트 단축(`run.cmd story`, `--dev-story`, `--dev-speed`, `--no-save`, `[DEV]` 버튼 클릭 투과 화이트리스트 `overDevBtn` 등록 — M3, 팝업/우클릭 메뉴) 연결 | `run.cmd`, `Main.cs` | `dotnet build` + `.\run.cmd story`로 40×·92% 이동·다음 역·다음 사연·+1h·자원 지급·연료 정지 동작 확인 |
+| **Step 5** | 확장 뷰 크롬 개편(5탭 + 헤더 중앙 상태 요약 + 우측 `[머무르기]`/`[외부 뷰]`/`[∨]`, 24dp 스트립 통합 — M6) + 외부 주행 탭 잔류 3경로 수정(`ToggleHud` `ApplyState` 포함 — M1) + `ExteriorView` 호버 `[◀ 패널]` 버튼(L6) + 우클릭 `ViewMenuId.DepartNow`(M4) + 게이지 뷰 숨김(유령 클릭 방지·앵커 폴백 — H4) + `확장 창 높이` 40~60%(기본 45%, 최소 높이 55% 상한) 통합 + 접힘 미니 탭 알림 UI(3.5절, H3) + `AutoHoldOnEventStation = true` 연동 | `Main.cs`, `ExteriorView.cs`, `InteriorView.cs`, `JournalView.cs`, `CrewView.cs` | `dotnet build` + `.\run.cmd story`로 외부 뷰 탭 잔류 0건, 40/45/60% 높이 전환, 접힘 대기 맥동 알림·펼침 출발, **L7 플레이테스트(40~45% 패널 ↔ 55% 강제 컷신 전환 감각)** 확인 |
+| **Step 6** | 공통 호버 툴팁(`HoverTooltip`) + `GlossaryTokens`(Core) + 설명 데이터(`game/data/ui_glossary.json` 플레이스홀더 치환, 단문 폴백 — M7·D5) + `GlossaryDataTests` + `자원 효율` 탭(`ResourceView`) + `InteriorView` 구역 설명 호버 및 `96dp` Before/After 푸터(M6, `Primary` 버프 한정 — L8) 적용 | `GlossaryTokens.cs`, `GlossaryDataTests.cs`, `HoverTooltip.cs`, `UiGlossary.cs`, `MetricFormatter.cs`, `game/data/ui_glossary.json`, `ResourceView.cs`, `InteriorView.cs`, `Main.cs` | `dotnet test` (**총 125개** 통과) + `dotnet build` + `.\run.cmd story`로 4구역 Before/After·호버 툴팁 경계 클램핑 확인 |
+| **Step 7** | `도감` 탭(`CodexView`, 40% 반응형 카드 축소) + 임시 프로시저럴 아이콘(`CodexIconDrawer`) + `ExteriorView` 선로 속도 결속 2단계 정차 연출(1× `pixelsPerDistUnit`/`D_brake = v0·T/3`, 고속 감속 레일 동기화 — M2) 구현 | `CodexView.cs`, `CodexIconDrawer.cs`, `ExteriorView.cs`, `Main.cs` | `dotnet test` (125개) + `dotnet build` + `.\run.cmd story`로 도감 9종 2박자 해금·확대 상세 및 `1×`/`40×` 정차 연출 슬립 0건 확인 |
+| **Step 8** | 별도 Gemini 대본 작업으로 `codex_ch0.json`의 `"TODO(대본)"` 감상문·요약 및 1번 항목 명칭 검수 채우기 *(Step 3~7 구현과 독립 병렬 가능)* | `game/data/codex_ch0.json` | `CodexTests` 재실행 + 오너 톤 검수 |
 
 ---
 
-## 9. 열린 결정
+## 9. 확정 결정 (D1~D10)
 
-구현 착수 전 오너 확인 또는 교차 검토에서 최종 확정할 설계 선택지다. 각 항목에 권장안과 이유를 병기한다.
+교차 검토(19건)와 오너 결정을 모두 반영해 구현 전 설계 선택지 10건을 다음과 같이 최종 확정한다.
 
-| 번호 | 결정 항목 | 선택지 | 권장안 및 이유 |
+| 번호 | 결정 항목 | 확정 내용 | 근거 (오너 결정 / 검토 항목) |
 |---|---|---|---|
-| **D1** | 도감의 탭 배치 위치 | A. 독립 5번째 탭 (`구역 상세 \| 일지 \| 승무원 \| 자원 효율 \| 도감`)<br>B. `일지` 탭 내부 하위 탭(`대사 기록 \| 도감`) | **권장: A (독립 5번째 탭)** — 이유: 일지(시간순 리스트+대화 본문)와 도감(페이지+그리드+아이콘 확대)은 탐색 패턴이 다르고, 오너 원문에도 "도감 형식으로 보여주는 탭을 추가"로 명시되어 있으며, 920dp 헤더에 5탭+우측 3버튼이 겹침 없이 수용된다. |
-| **D2** | 게이지 뷰 숨김 시 패널 확장 창 높이 비율 | A. `43%` (최소 `360dp`)<br>B. `40%` (최소 `340dp`)<br>C. `45%` (최소 `380dp`) | **권장: A (`43%`, 최소 `360dp`)** — 이유: 1080p 기준 기존 패널 가용 높이(`~452px`)를 거의 그대로(`~446px`) 보존하면서, 숨겨진 하단 게이지 뷰 높이(`~130px`, 화면 12%p)만큼만 깔끔하게 줄어든다. |
-| **D3** | 업그레이드 Before/After의 키보드 버프 반영 기준 | A. 상시 표시는 기본치(`buff = 1.0`, 승무원 포함) + 호버 툴팁에 버프 반영치 병기<br>B. 상시 표시에 현재 키보드 버프를 직접 반영 | **권장: A (기본치 상시 표시 + 호버 시 버프 반영 병기)** — 이유: 키보드 버프(`×1.00~×1.50`)는 타이핑에 따라 매초 변동하므로 버튼 안 수치가 계속 출렁이면 전후 비교가 어려워진다. |
-| **D4** | 0구간 도감 오프닝 항목(`고철 열차의 시동 열쇠`) 포함 여부 | A. 포함 (총 9종: 재료 4 + 물건 5)<br>B. 미포함 (총 8종: 재료 4 + 사연 물건 4) | **권장: A (포함, 총 9종)** — 이유: 첫 사연 완료(4정차) 이전에도 오프닝 직후 도감 탭을 열면 빈 화면이 아닌 1개 항목을 바로 눌러 아이콘 확대·상세 보기를 체험할 수 있고, 4×2(8칸) 그리드에서 2페이지 전환 UX도 0구간만으로 즉시 검증된다. |
-| **D5** | 자원·구역 설명 문구 저장 방식 | A. `game/data/ui_glossary.json` 분리 + C# 기본 폴백<br>B. `game/UiDescriptions.cs` C# 상수 하드코딩 | **권장: A (JSON 분리 + C# 폴백)** — 이유: 이미 `game/data/*.json` 파이프라인과 Export 포함 규칙이 확립되어 있어 재컴파일 없이 문구 튜닝·다국어 확장이 가능하고, C# 폴백으로 로드 실패 시에도 세이브 안전 모드를 건드리지 않는다. |
-| **D6** | 컷신 재생 중 하단 게이지 뷰 유지 여부 | A. 컷신은 기존 55% 레이아웃 그대로 유지(패널형 5탭만 숨김)<br>B. 컷신 재생 중에도 게이지 뷰 숨김 | **권장: A (컷신 기존 유지)** — 이유: 컷신 오버레이는 Phase 3B 교차 검토까지 마친 레이아웃이므로 개편의 회귀 위험을 최소화한다. |
-| **D7** | 정차 연출 승강장 가시화 구간 및 말풍선 호흡 지연 | A. `0.75→1.0` 선형 접근 + 내부 도착 시 `2.8초` 감속(배속 축소) + 말풍선 `u >= 0.75` 지연<br>B. `0.85→1.0` 선형 접근 + 말풍선 즉시 표시 | **권장: A (`0.75→1.0` + 말풍선 `u >= 0.75` 지연)** — 이유: 승강장이 너무 오래 화면에 떠 있지 않으면서도 일정 속도로 다가오는 예고감을 주고, 열차가 완전히 멈춰 설 즈음 대화가 시작돼 몰입감이 자연스럽다. |
-| **D8** | 이벤트 강제 머무름 대화 종료 후 출발 시점 | A. `StayOnNextStation == false`면 대화 종료 즉시 `Running` 출발<br>B. 기본 정차 `DwellSeconds(60s)` 잔여분을 채운 뒤 출발 | **권장: A (대화 종료 즉시 출발)** — 이유: 대화가 끝났는데 빈 화면으로 40~50초를 더 기다리면 지루하게 느껴지며, 0구간 전체 플레이타임 편차는 -3.2%로 허용 오차 내다. |
-| **D9** | 이벤트 강제 머무름 중 강제 출발 경로 | A. `[머무르기]` 버튼은 대화 후 머무름 예약만 토글, 우클릭 메뉴 `즉시 출발`을 비상 경로로 유지<br>B. `[머무르기]` 버튼 클릭 시 대화 무시하고 즉시 출발 | **권장: A (`[머무르기]`는 예약 토글 + 우클릭 비상 출발)** — 이유: 대화 중 머무름 예약 의도로 버튼을 눌렀을 때 대화가 끊기는 오조작을 막으면서도 원할 때 떠날 수단을 보존한다. |
-| **D10** | `.\run.cmd story` 초기 자원 지급량 | A. `3,000G / 200톱니` (`PHASE3_TECH.md` 4.2절 기준) + `[DEV]` `+5,000G/+500톱니` 버튼<br>B. `fast`와 동일하게 처음부터 `50,000G / 5,000톱니` | **권장: A (`3,000G / 200톱니` + 디버그 지급 버튼)** — 이유: 초반 업그레이드·승무원 배치·감정 조율(120톱니) 체감을 해치지 않으면서도 다량 자원이 필요할 때 1클릭으로 즉시 보충할 수 있다. |
+| **D1** | 도감의 탭 배치 위치 | **독립 5번째 탭** (`구역 상세 \| 일지 \| 승무원 \| 자원 효율 \| 도감`) | 초기 권장안 유지(검토 이견 없음) — 일지(시간순)와 도감(페이지 그리드)의 탐색 패턴 분리, 920dp 헤더에 겹침 없이 수용 |
+| **D2** | 게이지 뷰 숨김 시 확장 창 높이 비율 | **기존 `40~60%` 5% 단위 설정(`확장 창 높이`)을 패널 5탭과 외부 주행 뷰가 공용**, 기본값 **`45%`**(기존 사용자 저장값 유지), 최소 높이 `min(340dp, 55% 높이)`, `43%` 고정안 철회 | **오너 결정 + M6** — 기존 설정을 재사용해 메뉴 단순화 및 사용자 선호 반영, 40% 최소 높이 안전성 확보(24dp 스트립 헤더 통합·푸터 96dp) |
+| **D3** | 업그레이드 Before/After의 키보드 버프 반영 기준 | 상시 표시는 기본치(`buff = 1.0`, 승무원 포함), 호버 툴팁 하단에 **주 지표(`Primary`) 한정**으로 현재 버프 반영 전후값 병기 | 초기 권장안 + **L8** — 부수 효과(기관실 연료 소비 등)에 버프가 섞여 생기는 오해 방지 |
+| **D4** | 0구간 도감 오프닝 항목 구성 | 오프닝 직후 해금되는 1번 물건을 **`태엽 소녀의 등 태엽`(`codex_art_girl_clockwork`, 가칭·대본 검수)**으로 교체해 총 **9종**(재료 4 + 물건 5) 유지, 사연 물건 4종은 **`storyStepReached`**로 첫 등장 단계에 분리 해금 | 초기 권장안 + **L4 · L5** — `story_ch0.json` 실등장 물건 기준 일치, 사연 진행 중 2박자 발견 리듬 확보 |
+| **D5** | 자원·구역 설명 문구 저장 및 폴백 방식 | **`game/data/ui_glossary.json` 단일 원본** + `EconomyRules` 플레이스홀더 치환 + xUnit 키/토큰 검증 + 런타임 실패 시 단문 폴백(`"설명을 불러오지 못했습니다."`, 중복 C# 전체 테이블 제거) | 검토 지적 **M7** + **D5 확정** — 수치 드리프트와 이중 유지보수 제거, 세이브 안전 모드 비유발 유지 |
+| **D6** | 컷신 재생 중 하단 게이지 뷰 유지 여부 | **강제 컷신(`Forced`)은 기존 55% 레이아웃 그대로 유지**(패널형 5탭만 게이지 뷰 숨김). 패널(40~45%) ↔ 컷신(55%) 전환 시 높이 점프감은 **Step 5 플레이테스트 확인 항목**으로 남김 | 초기 권장안 + **L7** — 검증 완료된 Phase 3B 컷신 레이아웃 회귀 위험 최소화 |
+| **D7** | 정차 연출 접근·감속 방식 및 말풍선 호흡 | **1×는 선로 스크롤 속도(`v0`)에 완전 결속(`pixelsPerDistUnit`, `D_brake = v0·T/3`)**, 고속 배속(`> 1×`)은 `0.75→1.0` 예고 접근 + 감속 중 레일 속도 `(3·D/T_fast)(1-u)^2` 동기화, 말풍선 `u >= 0.75` 지연(접힘 복귀 시 즉시 스냅·즉시 표시) | 검토 지적 **M2** — 승강장이 선로 위에서 미끄러지거나 급가속하는 현상 제거 |
+| **D8** | 이벤트 강제 머무름 동작 및 창 접힘 대응 | **'B 변형'(`DockedAtStation` 유지, `DwellRemainingSeconds <= 0 && !IsEventHoldActive` 시 자동 출발)** + **창 접힘(`Collapsed`) 시 펼쳐 확인할 때까지 대기하며 3.5절 미니 탭 알림 UI 표시** + `PendingStationHoldEntryIds` 조건부 재수화로 재실행 무데드락 보장(`IsAway`/오프라인 예외 유지, `Notification` 컷신 제외) | **오너 결정(D8·H3) + H1 · H2 · M5** — 1× 경제 편차 `0%`, 대화 미확인 유실 0건, 영구 정지 0건 동시 달성 |
+| **D9** | 이벤트 강제 머무름 중 강제 출발 경로 | `[머무르기]` 버튼은 대화 후 머무름 예약만 토글, 우클릭 메뉴에 **`ViewMenuId.DepartNow`(`즉시 출발`)**를 신규 추가해 `GameSession.DepartNow()`(홀드+스토리 추적 원자 정리)로 비상 출발 | 초기 권장안 + **M4** — 대화 오조작 방지 + 실제 구현 가능한 비상 탈출구 확보 |
+| **D10** | `.\run.cmd story` 초기 자원 지급량 및 디버그 API 위치 | 초기 `3,000G / 200톱니` + `[DEV]` `+5,000G/+500톱니` 지급 버튼, 모든 디버그 점프 헬퍼는 **`DesktopRail.Core.Dev.DevJumps`** 정적 클래스로 분리, `[DEV]` 버튼 클릭 투과 화이트리스트 등록 | 초기 권장안 + **M3 · L2** — 초반 경제 체감 보존 + 프로덕션 Core API 표면 오염 차단 |
 
 ---
 
@@ -577,31 +636,39 @@ Core 계약과 데이터 무결성을 먼저 테스트로 잠근 뒤, 테스트 
 - 1× 정상 속도(1역 ≈ 15분)에서는 60%~100% 구간이 **약 6분(360초)**에 달해 승강장이 화면 우측에 뜬 채 아주 느리게 기어오며, 반대로 20×·40× 고속 배속에서는 감속 구간이 너무 짧아 정류장이 중앙에 갑자기 달라붙어 보인다.
 - 오너 피드백 방향: **멀리 있는 정류장은 "정차 연출 시작 거리"까지 일정한 속도로 가까워지다가, 내부 거리가 도착한 시점에(화면상 아직 먼 위치에서) 기차가 승강장에 스윽 감속해 멈추는 연출을 보여주기식으로 재생한다.**
 
-### 10.2 내부 거리 ↔ 화면 표시 거리 2단계 매핑
+### 10.2 내부 거리 ↔ 화면 표시 거리 2단계 매핑 (M2 · D7 반영)
 
-Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리한다.
+Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리하되, **승강장이 선로(침목) 위에서 미끄러지지 않도록 지면 스크롤 속도(`v0 = 68 * CurrentSpeedMultiplier * scale` px/s)와 물리적으로 동기화**한다(M2 반영).
 
 ```text
-[주행 중: 0.0 <= LegProgressRatio < 1.0]
-  ├── 0.00 ~ 0.75 : 승강장은 화면 밖(원거리), 선로 우측 이정표/진행 표시가 일정 속도로 감소
-  └── 0.75 ~ 1.00 : 승강장이 화면 우측 끝(viewport.End.X + 20dp) → 정차 연출 시작 위치(BrakeStartX)까지
-                    선형(일정 속도, t = (ratio - 0.75) / 0.25)으로 접근
-                    ※ LegProgressRatio == 1.0 도달 순간에도 승강장은 아직 열차 앞쪽 BrakeStartX에 위치
+[1× 정상 속도 (speedScale <= 1): 선로 좌표계 완전 결속]
+  • 감속 거리 D_brake = v0 * T_brake / 3   (T_brake = 2.8s, EaseOutCubic 초기 속도가 정확히 v0와 일치)
+  • 화면 클램프: D_eff = min(D_brake, max(120 * scale, viewport.End.X - 72 * scale - centerStationX))
+                 T_eff = 3 * D_eff / max(v0, 1)   (클램프 시에도 초기 속도 v0 연속성 유지)
+  • BrakeStartX = centerStationX + D_eff
+  • 주행 중 승강장 위치:
+      pixelsPerDistUnit = 68 * (EconomyRules.BaseStopMinutes * 60) * scale
+      stationX = BrakeStartX + (1.0 - LegProgressRatio) * pixelsPerDistUnit
+      ※ stationX <= viewport.End.X + 120 * scale 일 때만 그린다 (약 도착 4~6초 전 화면 우측에서 자연 진입)
+      ※ LegProgressRatio == 1.0 도달 순간 stationX == BrakeStartX (레일 침목과 100% 동일 속도로 접근)
+
+[고속 배속 (speedScale > 1, 20×·40× 테스트 모드): 가시 예고 + 감속 레일 동기화]
+  • 주행 중(0.75 <= LegProgressRatio < 1.0): 화면 우측 끝(viewport.End.X + 20dp) → BrakeStartX 선형 접근
+  • 감속 시간 T_fast: 일반 정차 = clamp((DwellSeconds / speedScale) * 0.60, 0.35, 2.8)
+                      강제 머무름(IsEventHoldActive) 또는 StayOnNextStation = max(T_fast, 1.4)
+  • 감속 구간 선로 스크롤 속도: v_brake(u) = (3 * D_eff / T_fast) * (1 - u)^2 로 승강장과 지면 동기화
 
 [내부 도착 순간: TotalStops 증가 (ArriveAtStation 발생)]
   └── ExteriorView 시각 상태 = BrakingToStop 진입 (고정 실시간 연출)
-        • 정류장 위치: 직전 표시 X(기본 BrakeStartX) → centerStationX 로 EaseOutCubic 스윽 감속 안착
-        • 열차·배경·바퀴·증기: _speedFactor 1.0 → 0.0 동기 감속
+        • 정류장 위치: x(u) = BrakeStartX - D_eff * (1 - (1 - u)^3)   (EaseOutCubic 스윽 안착)
+        • 선로·바퀴·증기: 1×는 v0 * (1 - u)^2, 고속은 (3 * D_eff / T_fast) * (1 - u)^2 로 정확히 같은 프레임에 0 수렴
         • 완료 후: DockedAtStation / StayingAtStation 동안 centerStationX에 완전 정지
 ```
 
-- **정차 연출 시작 위치 (`BrakeStartX`)**:
-  - `BrakeStartX = MathF.Min(viewport.End.X - 72f * scale, centerStationX + 280f * scale)` (단, 좁은 창에서도 최소 `centerStationX + 120f * scale` 확보).
-  - 주행 중 `0.75 <= LegProgressRatio < 1.0` 구간에서는 감속 없이(`_speedFactor = 1.0` 유지) 선형 보간으로 일정하게 가까워지므로, 도착 직전에 기차가 먼저 굼떠지는 위화감이 사라지고 내부 도착 순간부터 스윽 멈추는 감속이 또렷하게 드러난다.
-- **연출 재생 시간 (`EffectiveBrakeDurationSec`)**:
-  - **1× 정상 속도**: 실시간 **`2.8초`** (`visualDt` 기준, Core 배속과 분리).
-  - **고속 배속 (`speedScale > 1`)**: 40× 배속에서는 일반 정차 `DwellSeconds = 60s`가 실시간 `1.5초` 만에 끝나므로, 일반 정차 역에서는 연출이 정차 시간 안에 끝나도록 `Math.Clamp((float)(EconomyRules.DwellSeconds / speedScale) * 0.60f, 0.35f, 2.8f)`로 자동 비례 축소한다(20× → `1.8초`, 40× → `0.9초`). 단, **강제 머무름·사용자 머무름(`StayingAtStation`) 역**은 정차가 즉시 끝나지 않으므로 고속 배속에서도 최소 **`1.4초`**를 보장해 감속 연출이 잘리지 않게 한다.
-  - 곡선: `u = clamp(brakeElapsed / effectiveBrakeSec, 0, 1)`, `eased = 1 - (1 - u)^3` (`EaseOutCubic`). `_speedFactor = (1 - u)^2`로 선로 스크롤·바퀴 회전·증기 분출이 정류장 안착과 정확히 같은 프레임에 0에 수렴한다.
+- **선로 속도 결속(M2)을 채택한 이유**:
+  - 단순히 `LegProgressRatio 0.75→1.0`을 화면 폭에 매핑하면 1× 기준 225초 동안 승강장이 초당 ~2px로 기어가다가 도착 순간 초당 수백 px로 급가속해 레일 위를 미끄러지는 위화감이 생긴다.
+  - `pixelsPerDistUnit = 68 * BaseStopMinutes * 60 * scale`과 `D_brake = v0 * T_brake / 3` 공식을 쓰면 1× 주행 중 승강장이 화면 우측 밖에서 **침목과 정확히 같은 속도 `v0`**로 등장해 `BrakeStartX`까지 들어온 뒤, 도착 순간 가속도 점프 없이 `v0 → 0`으로 부드럽게 멈춰 선다(`C¹` 속도 연속).
+  - 반대로 40× 같은 고속 배속에서는 1역이 수십 초 안에 지나가므로 `0.75→1.0` 선형 예고 구간을 유지하되, 감속 중 지면 스크롤을 `(3 * D_eff / T_fast) * (1 - u)^2`로 승강장에 맞춰 슬립을 없앤다.
 
 ### 10.3 Core 시간 · 말풍선 · 엣지 케이스 처리
 
@@ -609,85 +676,116 @@ Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리한다.
   - `TrainSimulation.ArriveAtStation()`의 운임·초과연료 정산, `SectionStops++`, `DwellRemainingSeconds = 60s` 시작, `StoryEngine.OnStationArrived()` 호출 시점은 **일절 지연하거나 바꾸지 않는다**.
   - 이유: `tools/economy_sim.py`와 GDD 4.4.11 표, 기존 92개 xUnit 테스트의 수학적 동치성을 그대로 유지하고, 창이 접힘(`Collapsed`)·오프라인·헤드리스 상태여도 경제 진행이 시각 연출에 종속되지 않게 하기 위함이다.
 - **말풍선 시작 타이밍 조율 (`Main.cs` / `DialogueBubble`)**:
-  - 역 도착 직후 생성된 말풍선은 `ExteriorView.IsBrakingToStop`이 `u < 0.75`인 초반 감속 동안만 표시를 잠시 보류하고(`canShowBubble` 조건), 열차가 승강장에 거의 안착한 `u >= 0.75`부터 떠오르게 한다(접힘 중에는 기존대로 보류). 이유: 기차가 역에 스윽 멈추면서 대화가 시작되는 자연스러운 호흡을 만들기 위함이며, `StoryEngine`의 비파괴 큐 구조상 대사 유실은 0건이다.
+  - 창이 펼쳐져 있고 역 도착 직후 `ExteriorView.IsBrakingToStop`이 재생 중일 때는 `u < 0.75`인 초반 감속 동안만 말풍선 표시를 잠시 보류하고(`canShowBubble` 조건), 열차가 승강장에 거의 안착한 `u >= 0.75`부터 떠오르게 한다.
+  - 창이 접혀(`Collapsed`) 있던 중 도착해 이벤트 역 대기(`IsEventHoldActive == true`) 상태가 된 경우, 사용자가 미니 탭을 클릭해 창을 펼치면 감속 연출 없이 `centerStationX`로 즉시 스냅하고 대기 중이던 말풍선을 지체 없이 바로 표시한다(3.5절·11.2절 연동).
 - **엣지 케이스 규칙**:
   - **오프라인 복귀 / 세이브 로드 / 큰 `dt`로 1프레임에 2역 이상 통과 (`deltaStops > 1`)**: 누적 연출을 재생하지 않고 현재 Core 상태(`Docked`/`Staying`이면 `centerStationX` 즉시 정지, `Running`이면 주행 중 위치)로 즉시 스냅한다.
   - **접힘(`Collapsed`) → 펼침 전환**: 접혀 있는 동안 지난 도착은 연출하지 않고 현재 상태로 스냅한다.
   - **연료 부족 정지(`StalledOutOfFuel`)**: 역 도착이 아니므로 정차 연출을 트리거하지 않고 기존 관성 감속(`_speedFactor → 0`)으로 선로 위에 정지한다.
-  - **디버그 점프(`다음 역 즉시 도착`)**: `deltaStops == 1`이므로 `BrakeStartX → centerStationX` 스윽 정차 연출이 정상 재생되어, 개발 중에도 정차 연출을 1클릭으로 즉시 검증할 수 있다.
+  - **디버그 점프(`다음 역 직전 92%` / `다음 역 즉시 도착`)**: `다음 역 즉시 도착`은 `deltaStops == 1`이므로 `BrakeStartX → centerStationX` 스윽 정차 연출이 정상 재생되어, 개발 중에도 정차 연출을 1클릭으로 즉시 검증할 수 있다.
 
 
 ---
 
-## 11. 이벤트 정류장 강제 머무름 (피드백 9번)
+## 11. 이벤트 정류장 강제 머무름 (피드백 9번, H1 · H2 · H3 · M4 · M5 · L3 반영)
 
-### 11.1 판단 기준: 어떤 정류장이 "대화가 있는 정류장"인가
+### 11.1 판단 기준: 어떤 정류장이 "대화가 있는 정류장"인가 (M5 · H3 반영)
 
 `StoryEngine.OnStationArrived()`(`StoryEngine.cs:270-288`)는 정류장 도착 시 ① 핵심 승객 사연(`PassengerStory`), ② 정차 트리거 스토리 이벤트(`OnStationArrival` — 전조·승무원 합류·컷신), ③ 일반 앰비언트 대사(`Ambient`) 세 갈래를 평가한다.
 
-- **강제 머무름 대상**: **① 핵심 승객 사연 단계가 진행되었거나 ② 정차 스토리 이벤트(`OnStationArrival`)가 1건 이상 발동한 정류장**으로 한정한다.
-- **제외 대상**:
+- **강제 머무름 대상 (M5 반영)**:
+  - **① 핵심 승객 사연 단계의 말풍선(`PassengerStory`)**, 또는 **② 정차 스토리 이벤트(`OnStationArrival`) 중 말풍선(`kind != cutscene`) 또는 강제 컷신(`displayMode == forced`)**이 1건 이상 발생한 정류장으로 한정한다.
+  - **`Notification` 모드 컷신(`displayMode == notification`)은 추적 대상에서 제외한다(M5)**: 알림 배지만 띄우고 사용자가 원할 때 열어 보는 비강제 컷신까지 홀드에 묶이면, 알림을 누르기 전까지 열차가 무한 대기하는 부작용이 생기기 때문이다.
+- **제외 대상 및 접힘(`Collapsed`) 동작**:
   - **일반 앰비언트(`Ambient`) 정차**: 모든 일반 정차마다 발동하므로 여기까지 강제 머무름을 걸면 방치 자동 순환(GDD 4.2)이 무너진다.
-  - **부재 모드(`Story.IsAway == true`, 화면 잠금 등)**: 부재 중에는 말풍선을 소비하지 않고 일지에만 기록하므로(`StoryEngine.cs:633, 705`), 이때 강제 머무름을 걸면 사용자가 돌아올 때까지 열차가 영구 정지한다. 따라서 `!Story.IsAway`일 때만 강제 머무름을 발동하며, 강제 머무름 도중 `SetAway(true)` 또는 `EnterOffline()`이 호출되면 강제 머무름을 즉시 해제해 방치 진행을 막지 않는다.
+  - **접힘 상태(`Collapsed`, 오너 결정 — H3 변경)**: **창이 접혀 있는 상태에서 이벤트 역에 도착하면 대화를 자동으로 건너뛰지 않고 열차가 역에 머문 채 대기한다.** 사용자가 알림을 인지할 수 있도록 3.5절의 **접힘 미니 탭 알림 UI**(테두리 맥동 + 대기 배지 + `"대화 대기"` 라벨)를 표시하며, 사용자가 창을 펼쳐 대화를 확인하면 자동으로 출발한다.
+  - **부재 모드(`Story.IsAway == true`, 화면 잠금 등) · 오프라인(`EnterOffline()`)**: 사용자가 자리를 비운 부재·오프라인 구간은 말풍선을 소비하지 않고 일지에만 기록하므로(`StoryEngine.cs:633, 705`), 기존대로 `!Story.IsAway`일 때만 강제 머무름을 발동하고 홀드 중 `SetAway(true)` 또는 `EnterOffline()`이 호출되면 즉시 해제해 장시간 방치 진행을 막지 않는다.
 - **`GameSession.AutoHoldOnEventStation` 명시적 활성화 (기존 92개 테스트 보호)**:
   - 기존 xUnit 테스트(`SaveSnapshotTests`, `StoryEngineTests`)는 말풍선 소비 없이 `GameSession.Advance(큰 dt)`로 여러 역을 일괄 통과시킨다.
   - 따라서 `GameSession.AutoHoldOnEventStation`의 기본값은 `false`(헤드리스/배치 시뮬레이션 안전)로 두고, 말풍선·컷신 소비 UI가 연결된 `game/Main.cs` 세션 초기화에서 **`_session.AutoHoldOnEventStation = true`**를 명시적으로 켠다.
-  - 이유: 대화를 실제로 표시·소비해 홀드를 풀어 줄 UI 소비자가 있을 때만 강제 머무름이 의미를 가지므로, 코어 단독 실행에서의 데드락을 구조적으로 막는다.
 
-### 11.2 상태 분리 및 생명주기 흐름
+### 11.2 상태 분리 및 생명주기 흐름 — 정차 연장 'B 변형' (H1 · H2 · H3 반영)
 
-사용자 머무르기 예약(`StayOnNextStation`)과 이벤트 강제 머무름(`IsEventHoldActive`)을 분리해, 대화가 끝났을 때 **사용자가 원래 원했던 머무르기 설정을 정확히 복원**한다.
+오너 결정(**"대화가 끝날 때까지 정차를 늘림(자동 출발)"**)과 교차 검토(H1·H2)를 반영해, **`StayingAtStation` 상태를 빌려 쓰지 않고 `DockedAtStation` 상태의 정차 만료 조건을 확장하는 'B 변형'**을 채택한다.
+
+- **핵심 동작 규칙 (H1 반영)**:
+  - 이벤트 역 도착 시 `TrainSimulation.MotionState`는 **`DockedAtStation`을 그대로 유지**하고 `IsEventHoldActive = true` 플래그만 켠다(`StayOnNextStation` 값 보존).
+  - 정차 중 `DwellRemainingSeconds`(기본 60초)는 평소대로 카운트다운되어 `0`에서 멈춘다.
+  - **`DockedAtStation` 자동 출발 조건**: `DwellRemainingSeconds <= 0 && !IsEventHoldActive`.
+    - `StayOnNextStation == true`면 기존과 동일하게 `StayingAtStation`으로 전환(사용자 머무르기 예약 존중).
+    - `StayOnNextStation == false`면 `Running`으로 자동 출발한다.
+  - **결과**:
+    - 1× 정상 속도에서 대화가 12초 만에 끝나면 `IsEventHoldActive`가 `false`가 되어도 남은 48초 기본 정차를 채운 뒤 출발하므로 **1× 경제 시뮬레이터와 정차 시간 차이가 정확히 0**이다.
+    - 40× 고속 배속이거나 대화가 60초를 넘거나 창이 접혀 사용자가 나중에 확인하는 경우에는 `DwellRemainingSeconds == 0`에 도달한 채 대기하다가, 대화가 끝나는 순간(`ReleaseEventHold()`) 즉시 `Running`으로 자동 출발한다.
 
 ```mermaid
 sequenceDiagram
     participant Sim as TrainSimulation
     participant GS as GameSession
     participant Story as StoryEngine
-    participant UI as DialogueBubble / Cutscene
+    participant UI as DialogueBubble / Cutscene / MiniTab
 
     Sim->>GS: StationArrived(arrival)
     GS->>Story: OnStationArrived(sim, arrival)
-    Story-->>GS: StationArrivalNarrativeResult(HasNarrativeDialogue, EntryIds)
-    alt AutoHoldOnEventStation && HasNarrativeDialogue && !IsAway
+    Story-->>GS: StationArrivalNarrativeResult(HasBlockingDialogue, EntryIds)
+    alt AutoHoldOnEventStation && HasBlockingDialogue && !IsAway
         GS->>Sim: EnterEventHold()
-        Note right of Sim: MotionState = StayingAtStation<br/>IsEventHoldActive = true<br/>(StayOnNextStation 값 보존)
+        Note right of Sim: MotionState = DockedAtStation 유지<br/>IsEventHoldActive = true<br/>(DwellRemainingSeconds 60s 정상 카운트)
         Story->>Story: TrackStationHoldEntries(EntryIds)
+        Note right of UI: 접힘 상태면 3.5절 미니 탭 알림(맥동+배지)<br/>펼침 상태면 말풍선/강제 컷신 재생
     end
-    loop 말풍선 / 컷신 재생
+    loop 말풍선 / 강제 컷신 소비 (Notification 컷신 제외)
         UI->>Story: AcknowledgeBubble(entryId) / CompleteCutscene(sourceId)
     end
     Story-->>GS: StationHoldEntriesCleared (추적 항목 0건)
     GS->>Sim: ReleaseEventHold()
-    alt StayOnNextStation == true
-        Note right of Sim: IsEventHoldActive = false<br/>StayingAtStation 유지 (사용자 예약 존중)
-    else StayOnNextStation == false
-        Note right of Sim: IsEventHoldActive = false<br/>MotionState = Running (자동 출발)
+    alt !IsEventHoldActive
+        Note right of Sim: No-op (이미 해제됨 — M4)
+    else StayOnNextStation == true && DwellRemainingSeconds <= 0
+        Note right of Sim: MotionState = StayingAtStation (사용자 예약 존중)
+    else DwellRemainingSeconds <= 0
+        Note right of Sim: IsEventHoldActive = false<br/>MotionState = Running (즉시 자동 출발)
+    else DwellRemainingSeconds > 0
+        Note right of Sim: IsEventHoldActive = false<br/>남은 DwellRemainingSeconds 소진 후 자동 출발
     end
 ```
 
-- **세이브/로드(Phase 3D) 안전 규칙**:
-  - 말풍선 큐는 비영속이고 일지에만 저장되므로(`PHASE3_TECH.md` 3.2절), 앱이 강제 머무름 중 종료·재실행되면 `FromSnapshot` 복원 시 `IsEventHoldActive = false`로 초기화하고 `StayOnNextStation`만 복원한다. 이로써 재실행 후 소비할 말풍선 없이 열차가 영구 정지하는 데드락을 차단한다.
+- **세이브/로드(Phase 3D) 안전 규칙 — 접힘 대기 보존 + 영구 정지(데드락) 원천 차단 (H2 · H3 반영)**:
+  - `DockedAtStation`을 유지하므로 `MotionState`가 잘못된 `StayingAtStation`으로 저장되는 문제(H2)가 구조적으로 사라진다.
+  - 창이 접힌 채 대화를 아직 확인하지 않고 앱을 종료·재실행한 경우에도 알림을 잃지 않으면서 데드락을 막기 위해, `StoryStateSnapshot`에 **`public List<string> PendingStationHoldEntryIds { get; init; } = new();`**(`SchemaVersion = 1` 유지, 기본 빈 리스트)를 저장한다.
+  - `GameSession.RestoreSnapshot` / `FromSnapshot` 복원 규칙:
+    1. `Sim.MotionState == DockedAtStation` **AND** `AutoHoldOnEventStation == true` **AND** `PendingStationHoldEntryIds` 중 `Story.Journal`에 여전히 **미확인(unread) 상태로 존재하는 항목이 1건 이상**일 때만, 해당 미확인 `Journal` 항목을 `_bubbleQueue`로 재수화(re-hydrate)하고 `TrackStationHoldEntries` + `Sim.EnterEventHold()`를 재무장한다.
+    2. 위 조건 중 하나라도 거짓이면(이미 읽었거나, 주행 중이거나, 구 세이브이거나, `Journal`에서 항목을 찾을 수 없으면) `IsEventHoldActive = false`로 초기화하고 홀드를 걸지 않는다.
+  - 이로써 **접힘 상태에서 종료→재실행해도 미확인 이벤트 대화를 놓치지 않으면서(H3), 소비할 말풍선이 없는 영구 정지(H2)는 100% 불가능**해진다(전용 xUnit 테스트로 보증).
 
-### 11.3 확장 뷰 `[머무르기]` 버튼(1/2 설계)과의 연동
+### 11.3 확장 뷰 `[머무르기]` 버튼 · 비상 출발 · 구간 전환 연동 (M4 반영)
 
 3.2절에서 확정한 확장 뷰 헤더 `[머무르기]` 버튼 및 기본 바 `머무름` 버튼이 `IsEventHoldActive` 상태에서도 일관되게 동작하도록 규칙을 정의한다.
 
 | `IsEventHoldActive` | `StayOnNextStation` | 버튼 라벨 | 클릭 시 `ToggleStay()` 동작 |
 |---|---|---|---|
-| `false` | `false` | `머무르기` (정차/주행) | `StayOnNextStation = true` (정차 중이면 `StayingAtStation` 유지) |
+| `false` | `false` | `머무르기` (정차/주행) | `StayOnNextStation = true` (정차 중이면 정차 만료 시 `StayingAtStation` 유지) |
 | `false` | `true` | `머무름✓` (주행) / `출발` (정차) | `StayOnNextStation = false` (정차 중이면 즉시 `Running` 출발) |
 | `true` (대화 진행 중) | `false` | `대화 중` (하늘+황동 강조) | **출발시키지 않고** `StayOnNextStation = true` 예약만 토글(대화 끝나도 계속 머무름) |
-| `true` (대화 진행 중) | `true` | `대화·머무름✓` | **출발시키지 않고** `StayOnNextStation = false` 해제(대화 끝나면 자동 출발) |
+| `true` (대화 진행 중) | `true` | `대화·머무름✓` | **출발시키지 않고** `StayOnNextStation = false` 해제(대화+기본 정차 끝나면 자동 출발) |
 
 - 버튼에 마우스를 올리면 `HoverTooltip`(4.1절)으로 `"이벤트 대화 중에는 자동으로 역에 머무릅니다. 클릭하면 대화 종료 후 계속 머무를지 예약할 수 있습니다."`를 안내한다.
-- 대화를 도중에 넘기고 즉시 출발하고 싶은 경우를 위해 `TrainSimulation.DepartNow()`(우클릭 메뉴 또는 디버그 점프)는 `IsEventHoldActive`와 `StayOnNextStation`을 모두 해제하고 즉시 출발하는 비상 탈출구 역할을 유지한다.
+- **비상 출발 및 상태 정리 규칙 (M4 반영)**:
+  - 우클릭 메뉴에 **`ViewMenuId.DepartNow`**(`즉시 출발`, 정차/홀드 중 활성)를 신규 추가한다(3.4절 연동).
+  - UI의 비상 출발은 `TrainSimulation.DepartNow()`를 직접 부르지 않고 **`GameSession.DepartNow()`**를 호출해 `Story.ClearStationHoldEntries()`와 `Sim.DepartNow()`(`IsEventHoldActive = false`, `StayOnNextStation = false`, `MotionState = Running`)를 원자적으로 함께 정리한다.
+  - **`TrainSimulation.ReleaseEventHold()`**는 `!IsEventHoldActive`이면 즉시 no-op 반환해, 이미 출발·전환된 뒤에 늦게 들어온 해제 신호가 상태를 덮어쓰지 않게 한다.
+  - **`TrainSimulation.AdvanceSection()`** 및 `GameSession`의 구간 전환 경로에서도 `IsEventHoldActive = false`와 `Story.ClearStationHoldEntries()`를 반드시 호출한다.
 
-### 11.4 경제 시뮬레이터(`tools/economy_sim.py`) 가정에 미치는 영향
+### 11.4 경제 시뮬레이터(`tools/economy_sim.py`) 가정에 미치는 영향 (H1 · L3 반영)
 
+`python tools/economy_sim.py` 실측 기준(GDD 4.4.11 표와 동일) 0구간(기쁨, 목표 **`7h`**, 28정차, 4×4, 톱니 120) 달성 시간은 다음과 같다.
+
+- **방치 · 최저가 구매**: `6.5h` / **평균 · 최저가 구매 (보정 기준)**: `5.7h` / **적극 · 최저가 구매**: `4.5h`
 - `tools/economy_sim.py:49`는 매 정차마다 `DWELL_MIN = 1`(60초)을 가정한다(0구간 28정차 = 정차 총 28분).
-- 0구간 강제 머무름 대상은 핵심 사연 16회 + 전조 2회 = 최대 18회이며, 말풍선 표시 시간(`DialogueBubble.DefaultDurationSec = 6초/줄`) 기준 1~3줄 = **`6~18초`**가 걸린다.
-- 대화 종료 시 **즉시 출발**하면 이벤트 역 정차 시간이 기존 60초보다 평균 약 45초 짧아져 0구간 전체 플레이타임(목표 6.7시간) 기준 약 **-13분(-3.2%)** 차이가 나고, 반대로 창이 접혀 있거나 사용자가 대화 후 머무르기를 켜 두면 정차가 길어진다. 정차 중에도 연료실·공방은 계속 생산하므로 연료·톱니 생산량 오차는 1% 미만이다.
-- **결론**: 현재 수직 슬라이스 단계에서는 `tools/economy_sim.py`와 GDD 4.4.11 표를 고치지 않아도 허용 오차 내다(대화가 끝난 뒤 즉시 출발 vs 최소 `DwellSeconds` 잔여분 대기는 9절 D8에서 선택지로 남긴다).
+- **'B 변형'(`DockedAtStation` 유지 + `DwellRemainingSeconds <= 0 && !IsEventHoldActive`) 적용 결과**:
+  - 1× 정상 속도에서 이벤트 역 대화(1~3줄 ≈ `6~18초`)는 기본 정차 `60초` 안에 끝나므로 정차 시간이 단축되지 않는다. 따라서 **1× 정상 플레이 기준 경제 시뮬레이터와의 정차 시간 편차는 정확히 `0`(0%)**이다.
+  - 창이 접혀 있거나 사용자가 대화를 오래 읽을 때만 해당 역 정차가 60초 이상으로 연장되며, 정차 중에도 연료실·공방은 계속 생산한다.
+- **결론**: `tools/economy_sim.py`와 GDD 4.4.11 표를 수정할 필요가 전혀 없다.
 
 ---
 
@@ -711,26 +809,62 @@ Phase 3C 예정이었던 `.\run.cmd story`(`docs/PHASE3_TECH.md` 4.2절)를 이�
   - 디버그 점프 메뉴·버튼·Core 디버그 헬퍼 호출 경로는 **오직 `--dev-story` CLI 인자가 전달되었을 때만 활성화**된다.
   - 일반 실행(인자 없음, 배포본)에서는 디버그 UI 요소 자체가 레이아웃·렌더링·입력 처리에서 완전히 제외된다.
 
-### 12.2 디버그 UI 진입점 (비포커스 창 호환)
+### 12.2 디버그 UI 진입점 (비포커스 창 · 클릭 투과 호환, M3 반영)
 
 - **마우스 클릭 기반 메뉴를 기본 진입점으로 채택한 이유**: DesktopRail은 `WS_EX_NOACTIVATE` 비포커스 오버레이 창이므로, 키보드 단축키는 창 포커스가 없을 때 동작하지 않고 전역 후킹에 묶으면 다른 앱 단축키와 충돌한다.
-- **UI 배치 (`--dev-story` 활성 시에만 표시)**:
-  1. **우측 상단 / 확장 뷰 헤더 `[DEV 40×]` 미니 버튼**: 기본 바에서는 HUD 상단 우측 바깥, 확장 뷰에서는 상태 스트립 우측 끝에 작은 황동-자주색 미니 버튼(`58×20dp`)을 두고 클릭 시 `PopupMenu`(`_devMenu`)를 띄운다.
-  2. **외부 뷰 우클릭 메뉴 하단 `[DEV] 테스트 단축` 서브메뉴**: 순수 풍경 모드에서도 우클릭만으로 배속 전환·다음 역 점프를 바로 실행할 수 있다.
+- **UI 배치 및 클릭 투과 처리 (`--dev-story` 활성 시에만 표시, M3 반영)**:
+  1. **`[DEV 40×]` 미니 버튼 (`_devBtnRect`, `58×20dp`)**:
+     - **기본 바 (`NormalBar`)**: HUD 우측 상단(또는 HUD 내부 우측 상단 모서리)에 배치하되, `_hudRect` 밖에 걸치는 경우 `Main._Process()`의 클릭 투과 판정에 **`overDevBtn = _devStoryMode && _devBtnRect.HasPoint(local)`를 반드시 포함**해(`overAny = overHud || overPanel || overBubble || overBadge || overDevBtn`) 클릭이 뒤쪽 창으로 새지 않게 보장한다(M3).
+     - **패널형 확장 뷰**: 24dp 상태 스트립이 헤더에 통합되었으므로(3.2절), 헤더 우측 `[∨]` 접기 버튼 왼쪽 또는 `contentRect` 우측 상단 모서리(`_panelRect` 내부)에 배치해 클릭 투과와 겹침을 동시에 피한다.
+     - **외부 주행 뷰 (`ExteriorView`)**: 우측 상단 `[◀ 패널]` 호버 버튼(3.4절) 왼쪽에 인접 배치하거나 우클릭 메뉴를 사용한다.
+     - 클릭 시 `PopupMenu`(`_devMenu`)를 띄운다.
+  2. **우클릭 메뉴 하단 `[DEV] 테스트 단축` 서브메뉴**: 순수 풍경 모드·기본 바·확장 뷰 어디서든 우클릭만으로 배속 전환·다음 역 점프를 바로 실행할 수 있다.
 
-### 12.3 디버그 점프 액션 목록
+### 12.3 디버그 점프 액션 목록 (`DesktopRail.Core.Dev.DevJumps`, L2 반영)
+
+`GameSession`의 공개 프로덕션 API 표면을 디버그 메서드로 오염시키지 않기 위해, 모든 디버그 점프 헬퍼를 별도 네임스페이스의 정적 클래스 **`DesktopRail.Core.Dev.DevJumps`** (`src/DesktopRail.Core/Dev/DevJumps.cs`)로 분리한다(L2). `TrainSimulation.SetLegProgressRatioForDev(double)` 같은 내부 조정 메서드는 `internal`로 제한해 `DevJumps` 외 프로덕션 코드에서 직접 호출할 수 없게 한다.
 
 | 메뉴 항목 | 동작 및 호출 API | 주요 테스트 용도 |
 |---|---|---|
 | **배속 변경** (`1× / 5× / 20× / 40× / 100×`) | `_simSpeedScale` 실시간 변경 | 40~100×로 빠르게 이동 후 `1×`로 내려 정차 연출·강제 머무름 육안 확인 |
-| **다음 역 직전으로 이동 (92%)** | `Sim.DebugSetLegProgressRatio(0.92)` | 승강장 선형 접근(`0.75→1.0`) → `BrakeStartX` → 스윽 정차 연출 전체 시퀀스 즉시 확인 |
-| **다음 역 즉시 도착** | `GameSession.DebugJumpToNextStation()` | 현재 정차·강제 머무름·정지 해소 후 다음 역에 1회 도착 처리(운임·사연·정차 연출 정상 발동) |
-| **다음 사연/이벤트 정류장으로 점프** | `GameSession.DebugJumpToNextStoryStop()` | 일반 앰비언트 역을 건너뛰어 다음 핵심 사연 단계나 전조 이벤트 정차까지 순차 진행(도감·일지·강제 머무름 집중 검증) |
-| **+1시간 경과 (첫 승무원 등)** | `GameSession.DebugAdvanceElapsed(3600.0)` | 누적 시간 이벤트(`ch0_first_crew`, 3600초) 즉시 검증 |
-| **자원 지급 (+5,000G / +500톱니)** | `Sim.GrantResources(5000, 500)` | 업그레이드·칸 증설 Before/After 및 승무원 유료 배치 즉시 검증 |
-| **연료 부족 정지 유발** | `GameSession.DebugTriggerFuelStall()` | `FuelTank = 0` + 1초 틱으로 `StalledOutOfFuel` 및 첫 정지 튜토리얼 컷신 즉시 검증 |
-| **0구간 사연 4 완료 직전 점프 (27→28정차)** | `GameSession.DebugJumpToSectionClimaxReady()` | 0구간 사연 4개·재료 4종·도감 9종 전체 해금 및 Phase 3C 감정 조율 직전 상태 즉시 검증 |
+| **다음 역 직전으로 이동 (92%)** | `DevJumps.SetLegProgressRatio(session, 0.92)` | 승강장 접근 → `BrakeStartX` → 스윽 정차 연출 전체 시퀀스 즉시 확인 |
+| **다음 역 즉시 도착** | `DevJumps.JumpToNextStation(session)` | 현재 정차·강제 머무름·정지 해소 후 다음 역에 1회 도착 처리(운임·사연·정차 연출 정상 발동) |
+| **다음 사연/이벤트 정류장으로 점프** | `DevJumps.JumpToNextStoryStop(session)` | 일반 앰비언트 역을 건너뛰어 다음 핵심 사연 단계나 전조 이벤트 정차까지 순차 진행(도감·일지·강제 머무름 집중 검증) |
+| **+1시간 경과 (첫 승무원 등)** | `DevJumps.AdvanceElapsed(session, 3600.0)` | 누적 시간 이벤트(`ch0_first_crew`, 3600초) 즉시 검증 |
+| **자원 지급 (+5,000G / +500톱니)** | `session.Sim.GrantResources(5000, 500)` | 업그레이드·칸 증설 Before/After 및 승무원 유료 배치 즉시 검증 |
+| **연료 부족 정지 유발** | `DevJumps.TriggerFuelStall(session)` | `FuelTank = 0` + 1초 틱으로 `StalledOutOfFuel` 및 첫 정지 튜토리얼 컷신 즉시 검증 |
+| **0구간 사연 4 완료 직전 점프 (27→28정차)** | `DevJumps.JumpToSectionClimaxReady(session)` | 0구간 사연 4개·재료 4종·도감 9종 전체 해금 및 Phase 3C 감정 조율 직전 상태 즉시 검증 |
 
-- **디버그 점프의 안전 규칙**:
-  - `DebugJumpToNextStation()`과 `DebugJumpToNextStoryStop()`은 `TrainSimulation` 내부 숫자를 임의로 덮어쓰는 대신, **실제 `ArriveAtStation()` / `GameSession.Advance()` 경로를 정식으로 밟아** 운임 정산·사연 진행·전조 이벤트·도감 해금·일지 기록이 실플레이와 100% 동일한 불변식을 유지하도록 구현한다.
-  - 단, `DebugJumpToNextStoryStop()`·`DebugJumpToSectionClimaxReady()`처럼 여러 역을 건너뛰는 루프 도중에는 일시적으로 `AutoHoldOnEventStation`을 우회(또는 이전 역 말풍선을 소비)하되 **목표 이벤트 역에 도착한 마지막 1회만 강제 머무름을 정상 발동**시켜, 점프 직후 목표 정류장의 대화를 바로 볼 수 있게 한다.
+- **디버그 점프의 안전 규칙 (L2 반영)**:
+  - `DevJumps.JumpToNextStation`과 `DevJumps.JumpToNextStoryStop`은 `TrainSimulation` 내부 숫자를 임의로 덮어쓰는 대신, **실제 `ArriveAtStation()` / `GameSession.Advance()` 경로를 정식으로 밟아** 운임 정산·사연 진행·전조 이벤트·도감 해금·일지 기록이 실플레이와 100% 동일한 불변식을 유지하도록 구현한다.
+  - **`DevJumps.AdvanceElapsed(session, seconds)`의 이벤트 홀드 상호작용 (L2)**: `+1시간 경과` 루프 도중 중간 이벤트 역에 걸려 시간이 멈추지 않도록, 진입 시 현재 `session.AutoHoldOnEventStation` 값을 저장해 일시적으로 `false`로 전환하고 기존 홀드(`session.DepartNow()` 또는 `ClearStationHoldEntries`)를 정리한 뒤 시간 전진 루프를 완료하고, `finally` 블록에서 원래 `AutoHoldOnEventStation` 값을 복원한다.
+  - `DevJumps.JumpToNextStoryStop`·`DevJumps.JumpToSectionClimaxReady`도 동일하게 중간 역 건너뛰기 동안에는 `AutoHoldOnEventStation`을 일시 우회하되, **목표 이벤트 역 도착 직전 1회에만 원래 설정을 복원해 강제 머무름을 정상 발동**시켜 점프 직후 목표 정류장의 대화를 바로 볼 수 있게 한다.
+
+---
+
+## 13. 교차 검토 반영 기록 (2026-11-25, Claude Opus)
+
+Phase 3B-2 설계 초안(v0.3.1, 1~12절)에 대해 Claude Opus 교차 검토에서 제기된 총 **19건**(심각 4 · 중간 7 · 경미 8)과 오너 결정 3건을 모두 확인해 반영했다.
+
+| 번호 | 심각도 | 지적 요지 | 처리 | 반영 요약 |
+|---|---|---|---|---|
+| **H1** | 높음 | D8 A안(대화 종료 즉시 출발)이 1× 정차를 60초→6~18초로 단축하고 D8 B안과 충돌 | **반영** | 오너 결정 + 'B 변형' 채택: `DockedAtStation`을 유지하고 `DwellRemainingSeconds <= 0 && !IsEventHoldActive` 조건으로 자동 출발해 1× 경제 편차 `0%` 달성(11.2·11.4절). |
+| **H2** | 높음 | `StayingAtStation`을 빌려 쓰면 저장/복원 시 말풍선 없이 영구 정지(데드락) 발생 | **반영** | `DockedAtStation` 유지로 잘못된 `StayingAtStation` 저장을 원천 제거하고, `PendingStationHoldEntryIds`는 미확인 `Journal` 존재 시에만 조건부 재수화(11.2절·`EventStationHoldTests`). |
+| **H3** | 높음 | 창 접힘(`Collapsed`) 상태에서 말풍선 미소비로 열차가 무한 대기할 위험 | **오너 결정으로 변경** | 오너 결정에 따라 **접힘 중에도 펼쳐 확인할 때까지 역에서 대기**하되, 사용자가 알아차릴 수 있는 **3.5절 접힘 미니 탭 알림 UI**(테두리 맥동·배지·`"대화 대기"` 라벨·저전력 12Hz)와 3D 재수화를 추가(`IsAway`/오프라인 예외 유지). |
+| **H4** | 높음 | 패널형 확장 뷰에서 게이지 뷰 숨김 시 `_handleRect`/`_stayBtnRect`/`_exteriorBtnRect` 유령 클릭 및 `_hudRect` 의존 앵커(토스트·말풍선·배지) 깨짐 | **반영** | 숨김 시 `_hudRect` 및 3개 내부 버튼 rect를 `Rect2.Zero`로 초기화하고 `hudVisible = _hudRect.Size.X > 1f` 기준으로 클릭·배치·토스트/말풍선/배지 폴백 앵커를 명시(3.3절). |
+| **M1** | 중간 | `ViewMenuId.ToggleHud`(`Main.cs:1504`)가 `ApplyState`를 호출하지 않아 외부 뷰 탭 잔류 제3경로 존재 | **반영** | 1.1절·3.4절·Step 5에 `ToggleHud`의 `ApplyState(_state)` 호출 보강을 3번째 버그 경로로 명시. |
+| **M2** | 중간 | `0.75→1.0` 비율 매핑이 1× 지면 스크롤 속도(`68·speed·scale`)와 불일치해 승강장이 미끄러짐 | **반영** | 1×는 `pixelsPerDistUnit`·`D_brake = v0·T/3`로 선로 좌표계에 완전 결속(`C¹` 속도 연속), 고속 배속은 감속 중 레일 속도를 `(3·D/T_fast)(1-u)^2`로 동기화(10.2절). |
+| **M3** | 중간 | 기본 바에서 `_hudRect` 바깥에 둔 `[DEV]` 버튼이 클릭 투과되어 눌리지 않는 문제 | **반영** | `overDevBtn = _devStoryMode && _devBtnRect.HasPoint(local)`을 클릭 투과 화이트리스트에 등록하고 확장 뷰에서는 `_panelRect` 내부에 배치(12.2절). |
+| **M4** | 중간 | 우클릭 `ViewMenuId.DepartNow` 미존재, `DepartNow`/`AdvanceSection` 시 `StoryEngine` 추적 잔류, `ReleaseEventHold` 비활성 시 안전 가드 누락 | **반영** | `ViewMenuId.DepartNow` 신규 추가(3.4절), `GameSession.DepartNow()`·`AdvanceSection()` 원자 정리 및 `!IsEventHoldActive` 시 `ReleaseEventHold()` no-op 규칙 명시(11.3·7.1절). |
+| **M5** | 중간 | `Notification` 모드 컷신(`displayMode == notification`)까지 이벤트 홀드 추적에 포함되면 비강제 알림이 열차를 막음 | **반영** | 이벤트 홀드 추적 대상을 말풍선 및 `Forced` 컷신으로 한정하고 `Notification` 컷신은 제외(11.1절·`EventStationHoldTests`). |
+| **M6** | 중간 | 43% 높이에 24dp 스트립+104dp 푸터를 넣으면 단면 뷰포트가 좁아지고 720p/125%에서 최소 360dp가 55%를 초과 | **오너 결정으로 변경** | 오너 결정에 따라 43%안을 철회하고 **기존 `40~60%`(기본 `45%`) 설정을 패널·외부 뷰 공용**으로 통합, 24dp 스트립을 헤더 중앙에 병합(3.2절), 최소 높이에 `55%` 상한 적용(3.3절), 푸터를 `96dp`로 압축(5.1절). |
+| **M7** | 중간 | `ui_glossary.json` 문구에 `+15%/Lv` 등 경제 상수가 하드코딩되어 밸런스 수정 시 드리프트 위험 | **반영** | `{fuelStepPct}` 등 7종 플레이스홀더로 치환(`GlossaryTokens.cs`), 중복 C# 전체 테이블 제거(D5) + xUnit 키/토큰 검증(`GlossaryDataTests.cs`) + 단문 폴백 적용(4.3·4.4절). |
+| **L1** | 경미 | Core `MetricDelta`에 한국어 `Label`/`Unit` 문자열이 포함되어 Core 순수성 훼손 | **반영** | `MetricId` enum으로 교체하고 한국어 라벨·단위 포맷팅을 `game/MetricFormatter.cs`로 분리(5.2·7.1절). |
+| **L2** | 경미 | 디버그 점프 메서드가 `GameSession` 공개 API를 오염시키고 `AdvanceElapsed(3600)`의 홀드 상호작용 미명시 | **반영** | `DesktopRail.Core.Dev.DevJumps` 정적 클래스로 분리하고 `AdvanceElapsed`의 임시 `AutoHoldOnEventStation` 우회·`finally` 복원 규칙 명시(12.3·7.1절). |
+| **L3** | 경미 | 11.4절에 `economy_sim.py` 실제 출력과 다른 추정 수치(`목표 6.7h`, `-13분/-3.2%`) 기재 | **반영** | `python tools/economy_sim.py` 실측값(기쁨 목표 `7h`, 평균·최저가 `5.7h`, 방치 `6.5h`, 적극 `4.5h`)으로 정정하고 'B 변형'의 1× 정차 편차 `0%` 명시(11.4절). |
+| **L4** | 경미 | 0구간 도감 1번 `고철 열차의 시동 열쇠`가 `story_ch0.json`에 미등장 | **반영** | `story_ch0.json`에 직접 등장하는 `태엽 소녀의 등 태엽`(`codex_art_girl_clockwork`, 가칭·대본 검수)으로 교체(6.2절). |
+| **L5** | 경미 | 사연 물건 4종이 감정 재료와 같은 `completedStory` 시점에 동시 해금되어 발견 리듬 저하 | **반영** | `storyStepReached` 해금 조건과 `StoryEngine.HasReachedStoryStep`을 추가해 각 물건 첫 등장 `stepIndex`(사연 1 step 2, 사연 2~4 step 1)에 먼저 해금되도록 분리(6.1·6.2절). |
+| **L6** | 경미 | 외부 주행 뷰에서 패널로 돌아오는 경로가 우클릭 메뉴뿐이라 발견성 부족 | **반영** | `ExteriorView` 우측 상단에 마우스 호버 시 나타나는 반투명 `[◀ 패널]` 복귀 버튼 추가(3.4절). |
+| **L7** | 경미 | 패널(40~45%)과 강제 컷신(55%) 전환 시 창 높이 변동(점프감) 우려 | **반영** | 강제 컷신 55% 유지(D6)를 확정하되 Step 5 플레이테스트 확인 항목으로 기록(8·9절). |
+| **L8** | 경미 | 업그레이드 호버 툴팁의 버프 반영 줄이 부수 효과(기관실 연료 소비 등)에 섞이면 오해 유발 | **반영** | 버프 반영 보조 줄을 주 지표(`Primary`)에만 한정해 표시하도록 명시(5.1·9절). |
+

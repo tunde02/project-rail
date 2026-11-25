@@ -61,16 +61,15 @@
 | **Phase 2** | 구현 완료 | 실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰 (`docs/PHASE2_TECH.md`) |
 | **Phase 3A** | 구현·교차 검토 완료 | Core Phase 3 API(`GameSession`, `StoryEngine`, 스냅샷, 승무원) + `game/data/story_ch0.json` Gemini 대본 채택 (`docs/PHASE3_TECH.md`) |
 | **Phase 3B** | 구현·교차 검토 완료 | 서사 UI(`CutsceneOverlay`, `DialogueBubble`, `JournalView`, `CrewView`), `SessionFrameGuard`, xUnit 92개 통과 (`docs/PHASE3_TECH.md` 7.3절) |
-| **Phase 3B-2** | **설계 완료 (교차 검토·구현 대기)** | Phase 3B 플레이테스트 피드백 10건 반영: 확장 뷰 5탭 개편·외부 주행 버그 수정·게이지 뷰 숨김(43%)·자원/구역 설명 UI·업그레이드 Before/After·도감(Codex)·2단계 정차 연출·이벤트 정류장 강제 머무름·`.\run.cmd story` 테스트 단축 (`docs/PHASE3B2_TECH.md`) |
+| **Phase 3B-2** | **설계·교차 검토·오너 확정 완료 (구현 대기)** | Phase 3B 플레이테스트 피드백 10건 + 교차 검토 19건 + 오너 결정 3건 반영 확정(v0.3.2): 확장 뷰 5탭 개편·외부 주행 버그 수정·게이지 뷰 숨김 & 확장 창 높이 40~60%(기본 45%) 공용화·접힘 미니 탭 알림 UI·자원/구역 설명 UI·업그레이드 Before/After·도감(Codex)·선로 동기화 2단계 정차 연출·이벤트 정류장 정차 연장('B 변형')·`.\run.cmd story` 테스트 단축 (`docs/PHASE3B2_TECH.md`) |
 | **Phase 3C / 3D** | 대기 | 공방 감정 조율 장치 UI·「기쁨」 해금 연출(3C), `user://save.json` 원자적 저장·오프라인 정산 UI·3채널 오디오(3D) (`docs/PHASE3_TECH.md` 4.2·4.3절) |
 
 ## 5. 다음에 할 일 (우선순위 순)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **Phase 3B-2 설계 확정 및 구현 (`docs/PHASE3B2_TECH.md`)**:
-   - 열린 결정 D1~D10 오너 확인 및 타 계열 모델 교차 검토
-   - Step 1~7 순차 구현(Core 프리뷰·도감·강제 머무름·디버그 점프 → `.\run.cmd story` → 확장 뷰 5탭·설명 UI·도감·정차 연출) 및 xUnit 117개(기존 92 + 신규 25) 검증
-   - Step 8: 별도 Gemini 대본 작업으로 `game/data/codex_ch0.json`의 `"TODO(대본)"` 소녀 감상문 작성
+1. **Phase 3B-2 구현 (`docs/PHASE3B2_TECH.md` v0.3.2 확정)**:
+   - Step 1~7 순차 구현(Core 프리뷰·도감·정차 연장·`DevJumps` → `.\run.cmd story` → 확장 뷰 5탭·40~60% 공용 높이·접힘 알림 UI·설명 UI·도감·선로 동기화 정차 연출) 및 xUnit **125개(기존 92 + 신규 33)** 검증
+   - Step 8: 별도 Gemini 대본 작업으로 `game/data/codex_ch0.json`의 `"TODO(대본)"` 소녀 감상문 및 1번 항목 명칭 검수 작성
 2. **Phase 3C · 3D 구현**: 공방 감정 조율 장치 UI → 「기쁨」(작은 생일 파티) 해금 연출 → 1구간 개통(3C), `user://save.json` 저장/복구 및 3채널 오디오(3D).
 3. **시안 보완 — 이미지 생성 진행 현황**:
    - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
