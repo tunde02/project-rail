@@ -108,6 +108,7 @@
 - Antigravity CLI(`agy`) 기록: `~/.gemini/antigravity-cli/conversations/<대화 ID>.db`(SQLite, 단계별 protobuf), 봇 작업 파일 `~/.gemini/antigravity-cli/brain/6b1d17f4-…/scratch/`
 - Orca가 띄운 Antigravity 워커 기록: `%APPDATA%/orca/antigravity-chat/antigravity-acp/brain/`
 - Orca 첨부(교차 검토 보고서 원문): `%APPDATA%/orca/agent-session-attachments/`
+- 저장소 안 스크린샷·워커 보고서: `docs/ai-log/assets/<작업명>/`(예: `phase-3c/`)
 
 ## 확인하지 못한 원자료
 - **2026-11-24 낮(약 10:10~17:37 KST)의 대화 기록**: 경제 보강(`d380855`), 작업 규칙(`5525320`~`497ccbf`), 캐릭터·열차 시안(`c02f958`~`575d614`), Phase 1 첫 구현(`b89bd9f`~`13bde6d`)이 이 시간대에 있다. `docs/HANDOFF.md`(`13bde6d`)가 "실행 환경을 옮기기 전에 남긴 기록"이라 밝히듯 이전 실행 환경에서 한 작업으로 보이며, 이 PC에서는 대화 기록을 찾지 못했다. 해당 기록은 커밋 본문과 문서만으로 복원했다.
