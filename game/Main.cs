@@ -699,6 +699,7 @@ public partial class Main : Node2D
             int targetH = (int)(screenSize.Y * (_exteriorHeightPercent / 100f));
             int minFloor = IsPanelExpandedView ? Mathf.Min(maxLegacyH, Px(340)) : minDockedH;
             expandedH = Mathf.Min(usable.Size.Y, Mathf.Max(targetH, minFloor));
+            _expandedHeightPx = Math.Max(_expandedHeightPx, expandedH);
         }
 
         Rect2I win = state switch

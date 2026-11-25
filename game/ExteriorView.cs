@@ -55,6 +55,9 @@ public sealed class ExteriorView
 
     public Rect2 TrainBounds { get; private set; }
 
+    /// <summary>--dev-perf 측정용: 마지막 Update의 선로 스크롤 속도(px/s). 0이면 화면이 멈춰 있다.</summary>
+    public float LastSpeedPx { get; private set; }
+
     /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
     private float _railY;
 
@@ -184,6 +187,7 @@ public sealed class ExteriorView
         }
 
         _scroll += speedPx * dt;
+        LastSpeedPx = speedPx;
         _wheelPhase += (speedPx / MathF.Max(1f, 10f * scale)) * dt;
 
         // 출발 뒤 남겨진 정류장이 선로 속도와 똑같이 왼쪽으로 지나가며 화면 밖으로 퇴장

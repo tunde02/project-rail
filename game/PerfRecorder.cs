@@ -35,6 +35,11 @@ public sealed class PerfRecorder : IDisposable
     private int _transitionCount;
     private int _resizeCount;
     private int _flickerTransitions;
+    private readonly Dictionary<int, bool> _transitionMoving = new();
+    private readonly int[] _probedBy = new int[2];   // [정지, 주행]
+    private readonly int[] _flashBy = new int[2];
+    private readonly int[] _resizeProbedBy = new int[2];
+    private readonly Dictionary<int, bool> _transitionResized = new();
     private int _flashTotal;
     private int _transitionsWithFlash;
 
@@ -57,7 +62,7 @@ public sealed class PerfRecorder : IDisposable
         _probe = new StreamWriter(prefix + "_probe.csv");
         _summaryPath = prefix + "_summary.txt";
         _frames.WriteLine("t_s,frame_ms,process_ms,draw_cpu_ms,render_cpu_ms,render_gpu_ms,bg_cmds,draw_calls,primitives,objects,state,view,win_w,win_h,since_transition");
-        _transitions.WriteLine("id,t_s,from,to,old_w,old_h,new_w,new_h,size_changed,resize_mode,apply_ms,post1_ms,post2_ms,post3_ms");
+        _transitions.WriteLine("id,t_s,from,to,motion,speed_px,old_w,old_h,new_w,new_h,size_changed,resize_mode,apply_ms,post1_ms,post2_ms,post3_ms");
         _probe.WriteLine("transition_id,t_rel_ms,mean_luma,diff_prev,diff_pre_transition");
         _flicker.WriteLine("transition_id,samples,pre_samples,baseline_diff,threshold,flashes,longest_flash_ms,max_diff_after,settle_ms");
     }
@@ -92,7 +97,8 @@ public sealed class PerfRecorder : IDisposable
     }
 
     /// <returns>전환 번호.</returns>
-    public int NoteTransition(double t, string from, string to, Vector2I oldSize, Vector2I newSize, string resizeMode, double applyMs)
+    public int NoteTransition(double t, string from, string to, Vector2I oldSize, Vector2I newSize, string resizeMode, double applyMs,
+        string motion, float speedPx)
     {
         if (_pendingRow is not null) FlushPending();
         _transitionCount++;
@@ -100,8 +106,10 @@ public sealed class PerfRecorder : IDisposable
         if (sizeChanged) _resizeCount++;
         _applyMs.Add(applyMs);
         FramesSinceTransition = 0;
+        _transitionMoving[_transitionCount] = speedPx > 0.5f;
+        _transitionResized[_transitionCount] = sizeChanged;
         _pendingRow = string.Join(",",
-            _transitionCount.ToString(Inv), F(t), from, to,
+            _transitionCount.ToString(Inv), F(t), from, to, motion, F(speedPx),
             oldSize.X.ToString(Inv), oldSize.Y.ToString(Inv), newSize.X.ToString(Inv), newSize.Y.ToString(Inv),
             sizeChanged ? "1" : "0", resizeMode, F(applyMs));
         return _transitionCount;
@@ -126,6 +134,13 @@ public sealed class PerfRecorder : IDisposable
         _probe.Flush();
 
         _flickerTransitions++;
+        int m = _transitionMoving.TryGetValue(transitionId, out bool mv) && mv ? 1 : 0;
+        if (_transitionResized.TryGetValue(transitionId, out bool rs) && rs)
+        {
+            _resizeProbedBy[m]++;
+            _probedBy[m]++;
+            if (r.FlashCount > 0) _flashBy[m]++;
+        }
         _flashTotal += r.FlashCount;
         if (r.FlashCount > 0) _transitionsWithFlash++;
         _flicker.WriteLine(string.Join(",",
@@ -165,6 +180,8 @@ public sealed class PerfRecorder : IDisposable
         Line(s, "apply_ms", _applyMs);
         Line(s, "post_transition_frame_ms", _postTransitionMs);
         s.WriteLine($"flicker: probed_transitions={_flickerTransitions} flashes={_flashTotal} transitions_with_flash={_transitionsWithFlash}");
+        s.WriteLine($"flicker_resize_moving: probed={_resizeProbedBy[1]} with_flash={_flashBy[1]}");
+        s.WriteLine($"flicker_resize_stopped: probed={_resizeProbedBy[0]} with_flash={_flashBy[0]}");
     }
 
     private static void Line(StreamWriter s, string name, List<double> v) =>
