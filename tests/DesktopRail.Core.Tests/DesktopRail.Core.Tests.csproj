@@ -28,6 +28,7 @@
   <ItemGroup>
     <None Include="..\..\game\data\story_ch0.json" Link="data\story_ch0.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\data\codex_ch0.json" Link="data\codex_ch0.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\game\data\ui_glossary.json" Link="data\ui_glossary.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

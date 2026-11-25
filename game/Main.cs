@@ -98,10 +98,13 @@ public partial class Main : Node2D
     private readonly InteriorView _interior = new();
     private readonly JournalView _journal = new();
     private readonly CrewView _crew = new();
+    private readonly ResourceView _resourceView = new();
+    private readonly HoverTooltip _tooltip = new();
     private readonly CutsceneOverlay _cutscene = new();
     private readonly DialogueBubble _bubble = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    private UiGlossary _glossary = null!;
     private GameSession _session = null!;
     private SessionFrameGuard _frameGuard = new(DateTimeOffset.UtcNow);
     private TrainSimulation Sim => _session.Simulation;
@@ -206,6 +209,7 @@ public partial class Main : Node2D
             GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
 
         InitializeSession(userArgs);
+        _glossary = UiGlossary.Load();
 
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
@@ -599,6 +603,7 @@ public partial class Main : Node2D
     private void ApplyState(DockState state)
     {
         _state = state;
+        _tooltip.Hide();
         int screen = DisplayServer.GetPrimaryScreen();
         Rect2I usable = DisplayServer.ScreenGetUsableRect(screen);
         Vector2I screenSize = DisplayServer.ScreenGetSize(screen);
@@ -1003,6 +1008,51 @@ public partial class Main : Node2D
         if (_devDiag && (force || clickThrough != _clickThrough))
             GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} opacity={_currentOpacity:0.00} mouseLocal={local}");
         _clickThrough = clickThrough;
+
+        UpdateHoverTooltip(dt, local, cursorInWindow, _clock.Elapsed.TotalSeconds);
+    }
+
+    private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)
+    {
+        if (!cursorInWindow || _state == DockState.Collapsed || _cutscene.IsActive || _interior.IsDragging)
+        {
+            _tooltip.Hide();
+            return;
+        }
+
+        // 11.3절: 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 시 이벤트 대화 자동 정차 안내
+        bool overStayBtn = (_state == DockState.Expanded && IsPanelExpandedView && _panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(localMouse))
+            || (_hudRect.Size.X > 1f && _stayBtnRect.Size.X > 1f && _stayBtnRect.HasPoint(localMouse));
+        if (overStayBtn)
+        {
+            string live = Sim.IsEventHoldActive
+                ? (Sim.StayOnNextStation ? "현재 상태: 이벤트 대화 진행 중 · 종료 후 역 머무름 예약됨" : "현재 상태: 이벤트 대화 자동 정차 중 · 종료 시 자동 출발")
+                : (Sim.MotionState == TrainMotionState.StayingAtStation ? "현재 상태: 역에 머무르는 중 · 클릭하면 즉시 출발" : (Sim.StayOnNextStation ? "현재 상태: 다음 역 머무름 예약됨" : "현재 상태: 역에서 기본 정차 후 자동 출발"));
+            var stayContent = new TooltipContent(
+                "btn_stay_station",
+                "역 머무르기",
+                "운행 제어",
+                "이벤트 대화 중에는 자동으로 역에 머무릅니다. 클릭하면 대화 종료 후 계속 머무를지 예약할 수 있습니다.",
+                "우클릭 메뉴의 '즉시 출발'로 대화 중에도 바로 출발할 수 있습니다.",
+                live);
+            _tooltip.Update(dt, localMouse, hasTarget: true, stayContent);
+            return;
+        }
+
+        if (_state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(localMouse))
+        {
+            TooltipContent content = default;
+            bool found = _view switch
+            {
+                ActiveView.InteriorView => _interior.TryGetHoverTooltip(localMouse, Sim, _buffs, _glossary, now, out content),
+                ActiveView.ResourceView => _resourceView.TryGetHoverTooltip(localMouse, _session, _buffs, _glossary, now, out content),
+                _ => false,
+            };
+            _tooltip.Update(dt, localMouse, found, content);
+            return;
+        }
+
+        _tooltip.Hide();
     }
 
     // ---- 입력 처리 ----
@@ -1010,6 +1060,9 @@ public partial class Main : Node2D
     public override void _UnhandledInput(InputEvent e)
     {
         double now = _clock.Elapsed.TotalSeconds;
+
+        if (e is InputEventMouseButton { Pressed: true })
+            _tooltip.Hide();
 
         // 0. --dev-story 전용 [DEV] 미니 버튼 클릭 (컷신/확장/외부/기본 바 공통)
         if (_devStoryMode && _state != DockState.Collapsed
@@ -1340,6 +1393,7 @@ public partial class Main : Node2D
             DrawDevButton();
 
         DrawStatusOrErrorBanner(now);
+        _tooltip.Draw(this, winVec, _scale);
     }
 
     private void DrawCollapsedMiniTab(Color brass, Color dark, double now)
@@ -1530,7 +1584,7 @@ public partial class Main : Node2D
                 _crew.Draw(this, _expandedContentRect, _session, now, _scale);
                 break;
             case ActiveView.ResourceView:
-                DrawPlaceholderTabBody("자원 효율", "Step 6에서 4그룹 키보드 버프 게이지 및 7종 자원 설명 뷰가 연결됩니다.", font, brass);
+                _resourceView.Draw(this, _expandedContentRect, _session, _buffs, _barDisplay, _barPeak, now, _scale);
                 break;
             case ActiveView.CodexView:
                 DrawPlaceholderTabBody($"도감 ({_session.Codex.CountUnlocked(Story)} / {_session.Codex.Entries.Count})", "Step 7에서 페이지 + 4×2 그리드 및 아이콘 확대 상세 뷰가 연결됩니다.", font, brass);

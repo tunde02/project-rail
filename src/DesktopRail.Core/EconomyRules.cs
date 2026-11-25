@@ -102,6 +102,8 @@ public static class EconomyRules
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
 
+    public const double MilestoneMultiplier = 1.5;
+
     /// <summary>구역별 시설 배율(GDD 4.4.5). 여관·공방은 5레벨마다 ×1.5 마일스톤.</summary>
     public static double FacilityMultiplier(ZoneType zone, int level)
     {
@@ -110,7 +112,7 @@ public static class EconomyRules
         {
             ZoneType.Fuel => 1.0 + FuelStep * (level - 1),
             ZoneType.Engine => 1.0 + EngineStep * (level - 1),
-            ZoneType.Inn or ZoneType.Workshop => (1.0 + 0.25 * (level - 1)) * Math.Pow(1.5, level / 5),
+            ZoneType.Inn or ZoneType.Workshop => (1.0 + 0.25 * (level - 1)) * Math.Pow(MilestoneMultiplier, level / 5),
             _ => throw new ArgumentOutOfRangeException(nameof(zone)),
         };
     }

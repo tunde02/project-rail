@@ -14,7 +14,12 @@ namespace DesktopRail.Game;
 public sealed class InteriorView
 {
     private readonly List<(Rect2 Rect, ZoneType Zone, int IndexInZone)> _carHitboxes = new();
+    private readonly List<(Rect2 Rect, ZoneType Zone, int IndexInZone)> _carHeaderHitboxes = new();
+    private readonly List<(ZoneType Zone, int IndexInZone, TrainCar Car)> _orderedCarsScratch = new();
+    private readonly System.Text.StringBuilder _tooltipSb = new(256);
+    private Rect2 _lastContentRect;
     private Rect2 _viewportRect;
+    private Rect2 _footerZoneHeaderRect;
     private Rect2 _upgradeBtnRect;
     private Rect2 _addCarBtnRect;
     private Rect2 _buyFuelBtnRect;
@@ -151,45 +156,53 @@ public sealed class InteriorView
     public void Draw(CanvasItem canvas, Rect2 contentRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
         EnsureValidSelection(sim);
+        _lastContentRect = contentRect;
         var font = ThemeDB.FallbackFont;
-        var brass = new Color(0.75f, 0.58f, 0.30f);
-        var dark = new Color(0.08f, 0.07f, 0.12f, 0.94f);
+        var brass = UiStyle.Brass;
         float pad = 12f * scale;
-        float footerH = 82f * scale;
+        float footerH = 96f * scale; // M6: 82dp → 96dp
 
         _viewportRect = new Rect2(
             contentRect.Position.X + pad,
             contentRect.Position.Y,
             contentRect.Size.X - pad * 2f,
-            Mathf.Max(90f * scale, contentRect.Size.Y - footerH - pad));
+            Mathf.Max(80f * scale, contentRect.Size.Y - footerH - pad));
 
         // 단면 뷰포트 배경
         canvas.DrawRect(_viewportRect, new Color(0.06f, 0.05f, 0.09f, 0.94f));
         canvas.DrawRect(_viewportRect, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
 
         // Pan 범위 제한 및 각 칸 단면 그리기
-        var cars = new List<(ZoneType Zone, int IndexInZone, TrainCar Car)>(sim.OrderedCars());
+        _orderedCarsScratch.Clear();
+        foreach (var entry in sim.OrderedCars())
+            _orderedCarsScratch.Add(entry);
+
         float carW = 190f * scale * _zoom;
-        float carH = Mathf.Min(_viewportRect.Size.Y - 36f * scale, 148f * scale * _zoom);
+        float carH = Mathf.Min(_viewportRect.Size.Y - 34f * scale, 148f * scale * _zoom);
         float gap = 12f * scale * _zoom;
-        float totalW = cars.Count * carW + Math.Max(0, cars.Count - 1) * gap;
+        float totalW = _orderedCarsScratch.Count * carW + Math.Max(0, _orderedCarsScratch.Count - 1) * gap;
         float maxPan = Mathf.Max(0f, (totalW - _viewportRect.Size.X) * 0.5f + 40f * scale);
         _panX = Mathf.Clamp(_panX, -maxPan, maxPan);
 
         float startX = _viewportRect.GetCenter().X - totalW * 0.5f + _panX;
-        float carY = _viewportRect.GetCenter().Y - carH * 0.5f + 4f * scale;
+        float carY = _viewportRect.GetCenter().Y - carH * 0.5f + 6f * scale;
 
         _carHitboxes.Clear();
-        for (int i = 0; i < cars.Count; i++)
+        _carHeaderHitboxes.Clear();
+        for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
-            var (zone, idx, car) = cars[i];
+            var (zone, idx, car) = _orderedCarsScratch[i];
             var rect = new Rect2(startX + i * (carW + gap), carY, carW, carH);
             if (rect.End.X < _viewportRect.Position.X || rect.Position.X > _viewportRect.End.X)
                 continue;
 
-            // 뷰포트 영역 안으로 클리핑 근사(넘어가는 끝부분만 숨김)
             var visibleRect = rect.Intersection(_viewportRect);
             _carHitboxes.Add((visibleRect, zone, idx));
+
+            // 4.3절: 각 칸 단면 상단 제목 영역(높이 24dp)만 구역 설명 호버 트리거로 등록(하단 본체는 Pan·선택 전용)
+            var headerRect = new Rect2(rect.Position.X, rect.Position.Y, rect.Size.X, MathF.Min(24f * scale, rect.Size.Y)).Intersection(_viewportRect);
+            if (headerRect.Size.X >= 24f * scale && headerRect.Size.Y >= 10f * scale)
+                _carHeaderHitboxes.Add((headerRect, zone, idx));
 
             bool selected = zone == _selectedZone && idx == _selectedIndex;
             float buffLvl = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
@@ -198,8 +211,8 @@ public sealed class InteriorView
 
         // Pan/Zoom 안내 + 리셋 버튼
         canvas.DrawString(font, _viewportRect.Position + new Vector2(8f * scale, 15f * scale),
-            $"드래그: 이동  |  휠: 확대/축소 ({_zoom:0.00}×)  |  칸 클릭: 선택",
-            HorizontalAlignment.Left, _viewportRect.Size.X - 90f * scale, Mathf.RoundToInt(10 * scale), new Color(0.74f, 0.72f, 0.80f));
+            $"드래그: 이동  |  휠: 확대/축소 ({_zoom:0.00}×)  |  칸 클릭: 선택  |  제목 [?] 호버: 구역 설명",
+            HorizontalAlignment.Left, _viewportRect.Size.X - 90f * scale, Mathf.RoundToInt(9.5f * scale), new Color(0.74f, 0.72f, 0.80f));
 
         _resetViewBtnRect = new Rect2(_viewportRect.End.X - 66f * scale, _viewportRect.Position.Y + 4f * scale, 60f * scale, 18f * scale);
         canvas.DrawRect(_resetViewBtnRect, new Color(0.20f, 0.18f, 0.26f, 0.92f));
@@ -207,9 +220,9 @@ public sealed class InteriorView
         canvas.DrawString(font, _resetViewBtnRect.Position + new Vector2(4f * scale, 13f * scale), "뷰 리셋",
             HorizontalAlignment.Center, _resetViewBtnRect.Size.X - 8f * scale, Mathf.RoundToInt(9.5f * scale), Colors.White);
 
-        // 하단 관리 액션 바
-        var footer = new Rect2(contentRect.Position.X + pad, _viewportRect.End.Y + 8f * scale, contentRect.Size.X - pad * 2f, footerH - 8f * scale);
-        DrawManagementFooter(canvas, footer, sim, buffs, now, scale, font, brass, dark);
+        // 하단 관리 액션 바 (96dp 영역)
+        var footer = new Rect2(contentRect.Position.X + pad, _viewportRect.End.Y + 6f * scale, contentRect.Size.X - pad * 2f, footerH - 6f * scale);
+        DrawManagementFooter(canvas, footer, sim, buffs, now, scale, font, brass);
     }
 
     private static void DrawCarCutaway(CanvasItem canvas, Rect2 rect, Rect2 clip, ZoneType zone, int idx, TrainCar car,
@@ -235,7 +248,6 @@ public sealed class InteriorView
         // 실내 조명 글로우
         canvas.DrawRect(new Rect2(r.Position.X + 4f * scale, r.Position.Y + 8f * scale, Math.Max(0f, r.Size.X - 8f * scale), Math.Max(0f, r.Size.Y - 16f * scale)), lightTint);
 
-        // 구역별 내부 설비: 잘린 사각형(r)이 아니라 원본 rect + zoom 좌표로 배치하고, 뷰포트 안에 들어온 요소만 그린다
         float floorY = rect.End.Y - 10f * scale;
         void DrawClippedRect(Rect2 item, Color col, bool filled = true, float width = -1f)
         {
@@ -292,12 +304,25 @@ public sealed class InteriorView
         Color border = selected ? new Color(1.0f, 0.86f, 0.45f) : new Color(brass.R, brass.G, brass.B, 0.55f);
         canvas.DrawRect(r, border, filled: false, width: selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale));
 
-        // 칸 제목 + 레벨 + 배치 승무원 표시(Phase 3B, L-E: 무할당 루프)
+        // 칸 제목 + 레벨 + [?] 정보 배지 + 배치 승무원 표시
         if (r.Size.X >= 48f * scale)
         {
+            float badgeSize = 16f * scale;
+            bool showInfoBadge = r.Size.X >= 84f * scale;
+            float titleMaxW = showInfoBadge ? r.Size.X - badgeSize - 18f * scale : r.Size.X - 16f * scale;
+
             string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
-            canvas.DrawString(font, r.Position + new Vector2(8f * scale, 22f * scale), title,
-                HorizontalAlignment.Left, r.Size.X - 16f * scale, Mathf.RoundToInt(11 * scale), Colors.White);
+            canvas.DrawString(font, r.Position + new Vector2(8f * scale, 21f * scale), title,
+                HorizontalAlignment.Left, MathF.Max(10f, titleMaxW), Mathf.RoundToInt(10.8f * scale), Colors.White);
+
+            if (showInfoBadge)
+            {
+                var infoBadge = new Rect2(r.End.X - badgeSize - 6f * scale, r.Position.Y + 9f * scale, badgeSize, 14f * scale);
+                canvas.DrawRect(infoBadge, new Color(0.14f, 0.13f, 0.20f, 0.88f));
+                canvas.DrawRect(infoBadge, new Color(brass.R, brass.G, brass.B, 0.72f), filled: false, width: Mathf.Max(1f, scale * 0.9f));
+                canvas.DrawString(font, infoBadge.Position + new Vector2(1f * scale, 11f * scale), "?",
+                    HorizontalAlignment.Center, infoBadge.Size.X - 2f * scale, Mathf.Max(7, Mathf.RoundToInt(9f * scale)), UiStyle.BrassBright);
+            }
 
             int crewCount = 0;
             string? firstCrewName = null;
@@ -329,7 +354,7 @@ public sealed class InteriorView
         }
     }
 
-    private void DrawManagementFooter(CanvasItem canvas, Rect2 footer, TrainSimulation sim, BuffSet buffs, double now, float scale, Font font, Color brass, Color dark)
+    private void DrawManagementFooter(CanvasItem canvas, Rect2 footer, TrainSimulation sim, BuffSet buffs, double now, float scale, Font font, Color brass)
     {
         canvas.DrawRect(footer, new Color(0.11f, 0.10f, 0.16f, 0.94f));
         canvas.DrawRect(footer, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
@@ -351,63 +376,97 @@ public sealed class InteriorView
             ? $"  |  승무원: {crewNamesJoined} (×{car.CrewMultiplier:0.00})"
             : "";
 
-        canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 20f * scale),
-            $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv}   —   {stat}{crewSuffix}",
-            HorizontalAlignment.Left, footer.Size.X - 20f * scale, Mathf.RoundToInt(11 * scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
+        string headerPrefix = $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv} [?]";
+        canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 19f * scale),
+            $"{headerPrefix}   —   {stat}{crewSuffix}",
+            HorizontalAlignment.Left, footer.Size.X - 20f * scale, Mathf.RoundToInt(10.5f * scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
 
-        // 액션 버튼 3개
+        // 4.3절: 푸터 좌측 선택 구역 헤더 호버 트리거
+        float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 220f * scale);
+        _footerZoneHeaderRect = new Rect2(footer.Position.X + 8f * scale, footer.Position.Y + 4f * scale, headerHoverW, 22f * scale);
+
+        // 5.1절 & M6: 액션 버튼 3개 (높이 46dp, 2줄 레이아웃)
         float btnY = footer.Position.Y + 30f * scale;
-        float btnH = 34f * scale;
+        float btnH = MathF.Min(46f * scale, MathF.Max(34f * scale, footer.Size.Y - 36f * scale));
         float btnGap = 8f * scale;
         float btnW = (footer.Size.X - 20f * scale - btnGap * 2f) / 3f;
 
-        // 1) 업그레이드 버튼
+        // 1) 업그레이드 버튼 (기본치 buff = 1.0 기준)
         _upgradeBtnRect = new Rect2(footer.Position.X + 10f * scale, btnY, btnW, btnH);
-        bool canUp = sim.CanUpgrade(_selectedZone, _selectedIndex);
-        string upText;
-        if (car.Level >= maxLv)
+        var upPreview = sim.GetUpgradePreview(_selectedZone, _selectedIndex);
+        string upLine1;
+        string upLine2;
+        Color upSubCol;
+        if (upPreview.IsAtMaxLevel)
         {
-            upText = "구간 최대 레벨";
+            upLine1 = $"구간 최대 레벨 (Lv.{upPreview.MaxLevel}/{upPreview.MaxLevel})";
+            upLine2 = "다음 감정 해금 시 상한 확장";
+            upSubCol = UiStyle.TextMuted;
         }
         else
         {
-            var (uc, ug) = EconomyRules.UpgradeCost(_selectedZone, _selectedIndex, car.Level);
-            upText = ug > 0 ? $"업그레이드 ({uc:0}G, {ug:0}톱니)" : $"업그레이드 ({uc:0}G)";
+            string star = upPreview.IsMilestoneLevel ? " ★" : "";
+            string cost = upPreview.GearCost > 0
+                ? $"{upPreview.CoinCost:0}G, {upPreview.GearCost:0}톱니"
+                : $"{upPreview.CoinCost:0}G";
+            upLine1 = $"업그레이드 Lv.{upPreview.CurrentLevel}→{upPreview.NextLevel}{star} ({cost})";
+            upLine2 = upPreview.IsMilestoneLevel
+                ? $"{MetricFormatter.FormatCompactChange(upPreview.Primary)} · ★×{EconomyRules.MilestoneMultiplier:0.#}"
+                : MetricFormatter.FormatCompactChange(upPreview.Primary);
+            upSubCol = upPreview.CanAfford
+                ? (upPreview.IsMilestoneLevel ? UiStyle.BrassBright : UiStyle.SuccessMint)
+                : UiStyle.TextSecondary;
         }
-        DrawActionButton(canvas, _upgradeBtnRect, upText, canUp, brass, dark, font, scale);
+        DrawTwoLineActionButton(canvas, _upgradeBtnRect, upLine1, upLine2, upPreview.CanAfford, upSubCol, brass, font, scale);
 
-        // 2) 칸 증설 버튼
+        // 2) 칸 증설 버튼 (기본치 buff = 1.0 기준)
         _addCarBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
-        bool canAdd = sim.CanAddCar(_selectedZone);
-        string addText;
-        int maxCars = EconomyRules.MaxCars(_selectedZone, sim.MaxUnlockedSection);
-        if (_selectedZone == ZoneType.Engine)
+        var addPreview = sim.GetAddCarPreview(_selectedZone);
+        string addLine1;
+        string addLine2;
+        Color addSubCol;
+        if (addPreview.IsEngineFixed)
         {
-            addText = "기관실 1칸 고정";
+            addLine1 = "기관실 1칸 고정";
+            addLine2 = "레벨업으로 속도와 증기압 강화";
+            addSubCol = UiStyle.TextMuted;
         }
-        else if (sim.CarsOf(_selectedZone).Count >= maxCars)
+        else if (addPreview.IsAtMaxCars)
         {
-            addText = $"칸 상한 ({maxCars}칸)";
+            addLine1 = $"칸 상한 ({addPreview.MaxCars}칸)";
+            addLine2 = "다음 감정 해금 시 증설 상한 확장";
+            addSubCol = UiStyle.TextMuted;
         }
-        else if (!sim.CarsOf(_selectedZone).Any(c => c.Level >= EconomyRules.CarUnlockLevel))
+        else if (!addPreview.IsLevelUnlocked)
         {
-            addText = $"칸 증설 (Lv.{EconomyRules.CarUnlockLevel} 해금)";
+            addLine1 = $"칸 증설 (Lv.{EconomyRules.CarUnlockLevel} 해금)";
+            string loadDeltaText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                ? $" · 하중 +{loadSec.Delta:0.0}"
+                : "";
+            addLine2 = $"예상 {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadDeltaText}";
+            addSubCol = UiStyle.TextMuted;
         }
         else
         {
-            var (ac, ag) = EconomyRules.AddCarCost(sim.CarsOf(_selectedZone).Count);
-            addText = $"칸 증설 ({ac:0}G, {ag:0}톱니)";
+            addLine1 = $"칸 증설 {addPreview.CurrentCarCount}→{addPreview.NextCarCount}칸 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+            string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                ? $" · 하중 ×{loadSec.Before:0.0}→×{loadSec.After:0.0}"
+                : "";
+            addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
+            addSubCol = addPreview.CanAfford ? UiStyle.SuccessMint : UiStyle.TextSecondary;
         }
-        DrawActionButton(canvas, _addCarBtnRect, addText, canAdd, brass, dark, font, scale);
+        DrawTwoLineActionButton(canvas, _addCarBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
 
-        // 3) 역 연료 구매 버튼
+        // 3) 역 연료 구매 버튼 (2줄 레이아웃 통일)
         _buyFuelBtnRect = new Rect2(_addCarBtnRect.End.X + btnGap, btnY, btnW, btnH);
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
-        string fuelText = atStation
+        string fuelLine1 = atStation
             ? $"연료 +20 구매 ({sim.CurrentFuelBuyPrice * 20:0}G)"
-            : $"연료 구매 (역 정차 시, {sim.CurrentFuelBuyPrice:0.0}G/연료)";
-        DrawActionButton(canvas, _buyFuelBtnRect, fuelText, canBuyFuel, brass, dark, font, scale);
+            : "연료 구매 (역 정차 시)";
+        string fuelLine2 = $"단가 {sim.CurrentFuelBuyPrice:0.0}G/연료 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}";
+        DrawTwoLineActionButton(canvas, _buyFuelBtnRect, fuelLine1, fuelLine2, canBuyFuel,
+            canBuyFuel ? UiStyle.SuccessMint : UiStyle.TextMuted, brass, font, scale);
 
         if (_feedbackText != null && now <= _feedbackUntil)
         {
@@ -416,16 +475,214 @@ public sealed class InteriorView
         }
     }
 
-    private static void DrawActionButton(CanvasItem canvas, Rect2 r, string text, bool enabled, Color brass, Color dark, Font font, float scale)
+    private static void DrawTwoLineActionButton(
+        CanvasItem canvas,
+        Rect2 r,
+        string line1,
+        string line2,
+        bool enabled,
+        Color line2Color,
+        Color brass,
+        Font font,
+        float scale)
     {
         Color bg = enabled ? new Color(0.28f, 0.22f, 0.14f, 0.96f) : new Color(0.14f, 0.13f, 0.18f, 0.78f);
         Color border = enabled ? brass : new Color(0.35f, 0.34f, 0.42f, 0.6f);
-        Color fg = enabled ? new Color(0.98f, 0.94f, 0.84f) : new Color(0.55f, 0.55f, 0.62f);
+        Color fg1 = enabled ? new Color(0.98f, 0.94f, 0.84f) : new Color(0.60f, 0.59f, 0.66f);
 
         canvas.DrawRect(r, bg);
-        canvas.DrawRect(r, border, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        canvas.DrawString(font, r.Position + new Vector2(6f * scale, r.Size.Y * 0.64f), text,
-            HorizontalAlignment.Center, r.Size.X - 12f * scale, Mathf.RoundToInt(10 * scale), fg);
+        canvas.DrawRect(r, border, filled: false, width: Mathf.Max(1f, 1.4f * scale));
+
+        float padX = 6f * scale;
+        float textW = MathF.Max(10f, r.Size.X - padX * 2f);
+        int f1 = Mathf.Max(8, Mathf.RoundToInt(9.8f * scale));
+        int f2 = Mathf.Max(7, Mathf.RoundToInt(8.6f * scale));
+
+        float y1 = r.Position.Y + r.Size.Y * 0.40f;
+        float y2 = r.Position.Y + r.Size.Y * 0.80f;
+
+        canvas.DrawString(font, new Vector2(r.Position.X + padX, y1), line1,
+            HorizontalAlignment.Center, textW, f1, fg1);
+        canvas.DrawString(font, new Vector2(r.Position.X + padX, y2), line2,
+            HorizontalAlignment.Center, textW, f2, line2Color);
+    }
+
+    /// <summary>
+    /// 4.3절 + 5.1절 + L8: 구역 헤더([?]) 및 업그레이드·칸 증설·연료 구매 버튼 호버 툴팁을 반환한다.
+    /// </summary>
+    public bool TryGetHoverTooltip(
+        Vector2 localMouse,
+        TrainSimulation sim,
+        BuffSet buffs,
+        UiGlossary glossary,
+        double now,
+        out TooltipContent content)
+    {
+        content = default;
+        if (_dragging || !_lastContentRect.HasPoint(localMouse))
+            return false;
+
+        EnsureValidSelection(sim);
+
+        // 1) 업그레이드 버튼 호버 (기본치 기준 Primary + SecondaryEffects, 버프 > 1.01이면 Primary 한정 병기 — L8)
+        if (_upgradeBtnRect.Size.X > 1f && _upgradeBtnRect.HasPoint(localMouse))
+        {
+            var basePrev = sim.GetUpgradePreview(_selectedZone, _selectedIndex);
+            double zoneBuff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
+
+            _tooltipSb.Clear();
+            if (basePrev.IsAtMaxLevel)
+            {
+                _tooltipSb.Append($"현재 구간의 최대 레벨(Lv.{basePrev.MaxLevel})에 도달했습니다. 감정을 해금해 다음 구간을 열면 레벨 상한이 확장됩니다.");
+                content = new TooltipContent(
+                    $"up_{_selectedZone}_{_selectedIndex}_max",
+                    $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1} 업그레이드",
+                    "상한 도달",
+                    _tooltipSb.ToString());
+                return true;
+            }
+
+            _tooltipSb.Append(MetricFormatter.FormatDetailLine(basePrev.Primary));
+            for (int i = 0; i < basePrev.SecondaryEffects.Count; i++)
+            {
+                _tooltipSb.Append('\n');
+                _tooltipSb.Append(MetricFormatter.FormatDetailLine(basePrev.SecondaryEffects[i]));
+            }
+            string body = _tooltipSb.ToString();
+
+            string costMeta = basePrev.GearCost > 0
+                ? $"비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}  |  기본치(승무원 포함) 기준"
+                : $"비용: 금화 {basePrev.CoinCost:0}G  |  기본치(승무원 포함) 기준";
+            if (basePrev.IsMilestoneLevel)
+                costMeta += $"  |  ★ 5레벨 마일스톤(×{EconomyRules.MilestoneMultiplier:0.#})";
+
+            string? liveLine = null;
+            if (zoneBuff > 1.01)
+            {
+                // L8: 버프 반영 표시는 Primary 지표에만 한정해 SecondaryEffects와 혼동을 방지
+                var buffedPrev = sim.GetUpgradePreview(_selectedZone, _selectedIndex, zoneBuff);
+                liveLine = $"현재 버프(×{zoneBuff:0.00}) 반영 시(주 지표): {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.Before)} → {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.After)}";
+            }
+
+            content = new TooltipContent(
+                $"up_{_selectedZone}_{_selectedIndex}_{basePrev.CurrentLevel}",
+                $"{ZoneTitles[(int)_selectedZone]} Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
+                basePrev.IsMilestoneLevel ? "★ 마일스톤" : "시설 업그레이드",
+                body,
+                costMeta,
+                liveLine);
+            return true;
+        }
+
+        // 2) 칸 증설 버튼 호버 (기본치 기준 Primary + 하중·소비·탱크·창고, 버프 > 1.01이면 Primary 한정 병기 — L8)
+        if (_addCarBtnRect.Size.X > 1f && _addCarBtnRect.HasPoint(localMouse))
+        {
+            var basePrev = sim.GetAddCarPreview(_selectedZone);
+            if (basePrev.IsEngineFixed)
+            {
+                content = new TooltipContent(
+                    "add_engine_fixed",
+                    "기관실 칸 증설 불가",
+                    "1칸 고정",
+                    "기관실은 열차 선두 1칸으로 고정되어 있으며 칸 증설 대신 레벨업과 승무원 배치로 속도를 높입니다.");
+                return true;
+            }
+
+            _tooltipSb.Clear();
+            _tooltipSb.Append(MetricFormatter.FormatDetailLine(basePrev.Primary));
+            for (int i = 0; i < basePrev.SecondaryEffects.Count; i++)
+            {
+                _tooltipSb.Append('\n');
+                _tooltipSb.Append(MetricFormatter.FormatDetailLine(basePrev.SecondaryEffects[i]));
+            }
+            string body = _tooltipSb.ToString();
+
+            string meta = basePrev.IsAtMaxCars
+                ? $"현재 구간 칸 상한({basePrev.MaxCars}칸)에 도달했습니다."
+                : !basePrev.IsLevelUnlocked
+                    ? $"해금 조건: 같은 구역 칸 하나 이상 Lv.{EconomyRules.CarUnlockLevel} 도달  |  예상 비용 {basePrev.CoinCost:0}G, {basePrev.GearCost:0}톱니"
+                    : $"비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}  |  새 Lv.1 칸 추가 기준";
+
+            string? liveLine = null;
+            double zoneBuff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
+            if (!basePrev.IsAtMaxCars && zoneBuff > 1.01)
+            {
+                // L8: 버프 반영 표시는 주 지표(Primary)에만 한정
+                var buffedPrev = sim.GetAddCarPreview(_selectedZone, zoneBuff, engineBuff: 1.0);
+                liveLine = $"현재 버프(×{zoneBuff:0.00}) 반영 시(주 지표): {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.Before)} → {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.After)}";
+            }
+
+            content = new TooltipContent(
+                $"add_{_selectedZone}_{basePrev.CurrentCarCount}_{basePrev.IsLevelUnlocked}",
+                $"{ZoneTitles[(int)_selectedZone]} 칸 증설 ({basePrev.CurrentCarCount} → {basePrev.NextCarCount}칸)",
+                basePrev.IsLevelUnlocked ? "칸 증설" : $"Lv.{EconomyRules.CarUnlockLevel} 해금",
+                body,
+                meta,
+                liveLine);
+            return true;
+        }
+
+        // 3) 역 연료 구매 버튼 호버
+        if (_buyFuelBtnRect.Size.X > 1f && _buyFuelBtnRect.HasPoint(localMouse))
+        {
+            string live = $"현재 역 단가 {sim.CurrentFuelBuyPrice:0.0}G/연료 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0} (여유 {Math.Max(0, sim.TankCapacity - sim.FuelTank):0})";
+            content = glossary.GetTooltip("res_fuel", live, "연료 (석탄)");
+            return true;
+        }
+
+        // 4) 푸터 선택 구역 헤더 호버
+        if (_footerZoneHeaderRect.Size.X > 1f && _footerZoneHeaderRect.HasPoint(localMouse))
+        {
+            content = BuildZoneGlossaryTooltip(_selectedZone, sim, buffs, glossary, now);
+            return true;
+        }
+
+        // 5) 각 칸 단면 제목/[?] 영역 호버 (하단 본체는 Pan/클릭 전용이므로 제외)
+        for (int i = 0; i < _carHeaderHitboxes.Count; i++)
+        {
+            var hit = _carHeaderHitboxes[i];
+            if (hit.Rect.HasPoint(localMouse))
+            {
+                content = BuildZoneGlossaryTooltip(hit.Zone, sim, buffs, glossary, now);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static TooltipContent BuildZoneGlossaryTooltip(ZoneType zone, TrainSimulation sim, BuffSet buffs, UiGlossary glossary, double now)
+    {
+        double buff = buffs[EconomyRules.ToKeyGroup(zone)].Multiplier(now);
+        string key = zone switch
+        {
+            ZoneType.Fuel => "zone_fuel",
+            ZoneType.Engine => "zone_engine",
+            ZoneType.Inn => "zone_inn",
+            _ => "zone_workshop",
+        };
+        string live = zone switch
+        {
+            ZoneType.Fuel => $"현재 구역 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}",
+            ZoneType.Engine => $"현재 속도 ×{sim.SpeedMultiplier(buff):0.00} (버프 ×{buff:0.00}) · 소비 {sim.FuelBurnPerMin(buff):0.00}/분 · 하중 ×{sim.LoadMultiplier:0.0}",
+            ZoneType.Inn => $"보유 {sim.CarsOf(ZoneType.Inn).Count}칸 · 현재 버프 ×{buff:0.00} · 역 정차 시 운임 정산",
+            _ => $"현재 톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 창고 {sim.Gears:0}/{sim.GearStorageCapacity:0}",
+        };
+        return glossary.GetTooltip(key, live, ZoneTitles[(int)zone]);
+    }
+
+    private static bool TryFindSecondary(IReadOnlyList<MetricDelta> list, MetricId id, out MetricDelta found)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].Id == id)
+            {
+                found = list[i];
+                return true;
+            }
+        }
+        found = default;
+        return false;
     }
 
     private void EnsureValidSelection(TrainSimulation sim)
@@ -465,3 +722,4 @@ public sealed class InteriorView
         _feedbackUntil = now + 3.0;
     }
 }
+
