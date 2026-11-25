@@ -208,6 +208,7 @@ public partial class Main : Node2D
     public override void _Process(double delta)
     {
         PerfFrame(delta);
+        UpdateDevShot();
         int[] strokes = _counter.Drain();
         double now = _clock.Elapsed.TotalSeconds;
         _buffs.Add(strokes, now);

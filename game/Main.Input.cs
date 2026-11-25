@@ -100,6 +100,8 @@ public partial class Main
         // 4. 확장 패널 뷰별 입력 우선 처리(구역 상세 / 일지 / 승무원 / 자원 효율 / 도감)
         if (!_cutscene.IsActive && _state == DockState.Expanded && IsPanelExpandedView)
         {
+            if (_view == ActiveView.InteriorView && HandleTunerInput(e, now))
+                return;
             if (_view == ActiveView.InteriorView && _interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
                 QueueRedraw();

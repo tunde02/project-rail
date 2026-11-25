@@ -24,6 +24,10 @@ public sealed class CutsceneOverlay
     private Rect2 _nextBtnRect;
     private Rect2 _skipBtnRect;
     private Rect2 _laterBtnRect;
+    private readonly CelebrationStage _stage = new();
+
+    /// <summary>Phase 3C: 감정 해금 클라이맥스 무대 연출(대상 이벤트 ID는 Main이 로드된 장에서 넣는다).</summary>
+    public CelebrationStage Stage => _stage;
 
     public bool IsActive => _current is not null;
     public NarrativePresentation? Current => _current;
@@ -38,6 +42,14 @@ public sealed class CutsceneOverlay
         _lineElapsed = 0f;
     }
 
+    /// <summary>개발용(--dev-shot): 지정한 줄로 바로 이동하고 타이핑 연출을 끝낸다.</summary>
+    public void DevJumpToLine(int index)
+    {
+        if (_current is null || _current.Lines.Count == 0) return;
+        _lineIndex = Math.Clamp(index, 0, _current.Lines.Count - 1);
+        _lineElapsed = (_current.Lines[_lineIndex].Text.Length + 10) / CharsPerSecond;
+    }
+
     public void CloseWithoutComplete()
     {
         _current = null;
@@ -49,6 +61,7 @@ public sealed class CutsceneOverlay
 
     public void Update(float dt)
     {
+        _stage.Update(_current, _lineIndex, dt);
         if (_current is null) return;
         _lineElapsed += MathF.Max(0f, dt);
     }
@@ -181,6 +194,9 @@ public sealed class CutsceneOverlay
 
         var font = ThemeDB.FallbackFont;
         float borderW = Mathf.Max(1.5f, 2f * scale);
+
+        if (_stage.Applies(_current))
+            _stage.Draw(canvas, winSize, _panelRect, _current, _lineIndex, scale);
 
         // 외곽 그림자 + 이중 황동 프레임 카드
         var shadow = new Rect2(_panelRect.Position + new Vector2(4f * scale, 5f * scale), _panelRect.Size);

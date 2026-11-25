@@ -33,6 +33,10 @@ public sealed class InteriorView
 
     public bool IsDragging => _dragging;
 
+    /// <summary>Phase 3C: 공방 칸 선택 시 감정 조율 장치 카드를 단면 뷰포트 위에 겹쳐 그린다.</summary>
+    public ZoneType SelectedZone => _selectedZone;
+    public Rect2 ViewportRect => _viewportRect;
+
     private ZoneType _selectedZone = ZoneType.Workshop;
     private int _selectedIndex;
     private string? _feedbackText;

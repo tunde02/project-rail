@@ -47,6 +47,7 @@ public partial class Main
 
         InitResizeMode(userArgs);
         InitDevPerf(userArgs);
+        InitDevShot(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         TextureFilter = TextureFilterEnum.Nearest;
@@ -107,6 +108,7 @@ public partial class Main
         _session = GameSession.CreateNew(chapters, codex);
         _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
+        _cutscene.Stage.SetEventIds(EmotionTunerPanel.ClimaxEventIds(_session.Story));
         _unreadCacheDirty = true;
         LoadUiSettings();
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);

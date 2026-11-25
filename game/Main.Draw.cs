@@ -266,7 +266,7 @@ public partial class Main
         bool fuelStalled = Sim.MotionState == TrainMotionState.StalledOutOfFuel;
         int unreadCodex = _session.Codex.CountUnread(Story);
 
-        DrawTab(_tabInteriorRect, compactTabs ? "구역" : "구역 상세", _view == ActiveView.InteriorView, brass, font, highlightDot: false);
+        DrawTab(_tabInteriorRect, compactTabs ? "구역" : "구역 상세", _view == ActiveView.InteriorView, brass, font, highlightDot: IsTunerReady());
         DrawTab(_tabJournalRect, journalLabel, _view == ActiveView.JournalView, brass, font, highlightDot: unreadDialogue > 0);
         DrawTab(_tabCrewRect, crewLabel, _view == ActiveView.CrewView, brass, font, highlightDot: unassignedCrew > 0);
         DrawTab(_tabResourceRect, compactTabs ? "자원" : "자원 효율", _view == ActiveView.ResourceView, brass, font, highlightDot: fuelStalled);
@@ -310,6 +310,7 @@ public partial class Main
         {
             case ActiveView.InteriorView:
                 _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
+                DrawTunerCard(now);
                 break;
             case ActiveView.JournalView:
                 _journal.Draw(this, _expandedContentRect, _session, _scale);
