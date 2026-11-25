@@ -335,12 +335,14 @@ public class StoryEngineTests
         Assert.Equal("joy_unlocked", session.Story.GirlMoodState);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_joy"); // 마르타 합류
 
-        // 4. 「기쁨」 클라이맥스("생일 축하해.")는 알림형 컷신으로 컷신 큐 단일 경로에만 1회 등록(H3, M7)
+        // 4. 「기쁨」 클라이맥스(작은 생일 파티 연출)는 알림형 컷신으로 컷신 큐 단일 경로에만 1회 등록(H3, M7)
         Assert.Equal(1, session.Story.PendingCutsceneCount);
         Assert.True(session.Story.TryPeekCutscene(out var climax));
         Assert.Equal("ch0_joy_climax", climax!.SourceId);
         Assert.Equal(CutsceneDisplayMode.Notification, climax.DisplayMode);
-        Assert.Contains(climax.Lines, l => l.Text.Contains("생일 축하해."));
+        Assert.Contains(climax.Lines, l => l.Speaker == "scientist" && l.Text.Contains("기쁨"));
+        Assert.Contains(climax.Lines, l => l.Speaker == "crew" && l.SpeakerName == "마르타" && l.Text.Contains("케이크"));
+        Assert.Contains(climax.Lines, l => l.Speaker == "girl" && l.Mood == "smile");
 
         // 중복 해금 차단
         Assert.Equal(EmotionUnlockFailure.AlreadyUnlocked, session.Story.TryUnlockEmotion("joy", session.Simulation).Failure);
