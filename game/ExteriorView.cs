@@ -52,6 +52,9 @@ public sealed class ExteriorView
     private string _brakeStationName = "";
 
     public Rect2 TrainBounds { get; private set; }
+
+    /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
+    public int BackgroundCommandCount { get; private set; }
     public bool IsBrakingToStop => _brakingToStop;
     public float BrakeProgress => _brakingToStop ? Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f) : 1f;
 
@@ -236,21 +239,25 @@ public sealed class ExteriorView
 
     public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
+        BackgroundCommandCount = 0;
         float w = viewport.Size.X;
         float h = viewport.Size.Y;
-        float railY = viewport.Position.Y + h - 36f * scale;
+        // B1(docs/VIEW_RENDER_STUDY.md 10절): 레일 기준선은 정수이고 배경·고가선·열차가 공유한다.
+        // 하늘과 원경은 창 높이가 아니라 레일 위 거리(dp)로 놓아, 창 높이가 바뀌어도 같은 화면 위치에 같은 색이 보인다.
+        int railLocal = SkyLayout.RailBaselineY(Mathf.RoundToInt(h), scale);
+        float railY = viewport.Position.Y + railLocal;
         float skyTop = viewport.Position.Y;
-        float skyH = Mathf.Max(40f * scale, railY - skyTop);
+        int artPx = SkyLayout.ArtPixel(scale);
 
-        // 1. 불투명 황혼 그라데이션 하늘 + 상단 황동 테두리선
-        DrawTwilightSky(canvas, viewport.Position.X, skyTop, w, skyH);
+        // 1. 불투명 황혼 그라데이션 하늘(레일 기준 띠) + 상단 황동 테두리선(가림 경계 장식)
+        DrawRailAnchoredSky(canvas, viewport.Position.X, viewport.Position.Y, railLocal, w, scale, artPx);
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
-        // 2. 원경 구름 바다 (0.14x 패럴랙스)
-        DrawClouds(canvas, viewport.Position.X, skyTop + skyH * 0.24f, w, skyH * 0.56f, _scroll * 0.14f, scale);
+        // 2. 원경 구름 바다 (0.14x 패럴랙스, 레일 위 130~270dp)
+        DrawClouds(canvas, viewport.Position.X, railY, w, _scroll * 0.14f, scale, artPx);
 
         // 3. 원경 스팀펑크 도시/첨탑 실루엣 (0.30x)
-        DrawSkyline(canvas, viewport.Position.X, railY - 12f * scale, w, _scroll * 0.30f, scale);
+        DrawSkyline(canvas, viewport.Position.X, railY - SkyLayout.DpToSnappedPx(12, scale), w, _scroll * 0.30f, scale);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale);
@@ -265,52 +272,50 @@ public sealed class ExteriorView
         DrawTrain(canvas, viewport, railY, sim, buffs, now, scale);
     }
 
-    private static void DrawTwilightSky(CanvasItem canvas, float x, float y, float w, float h)
+    private readonly List<SkyLayout.SkyBand> _skyBands = new(48);
+
+    private void DrawRailAnchoredSky(CanvasItem canvas, float x, float y, int railLocal, float w, float scale, int artPx)
     {
-        const int bands = 12;
-        Color[] palette =
+        SkyLayout.ComputeBands(railLocal, 0, scale, _skyBands);
+        int overlap = SkyLayout.RailOverlapArtPixels * artPx;
+        for (int i = 0; i < _skyBands.Count; i++)
         {
-            new(0.11f, 0.11f, 0.21f, 1.0f),
-            new(0.16f, 0.13f, 0.27f, 1.0f),
-            new(0.25f, 0.17f, 0.32f, 1.0f),
-            new(0.43f, 0.25f, 0.35f, 1.0f),
-            new(0.68f, 0.38f, 0.33f, 1.0f),
-            new(0.84f, 0.55f, 0.37f, 1.0f),
-        };
-        float bandH = h / bands;
-        for (int i = 0; i < bands; i++)
-        {
-            float t = (float)i / (bands - 1) * (palette.Length - 1);
-            int idx = Mathf.Clamp((int)t, 0, palette.Length - 2);
-            Color col = palette[idx].Lerp(palette[idx + 1], t - idx);
-            canvas.DrawRect(new Rect2(x, y + i * bandH, w, bandH + 1f), col);
+            var b = _skyBands[i];
+            // 레일 바로 위 띠는 고가선 아래로 조금 겹쳐 내려 소수 배율에서도 배경과 고가선 사이 틈이 생기지 않게 한다.
+            int bottom = i == 0 ? b.Bottom + overlap : b.Bottom;
+            canvas.DrawRect(new Rect2(x, y + b.Top, w, bottom - b.Top), new Color(b.Color.R, b.Color.G, b.Color.B, 1.0f));
         }
+        BackgroundCommandCount += _skyBands.Count;
     }
 
-    private static void DrawClouds(CanvasItem canvas, float x, float y, float w, float h, double offset, float scale)
+    private void DrawClouds(CanvasItem canvas, float x, float railY, float w, double offset, float scale, int artPx)
     {
         double spacing = 220.0 * scale;
         long baseTile = (long)Math.Floor(offset / spacing);
-        float shift = (float)(offset - baseTile * spacing);
+        float shift = SkyLayout.SnapScroll(offset - baseTile * spacing, artPx);
         var cloudMain = new Color(0.92f, 0.72f, 0.54f, 0.30f);
         var cloudShade = new Color(0.30f, 0.20f, 0.34f, 0.32f);
+        float bandBottom = railY - SkyLayout.DpToSnappedPx(130, scale);
+        float rowStep = SkyLayout.DpToSnappedPx(28, scale);
 
         int count = Mathf.CeilToInt(w / (float)spacing) + 3;
         for (int i = -1; i <= count; i++)
         {
-            float cx = x + i * (float)spacing - shift;
+            float cx = Mathf.Floor(x + i * (float)spacing - shift);
             long worldIdx = baseTile + i;
             int seed = (int)(Math.Abs(worldIdx * 73L + 19L) % 10000L);
-            float cy = y + (seed % 5) * (h * 0.16f);
-            float cw = (70f + ((seed / 5) % 3) * 26f) * scale;
-            float ch = (14f + ((seed / 15) % 2) * 6f) * scale;
-            canvas.DrawRect(new Rect2(cx, cy + 4f * scale, cw, ch), cloudShade);
-            canvas.DrawRect(new Rect2(cx + 8f * scale, cy, cw - 16f * scale, ch), cloudMain);
-            canvas.DrawRect(new Rect2(cx + cw * 0.25f, cy - 6f * scale, cw * 0.42f, 8f * scale), cloudMain);
+            float cy = bandBottom - (seed % 5) * rowStep;
+            float cw = SkyLayout.DpToSnappedPx(70 + ((seed / 5) % 3) * 26, scale);
+            float ch = SkyLayout.DpToSnappedPx(14 + ((seed / 15) % 2) * 6, scale);
+            float d4 = SkyLayout.DpToSnappedPx(4, scale), d6 = SkyLayout.DpToSnappedPx(6, scale), d8 = SkyLayout.DpToSnappedPx(8, scale);
+            canvas.DrawRect(new Rect2(cx, cy - ch + d4, cw, ch), cloudShade);
+            canvas.DrawRect(new Rect2(cx + d8, cy - ch, cw - 2 * d8, ch), cloudMain);
+            canvas.DrawRect(new Rect2(cx + Mathf.Floor(cw * 0.25f), cy - ch - d6, Mathf.Floor(cw * 0.42f), d8), cloudMain);
+            BackgroundCommandCount += 3;
         }
     }
 
-    private static void DrawSkyline(CanvasItem canvas, float x, float baseY, float w, double offset, float scale)
+    private void DrawSkyline(CanvasItem canvas, float x, float baseY, float w, double offset, float scale)
     {
         double tile = 180.0 * scale;
         float shift = (float)(offset - Math.Floor(offset / tile) * tile);
@@ -327,6 +332,7 @@ public sealed class ExteriorView
             canvas.DrawRect(new Rect2(sx + 104f * scale, baseY - 26f * scale, 46f * scale, 26f * scale), sil);
             canvas.DrawRect(new Rect2(sx + 114f * scale, baseY - 18f * scale, 4f * scale, 5f * scale), lamp);
             canvas.DrawRect(new Rect2(sx + 130f * scale, baseY - 18f * scale, 4f * scale, 5f * scale), lamp);
+            BackgroundCommandCount += 8;
         }
     }
 
