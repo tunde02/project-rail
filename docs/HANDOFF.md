@@ -12,7 +12,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인 순서:
-1. `dotnet test DesktopRail.slnx` → 77개 통과 (Phase 1·2 54개 + Phase 3A 23개)
+1. `dotnet test DesktopRail.slnx` → 92개 통과 (Phase 1·2 54개 + Phase 3A 23개 + Phase 3B 15개)
 2. `dotnet build game/DesktopRail.Game.csproj` → 오류 0
 3. `dotnet run --project tools/KeyProbe -- --selftest` → `PASS`
 4. `python tools/economy_sim.py` → 출력 표가 GDD 4.4.11과 같음
@@ -55,11 +55,23 @@
 | 5-3 자동 숨김 작업표시줄 | 다른 앱도 같아 보류 |
 | 4-1~4-3 트레이 메뉴, 5-1 중복 실행, 5-4 잠금·절전 복귀 | 아직 결과 못 받음 |
 
+### Phase 2 · Phase 3 — 수직 슬라이스 (첫 감정 「기쁨」)
+| 단계 | 상태 | 주요 내용 및 문서 |
+|---|---|---|
+| **Phase 2** | 구현 완료 | 실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰 (`docs/PHASE2_TECH.md`) |
+| **Phase 3A** | 구현·교차 검토 완료 | Core Phase 3 API(`GameSession`, `StoryEngine`, 스냅샷, 승무원) + `game/data/story_ch0.json` Gemini 대본 채택 (`docs/PHASE3_TECH.md`) |
+| **Phase 3B** | 구현·교차 검토 완료 | 서사 UI(`CutsceneOverlay`, `DialogueBubble`, `JournalView`, `CrewView`), `SessionFrameGuard`, xUnit 92개 통과 (`docs/PHASE3_TECH.md` 7.3절) |
+| **Phase 3B-2** | **설계 완료 (교차 검토·구현 대기)** | Phase 3B 플레이테스트 피드백 10건 반영: 확장 뷰 5탭 개편·외부 주행 버그 수정·게이지 뷰 숨김(43%)·자원/구역 설명 UI·업그레이드 Before/After·도감(Codex)·2단계 정차 연출·이벤트 정류장 강제 머무름·`.\run.cmd story` 테스트 단축 (`docs/PHASE3B2_TECH.md`) |
+| **Phase 3C / 3D** | 대기 | 공방 감정 조율 장치 UI·「기쁨」 해금 연출(3C), `user://save.json` 원자적 저장·오프라인 정산 UI·3채널 오디오(3D) (`docs/PHASE3_TECH.md` 4.2·4.3절) |
+
 ## 5. 다음에 할 일 (우선순위 순)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **Phase 2 피드백 수정 확인**: 열차 중앙 배치, 정류장 원거리 접근·감속 정차·가속 출발/통과 연출, 일반 뷰(기본 불투명 + 호버 전체 반투명/클릭 투과), 외부 주행 뷰(불투명 유지 + 우클릭 뷰 메뉴 + 휠클릭 일반 뷰 복귀) 체험 확인.
-2. **Phase 3 착수 — 첫 감정 「기쁨」 스토리 수직 슬라이스**: 오프닝 시퀀스 → 0구간 승객 사연·첫 승무원 합류 → 감정 조율 장치 → 「기쁨」 해금(작은 생일 파티) 연출 구현.
+1. **Phase 3B-2 설계 확정 및 구현 (`docs/PHASE3B2_TECH.md`)**:
+   - 열린 결정 D1~D10 오너 확인 및 타 계열 모델 교차 검토
+   - Step 1~7 순차 구현(Core 프리뷰·도감·강제 머무름·디버그 점프 → `.\run.cmd story` → 확장 뷰 5탭·설명 UI·도감·정차 연출) 및 xUnit 117개(기존 92 + 신규 25) 검증
+   - Step 8: 별도 Gemini 대본 작업으로 `game/data/codex_ch0.json`의 `"TODO(대본)"` 소녀 감상문 작성
+2. **Phase 3C · 3D 구현**: 공방 감정 조율 장치 UI → 「기쁨」(작은 생일 파티) 해금 연출 → 1구간 개통(3C), `user://save.json` 저장/복구 및 3채널 오디오(3D).
 3. **시안 보완 — 이미지 생성 진행 현황**:
    - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
    - 후속 미완료 시안:
