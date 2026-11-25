@@ -50,8 +50,10 @@ public sealed class CodexTests
         Assert.Equal("codex_art_girl_clockwork", catalog.Entries[0].Id);
         Assert.All(catalog.Entries, e =>
         {
-            Assert.Equal("TODO(대본)", e.Summary);
-            Assert.Equal("TODO(대본)", e.GirlNote);
+            Assert.False(string.IsNullOrWhiteSpace(e.Summary));
+            Assert.False(string.IsNullOrWhiteSpace(e.GirlNote));
+            Assert.DoesNotContain("TODO", e.Summary, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("TODO", e.GirlNote, StringComparison.OrdinalIgnoreCase);
         });
     }
 
