@@ -59,8 +59,10 @@ public sealed class SkyLayerRenderer
     private int _p = 1;
     private int _tileWPx;
 
-    /// <returns>이번 프레임에 낸 그리기 명령 수.</returns>
-    public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale)
+    /// <param name="afterFarRidge">먼 산등성이 층 바로 뒤(도시 실루엣 앞)에 그릴 것. 도착 예고의 원경 역 실루엣에 쓴다.</param>
+    /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
+    public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
+        Action<CanvasItem>? afterFarRidge = null)
     {
         if (!Mathf.IsEqualApprox(scale, _bakedScale))
             Bake(scale);
@@ -84,6 +86,8 @@ public sealed class SkyLayerRenderer
         {
             float bottom = railY + layer.BottomOffsetPx;
             float top = bottom - layer.HeightPx;
+            if (layer.Def.Name == "city")
+                afterFarRidge?.Invoke(canvas);
             if (bottom <= windowTop) continue;
             int shift = SkyLayout.WrapScroll(scroll * layer.Def.Factor, _tileWPx, _p);
             for (int i = 0; i < tiles; i++)
