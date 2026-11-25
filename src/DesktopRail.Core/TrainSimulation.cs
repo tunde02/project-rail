@@ -52,13 +52,22 @@ public readonly record struct SpendResult(
     double SpentAmount,
     double RemainingGears);
 
-/// <summary>차고 정차(오프라인) 정산 결과.</summary>
+/// <summary>
+/// 차고 정차(오프라인) 정산 결과.
+/// StoryHoldStationName·StoryHoldEntryIds: 스토리 대화 확인을 기다리며 그 역에 서 있는 경우의 역 이름과 대화 ID(PHASE3B2_TECH 15.3절, UI 표시는 Phase 3D).
+/// </summary>
 public readonly record struct OfflineSettlement(
     double RawElapsedSeconds,
     double AppliedSeconds,
     double FuelProduced,
     double GearsProduced,
-    bool WasCapped);
+    bool WasCapped,
+    string? StoryHoldStationName = null,
+    IReadOnlyList<string>? StoryHoldEntryIds = null)
+{
+    /// <summary>스토리 대화 확인 대기 때문에 역에 멈춰 있는 상태로 정산되었는지.</summary>
+    public bool IsHeldForStoryDialogue => StoryHoldStationName is not null;
+}
 
 /// <summary>밤사이 정산 수령함 수령 결과.</summary>
 public readonly record struct OfflineClaimResult(
@@ -113,6 +122,7 @@ public sealed class TrainSimulation
     public TrainMotionState MotionState { get; private set; } = TrainMotionState.Running;
     public double DwellRemainingSeconds { get; private set; }
     public bool StayOnNextStation { get; private set; }
+    public bool IsEventHoldActive { get; private set; }
 
     public StationArrivalSummary? LastArrival { get; private set; }
     public double ElapsedSeconds { get; private set; }
@@ -254,11 +264,14 @@ public sealed class TrainSimulation
         switch (MotionState)
         {
             case TrainMotionState.DockedAtStation:
-                DwellRemainingSeconds -= dtSeconds;
-                if (DwellRemainingSeconds <= 0)
+                if (DwellRemainingSeconds > 0)
+                    DwellRemainingSeconds = Math.Max(0.0, DwellRemainingSeconds - dtSeconds);
+                if (DwellRemainingSeconds <= 0 && !IsEventHoldActive)
                 {
                     DwellRemainingSeconds = 0;
-                    MotionState = TrainMotionState.Running;
+                    MotionState = StayOnNextStation
+                        ? TrainMotionState.StayingAtStation
+                        : TrainMotionState.Running;
                 }
                 break;
 
@@ -373,6 +386,8 @@ public sealed class TrainSimulation
         _innBuffWeightedSum = 0.0;
         _innBuffWeightedSeconds = 0.0;
 
+        IsEventHoldActive = false;
+
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
             MotionState = TrainMotionState.Running;
@@ -385,9 +400,56 @@ public sealed class TrainSimulation
         return true;
     }
 
-    /// <summary>머무르기 토글. 정차 중이면 즉시 정차 유지/자동 정차 전환, 주행 중이면 다음 역 머무르기 예약.</summary>
+    /// <summary>
+    /// 이벤트 역 대화 소비가 끝날 때까지 정차를 연장한다(H1 'B 변형': DockedAtStation과 StayOnNextStation 보존).
+    /// </summary>
+    public void EnterEventHold()
+    {
+        if (MotionState is not (TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation))
+            return;
+        if (IsEventHoldActive) return;
+
+        IsEventHoldActive = true;
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>
+    /// 이벤트 역 정차 연장을 해제한다(M4: 비활성 시 no-op).
+    /// 정차 타이머가 이미 만료된 상태면 StayOnNextStation에 따라 즉시 StayingAtStation 또는 Running으로 전환한다.
+    /// </summary>
+    public void ReleaseEventHold()
+    {
+        if (!IsEventHoldActive) return;
+
+        IsEventHoldActive = false;
+        if (MotionState == TrainMotionState.DockedAtStation)
+        {
+            if (DwellRemainingSeconds <= 0.0)
+            {
+                DwellRemainingSeconds = 0.0;
+                MotionState = StayOnNextStation
+                    ? TrainMotionState.StayingAtStation
+                    : TrainMotionState.Running;
+            }
+        }
+        else if (MotionState == TrainMotionState.StayingAtStation && !StayOnNextStation)
+        {
+            MotionState = TrainMotionState.Running;
+        }
+
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>머무르기 토글. 이벤트 대화 홀드 중에는 출발시키지 않고 대화 후 머무름 예약만 토글한다(11.3절).</summary>
     public void ToggleStay()
     {
+        if (IsEventHoldActive)
+        {
+            StayOnNextStation = !StayOnNextStation;
+            StateMutated?.Invoke();
+            return;
+        }
+
         if (MotionState == TrainMotionState.DockedAtStation)
         {
             StayOnNextStation = true;
@@ -406,14 +468,20 @@ public sealed class TrainSimulation
         StateMutated?.Invoke();
     }
 
-    /// <summary>정차·머무르기 중 즉시 출발한다.</summary>
+    /// <summary>정차·머무르기·이벤트 홀드 중 즉시 출발한다.</summary>
     public void DepartNow()
     {
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
+            IsEventHoldActive = false;
             StayOnNextStation = false;
             DwellRemainingSeconds = 0;
             MotionState = TrainMotionState.Running;
+            StateMutated?.Invoke();
+        }
+        else if (IsEventHoldActive)
+        {
+            IsEventHoldActive = false;
             StateMutated?.Invoke();
         }
     }
@@ -460,6 +528,216 @@ public sealed class TrainSimulation
         list.Add(new TrainCar(zone));
         StateMutated?.Invoke();
         return true;
+    }
+
+    /// <summary>시설 업그레이드 1회 실행 시 비용과 전후 수치를 시뮬레이션 상태 변경 없이 계산한다.</summary>
+    public UpgradePreview GetUpgradePreview(ZoneType zone, int carIndex, double zoneBuff = 1.0)
+    {
+        if (!Enum.IsDefined(zone))
+            throw new ArgumentOutOfRangeException(nameof(zone));
+        if (double.IsNaN(zoneBuff) || double.IsInfinity(zoneBuff) || zoneBuff < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(zoneBuff), "zoneBuff must be a non-negative finite number.");
+
+        var list = _cars[zone];
+        if (carIndex < 0 || carIndex >= list.Count)
+            throw new ArgumentOutOfRangeException(nameof(carIndex));
+
+        var car = list[carIndex];
+        int currentLevel = car.Level;
+        int maxLevel = EconomyRules.MaxLevel(zone, MaxUnlockedSection);
+        bool isAtMaxLevel = currentLevel >= maxLevel;
+        int nextLevel = isAtMaxLevel ? currentLevel : currentLevel + 1;
+        bool isMilestone = !isAtMaxLevel && zone is ZoneType.Inn or ZoneType.Workshop && nextLevel % 5 == 0;
+
+        var (coinCost, gearCost) = isAtMaxLevel
+            ? (0.0, 0.0)
+            : EconomyRules.UpgradeCost(zone, carIndex, currentLevel);
+        bool canAfford = !isAtMaxLevel && Coins + 1e-9 >= coinCost && Gears + 1e-9 >= gearCost;
+
+        double curCarEff = EconomyRules.FacilityMultiplier(zone, currentLevel) * car.CrewMultiplier;
+        double nextCarEff = EconomyRules.FacilityMultiplier(zone, nextLevel) * car.CrewMultiplier;
+        double curSum = SumZone(zone);
+        double nextSum = curSum + (nextCarEff - curCarEff);
+
+        MetricDelta primary;
+        MetricDelta[] secondary;
+
+        switch (zone)
+        {
+            case ZoneType.Fuel:
+                primary = new MetricDelta(
+                    MetricId.FuelProductionPerMin,
+                    EconomyRules.FuelPerMin * curSum * zoneBuff,
+                    EconomyRules.FuelPerMin * nextSum * zoneBuff);
+                secondary = new[]
+                {
+                    new MetricDelta(MetricId.CarProductionMultiplier, curCarEff, nextCarEff),
+                };
+                break;
+
+            case ZoneType.Engine:
+                double beforeSpeed = curCarEff * zoneBuff;
+                double afterSpeed = nextCarEff * zoneBuff;
+                double load = LoadMultiplier;
+                double beforeBurn = EconomyRules.FuelPerMin * beforeSpeed * load;
+                double afterBurn = EconomyRules.FuelPerMin * afterSpeed * load;
+                primary = new MetricDelta(MetricId.TrainSpeedMultiplier, beforeSpeed, afterSpeed);
+                secondary = new[]
+                {
+                    new MetricDelta(MetricId.FuelBurnPerMin, beforeBurn, afterBurn),
+                    new MetricDelta(
+                        MetricId.RestartFuelThreshold,
+                        beforeBurn * EconomyRules.RestartMinutes,
+                        afterBurn * EconomyRules.RestartMinutes),
+                };
+                break;
+
+            case ZoneType.Inn:
+                primary = new MetricDelta(
+                    MetricId.CarSeats,
+                    EconomyRules.BaseSeats * curCarEff * zoneBuff,
+                    EconomyRules.BaseSeats * nextCarEff * zoneBuff);
+                secondary = new[]
+                {
+                    new MetricDelta(
+                        MetricId.TotalSeats,
+                        EconomyRules.BaseSeats * curSum,
+                        EconomyRules.BaseSeats * nextSum),
+                };
+                break;
+
+            case ZoneType.Workshop:
+                primary = new MetricDelta(
+                    MetricId.GearProductionPerMin,
+                    EconomyRules.GearsPerMin * curSum * zoneBuff,
+                    EconomyRules.GearsPerMin * nextSum * zoneBuff);
+                secondary = new[]
+                {
+                    new MetricDelta(
+                        MetricId.GearStorageCapacity,
+                        EconomyRules.GearsPerMin * curSum * 60.0 * EconomyRules.StoreHours,
+                        EconomyRules.GearsPerMin * nextSum * 60.0 * EconomyRules.StoreHours),
+                };
+                break;
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(zone));
+        }
+
+        return new UpgradePreview(
+            Zone: zone,
+            CarIndex: carIndex,
+            CurrentLevel: currentLevel,
+            NextLevel: nextLevel,
+            MaxLevel: maxLevel,
+            IsAtMaxLevel: isAtMaxLevel,
+            CanAfford: canAfford,
+            IsMilestoneLevel: isMilestone,
+            CoinCost: coinCost,
+            GearCost: gearCost,
+            Primary: primary,
+            SecondaryEffects: secondary);
+    }
+
+    /// <summary>칸 증설 1회 실행 시 비용과 주 산출·하중·연료·저장량 변화를 시뮬레이션 상태 변경 없이 계산한다.</summary>
+    public AddCarPreview GetAddCarPreview(ZoneType zone, double zoneBuff = 1.0, double engineBuff = 1.0)
+    {
+        if (!Enum.IsDefined(zone))
+            throw new ArgumentOutOfRangeException(nameof(zone));
+        if (double.IsNaN(zoneBuff) || double.IsInfinity(zoneBuff) || zoneBuff < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(zoneBuff), "zoneBuff must be a non-negative finite number.");
+        if (double.IsNaN(engineBuff) || double.IsInfinity(engineBuff) || engineBuff < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(engineBuff), "engineBuff must be a non-negative finite number.");
+
+        if (zone == ZoneType.Engine)
+        {
+            double speed = SpeedMultiplier(engineBuff);
+            return new AddCarPreview(
+                Zone: ZoneType.Engine,
+                CurrentCarCount: 1,
+                NextCarCount: 1,
+                MaxCars: 1,
+                IsEngineFixed: true,
+                IsAtMaxCars: true,
+                IsLevelUnlocked: false,
+                CanAfford: false,
+                CoinCost: 0.0,
+                GearCost: 0.0,
+                Primary: new MetricDelta(MetricId.TrainSpeedMultiplier, speed, speed),
+                SecondaryEffects: Array.Empty<MetricDelta>());
+        }
+
+        var list = _cars[zone];
+        int curCount = list.Count;
+        int maxCars = EconomyRules.MaxCars(zone, MaxUnlockedSection);
+        bool isAtMaxCars = curCount >= maxCars;
+        bool isLevelUnlocked = list.Any(c => c.Level >= EconomyRules.CarUnlockLevel);
+        int nextCount = isAtMaxCars ? curCount : curCount + 1;
+        int deltaCars = nextCount - curCount;
+
+        var (coinCost, gearCost) = isAtMaxCars
+            ? (0.0, 0.0)
+            : EconomyRules.AddCarCost(curCount);
+        bool canAfford = !isAtMaxCars && isLevelUnlocked && Coins + 1e-9 >= coinCost && Gears + 1e-9 >= gearCost;
+
+        double curSum = SumZone(zone);
+        double nextSum = curSum + deltaCars * EconomyRules.FacilityMultiplier(zone, 1);
+
+        int nonEngine = _cars[ZoneType.Fuel].Count + _cars[ZoneType.Inn].Count + _cars[ZoneType.Workshop].Count;
+        double curLoad = 1.0 + EconomyRules.LoadPerExtraCar * Math.Max(0, nonEngine - 3);
+        double nextLoad = 1.0 + EconomyRules.LoadPerExtraCar * Math.Max(0, nonEngine + deltaCars - 3);
+
+        double engineSpeed = SpeedMultiplier(engineBuff);
+        double curBurn = EconomyRules.FuelPerMin * engineSpeed * curLoad;
+        double nextBurn = EconomyRules.FuelPerMin * engineSpeed * nextLoad;
+        double curTankCap = EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours * curLoad;
+        double nextTankCap = EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours * nextLoad;
+
+        MetricDelta primary = zone switch
+        {
+            ZoneType.Fuel => new MetricDelta(
+                MetricId.FuelProductionPerMin,
+                EconomyRules.FuelPerMin * curSum * zoneBuff,
+                EconomyRules.FuelPerMin * nextSum * zoneBuff),
+            ZoneType.Inn => new MetricDelta(
+                MetricId.TotalSeats,
+                EconomyRules.BaseSeats * curSum * zoneBuff,
+                EconomyRules.BaseSeats * nextSum * zoneBuff),
+            ZoneType.Workshop => new MetricDelta(
+                MetricId.GearProductionPerMin,
+                EconomyRules.GearsPerMin * curSum * zoneBuff,
+                EconomyRules.GearsPerMin * nextSum * zoneBuff),
+            _ => throw new ArgumentOutOfRangeException(nameof(zone)),
+        };
+
+        var secondaryList = new List<MetricDelta>
+        {
+            new MetricDelta(MetricId.LoadMultiplier, curLoad, nextLoad),
+            new MetricDelta(MetricId.FuelBurnPerMin, curBurn, nextBurn),
+            new MetricDelta(MetricId.FuelTankCapacity, curTankCap, nextTankCap),
+        };
+
+        if (zone == ZoneType.Workshop)
+        {
+            secondaryList.Add(new MetricDelta(
+                MetricId.GearStorageCapacity,
+                EconomyRules.GearsPerMin * curSum * 60.0 * EconomyRules.StoreHours,
+                EconomyRules.GearsPerMin * nextSum * 60.0 * EconomyRules.StoreHours));
+        }
+
+        return new AddCarPreview(
+            Zone: zone,
+            CurrentCarCount: curCount,
+            NextCarCount: nextCount,
+            MaxCars: maxCars,
+            IsEngineFixed: false,
+            IsAtMaxCars: isAtMaxCars,
+            IsLevelUnlocked: isLevelUnlocked,
+            CanAfford: canAfford,
+            CoinCost: coinCost,
+            GearCost: gearCost,
+            Primary: primary,
+            SecondaryEffects: secondaryList);
     }
 
     /// <summary>역 정차 중 연료를 수동 구매한다. 실제 구매된 연료량을 반환한다.</summary>
@@ -810,6 +1088,34 @@ public sealed class TrainSimulation
 
     /// <summary>테스트용 탱크 설정.</summary>
     public void SetFuelTank(double amount) => FuelTank = Math.Clamp(amount, 0.0, TankCapacity);
+
+    /// <summary>DevJumps 전용 구간 진행률 설정(L2: 프로덕션 공개 API 표면 보호를 위해 internal 제한).</summary>
+    internal void SetLegProgressRatioForDev(double ratio)
+    {
+        if (double.IsNaN(ratio) || double.IsInfinity(ratio))
+            throw new ArgumentOutOfRangeException(nameof(ratio));
+        double clamped = Math.Clamp(ratio, 0.0, 0.9999);
+        DistanceProgress = CurrentLegDistance * clamped;
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>DevJumps 전용: 정차·머무르기·연료 정지 상태를 주행 가능 상태로 정리한다.</summary>
+    internal void EnsureRunningForDev()
+    {
+        if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
+        {
+            IsEventHoldActive = false;
+            StayOnNextStation = false;
+            DwellRemainingSeconds = 0.0;
+            MotionState = TrainMotionState.Running;
+        }
+        else if (MotionState == TrainMotionState.StalledOutOfFuel)
+        {
+            double minFuel = Math.Max(TankCapacity * 0.5, RestartFuelThreshold + 30.0);
+            FuelTank = Math.Clamp(Math.Max(FuelTank, minFuel), 0.0, TankCapacity);
+            MotionState = TrainMotionState.Running;
+        }
+    }
 
     private void RecalculateCarCrewCounts()
     {

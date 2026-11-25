@@ -73,7 +73,10 @@ internal static class Native
     public const uint RIDEV_REMOVE = 0x00000001;
     public const uint RIDEV_INPUTSINK = 0x00000100;
     public const uint RID_INPUT = 0x10000003;
+    public const uint RIM_TYPEMOUSE = 0;
     public const uint RIM_TYPEKEYBOARD = 1;
+
+    public const ushort RI_MOUSE_MIDDLE_BUTTON_DOWN = 0x0010;
 
     public const ushort RI_KEY_BREAK = 1;
     public const ushort RI_KEY_E0 = 2;
@@ -131,6 +134,19 @@ internal static class Native
         public IntPtr wParam;
     }
 
+    /// <summary>WinUser.h tagRAWMOUSE (usFlags 뒤 2바이트 패딩 후 union ulButtons/usButtonFlags).</summary>
+    [StructLayout(LayoutKind.Explicit)]
+    public struct RAWMOUSE
+    {
+        [FieldOffset(0)] public ushort usFlags;
+        [FieldOffset(4)] public ushort usButtonFlags;
+        [FieldOffset(6)] public ushort usButtonData;
+        [FieldOffset(8)] public uint ulRawButtons;
+        [FieldOffset(12)] public int lLastX;
+        [FieldOffset(16)] public int lLastY;
+        [FieldOffset(20)] public uint ulExtraInformation;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RAWKEYBOARD
     {
@@ -140,6 +156,13 @@ internal static class Native
         public ushort VKey;
         public uint Message;
         public uint ExtraInformation;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -238,4 +261,7 @@ internal static class Native
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorPos(out POINT lpPoint);
 }

@@ -5,76 +5,124 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// Phase 3B 비방해 말풍선 UI(docs/PHASE3_TECH.md 3.2·4.1절).
-/// - StoryEngine의 비파괴 TryPeekBubble / AcknowledgeBubble 큐와 연동해 표시 완료 전 유실을 방지한다.
-/// - 클릭을 가로채지 않으며(클릭 투과 준수), 일반 뷰 호버 반투명(Main.Modulate) 시 함께 반투명해진다.
-/// - 대사 1줄 기본 표시 시간 6.0초(DialogueLine.DurationSec 생략 시) 적용.
+/// 스토리 대화 말풍선 UI(docs/PHASE3_TECH.md 3.2·4.1절, PHASE3B2_TECH 15.2절).
+/// - 피드백 2차: 자동으로 넘기지 않는다. 사용자가 대화 알림을 눌러 Open()한 뒤 말풍선을 클릭해 한 줄씩 넘기고,
+///   마지막 줄 다음 클릭에서 닫으며 AcknowledgeBubble(확인 완료)을 호출한다. 대기 중인 대화가 더 있으면 이어서 연다.
+/// - StoryEngine의 비파괴 TryPeekBubble 큐와 연동해 확인 전 유실을 방지한다.
+/// - 말풍선 영역(HitRect)만 클릭을 받으며, 일반 뷰 반투명(클릭 통과) 모드에서도 이 영역은 클릭을 수신한다.
 /// </summary>
 public sealed class DialogueBubble
 {
-    public const double DefaultDurationSec = 6.0;
     private const float FadeInSec = 0.22f;
-    private const float FadeOutSec = 0.35f;
 
     private string? _activeEntryId;
     private int _lineIndex;
     private float _lineElapsed;
     private NarrativePresentation? _current;
+    private bool _open;
 
+    /// <summary>현재 화면에 그려지는 중인지(열림 + 표시 가능 상태).</summary>
     public bool IsVisible => _current is not null;
 
+    /// <summary>사용자가 대화 알림을 눌러 확인을 시작한 상태인지. 접힘·컷신으로 잠시 숨겨져도 유지된다.</summary>
+    public bool IsOpen => _open;
+
+    /// <summary>마지막으로 그린 말풍선 영역(클릭 판정·클릭 투과 해제용). 보이지 않으면 크기 0.</summary>
+    public Rect2 HitRect { get; private set; }
+
+    /// <summary>대기 중인 스토리 대화를 연다(대화 알림 클릭). 대기 항목이 없으면 false.</summary>
+    public bool Open(StoryEngine story)
+    {
+        if (!story.TryPeekBubble(out var bubble) || bubble is null)
+            return false;
+        _open = true;
+        BeginEntry(bubble);
+        return true;
+    }
+
     /// <summary>
-    /// 말풍선 큐를 비파괴 조회하고 타이머를 갱신한다.
-    /// canDisplay=false(접기·컷신 재생 중)면 타이머를 멈추고 현재 항목을 그대로 유지한다.
+    /// 열린 말풍선의 표시 상태를 갱신한다. 시간이 지나도 줄을 넘기지 않는다(페이드인만 진행).
+    /// canDisplay=false(접기·컷신 재생 중)면 숨기되 열림 상태와 현재 줄은 유지한다.
     /// </summary>
     public void Update(float dt, StoryEngine story, bool canDisplay)
     {
-        if (!canDisplay)
+        if (!_open)
         {
-            _current = null;
+            Hide();
             return;
         }
 
         if (!story.TryPeekBubble(out var bubble) || bubble is null)
         {
-            Reset();
+            // 일지에서 직접 읽거나 모두 읽음으로 대기열이 비면 닫는다.
+            Close();
             return;
         }
 
         if (bubble.Lines.Count == 0)
         {
             story.AcknowledgeBubble(bubble.EntryId);
-            Reset();
             return;
         }
 
         if (!string.Equals(_activeEntryId, bubble.EntryId, StringComparison.Ordinal))
+            BeginEntry(bubble);
+
+        if (!canDisplay)
         {
-            _activeEntryId = bubble.EntryId;
-            _lineIndex = 0;
-            _lineElapsed = 0f;
+            Hide();
+            return;
         }
 
         _current = bubble;
         _lineElapsed += MathF.Max(0f, dt);
+    }
 
-        var line = bubble.Lines[Math.Clamp(_lineIndex, 0, bubble.Lines.Count - 1)];
-        float duration = (float)(line.DurationSec ?? DefaultDurationSec);
-        duration = Mathf.Clamp(duration, 2.0f, 20.0f);
+    /// <summary>
+    /// 말풍선 클릭: 다음 줄로 넘기거나, 마지막 줄이면 확인 완료(AcknowledgeBubble) 후 다음 대기 대화를 연다.
+    /// 처리했으면 true.
+    /// </summary>
+    public bool HandleClick(StoryEngine story, Vector2 position)
+    {
+        if (_current is null || HitRect.Size.X <= 1f || !HitRect.HasPoint(position))
+            return false;
 
-        if (_lineElapsed >= duration)
+        if (_lineIndex + 1 < _current.Lines.Count)
         {
-            if (_lineIndex + 1 < bubble.Lines.Count)
-            {
-                _lineIndex++;
-                _lineElapsed = 0f;
-            }
-            else
-            {
-                story.AcknowledgeBubble(bubble.EntryId);
-                Reset();
-            }
+            _lineIndex++;
+            _lineElapsed = 0f;
+            return true;
         }
+
+        story.AcknowledgeBubble(_current.EntryId);
+        if (story.TryPeekBubble(out var next) && next is not null)
+            BeginEntry(next);
+        else
+            Close();
+        return true;
+    }
+
+    private void BeginEntry(NarrativePresentation bubble)
+    {
+        _activeEntryId = bubble.EntryId;
+        _lineIndex = 0;
+        _lineElapsed = 0f;
+        _current = bubble;
+    }
+
+    private void Hide()
+    {
+        _current = null;
+        HitRect = new Rect2();
+    }
+
+    private void Close()
+    {
+        _open = false;
+        _activeEntryId = null;
+        _lineIndex = 0;
+        _lineElapsed = 0f;
+        Hide();
     }
 
     public void Draw(
@@ -83,36 +131,49 @@ public sealed class DialogueBubble
         Rect2 trainBounds,
         Rect2 hudRect,
         bool panelCoversCenter,
-        float scale)
+        float scale,
+        Rect2 expandedRect = default)
     {
         if (_current is null || _current.Lines.Count == 0) return;
 
+        HitRect = new Rect2();
         int safeIdx = Math.Clamp(_lineIndex, 0, _current.Lines.Count - 1);
         var line = _current.Lines[safeIdx];
-        float duration = Mathf.Clamp((float)(line.DurationSec ?? DefaultDurationSec), 2.0f, 20.0f);
 
-        float alpha = 1f;
-        if (_lineElapsed < FadeInSec)
-            alpha = Mathf.Clamp(_lineElapsed / FadeInSec, 0f, 1f);
-        else if (_lineElapsed > duration - FadeOutSec)
-            alpha = Mathf.Clamp((duration - _lineElapsed) / FadeOutSec, 0f, 1f);
-
-        if (alpha <= 0.01f) return;
+        // 자동 넘김이 없으므로 페이드아웃 없이 줄마다 짧은 페이드인만 준다(최소 알파 0.35로 클릭 대상은 항상 보이게).
+        float alpha = Mathf.Clamp(0.35f + 0.65f * (_lineElapsed / FadeInSec), 0.35f, 1f);
 
         var font = ThemeDB.FallbackFont;
-        int headerFontSize = Mathf.Max(8, Mathf.RoundToInt(9.5f * scale));
-        int bodyFontSize = Mathf.Max(9, Mathf.RoundToInt(10.5f * scale));
+        int headerFontSize = UiStyle.FontPx(9.5f, scale, 8);
+        int bodyFontSize = UiStyle.FontPx(10.5f, scale, 9);
+        int hintFontSize = UiStyle.FontPx(8.5f, scale, 8);
         float padX = 11f * scale;
         float padY = 7f * scale;
-        float lineH = 16f * scale;
+        float lineH = bodyFontSize * 1.42f;
 
-        float maxBubbleW = panelCoversCenter
-            ? Mathf.Clamp(winSize.X - hudRect.End.X - 36f * scale, 220f * scale, 410f * scale)
-            : Mathf.Min(winSize.X - 32f * scale, 410f * scale);
+        bool hudHiddenPanel = panelCoversCenter && hudRect.Size.X <= 1f && expandedRect.Size.X > 1f;
+        float panelRightSpace = hudHiddenPanel ? (winSize.X - expandedRect.End.X - 28f * scale) : 0f;
+        bool useRightOfPanel = hudHiddenPanel && panelRightSpace >= 200f * scale;
+
+        float maxBubbleW;
+        if (hudHiddenPanel)
+        {
+            maxBubbleW = useRightOfPanel
+                ? Mathf.Clamp(panelRightSpace, 200f * scale, 410f * scale)
+                : Mathf.Clamp(expandedRect.Size.X - 24f * scale, 180f * scale, 410f * scale);
+        }
+        else if (panelCoversCenter)
+        {
+            maxBubbleW = Mathf.Clamp(winSize.X - hudRect.End.X - 36f * scale, 220f * scale, 410f * scale);
+        }
+        else
+        {
+            maxBubbleW = Mathf.Min(winSize.X - 32f * scale, 410f * scale);
+        }
         if (maxBubbleW < 140f * scale) return;
 
         float maxTextW = maxBubbleW - padX * 2f;
-        var wrapped = UiStyle.WrapText(font, line.Text, bodyFontSize, maxTextW, maxLines: 2);
+        var wrapped = UiStyle.WrapText(font, line.Text, bodyFontSize, maxTextW, maxLines: 3);
         if (wrapped.Count == 0) return;
 
         // 내용 길이에 맞춰 자연스러운 폭 계산(최소 210dp, 최대 maxBubbleW)
@@ -125,16 +186,38 @@ public sealed class DialogueBubble
         foreach (string wl in wrapped)
             contentW = Mathf.Max(contentW, UiStyle.MeasureWidth(font, wl, bodyFontSize));
 
+        bool isLastLine = safeIdx + 1 >= _current.Lines.Count;
+        string hintText = isLastLine ? "클릭: 닫기 ✕" : "클릭: 다음 ▶";
+        contentW = Mathf.Max(contentW, UiStyle.MeasureWidth(font, hintText, hintFontSize));
+
         float bubbleW = Mathf.Clamp(contentW + padX * 2f + 6f * scale, Mathf.Min(210f * scale, maxBubbleW), maxBubbleW);
-        float headerH = 15f * scale;
-        float bubbleH = padY * 2f + headerH + wrapped.Count * lineH;
+        float headerH = headerFontSize * 1.45f;
+        float hintH = hintFontSize * 1.5f;
+        float bubbleH = padY * 2f + headerH + wrapped.Count * lineH + hintH;
 
         float bx;
         float by;
         bool drawTail = false;
         float tailTipX = 0f;
 
-        if (panelCoversCenter)
+        if (hudHiddenPanel)
+        {
+            if (useRightOfPanel)
+            {
+                // H4: 패널 우측 빈 공간 하단 정렬(알림 배지 위쪽 여백 확보)
+                float minX = expandedRect.End.X + 12f * scale;
+                float maxX = Mathf.Max(minX, winSize.X - bubbleW - 16f * scale);
+                bx = Mathf.Clamp(minX, minX, maxX);
+                by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 40f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
+            }
+            else
+            {
+                // 좁은 화면 폴백: 패널 하단 중앙 안쪽
+                bx = Mathf.Clamp(expandedRect.GetCenter().X - bubbleW * 0.5f, expandedRect.Position.X + 12f * scale, expandedRect.End.X - bubbleW - 12f * scale);
+                by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 12f * scale, expandedRect.Position.Y + 44f * scale, winSize.Y - bubbleH - 8f * scale);
+            }
+        }
+        else if (panelCoversCenter)
         {
             // 확장 패널(구역 상세·일지·승무원)이 중앙을 가릴 때는 HUD 우측 상단 라인에 배치(하단 알림 배지와 겹침 방지)
             bx = Mathf.Clamp(winSize.X - bubbleW - 18f * scale, hudRect.End.X + 12f * scale, winSize.X - bubbleW - 10f * scale);
@@ -185,28 +268,29 @@ public sealed class DialogueBubble
             canvas.DrawLine(pts[2], pts[1], border, Mathf.Max(1f, 1.2f * scale));
         }
 
+        HitRect = rect;
+
         // 화자 헤더
         Color speakerCol = UiStyle.SpeakerColor(line.Speaker);
         speakerCol.A = alpha;
-        canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + padY + 11f * scale),
+        canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + padY + headerFontSize * 1.05f),
             headerText, HorizontalAlignment.Left, rect.Size.X - padX * 2f, headerFontSize, speakerCol);
 
-        // 대사 본문 (최대 2줄)
+        // 대사 본문 (최대 3줄)
         Color textCol = UiStyle.TextPrimary;
         textCol.A = alpha;
-        float textY = rect.Position.Y + padY + headerH + 12f * scale;
+        float textY = rect.Position.Y + padY + headerH + bodyFontSize * 1.05f;
         for (int i = 0; i < wrapped.Count; i++)
         {
             canvas.DrawString(font, new Vector2(rect.Position.X + padX, textY + i * lineH),
                 wrapped[i], HorizontalAlignment.Left, rect.Size.X - padX * 2f, bodyFontSize, textCol);
         }
+
+        // 클릭 안내(우측 하단): 자동으로 넘어가지 않음을 알린다
+        Color hintCol = UiStyle.BrassBright;
+        hintCol.A = 0.85f * alpha;
+        canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.End.Y - padY - hintFontSize * 0.25f),
+            hintText, HorizontalAlignment.Right, rect.Size.X - padX * 2f, hintFontSize, hintCol);
     }
 
-    private void Reset()
-    {
-        _activeEntryId = null;
-        _lineIndex = 0;
-        _lineElapsed = 0f;
-        _current = null;
-    }
 }

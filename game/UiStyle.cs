@@ -25,6 +25,16 @@ public static class UiStyle
     public static readonly Color TextSecondary = new(0.78f, 0.76f, 0.82f);
     public static readonly Color TextMuted = new(0.55f, 0.54f, 0.62f);
 
+    /// <summary>
+    /// 오너 실기 피드백 2차: 게임 UI 전체 글자 크기 가산값(dp). 모든 텍스트 크기는 <see cref="FontPx"/>를 거쳐 이 값만큼 커진다.
+    /// 호버 툴팁(HoverTooltip)은 피드백 1차에서 이미 +2pt를 반영했으므로 이 헬퍼를 쓰지 않는다(이중 가산 방지).
+    /// </summary>
+    public const float FontBoostDp = 2f;
+
+    /// <summary>기준 글자 크기(dp, 피드백 2차 이전 값)에 <see cref="FontBoostDp"/>를 더해 픽셀 크기로 바꾼다. 최소 픽셀도 같은 만큼 올린다.</summary>
+    public static int FontPx(float baseDp, float scale, int minPx = 7) =>
+        Mathf.Max(minPx + (int)FontBoostDp, Mathf.RoundToInt((baseDp + FontBoostDp) * scale));
+
     public static readonly Color AlertAmber = new(0.98f, 0.72f, 0.30f);
     public static readonly Color UnreadDot = new(0.98f, 0.58f, 0.24f);
     public static readonly Color SuccessMint = new(0.56f, 0.88f, 0.68f);
@@ -153,7 +163,7 @@ public static class UiStyle
 
         canvas.DrawRect(rect, bg);
         canvas.DrawRect(rect, border, filled: false, width: Mathf.Max(1f, (highlighted ? 1.5f : 1.0f) * scale));
-        int fontSize = Mathf.Max(8, Mathf.RoundToInt(fontDp * scale));
+        int fontSize = FontPx(fontDp, scale, 8);
         float textY = rect.Position.Y + (rect.Size.Y + fontSize * 0.72f) * 0.5f;
         canvas.DrawString(font, new Vector2(rect.Position.X + 4f * scale, textY), label,
             HorizontalAlignment.Center, Mathf.Max(4f, rect.Size.X - 8f * scale), fontSize, fg);

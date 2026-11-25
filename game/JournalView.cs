@@ -67,30 +67,30 @@ public sealed class JournalView
     /// <summary>
     /// L-H: 레이아웃과 히트박스를 Draw 이전에 독립 계산해 탭 전환 직후 첫 클릭에도 정확한 히트박스를 보장한다.
     /// </summary>
-    public void UpdateLayout(Rect2 panelRect, GameSession session, float scale)
+    public void UpdateLayout(Rect2 contentRect, GameSession session, float scale)
     {
         var sim = session.Simulation;
         var story = session.Story;
 
         float pad = 12f * scale;
-        float contentTop = panelRect.Position.Y + 42f * scale;
-        float contentW = panelRect.Size.X - pad * 2f;
+        float contentTop = contentRect.Position.Y;
+        float contentW = contentRect.Size.X - pad * 2f;
 
         float barH = 30f * scale;
-        _summaryBarRect = new Rect2(panelRect.Position.X + pad, contentTop, contentW, barH);
+        _summaryBarRect = new Rect2(contentRect.Position.X + pad, contentTop, contentW, barH);
 
         float markReadW = 74f * scale;
         float filterGap = 4f * scale;
-        float filterBtnH = 20f * scale;
-        float filterY = _summaryBarRect.Position.Y + 5f * scale;
+        float filterBtnH = 22f * scale;
+        float filterY = _summaryBarRect.Position.Y + 4f * scale;
         _markAllReadBtnRect = new Rect2(_summaryBarRect.End.X - markReadW - 6f * scale, filterY, markReadW, filterBtnH);
 
         ReadOnlySpan<(JournalFilter Filter, float WidthDp)> filterDefs = stackalloc (JournalFilter, float)[]
         {
-            (JournalFilter.All, 42f),
-            (JournalFilter.Unread, 68f),
-            (JournalFilter.Stories, 42f),
-            (JournalFilter.CutscenesAndForeshadow, 42f),
+            (JournalFilter.All, 46f),
+            (JournalFilter.Unread, 78f),
+            (JournalFilter.Stories, 46f),
+            (JournalFilter.CutscenesAndForeshadow, 46f),
         };
         float totalFilterW = 0f;
         for (int i = 0; i < filterDefs.Length; i++)
@@ -106,17 +106,17 @@ public sealed class JournalView
         }
 
         float bodyTop = _summaryBarRect.End.Y + 8f * scale;
-        float bodyH = Mathf.Max(80f * scale, panelRect.End.Y - bodyTop - pad);
+        float bodyH = Mathf.Max(80f * scale, contentRect.End.Y - bodyTop - pad);
         float splitGap = 10f * scale;
-        float leftW = Mathf.Round((contentW - splitGap) * 0.41f);
+        float leftW = Mathf.Round((contentW - splitGap) * 0.40f);
         float rightW = contentW - splitGap - leftW;
 
-        _leftAreaRect = new Rect2(panelRect.Position.X + pad, bodyTop, leftW, bodyH);
+        _leftAreaRect = new Rect2(contentRect.Position.X + pad, bodyTop, leftW, bodyH);
         _rightAreaRect = new Rect2(_leftAreaRect.End.X + splitGap, bodyTop, rightW, bodyH);
 
         var chapter = story.GetChapterForSection(sim.Section);
         float storyCardH = chapter is { PassengerStories.Count: > 0 }
-            ? Mathf.Min(_leftAreaRect.Size.Y * 0.42f, (24f + chapter.PassengerStories.Count * 17f) * scale)
+            ? Mathf.Min(_leftAreaRect.Size.Y * 0.42f, (28f + chapter.PassengerStories.Count * 19f) * scale)
             : 0f;
 
         float listTop = _leftAreaRect.Position.Y;
@@ -157,7 +157,7 @@ public sealed class JournalView
             if (!selectedInList)
                 _selectedEntryId = _filteredBuf[0].EntryId;
 
-            float itemH = 34f * scale;
+            float itemH = 40f * scale;
             float itemGap = 4f * scale;
             float lPad = 6f * scale;
             float totalContentH = lPad * 2f + _filteredBuf.Count * (itemH + itemGap) - itemGap;
@@ -185,7 +185,7 @@ public sealed class JournalView
         if (selectedEntry is not null && selectedEntry.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial)
         {
             float btnW = 92f * scale;
-            _replayBtnRect = new Rect2(_rightAreaRect.End.X - btnW - 8f * scale, _rightAreaRect.Position.Y + 8f * scale, btnW, 22f * scale);
+            _replayBtnRect = new Rect2(_rightAreaRect.End.X - btnW - 8f * scale, _rightAreaRect.Position.Y + 9f * scale, btnW, 24f * scale);
         }
     }
 
@@ -371,7 +371,7 @@ public sealed class JournalView
 
         float summaryMaxW = Mathf.Max(60f * scale, (_filterHitboxes.Count > 0 ? _filterHitboxes[0].Rect.Position.X : _markAllReadBtnRect.Position.X) - _summaryBarRect.Position.X - 16f * scale);
         canvas.DrawString(font, new Vector2(_summaryBarRect.Position.X + 8f * scale, _summaryBarRect.Position.Y + 19f * scale),
-            summaryText, HorizontalAlignment.Left, summaryMaxW, Mathf.RoundToInt(10f * scale), UiStyle.TextPrimary);
+            summaryText, HorizontalAlignment.Left, summaryMaxW, UiStyle.FontPx(10f, scale), UiStyle.TextPrimary);
 
         DrawLeftColumn(canvas, session, chapter, font, scale);
         DrawRightDetail(canvas, _rightAreaRect, session, font, scale);
@@ -387,13 +387,13 @@ public sealed class JournalView
             canvas.DrawRect(_storyCardRect, UiStyle.SubPanelBg);
             canvas.DrawRect(_storyCardRect, UiStyle.BrassDim, filled: false, width: Mathf.Max(1f, scale));
 
-            canvas.DrawString(font, _storyCardRect.Position + new Vector2(8f * scale, 15f * scale),
+            canvas.DrawString(font, _storyCardRect.Position + new Vector2(8f * scale, 17f * scale),
                 $"핵심 사연 진행 ({chapter.Title})", HorizontalAlignment.Left, _storyCardRect.Size.X - 16f * scale,
-                Mathf.RoundToInt(9.5f * scale), UiStyle.BrassBright);
+                UiStyle.FontPx(9.5f, scale), UiStyle.BrassBright);
 
             var active = story.GetActiveStory(chapter.Section);
-            float rowY = _storyCardRect.Position.Y + 31f * scale;
-            float rowStep = 16.5f * scale;
+            float rowY = _storyCardRect.Position.Y + 35f * scale;
+            float rowStep = 19f * scale;
 
             for (int i = 0; i < chapter.PassengerStories.Count; i++)
             {
@@ -411,7 +411,7 @@ public sealed class JournalView
 
                 string line = $"{status}  {st.PassengerName} ({st.PassengerRole})";
                 canvas.DrawString(font, new Vector2(_storyCardRect.Position.X + 8f * scale, rowY), line,
-                    HorizontalAlignment.Left, _storyCardRect.Size.X - 16f * scale, Mathf.RoundToInt(9.2f * scale), col);
+                    HorizontalAlignment.Left, _storyCardRect.Size.X - 16f * scale, UiStyle.FontPx(9.2f, scale), col);
                 rowY += rowStep;
             }
         }
@@ -426,11 +426,11 @@ public sealed class JournalView
                 ? "미확인 대사가 없습니다."
                 : "기록된 대사가 아직 없습니다.";
             canvas.DrawString(font, _listViewportRect.Position + new Vector2(10f * scale, 24f * scale), emptyMsg,
-                HorizontalAlignment.Left, _listViewportRect.Size.X - 20f * scale, Mathf.RoundToInt(10f * scale), UiStyle.TextMuted);
+                HorizontalAlignment.Left, _listViewportRect.Size.X - 20f * scale, UiStyle.FontPx(10f, scale), UiStyle.TextMuted);
             return;
         }
 
-        float itemH = 34f * scale;
+        float itemH = 40f * scale;
         float itemGap = 4f * scale;
         float pad = 6f * scale;
         float y = _listViewportRect.Position.Y + pad - _listScrollY;
@@ -456,26 +456,26 @@ public sealed class JournalView
                 float tx = itemRect.Position.X + 8f * scale;
                 if (!entry.IsRead)
                 {
-                    canvas.DrawCircle(new Vector2(tx + 3f * scale, itemRect.Position.Y + 11f * scale), 3.2f * scale, UiStyle.UnreadDot);
+                    canvas.DrawCircle(new Vector2(tx + 3f * scale, itemRect.Position.Y + 12f * scale), 3.2f * scale, UiStyle.UnreadDot);
                     tx += 10f * scale;
                 }
 
                 string kindLabel = $"[{UiStyle.NarrativeKindLabel(entry.Kind)}]";
                 string timeLabel = UiStyle.FormatElapsed(entry.OccurredAtElapsedSeconds);
-                canvas.DrawString(font, new Vector2(tx, itemRect.Position.Y + 14f * scale), kindLabel,
-                    HorizontalAlignment.Left, 48f * scale, Mathf.RoundToInt(9f * scale), UiStyle.NarrativeKindColor(entry.Kind));
+                canvas.DrawString(font, new Vector2(tx, itemRect.Position.Y + 16f * scale), kindLabel,
+                    HorizontalAlignment.Left, 54f * scale, UiStyle.FontPx(9f, scale), UiStyle.NarrativeKindColor(entry.Kind));
 
-                canvas.DrawString(font, new Vector2(itemRect.End.X - 58f * scale, itemRect.Position.Y + 14f * scale), timeLabel,
-                    HorizontalAlignment.Right, 52f * scale, Mathf.RoundToInt(8.5f * scale), UiStyle.TextMuted);
+                canvas.DrawString(font, new Vector2(itemRect.End.X - 64f * scale, itemRect.Position.Y + 16f * scale), timeLabel,
+                    HorizontalAlignment.Right, 58f * scale, UiStyle.FontPx(8.5f, scale), UiStyle.TextMuted);
 
-                float titleLeft = tx + 40f * scale;
-                float titleW = Mathf.Max(30f * scale, itemRect.End.X - 60f * scale - titleLeft);
-                canvas.DrawString(font, new Vector2(titleLeft, itemRect.Position.Y + 14f * scale), entry.Title,
-                    HorizontalAlignment.Left, titleW, Mathf.RoundToInt(9.5f * scale), selected ? UiStyle.TextPrimary : UiStyle.TextSecondary);
+                float titleLeft = tx + 46f * scale;
+                float titleW = Mathf.Max(30f * scale, itemRect.End.X - 66f * scale - titleLeft);
+                canvas.DrawString(font, new Vector2(titleLeft, itemRect.Position.Y + 16f * scale), entry.Title,
+                    HorizontalAlignment.Left, titleW, UiStyle.FontPx(9.5f, scale), selected ? UiStyle.TextPrimary : UiStyle.TextSecondary);
 
                 string preview = entry.Lines.Count > 0 ? entry.Lines[0].Text : "";
-                canvas.DrawString(font, new Vector2(itemRect.Position.X + 8f * scale, itemRect.Position.Y + 28f * scale), preview,
-                    HorizontalAlignment.Left, itemRect.Size.X - 16f * scale, Mathf.RoundToInt(8.8f * scale), UiStyle.TextMuted);
+                canvas.DrawString(font, new Vector2(itemRect.Position.X + 8f * scale, itemRect.Position.Y + 33f * scale), preview,
+                    HorizontalAlignment.Left, itemRect.Size.X - 16f * scale, UiStyle.FontPx(8.8f, scale), UiStyle.TextMuted);
             }
         }
     }
@@ -490,19 +490,19 @@ public sealed class JournalView
         {
             var lines = UiStyle.WrapText(font,
                 "아직 기록된 이야기가 없습니다. 열차가 정류장에 도착하면 승객들의 사연과 전조, 컷신 대사가 이곳에 차곡차곡 기록됩니다.",
-                Mathf.RoundToInt(10.5f * scale), area.Size.X - 24f * scale);
+                UiStyle.FontPx(10.5f, scale), area.Size.X - 24f * scale);
             float py = area.Position.Y + 32f * scale;
             for (int i = 0; i < lines.Count; i++)
             {
                 canvas.DrawString(font, new Vector2(area.Position.X + 12f * scale, py), lines[i],
-                    HorizontalAlignment.Left, area.Size.X - 24f * scale, Mathf.RoundToInt(10.5f * scale), UiStyle.TextMuted);
-                py += 18f * scale;
+                    HorizontalAlignment.Left, area.Size.X - 24f * scale, UiStyle.FontPx(10.5f, scale), UiStyle.TextMuted);
+                py += 21f * scale;
             }
             return;
         }
 
         float pad = 12f * scale;
-        float headerH = 38f * scale;
+        float headerH = 44f * scale;
         canvas.DrawRect(new Rect2(area.Position.X + 1f, area.Position.Y + 1f, area.Size.X - 2f, headerH), UiStyle.CardBg);
         canvas.DrawLine(
             new Vector2(area.Position.X, area.Position.Y + headerH),
@@ -532,22 +532,22 @@ public sealed class JournalView
             rightReserved = _replayBtnRect.Size.X + 18f * scale;
         }
 
-        canvas.DrawString(font, new Vector2(area.Position.X + pad, area.Position.Y + 16f * scale), entry.Title,
+        canvas.DrawString(font, new Vector2(area.Position.X + pad, area.Position.Y + 18f * scale), entry.Title,
             HorizontalAlignment.Left, Mathf.Max(60f * scale, area.Size.X - pad - rightReserved),
-            Mathf.RoundToInt(11f * scale), UiStyle.TextPrimary);
+            UiStyle.FontPx(11f, scale), UiStyle.TextPrimary);
 
         string meta = $"{UiStyle.NarrativeKindLabel(entry.Kind)}  ·  운행 {UiStyle.FormatElapsed(entry.OccurredAtElapsedSeconds)}  ·  대사 {entry.Lines.Count}줄";
-        canvas.DrawString(font, new Vector2(area.Position.X + pad, area.Position.Y + 31f * scale), meta,
+        canvas.DrawString(font, new Vector2(area.Position.X + pad, area.Position.Y + 36f * scale), meta,
             HorizontalAlignment.Left, Mathf.Max(60f * scale, area.Size.X - pad - rightReserved),
-            Mathf.RoundToInt(9f * scale), UiStyle.TextSecondary);
+            UiStyle.FontPx(9f, scale), UiStyle.TextSecondary);
 
         // 대사 본문 (스크롤 지원, L-E: 줄바꿈 캐시 사용)
         var bodyRect = new Rect2(area.Position.X + pad, area.Position.Y + headerH + 8f * scale,
             area.Size.X - pad * 2f, Mathf.Max(30f * scale, area.Size.Y - headerH - 16f * scale));
 
-        int speakerFontSize = Mathf.RoundToInt(10f * scale);
-        int textFontSize = Mathf.RoundToInt(10.5f * scale);
-        float lineH = 17f * scale;
+        int speakerFontSize = UiStyle.FontPx(10f, scale);
+        int textFontSize = UiStyle.FontPx(10.5f, scale);
+        float lineH = 20f * scale;
         float wrapW = bodyRect.Size.X - 6f * scale;
 
         EnsureDetailWrapCache(entry, font, textFontSize, wrapW, lineH, scale);
@@ -564,7 +564,7 @@ public sealed class JournalView
                 canvas.DrawString(font, new Vector2(bodyRect.Position.X, cy), block.SpeakerHeader,
                     HorizontalAlignment.Left, bodyRect.Size.X, speakerFontSize, block.SpeakerCol);
             }
-            cy += 16f * scale;
+            cy += 19f * scale;
 
             for (int w = 0; w < block.WrappedLines.Count; w++)
             {
@@ -602,7 +602,7 @@ public sealed class JournalView
             string sh = mood is not null ? $"{speaker} ({mood})" : speaker;
             var wrapped = UiStyle.WrapText(font, line.Text, textFontSize, wrapW);
             _cachedDetailBlocks.Add((sh, UiStyle.SpeakerColor(line.Speaker), wrapped));
-            totalH += 16f * scale + wrapped.Count * lineH + 10f * scale;
+            totalH += 19f * scale + wrapped.Count * lineH + 10f * scale;
         }
         _cachedDetailTotalH = totalH;
     }

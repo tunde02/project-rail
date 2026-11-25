@@ -21,7 +21,10 @@ public sealed class ExteriorView
         public float Size;
     }
 
+    private const float StationWidthDp = 320.0f;
+
     private readonly List<SteamPuff> _puffs = new(40);
+    private readonly List<(ZoneType Zone, int IndexInZone, TrainCar Car)> _orderedCarsScratch = new();
     private readonly Random _rng = new(42);
 
     private double _scroll;
@@ -29,63 +32,151 @@ public sealed class ExteriorView
     private float _puffTimer;
     private float _animTime;
 
-    // 감속 정차 · 가속 출발 · 정류장 통과 물리 상태
+    // 감속 정차 · 가속 출발 · 정류장 통과 물리 상태(docs/PHASE3B2_TECH.md 10절, M2·D7)
+    private bool _initialized;
+    private int _lastTotalStops;
+    private double _lastSpeedScale = 1.0;
     private TrainMotionState _prevMotion = TrainMotionState.Running;
     private float _speedFactor = 1.0f;       // 0(정지) ~ 1(정상 속도)
     private float _departBurstTimer;         // 출발 시 진한 증기 분출 시간
     private bool _hasDepartingStation;
     private float _departingStationX;
     private string _departingStationName = "";
-    private float _lastStationWidth = 300f;
+    private float _lastStationWidth = 320f;
+
+    // 2단계 정차 연출(BrakingToStop) 상태
+    private bool _brakingToStop;
+    private float _brakeElapsed;
+    private float _brakeDuration = (float)StationApproachMath.DefaultBrakeDurationSeconds;
+    private float _brakeStartDist;
+    private string _brakeStationName = "";
 
     public Rect2 TrainBounds { get; private set; }
+    public bool IsBrakingToStop => _brakingToStop;
+    public float BrakeProgress => _brakingToStop ? Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f) : 1f;
 
-    public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize)
+    /// <summary>접힘→펼침 전환·오프라인 복귀·다중 역 통과 시 누적 연출 없이 현재 Core 상태로 즉시 스냅한다(10.3절).</summary>
+    public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize)
+    {
+        _initialized = true;
+        _lastTotalStops = sim.TotalStops;
+        _prevMotion = sim.MotionState;
+        _brakingToStop = false;
+        _brakeElapsed = 0f;
+        _hasDepartingStation = false;
+        _departBurstTimer = 0f;
+        _lastStationWidth = StationWidthDp * scale;
+        _speedFactor = sim.MotionState == TrainMotionState.Running ? 1.0f : 0.0f;
+    }
+
+    private static (float CenterX, float Width, float V0, float EffDist, float EffDuration) ComputeBrakeMetrics(
+        TrainSimulation sim, float scale, float viewportX, float viewportWidth)
+    {
+        float sw = StationWidthDp * scale;
+        float centerX = viewportX + viewportWidth * 0.5f - sw * 0.5f;
+        var m = StationApproachMath.ComputeBrakeMetrics(
+            sim.CurrentSpeedMultiplier,
+            scale,
+            centerX,
+            viewportX + viewportWidth);
+        return (centerX, sw, (float)m.V0, (float)m.EffectiveDistance, (float)m.EffectiveDuration);
+    }
+
+    public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize, double speedScale = 1.0)
     {
         _animTime += dt;
+        _lastSpeedScale = speedScale;
+
+        if (!_initialized)
+            SnapToCurrentState(sim, scale, viewportSize);
+
         var motion = sim.MotionState;
         bool wasAtStation = _prevMotion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         bool isAtStation = motion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
+        int deltaStops = sim.TotalStops - _lastTotalStops;
+        var (centerX, sw, v0, dEff, tEff) = ComputeBrakeMetrics(sim, scale, 0f, viewportSize.X);
+        _lastStationWidth = sw;
 
-        // 정류장에서 막 출발한 순간: 정류장을 그 자리에 남겨 두고 가속 출발 연출 시작
-        if (wasAtStation && motion == TrainMotionState.Running)
+        // 10.3절 엣지 케이스: 1프레임에 2역 이상 통과(오프라인·큰 dt) 또는 리셋(음수) 시 즉시 스냅
+        if (deltaStops > 1 || deltaStops < 0)
         {
+            SnapToCurrentState(sim, scale, viewportSize);
+            wasAtStation = isAtStation;
+            deltaStops = 0;
+        }
+        else if (deltaStops == 1 && isAtStation)
+        {
+            // 10.2절: 내부 도착 순간 BrakingToStop 연출 시작 (1×는 C¹ 연속, 고속은 T_fast 동기화)
+            _brakingToStop = true;
+            _brakeElapsed = 0f;
+            _brakeStartDist = dEff;
+            _brakeStationName = sim.CurrentStationName;
+            _hasDepartingStation = false;
+
+            float maxBrakeDur = (float)StationApproachMath.DefaultBrakeDurationSeconds;
+            if (speedScale > 1.01)
+            {
+                float tFast = Mathf.Clamp((float)(EconomyRules.DwellSeconds / speedScale) * 0.60f, 0.35f, maxBrakeDur);
+                if (sim.IsEventHoldActive || sim.StayOnNextStation)
+                    tFast = MathF.Max(tFast, MathF.Min(maxBrakeDur, 2.0f));
+                _brakeDuration = tFast;
+            }
+            else
+            {
+                _brakeDuration = MathF.Max(0.15f, tEff);
+            }
+        }
+        else if (wasAtStation && motion == TrainMotionState.Running)
+        {
+            // 정류장에서 막 출발한 순간: 현재 정류장 위치(감속 중 취소 포함)를 그대로 남겨 두고 가속 출발
+            float departX = _brakingToStop
+                ? centerX + _brakeStartDist * MathF.Pow(1f - BrakeProgress, 3f)
+                : centerX;
+            _brakingToStop = false;
             _hasDepartingStation = true;
             _departingStationName = sim.CurrentStationName;
-            _departingStationX = viewportSize.X * 0.5f - _lastStationWidth * 0.5f;
+            _departingStationX = departX;
             _speedFactor = 0.0f;
             _departBurstTimer = 1.8f;
         }
-        else if (isAtStation)
+        else if (!isAtStation)
         {
-            _hasDepartingStation = false;
-            _speedFactor = Mathf.Max(0f, _speedFactor - dt * 2.5f);
+            _brakingToStop = false;
         }
 
-        // 목표 속도 계수: 정차/정지는 0, 도착 직전(0.90~1.0)은 부드럽게 감속, 출발 시 3.2초간 묵직하게 가속
-        float targetFactor;
-        if (motion != TrainMotionState.Running)
+        float speedPx;
+        if (_brakingToStop && isAtStation)
         {
-            targetFactor = 0f;
-        }
-        else if (sim.LegProgressRatio > 0.90)
-        {
-            float brakeT = (float)((sim.LegProgressRatio - 0.90) / 0.10);
-            targetFactor = Mathf.Lerp(1.0f, 0.22f, brakeT);
+            _brakeElapsed += dt;
+            float u = Mathf.Clamp(_brakeElapsed / MathF.Max(0.01f, _brakeDuration), 0f, 1f);
+            // M2: 1×에서는 3*D_eff/T_eff == v0이므로 1×·고속 모두 (3*D/T)*(1-u)^2로 승강장과 레일 100% 무슬립 동기화
+            speedPx = (float)StationApproachMath.ComputeBrakingSpeedPx(_brakeStartDist, _brakeDuration, u);
+            _speedFactor = v0 > 1f ? Mathf.Clamp(speedPx / v0, 0f, 1.5f) : 0f;
+
+            if (u >= 1.0f)
+            {
+                _brakingToStop = false;
+                _speedFactor = 0f;
+                speedPx = 0f;
+            }
         }
         else
         {
-            targetFactor = 1.0f;
+            if (isAtStation)
+                _hasDepartingStation = false;
+
+            // 주행 중에는 도착 직전 사전 감속 없이 일정 속도(1.0)로 달려 BrakeStartX에서 v0로 자연스럽게 감속 시작
+            float targetFactor = motion == TrainMotionState.Running ? 1.0f : 0.0f;
+            if (targetFactor > _speedFactor)
+                _speedFactor = Mathf.Min(targetFactor, _speedFactor + dt / 3.2f); // 3.2초 부드러운 출발 가속
+            else
+                _speedFactor = Mathf.Max(targetFactor, _speedFactor - dt * 1.8f); // 연료 부족 정지 관성 감속
+
+            speedPx = (float)(StationApproachMath.BaseScrollSpeed * sim.CurrentSpeedMultiplier * _speedFactor * scale);
         }
 
-        if (targetFactor > _speedFactor)
-            _speedFactor = Mathf.Min(targetFactor, _speedFactor + dt / 3.2f); // 3.2초 부드러운 출발 가속
-        else
-            _speedFactor = Mathf.Max(targetFactor, _speedFactor - dt * 1.8f);
-
-        float speedPx = (float)(68.0 * sim.CurrentSpeedMultiplier * _speedFactor * scale);
         _scroll += speedPx * dt;
-        _wheelPhase += (float)(6.8 * sim.CurrentSpeedMultiplier * _speedFactor) * dt;
+        _wheelPhase += (speedPx / MathF.Max(1f, 10f * scale)) * dt;
 
         // 출발 뒤 남겨진 정류장이 선로 속도와 똑같이 왼쪽으로 지나가며 화면 밖으로 퇴장
         if (_hasDepartingStation)
@@ -119,7 +210,7 @@ public sealed class ExteriorView
             : motion switch
             {
                 TrainMotionState.Running => Mathf.Clamp(0.20f / (float)Math.Max(0.4, sim.CurrentSpeedMultiplier * _speedFactor), 0.06f, 0.30f),
-                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => 0.45f,
+                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => _brakingToStop ? 0.24f : 0.45f,
                 _ => 0.85f,
             };
 
@@ -140,6 +231,7 @@ public sealed class ExteriorView
         }
 
         _prevMotion = motion;
+        _lastTotalStops = sim.TotalStops;
     }
 
     public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale)
@@ -240,26 +332,41 @@ public sealed class ExteriorView
 
     private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale)
     {
-        float sw = 320f * scale;
+        var (centerStationX, sw, _, dEff, _) = ComputeBrakeMetrics(sim, scale, viewport.Position.X, viewport.Size.X);
         _lastStationWidth = sw;
-        float centerStationX = viewport.Position.X + viewport.Size.X * 0.5f - sw * 0.5f;
+        float brakeStartX = centerStationX + dEff;
 
         // 1) 방금 출발해 뒤로 멀어지는 정류장
         if (_hasDepartingStation)
             DrawSingleStation(canvas, _departingStationX, railY, sw, _departingStationName, scale);
 
-        // 2) 정차 중이거나, 구간 60% 이후 미리 오른쪽에서 천천히 다가오는 다음 정류장
+        // 2) 정차 중(감속 연출 BrakingToStop 포함) 또는 주행 중 접근 중인 다음 정류장
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         if (atStation)
         {
-            DrawSingleStation(canvas, centerStationX, railY, sw, sim.CurrentStationName, scale);
+            if (_brakingToStop)
+            {
+                float brakeX = (float)StationApproachMath.ComputeBrakingStationX(centerStationX, _brakeStartDist, BrakeProgress);
+                DrawSingleStation(canvas, brakeX, railY, sw, _brakeStationName, scale);
+            }
+            else
+            {
+                DrawSingleStation(canvas, centerStationX, railY, sw, sim.CurrentStationName, scale);
+            }
         }
-        else if (sim.LegProgressRatio >= 0.60)
+        else if (_lastSpeedScale <= 1.01)
         {
-            // SmoothOut 이징으로 진입 초반엔 천천히 멀리서 보이다가 도착 직전 감속에 맞춰 자연스럽게 정차 지점에 정렬
-            float t = Mathf.Clamp((float)((sim.LegProgressRatio - 0.60) / 0.40), 0f, 1f);
-            float eased = 1f - (1f - t) * (1f - t);
-            float approachX = Mathf.Lerp(viewport.End.X + 40f * scale, centerStationX, eased);
+            // 1× 정상 속도(10.2절 M2·H-1): BaseStopMinutes 단위 반영으로 침목과 정확히 같은 속도 v0로 진입
+            float stationX = (float)StationApproachMath.Compute1xApproachX(
+                sim.LegProgressRatio, sim.CurrentLegDistance, brakeStartX, scale);
+            if (stationX <= viewport.End.X + 120f * scale)
+                DrawSingleStation(canvas, stationX, railY, sw, sim.NextStationName, scale);
+        }
+        else if (sim.LegProgressRatio >= 0.75)
+        {
+            // 고속 배속(> 1×, 10.2절): 0.75→1.0 구간에서 화면 우측 끝→BrakeStartX 선형 예고 접근
+            float t = Mathf.Clamp((float)((sim.LegProgressRatio - 0.75) / 0.25), 0f, 1f);
+            float approachX = Mathf.Lerp(viewport.End.X + 20f * scale, brakeStartX, t);
             DrawSingleStation(canvas, approachX, railY, sw, sim.NextStationName, scale);
         }
     }
@@ -293,11 +400,11 @@ public sealed class ExteriorView
         }
 
         // 역명판
-        var sign = new Rect2(stationX + sw * 0.22f, topY - 20f * scale, sw * 0.56f, 20f * scale);
+        var sign = new Rect2(stationX + sw * 0.22f, topY - 22f * scale, sw * 0.56f, 22f * scale);
         canvas.DrawRect(sign, new Color(0.14f, 0.12f, 0.18f, 0.98f));
         canvas.DrawRect(sign, brass, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        canvas.DrawString(ThemeDB.FallbackFont, sign.Position + new Vector2(6f * scale, 14f * scale), name,
-            HorizontalAlignment.Center, sign.Size.X - 12f * scale, Mathf.RoundToInt(10.5f * scale), new Color(0.96f, 0.90f, 0.76f));
+        canvas.DrawString(ThemeDB.FallbackFont, sign.Position + new Vector2(6f * scale, 15.5f * scale), name,
+            HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
     }
 
     private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale)
@@ -346,10 +453,12 @@ public sealed class ExteriorView
         float gap = 6f * scale;
         float wheelR = 6f * scale;
 
-        var cars = new List<(ZoneType Zone, int IndexInZone, TrainCar Car)>(sim.OrderedCars());
+        _orderedCarsScratch.Clear();
+        foreach (var entry in sim.OrderedCars())
+            _orderedCarsScratch.Add(entry);
         float totalW = 0f;
-        for (int i = 0; i < cars.Count; i++)
-            totalW += (cars[i].Zone == ZoneType.Engine ? engineW : carW) + (i > 0 ? gap : 0f);
+        for (int i = 0; i < _orderedCarsScratch.Count; i++)
+            totalW += (_orderedCarsScratch[i].Zone == ZoneType.Engine ? engineW : carW) + (i > 0 ? gap : 0f);
 
         // 화면 정중앙 배치 (좁은 해상도에서만 우측 경계 보정)
         float startX = viewport.Position.X + (viewport.Size.X - totalW) * 0.5f;
@@ -362,9 +471,9 @@ public sealed class ExteriorView
         var brass = new Color(0.80f, 0.62f, 0.32f);
         var darkIron = new Color(0.14f, 0.13f, 0.18f);
 
-        for (int i = 0; i < cars.Count; i++)
+        for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
-            var (zone, _, car) = cars[i];
+            var (zone, _, car) = _orderedCarsScratch[i];
             float w = zone == ZoneType.Engine ? engineW : carW;
             float buffLevel = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
 

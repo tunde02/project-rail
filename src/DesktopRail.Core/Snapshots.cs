@@ -85,6 +85,10 @@ public sealed record StoryStateSnapshot
     public List<string> UnlockedEmotionIds { get; init; } = new();
     public List<string> Flags { get; init; } = new();
     public List<string> PendingCutsceneIds { get; init; } = new();
+    public List<string> ViewedCodexIds { get; init; } = new();
+    public List<string> PendingStationHoldEntryIds { get; init; } = new();
+    /// <summary>확인 대기 중인 스토리 대화 ID(큐 순서 유지, 15.4절). 구 세이브는 빈 리스트로 하위 호환.</summary>
+    public List<string> PendingStoryDialogueIds { get; init; } = new();
     public List<JournalEntry> Journal { get; init; } = new();
     public double LastAlertElapsedSeconds { get; init; } = DefaultLastAlertElapsedSeconds;
     public Dictionary<string, ChapterProgressSnapshot> ChapterProgress { get; init; } = new();
@@ -100,10 +104,15 @@ public sealed record AudioSettingsSnapshot(
     bool SfxMuted = false,
     bool KeyClickSfx = false);
 
-/// <summary>UI 설정 스냅샷.</summary>
+/// <summary>
+/// UI 설정 스냅샷.
+/// - ExteriorHeightPercent: 패널 5탭·외부 주행 공용 확장 창 높이(40~60%, 기본 45%).
+/// - NormalBarPassThrough: 일반 뷰 반투명(클릭 통과) 토글 상태(기본 false = 불투명·클릭 막음).
+/// </summary>
 public sealed record UiSettingsSnapshot(
-    int ExteriorHeightPercent = 40,
-    bool AlwaysOnTop = true);
+    int ExteriorHeightPercent = 45,
+    bool AlwaysOnTop = true,
+    bool NormalBarPassThrough = false);
 
 /// <summary>
 /// 통합 세이브 루트 스냅샷. SchemaVersion은 이 최상위 객체 한 곳에서만 관리한다(M5).
@@ -281,6 +290,23 @@ public static class SnapshotJson
             UnlockedEmotionIds = (st.UnlockedEmotionIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             Flags = (st.Flags ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             PendingCutsceneIds = (st.PendingCutsceneIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
+            ViewedCodexIds = (st.ViewedCodexIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList(),
+            PendingStationHoldEntryIds = (st.PendingStationHoldEntryIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList(),
+            PendingStoryDialogueIds = (st.PendingStoryDialogueIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList(),
             Journal = cleanJournal,
             LastAlertElapsedSeconds = SanitizeFinite(st.LastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),
             ChapterProgress = cleanChapterProgress,

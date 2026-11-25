@@ -206,6 +206,10 @@ public static class StoryScriptLoader
             ValidateLines(ev.Lines, $"event '{ev.Id}'", errors);
             ValidateEffects(ev.Effects, crewIds, grantedMaterials, $"event '{ev.Id}'", errors);
 
+            // 15.1절: 컷신·튜토리얼은 화면 표시가 정해진 스토리 채널이므로 일상 대화 등급을 허용하지 않는다
+            if (ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial && ev.Presentation == DialoguePresentation.Ambient)
+                errors.Add($"event '{ev.Id}' kind {ev.Kind} must not use presentation 'ambient'.");
+
             if (ev.Trigger is null)
             {
                 errors.Add($"event '{ev.Id}' trigger must not be null.");

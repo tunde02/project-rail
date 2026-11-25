@@ -149,9 +149,16 @@ public class StoryEngineTests
         session.SetAway(true);
         session.Advance(605.0, NoBuff);
         Assert.Equal(1, session.Simulation.SectionStops);
-        Assert.Equal(0, session.Story.PendingBubbleCount);
+        // 피드백 2차(15.2절): 부재 중 도착한 스토리 대화는 무음으로 대기열에 쌓였다가 복귀 뒤 알림으로 확인받는다.
+        Assert.Equal(1, session.Story.PendingBubbleCount);
+        Assert.True(session.Story.TryPeekBubble(out var awayBubble));
+        Assert.False(awayBubble!.PlayAlertSound);
         Assert.True(session.Story.UnreadJournalCount >= 1);
         Assert.Equal(0.0, session.Story.CaptureSnapshot().LastAlertElapsedSeconds, 1e-6);
+
+        // 부재 해제 후 사용자가 대기 중이던 대화를 확인
+        session.SetAway(false);
+        Assert.True(session.Story.AcknowledgeBubble(awayBubble.EntryId));
 
         // 부재 해제 후 600초 쿨다운 창 안(t=605+300=905s, 부재 중 소비했더라면 무음이었을 시점)에 비바이패스 정차 발생 → 소리 정상 재생
         session.SetAway(false);

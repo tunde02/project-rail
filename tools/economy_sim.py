@@ -8,10 +8,14 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
     python tools/economy_sim.py --verbose  # 구간별 세부 지표도 출력
     python tools/economy_sim.py --autobuy  # 연료 자동 구매를 켠 경우
     python tools/economy_sim.py --stress   # 연료실을 미루는 구매 습관도 검증(연료 부족 정지 확인)
+    python tools/economy_sim.py --idle-confirm=60  # 방치 사용자가 스토리 대화를 확인하기까지 걸리는 시간(분)을 바꿔 본다
 
 가정:
 - 하루 ONLINE_HOURS 실행 후 나머지는 꺼 둔다(4.4.8 오프라인 정산 포함). 시간은 모두 "누적 실행 시간".
 - 역에 도착하면 DWELL_MIN 동안 서 있다(생산은 계속).
+- 스토리 대화 역(사연 단계 역 + 구간당 전조 2역)에서는 사용자가 대화를 직접 확인할 때까지 서 있다(PHASE3B2_TECH 15.3절,
+  오너 지적으로 수정). 방치 사용자는 도착 뒤 IDLE_CONFIRM_MIN분(실행 시간 기준)이 지나서 확인한다고 가정한다.
+  평균·적극 사용자와 가상 입력 패턴은 화면을 보고 있어 기본 정차(1분) 안에 확인한다고 본다.
 - 구매 습관 두 가지: "최저가"(원하는 것 중 가장 싼 것을 살 때까지 모은다),
   "효율"(연료실은 소비를 못 따라갈 때만, 나머지는 기관실·여관·공방 중 가장 싼 것).
 - 장식품은 살 업그레이드가 하나도 없을 때만 남는 금화로 가장 싼 것부터 산다.
@@ -47,6 +51,21 @@ TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부
 LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차 = 28정차
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
+# 방치 사용자가 스토리 대화 역 도착 뒤 대화를 확인하기까지의 실행 시간(분). 0이면 확인 대기를 끈다(기존 결과와 동일).
+# 꺼 둔 시간(오프라인)에는 열차가 원래 움직이지 않으므로 대기도 실행 시간으로만 센다.
+IDLE_CONFIRM_MIN = 30
+for _arg in sys.argv:
+    if _arg.startswith("--idle-confirm="):
+        IDLE_CONFIRM_MIN = int(_arg.split("=", 1)[1])
+FORESHADOW_PER_SECTION = 2  # 구간마다 사연 사이 일반 정차 구간 끝에 오는 전조 역 수(0구간: 8·16번째 정차)
+
+
+def is_story_stop(stop, story_len):
+    """구간 안 stop번째(1부터) 정차가 스토리 대화 역인지. 사연 구간(1~L, 2L+1~3L, ...)과 전조 역(2L, 4L, ...)."""
+    seg = (stop - 1) // story_len
+    if seg % 2 == 0:
+        return True
+    return stop % (2 * story_len) == 0 and stop // (2 * story_len) <= FORESHADOW_PER_SECTION
 
 
 def section_stops_needed(story_count, story_len):
@@ -393,8 +412,9 @@ class Train:
             self.purchases += 1
 
 
-def run(buffs, policy, stories=None, tuner=None):
-    """stories가 없으면 목표 시간에 강제로 해금하며 기록만 한다(보정 모드)."""
+def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
+    """stories가 없으면 목표 시간에 강제로 해금하며 기록만 한다(보정 모드).
+    confirm_min > 0이면 스토리 대화 역에서 도착 뒤 confirm_min분이 지나야 출발한다(기본 정차보다 짧으면 기본 정차)."""
     t = Train(buffs, policy)
     k = stops = minute = online = dwell = 0
     first = True
@@ -404,7 +424,7 @@ def run(buffs, policy, stories=None, tuner=None):
         return {"purchases": 0, "income": 0.0, "fuel_income": 0.0, "minutes": 0, "intervals": [],
                 "last": online, "start": online, "engine_capped": None, "capped": 0,
                 "decor": sum(t.decor), "decor_coins": t.decor_coins, "fuel_bought": t.fuel_bought,
-                "stalled": 0, "stall_count": t.stall_count}
+                "stalled": 0, "stall_count": t.stall_count, "story_wait": 0}
 
     sec = new_sec()
     while k < len(TARGET_HOURS) and online < 400 * 60:
@@ -452,6 +472,9 @@ def run(buffs, policy, stories=None, tuner=None):
             first = False
             stops += 1
             dwell = DWELL_MIN
+            if confirm_min > 0 and stories is not None and is_story_stop(stops, STORY_LEN[k]):
+                dwell = max(DWELL_MIN, confirm_min)  # 스토리 대화를 확인할 때까지 그 역에서 대기
+                sec["story_wait"] += dwell - DWELL_MIN
             fuel_income = t.surplus * FUEL_PRICE
             earned = t.fare(d, stops - 1) + fuel_income
             t.inn_acc = t.inn_n = 0.0
@@ -499,6 +522,7 @@ def run(buffs, policy, stories=None, tuner=None):
                 "fuel_bought": t.fuel_bought - sec["fuel_bought"],
                 "stalled": sec["stalled"] / span,
                 "stalls": t.stall_count - sec["stall_count"],
+                "story_wait": sec["story_wait"] / span,
             })
             if tuner is not None:
                 t.gears -= tuner[k]
@@ -568,7 +592,8 @@ def table(rec, verbose):
                        f"연료 판매 비중 {r['fuel_share'] * 100:.1f}%, 기관실 상한 도달 {ec}, 조율 장치 {r['tuner_h']:.2f}시간분, {lv}")
             out.append(f"    금화 수입 {r['income_h']:,.0f}/시간, 살 업그레이드 없음 {r['capped'] * 100:.0f}%, "
                        f"장식품 {r['decor']}개(수입의 {r['decor_share'] * 100:.0f}%), 연료 구매 {r['fuel_bought']:,.0f}, "
-                       f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명")
+                       f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명, "
+                       f"스토리 대화 확인 대기 구간 시간의 {r['story_wait'] * 100:.1f}%")
     return "\n".join(out)
 
 
@@ -583,11 +608,21 @@ def main():
         print(f"| {e} | {TARGET_HOURS[i]}h | {stories[i]} × {STORY_LEN[i]} | {n} | {n / SECTION_STATIONS[i]:.0f}회 | {tuner[i]:,} |")
     for policy in POLICIES:
         for name, buffs in SCENARIOS.items():
-            rec = run(buffs, policy, stories, tuner)
-            print(f"\n## 검증: {name} 사용자, {policy} 구매\n")
+            confirm = IDLE_CONFIRM_MIN if name == "방치" else 0
+            rec = run(buffs, policy, stories, tuner, confirm)
+            note = f" (스토리 역 확인 {confirm}분 뒤)" if confirm else ""
+            print(f"\n## 검증: {name} 사용자, {policy} 구매{note}\n")
             print(table(rec, verbose))
             if len(rec) < len(EMOTIONS):
                 print(f"\n※ 400시간 안에 {EMOTIONS[len(rec)]}에 도달하지 못함")
+
+    print("\n## 검증: 방치 사용자 스토리 대화 확인 지연별 도달 시간 (최저가 구매)\n")
+    print("| 확인 지연 | " + " | ".join(EMOTIONS) + " |")
+    print("|---|" + "---|" * len(EMOTIONS))
+    for delay in (0, 10, 30, 60, 120):
+        rec = run(SCENARIOS["방치"], "최저가", stories, tuner, delay)
+        cells = [f"{r['hour']:.1f}h" for r in rec] + ["-"] * (len(EMOTIONS) - len(rec))
+        print(f"| {delay}분 | " + " | ".join(cells) + " |")
 
     print("\n## 검증: 가상 입력 패턴 (최저가 구매)\n")
     print("| 하루 패턴 | 평균 버프(그룹 1/2/3/4) | " + " | ".join(EMOTIONS) + " |")
