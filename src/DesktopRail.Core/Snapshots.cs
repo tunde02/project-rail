@@ -86,6 +86,7 @@ public sealed record StoryStateSnapshot
     public List<string> Flags { get; init; } = new();
     public List<string> PendingCutsceneIds { get; init; } = new();
     public List<string> ViewedCodexIds { get; init; } = new();
+    public List<string> PendingStationHoldEntryIds { get; init; } = new();
     public List<JournalEntry> Journal { get; init; } = new();
     public double LastAlertElapsedSeconds { get; init; } = DefaultLastAlertElapsedSeconds;
     public Dictionary<string, ChapterProgressSnapshot> ChapterProgress { get; init; } = new();
@@ -101,9 +102,9 @@ public sealed record AudioSettingsSnapshot(
     bool SfxMuted = false,
     bool KeyClickSfx = false);
 
-/// <summary>UI 설정 스냅샷.</summary>
+/// <summary>UI 설정 스냅샷(ExteriorHeightPercent는 패널 5탭·외부 주행 공용 확장 창 높이, 기본 45%).</summary>
 public sealed record UiSettingsSnapshot(
-    int ExteriorHeightPercent = 40,
+    int ExteriorHeightPercent = 45,
     bool AlwaysOnTop = true);
 
 /// <summary>
@@ -283,6 +284,12 @@ public static class SnapshotJson
             Flags = (st.Flags ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             PendingCutsceneIds = (st.PendingCutsceneIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             ViewedCodexIds = (st.ViewedCodexIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList(),
+            PendingStationHoldEntryIds = (st.PendingStationHoldEntryIds ?? new())
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Select(x => x.Trim())
                 .Distinct(StringComparer.Ordinal)

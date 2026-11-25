@@ -30,6 +30,7 @@ public sealed class StoryEngine
     private readonly HashSet<string> _unlockedEmotionIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
     private readonly HashSet<string> _viewedCodexIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _stationHoldEntryIds = new(StringComparer.Ordinal);
     private readonly List<string> _pendingCutsceneIds = new();
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _readonlyPendingCutsceneIds;
 
@@ -111,6 +112,9 @@ public sealed class StoryEngine
     public IReadOnlySet<string> UnlockedEmotionIds => _unlockedEmotionIds;
     public IReadOnlySet<string> Flags => _flags;
     public IReadOnlySet<string> ViewedCodexIds => _viewedCodexIds;
+    public IReadOnlySet<string> PendingStationHoldEntryIds => _stationHoldEntryIds;
+    public bool HasActiveStationHoldEntries => _stationHoldEntryIds.Count > 0;
+    public StationArrivalNarrativeResult? LastStationArrivalResult { get; private set; }
     public IReadOnlyList<string> PendingCutsceneIds => _readonlyPendingCutsceneIds;
     public IReadOnlyList<NarrativePresentation> PendingCutscenes => _readonlyCutsceneQueue;
     public IReadOnlyList<JournalEntry> Journal => _readonlyJournal;
@@ -119,6 +123,7 @@ public sealed class StoryEngine
     public int PendingBubbleCount => _bubbleQueue.Count;
 
     public event Action? StateMutated;
+    public event Action? StationHoldEntriesCleared;
 
     public IReadOnlyList<StoryChapterData> GetLoadedChapters() => _orderedChapters;
 
@@ -161,6 +166,81 @@ public sealed class StoryEngine
         if (!_viewedCodexIds.Add(trimmed)) return false;
         StateMutated?.Invoke();
         return true;
+    }
+
+    /// <summary>현재 이벤트 정류장 정차 연장에서 소비를 기다리는 대화/강제 컷신 ID를 등록한다(11.2절).</summary>
+    public void TrackStationHoldEntries(IEnumerable<string> entryIds)
+    {
+        ArgumentNullException.ThrowIfNull(entryIds);
+        bool added = false;
+        foreach (var id in entryIds)
+        {
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            if (_stationHoldEntryIds.Add(id.Trim()))
+                added = true;
+        }
+        if (added)
+            StateMutated?.Invoke();
+    }
+
+    /// <summary>이벤트 정류장 정차 연장 추적을 조용히 비운다(비상 출발·부재·구간 전환 시 호출, M4).</summary>
+    public void ClearStationHoldEntries()
+    {
+        if (_stationHoldEntryIds.Count == 0) return;
+        _stationHoldEntryIds.Clear();
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>
+    /// 저장 복원 시 PendingStationHoldEntryIds 중 일지에 미확인 상태로 남아 있는 항목만 큐에 재수화하고 추적을 재무장한다(H2·H3).
+    /// 이미 읽었거나 존재하지 않는 항목은 건너뛰어 영구 정지(데드락)를 원천 차단한다.
+    /// </summary>
+    public int RehydrateStationHoldFromJournal(IReadOnlyList<string> entryIds)
+    {
+        _stationHoldEntryIds.Clear();
+        if (entryIds is null || entryIds.Count == 0) return 0;
+
+        int rehydrated = 0;
+        foreach (var rawId in entryIds)
+        {
+            if (string.IsNullOrWhiteSpace(rawId)) continue;
+            string id = rawId.Trim();
+            var entry = _journal.FirstOrDefault(j => string.Equals(j.EntryId, id, StringComparison.Ordinal));
+            if (entry is null || entry.IsRead) continue;
+
+            if (entry.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial)
+            {
+                bool hasForcedInQueue = _cutsceneQueue.Any(c =>
+                    string.Equals(c.SourceId, entry.SourceId, StringComparison.Ordinal)
+                    && c.DisplayMode == CutsceneDisplayMode.Forced);
+                if (!hasForcedInQueue) continue;
+
+                if (_stationHoldEntryIds.Add(entry.EntryId))
+                    rehydrated++;
+            }
+            else
+            {
+                bool alreadyQueued = _bubbleQueue.Any(b => string.Equals(b.EntryId, entry.EntryId, StringComparison.Ordinal));
+                if (!alreadyQueued)
+                {
+                    _bubbleQueue.Enqueue(new NarrativePresentation(
+                        entry.EntryId,
+                        entry.SourceId,
+                        entry.Kind,
+                        CutsceneDisplayMode.Notification,
+                        entry.Title,
+                        entry.Lines,
+                        PlayAlertSound: false,
+                        entry.OccurredAtElapsedSeconds,
+                        Priority: 50));
+                }
+
+                if (_stationHoldEntryIds.Add(entry.EntryId))
+                    rehydrated++;
+            }
+        }
+
+        return rehydrated;
     }
 
     public void SetAway(bool isAway) => IsAway = isAway;
@@ -216,22 +296,24 @@ public sealed class StoryEngine
         return false;
     }
 
-    /// <summary>말풍선 표시가 끝났을 때 큐에서 제거한다.</summary>
+    /// <summary>말풍선 표시가 끝났을 때 큐에서 제거하고, 이벤트 정차 연장 추적 항목이면 해소한다.</summary>
     public bool AcknowledgeBubble(string entryId)
     {
         if (_bubbleQueue.Count == 0) return false;
         if (!string.Equals(_bubbleQueue.Peek().EntryId, entryId, StringComparison.Ordinal))
             return false;
         _bubbleQueue.Dequeue();
+        ResolveStationHoldEntry(entryId);
         return true;
     }
 
-    /// <summary>컷신 시청/스킵 완료 시 PendingCutsceneIds와 컷신 큐에서 제거하고 일지 읽음 처리한다(M7).</summary>
+    /// <summary>컷신 시청/스킵 완료 시 PendingCutsceneIds와 컷신 큐에서 제거하고 일지 읽음 및 정차 연장 추적을 해소한다(M7).</summary>
     public bool CompleteCutscene(string eventId)
     {
         bool removedPending = _pendingCutsceneIds.Remove(eventId);
         int removedQueue = _cutsceneQueue.RemoveAll(c => string.Equals(c.SourceId, eventId, StringComparison.Ordinal));
         MarkJournalRead(eventId);
+        ResolveStationHoldEntry(eventId);
 
         if (removedPending || removedQueue > 0)
         {
@@ -239,6 +321,15 @@ public sealed class StoryEngine
             return true;
         }
         return false;
+    }
+
+    private void ResolveStationHoldEntry(string entryId)
+    {
+        if (string.IsNullOrWhiteSpace(entryId)) return;
+        if (!_stationHoldEntryIds.Remove(entryId)) return;
+        StateMutated?.Invoke();
+        if (_stationHoldEntryIds.Count == 0)
+            StationHoldEntriesCleared?.Invoke();
     }
 
     /// <summary>게임 시작 시 onGameStart 이벤트(오프닝 등)를 평가한다.</summary>
@@ -291,13 +382,21 @@ public sealed class StoryEngine
         }
     }
 
-    /// <summary>정류장 도착 시 핵심 사연 진행 + 정차 이벤트 + 앰비언트를 평가한다.</summary>
-    public void OnStationArrived(TrainSimulation sim, StationArrivalEventArgs arrival)
+    /// <summary>정류장 도착 시 핵심 사연 진행 + 정차 이벤트 + 앰비언트를 평가하고 이벤트 정차 연장 대상 ID를 반환한다(11.1절, M5).</summary>
+    public StationArrivalNarrativeResult OnStationArrived(TrainSimulation sim, StationArrivalEventArgs arrival)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (!_chaptersBySection.TryGetValue(arrival.Section, out var chapter)) return;
+        if (!_chaptersBySection.TryGetValue(arrival.Section, out var chapter))
+        {
+            LastStationArrivalResult = StationArrivalNarrativeResult.Empty;
+            return StationArrivalNarrativeResult.Empty;
+        }
 
-        bool storyTriggered = AdvancePassengerStory(chapter, sim, arrival);
+        var blockingIds = new List<string>();
+        string? storyEntryId = AdvancePassengerStory(chapter, sim, arrival);
+        bool storyTriggered = storyEntryId is not null;
+        if (storyEntryId is not null)
+            blockingIds.Add(storyEntryId);
 
         var arrivalEvents = chapter.Events
             .Where(e => e.Trigger.Type == StoryTriggerType.OnStationArrival && CanFireEvent(e, sim))
@@ -305,11 +404,23 @@ public sealed class StoryEngine
             .ToList();
 
         foreach (var ev in arrivalEvents)
+        {
             FireEvent(chapter, ev, sim);
+            bool isCutsceneChannel = ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial;
+            // M5: Notification 모드 컷신은 비강제 알림 배지 전용이므로 이벤트 정차 연장 추적에서 제외
+            if (!isCutsceneChannel || ev.DisplayMode == CutsceneDisplayMode.Forced)
+                blockingIds.Add(ev.Id);
+        }
 
         // 핵심 사연·고우선 정차 이벤트가 없는 일반 정차에만 앰비언트 대사 출력 (M8: 해당 구간 장에서만)
         if (!storyTriggered && arrivalEvents.Count == 0)
             EmitAmbientLine(chapter, sim, arrival.StationIndex);
+
+        var result = blockingIds.Count > 0
+            ? new StationArrivalNarrativeResult(true, blockingIds)
+            : StationArrivalNarrativeResult.Empty;
+        LastStationArrivalResult = result;
+        return result;
     }
 
     /// <summary>연료 부족 정지 시 튜토리얼 등 onFuelStall 이벤트를 평가한다.</summary>
@@ -335,9 +446,14 @@ public sealed class StoryEngine
         {
             if (string.Equals(_journal[i].EntryId, entryId, StringComparison.Ordinal))
             {
-                if (_journal[i].IsRead) return false;
+                if (_journal[i].IsRead)
+                {
+                    ResolveStationHoldEntry(entryId);
+                    return false;
+                }
                 _journal[i] = _journal[i] with { IsRead = true };
                 StateMutated?.Invoke();
+                ResolveStationHoldEntry(entryId);
                 return true;
             }
         }
@@ -355,7 +471,13 @@ public sealed class StoryEngine
                 changed = true;
             }
         }
-        if (changed) StateMutated?.Invoke();
+        bool hadHold = _stationHoldEntryIds.Count > 0;
+        if (hadHold)
+            _stationHoldEntryIds.Clear();
+        if (changed || hadHold)
+            StateMutated?.Invoke();
+        if (hadHold)
+            StationHoldEntriesCleared?.Invoke();
     }
 
     /// <summary>현재 구간의 공방 감정 조율 장치 상태를 조회한다.</summary>
@@ -473,6 +595,7 @@ public sealed class StoryEngine
             Flags = _flags.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             PendingCutsceneIds = _pendingCutsceneIds.ToList(),
             ViewedCodexIds = _viewedCodexIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+            PendingStationHoldEntryIds = _stationHoldEntryIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             Journal = _journal.ToList(),
             LastAlertElapsedSeconds = SnapshotJson.SanitizeFinite(_lastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),
             ChapterProgress = chapterSnapshots,
@@ -492,11 +615,13 @@ public sealed class StoryEngine
         _unlockedEmotionIds.Clear();
         _flags.Clear();
         _viewedCodexIds.Clear();
+        _stationHoldEntryIds.Clear();
         _pendingCutsceneIds.Clear();
         _journal.Clear();
         _journalEntryIds.Clear();
         _cutsceneQueue.Clear();
         _bubbleQueue.Clear();
+        LastStationArrivalResult = null;
 
         GirlMoodState = string.IsNullOrWhiteSpace(snapshot.GirlMoodState) ? "emotionless" : snapshot.GirlMoodState;
         MemoryFragments = Math.Max(0, snapshot.MemoryFragments);
@@ -606,7 +731,7 @@ public sealed class StoryEngine
         }
     }
 
-    private bool AdvancePassengerStory(StoryChapterData chapter, TrainSimulation sim, StationArrivalEventArgs arrival)
+    private string? AdvancePassengerStory(StoryChapterData chapter, TrainSimulation sim, StationArrivalEventArgs arrival)
     {
         var prog = GetOrCreateProgress(chapter.ChapterId);
         PassengerStoryDef? story = null;
@@ -631,7 +756,7 @@ public sealed class StoryEngine
                 .Where(s => !_completedStoryIds.Contains(s.Id) && s.StartAtSectionStop <= arrival.SectionStops)
                 .OrderBy(s => s.StartAtSectionStop)
                 .FirstOrDefault();
-            if (story is null) return false;
+            if (story is null) return null;
             nextStepIndex = 1;
         }
 
@@ -640,7 +765,7 @@ public sealed class StoryEngine
         {
             _completedStoryIds.Add(story.Id);
             prog.ActiveStory = null;
-            return false;
+            return null;
         }
 
         ApplyEffects(step.Effects, sim);
@@ -675,7 +800,7 @@ public sealed class StoryEngine
         }
 
         StateMutated?.Invoke();
-        return true;
+        return entryId;
     }
 
     private bool CanFireEvent(StoryEventDef ev, TrainSimulation sim)

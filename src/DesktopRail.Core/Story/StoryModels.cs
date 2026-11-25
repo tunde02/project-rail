@@ -211,3 +211,11 @@ public readonly record struct EmotionUnlockResult(
     EmotionUnlockFailure Failure,
     NarrativePresentation? ClimaxCutscene,
     bool SectionAdvanced);
+
+/// <summary>정류장 도착 서사 평가 결과(이벤트 정차 연장 추적용, 11.1~11.2절).</summary>
+public sealed record StationArrivalNarrativeResult(
+    bool HasBlockingDialogue,
+    IReadOnlyList<string> BlockingEntryIds)
+{
+    public static readonly StationArrivalNarrativeResult Empty = new(false, Array.Empty<string>());
+}

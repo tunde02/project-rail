@@ -113,6 +113,7 @@ public sealed class TrainSimulation
     public TrainMotionState MotionState { get; private set; } = TrainMotionState.Running;
     public double DwellRemainingSeconds { get; private set; }
     public bool StayOnNextStation { get; private set; }
+    public bool IsEventHoldActive { get; private set; }
 
     public StationArrivalSummary? LastArrival { get; private set; }
     public double ElapsedSeconds { get; private set; }
@@ -254,11 +255,14 @@ public sealed class TrainSimulation
         switch (MotionState)
         {
             case TrainMotionState.DockedAtStation:
-                DwellRemainingSeconds -= dtSeconds;
-                if (DwellRemainingSeconds <= 0)
+                if (DwellRemainingSeconds > 0)
+                    DwellRemainingSeconds = Math.Max(0.0, DwellRemainingSeconds - dtSeconds);
+                if (DwellRemainingSeconds <= 0 && !IsEventHoldActive)
                 {
                     DwellRemainingSeconds = 0;
-                    MotionState = TrainMotionState.Running;
+                    MotionState = StayOnNextStation
+                        ? TrainMotionState.StayingAtStation
+                        : TrainMotionState.Running;
                 }
                 break;
 
@@ -373,6 +377,8 @@ public sealed class TrainSimulation
         _innBuffWeightedSum = 0.0;
         _innBuffWeightedSeconds = 0.0;
 
+        IsEventHoldActive = false;
+
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
             MotionState = TrainMotionState.Running;
@@ -385,9 +391,56 @@ public sealed class TrainSimulation
         return true;
     }
 
-    /// <summary>머무르기 토글. 정차 중이면 즉시 정차 유지/자동 정차 전환, 주행 중이면 다음 역 머무르기 예약.</summary>
+    /// <summary>
+    /// 이벤트 역 대화 소비가 끝날 때까지 정차를 연장한다(H1 'B 변형': DockedAtStation과 StayOnNextStation 보존).
+    /// </summary>
+    public void EnterEventHold()
+    {
+        if (MotionState is not (TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation))
+            return;
+        if (IsEventHoldActive) return;
+
+        IsEventHoldActive = true;
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>
+    /// 이벤트 역 정차 연장을 해제한다(M4: 비활성 시 no-op).
+    /// 정차 타이머가 이미 만료된 상태면 StayOnNextStation에 따라 즉시 StayingAtStation 또는 Running으로 전환한다.
+    /// </summary>
+    public void ReleaseEventHold()
+    {
+        if (!IsEventHoldActive) return;
+
+        IsEventHoldActive = false;
+        if (MotionState == TrainMotionState.DockedAtStation)
+        {
+            if (DwellRemainingSeconds <= 0.0)
+            {
+                DwellRemainingSeconds = 0.0;
+                MotionState = StayOnNextStation
+                    ? TrainMotionState.StayingAtStation
+                    : TrainMotionState.Running;
+            }
+        }
+        else if (MotionState == TrainMotionState.StayingAtStation && !StayOnNextStation)
+        {
+            MotionState = TrainMotionState.Running;
+        }
+
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>머무르기 토글. 이벤트 대화 홀드 중에는 출발시키지 않고 대화 후 머무름 예약만 토글한다(11.3절).</summary>
     public void ToggleStay()
     {
+        if (IsEventHoldActive)
+        {
+            StayOnNextStation = !StayOnNextStation;
+            StateMutated?.Invoke();
+            return;
+        }
+
         if (MotionState == TrainMotionState.DockedAtStation)
         {
             StayOnNextStation = true;
@@ -406,14 +459,20 @@ public sealed class TrainSimulation
         StateMutated?.Invoke();
     }
 
-    /// <summary>정차·머무르기 중 즉시 출발한다.</summary>
+    /// <summary>정차·머무르기·이벤트 홀드 중 즉시 출발한다.</summary>
     public void DepartNow()
     {
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
+            IsEventHoldActive = false;
             StayOnNextStation = false;
             DwellRemainingSeconds = 0;
             MotionState = TrainMotionState.Running;
+            StateMutated?.Invoke();
+        }
+        else if (IsEventHoldActive)
+        {
+            IsEventHoldActive = false;
             StateMutated?.Invoke();
         }
     }
@@ -1020,6 +1079,34 @@ public sealed class TrainSimulation
 
     /// <summary>테스트용 탱크 설정.</summary>
     public void SetFuelTank(double amount) => FuelTank = Math.Clamp(amount, 0.0, TankCapacity);
+
+    /// <summary>DevJumps 전용 구간 진행률 설정(L2: 프로덕션 공개 API 표면 보호를 위해 internal 제한).</summary>
+    internal void SetLegProgressRatioForDev(double ratio)
+    {
+        if (double.IsNaN(ratio) || double.IsInfinity(ratio))
+            throw new ArgumentOutOfRangeException(nameof(ratio));
+        double clamped = Math.Clamp(ratio, 0.0, 0.9999);
+        DistanceProgress = CurrentLegDistance * clamped;
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>DevJumps 전용: 정차·머무르기·연료 정지 상태를 주행 가능 상태로 정리한다.</summary>
+    internal void EnsureRunningForDev()
+    {
+        if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
+        {
+            IsEventHoldActive = false;
+            StayOnNextStation = false;
+            DwellRemainingSeconds = 0.0;
+            MotionState = TrainMotionState.Running;
+        }
+        else if (MotionState == TrainMotionState.StalledOutOfFuel)
+        {
+            double minFuel = Math.Max(TankCapacity * 0.5, RestartFuelThreshold + 30.0);
+            FuelTank = Math.Clamp(Math.Max(FuelTank, minFuel), 0.0, TankCapacity);
+            MotionState = TrainMotionState.Running;
+        }
+    }
 
     private void RecalculateCarCrewCounts()
     {
