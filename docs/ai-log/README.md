@@ -96,7 +96,7 @@
 | 14 | 11-25 | [Phase 3B — 서사 UI와 프레임 가드](2026-11-25_phase-3b-서사-ui.md) | Antigravity 워커 | 컷신·말풍선·확장 4탭·SessionFrameGuard, 테스트 77→92 |
 | 15 | 11-25 | [교차 검토 4회차 — Phase 3B 구현](2026-11-25_교차-검토-4-phase-3b-구현.md) | Claude(Orca 워커) | 높음 0·중간 5·낮음 9, 12건 수정·2건 보류 |
 | 16 | 11-25 | [캐릭터 시트 v3 반복](2026-11-25_캐릭터-시트-v3-반복.md) | rail 봇(Claude) + Antigravity 이미지 워커 | 6회 반복, 1회 생성 규칙·Python 배치·크롭 레퍼런스, 초상화 확정 |
-| 17 | 11-25 | [0구간 대본 톤 수정](2026-11-25_0구간-대본-톤-수정.md) | rail 봇(Claude) + Claude 워커 | 말없는 생일 파티 연출, 복선 연결, 테스트를 흐름 검증으로 (오너 검토 대기) |
+| 17 | 11-25 | [0구간 대본 톤 수정](2026-11-25_0구간-대본-톤-수정.md) | rail 봇(Claude) + Claude 워커·Gemini 워커 | Claude 2회 수정 vs Gemini 독립 버전 비교, Gemini 버전 채택·대사 담당 재배정 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
