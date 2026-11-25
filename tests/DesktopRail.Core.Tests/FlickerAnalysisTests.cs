@@ -93,6 +93,18 @@ public sealed class FlickerAnalysisTests
     }
 
     [Fact]
+    public void GradualFade_IsNotFlash()
+    {
+        // 프레임마다 3씩 밝아졌다가 되돌아오는 페이드: 누적 차는 문턱을 넘어도 급변이 없으면 섬광이 아니다.
+        var items = new List<(double, byte[])> { (0, Solid(100)), (16, Solid(100)) };
+        byte v = 100;
+        for (int i = 0; i < 4; i++) { v += 3; items.Add((32 + i * 16, Solid(v))); }
+        for (int i = 0; i < 4; i++) { v -= 3; items.Add((96 + i * 16, Solid(v))); }
+        items.Add((400, Solid(100)));
+        Assert.Equal(0, FlickerAnalysis.Analyze(Sequence(items.ToArray()), transitionMs: 20).FlashCount);
+    }
+
+    [Fact]
     public void Percentile_UsesNearestRank()
     {
         var v = new List<double> { 5, 1, 4, 2, 3 };

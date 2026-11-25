@@ -237,6 +237,7 @@ public partial class Main : Node2D
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
+        InitResizeMode(userArgs);
         InitDevPerf(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
@@ -666,9 +667,6 @@ public partial class Main : Node2D
 
     // ---- 창 상태 & 레이아웃 ----
 
-    /// <summary>측정 기록에 남기는 창 크기 변경 방식 이름.</summary>
-    private const string ResizeModeName = "legacy";
-
     private void ApplyState(DockState state)
     {
         long applyStart = Stopwatch.GetTimestamp();
@@ -710,8 +708,7 @@ public partial class Main : Node2D
             _ => BottomStrip(usable, dockedH),
         };
         _winSize = win.Size;
-        DisplayServer.WindowSetSize(win.Size);
-        DisplayServer.WindowSetPosition(win.Position);
+        ApplyWindowRect(win);
 
         // 10.3절: 접힘 중 지난 도착은 감속 연출 없이 즉시 스냅하고 대기 말풍선을 바로 표시한다
         if (wasCollapsed && state != DockState.Collapsed)

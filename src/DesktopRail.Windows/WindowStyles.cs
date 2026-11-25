@@ -71,6 +71,26 @@ public static class WindowStyles
         return IntPtr.Zero;
     }
 
+    /// <summary>
+    /// 창 위치와 크기를 SetWindowPos 한 번으로 바꾼다(docs/VIEW_RENDER_STUDY.md B2).
+    /// 크기와 위치를 따로 바꾸면 그 사이 중간 모양(왼쪽 위 고정으로 늘어나거나 줄어든 창)이 한 번 합성될 수 있다.
+    /// Z 순서·활성화는 건드리지 않는다(NOACTIVATE·TOPMOST 유지). 좌표는 Win32 가상 화면 좌표다.
+    /// </summary>
+    /// <param name="discardOldContents">true면 SWP_NOCOPYBITS: 이전 내용을 새 위치로 복사하지 않는다.</param>
+    public static bool SetBounds(IntPtr hwnd, int x, int y, int width, int height, bool discardOldContents)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        uint flags = Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER;
+        if (discardOldContents) flags |= Native.SWP_NOCOPYBITS;
+        return Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, width, height, flags);
+    }
+
+    /// <summary>
+    /// 다음 DWM 합성이 끝날 때까지 기다린다. 리사이즈 직전에 부르면 리사이즈부터 다음 합성까지
+    /// 한 화면 갱신 주기만큼의 여유가 생겨, 그 안에 새 크기 프레임을 내보낼 가능성이 커진다.
+    /// </summary>
+    public static void WaitForComposition() => Native.DwmFlush();
+
     /// <summary>진단용: 실제 창 영역과 확장 스타일.</summary>
     public static string Describe(IntPtr hwnd)
     {

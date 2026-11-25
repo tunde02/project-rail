@@ -68,7 +68,7 @@ public static class FlickerAnalysis
                 settle = Math.Max(settle, frames[i].TimeMs - transitionMs);
         }
 
-        // 섬광: 전환 직전 모습(A)과도, 200ms 뒤의 안정된 모습(B)과도 다른 프레임이 MaxFlashMs 이하로 이어진 구간.
+        // 섬광: 급변으로 시작해, 전환 직전 모습(A)과도 200ms 뒤의 안정된 모습(B)과도 다른 프레임이 MaxFlashMs 이하로 이어진 구간.
         // A → B로 정상 변화하면 각 프레임이 B와 비슷하므로 세지 않고, A → X → B(또는 A → X → A)의 X만 센다.
         int anchorIdx = -1;
         for (int i = 0; i < n && frames[i].TimeMs < transitionMs; i++) anchorIdx = i;
@@ -85,6 +85,10 @@ public static class FlickerAnalysis
                     while (ahead + 1 < n && frames[ahead].TimeMs < frames[j].TimeMs + LookaheadMs) ahead++;
                     transient = Diff(anchor, frames[j].Luma) > threshold && Diff(frames[ahead].Luma, frames[j].Luma) > threshold;
                 }
+
+                // 섬광은 급변으로 시작한다. 천천히 바뀌는 페이드(연속 프레임 차가 문턱 이하)는 세지 않는다.
+                if (transient && runStart < 0 && Diff(frames[j - 1].Luma, frames[j].Luma) <= threshold)
+                    transient = false;
 
                 if (transient)
                 {
