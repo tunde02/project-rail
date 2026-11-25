@@ -1,6 +1,6 @@
 # Phase 3 기술 설계 — 첫 감정 「기쁨」 수직 슬라이스 (v0.3.1)
 
-> GDD 7장 Phase 3의 구현 설계. Phase 1(단일 창 오버레이·전역 키보드 4그룹 버프)과 Phase 2(실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰) 위에, **오프닝(지하 벙커 출발) → 0구간(황혼의 구름 고가선) 사연 4개·첫 승무원 합류·중간 전조 → 공방 감정 조율 장치 → 첫 번째 감정 「기쁨」("생일 축하해.") 해금**까지 완전한 1사이클을 올린다.
+> GDD 7장 Phase 3의 구현 설계. Phase 1(단일 창 오버레이·전역 키보드 4그룹 버프)과 Phase 2(실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰) 위에, **오프닝(지하 벙커 출발) → 0구간(황혼의 구름 고가선) 사연 4개·첫 승무원 합류·중간 전조 → 공방 감정 조율 장치 → 첫 번째 감정 「기쁨」(작은 생일 파티) 해금**까지 완전한 1사이클을 올린다.
 >
 > 이 설계는 타 계열 모델(Claude Opus 5.5)의 교차 검토(H1~H3, M1~M9, L1~L14)와 오너 확정 결정 4건을 반영해 개정되었다(상세 기록은 7절).
 
@@ -15,7 +15,7 @@
 | `DesktopRail.Core` Phase 3 API 확장(`SectionStops`, `MaxUnlockedSection`, `AdvanceSection`, 승무원 모델/`AddCrew`, `SpendGears`, `ApplyOffline`, `GameSession`, 단일 버전 `SaveGameSnapshot`) | 1~6구간(「호기심」~「사랑」) 및 숨겨진 「후회」 에필로그 서사 |
 | 다장 확장 가능한 데이터 주도 스토리 엔진(`StoryEngine` in Core) + 외부 대본(`game/data/story_ch0.json` `[초안]`) | 확장 바이옴(강철 산업 협곡·에테르 부유 궤도 등) 렌더링 및 기차 스킨 |
 | 강제 표시 오프닝/튜토리얼 컷신 + 알림형 컷신(클라이맥스 등), 비방해 말풍선, 놓친 대사 일지, 승무원 합류·구역 배치 UI | 장식품 상점·일반 승무원 구매 UI, 승객 회상 앨범 UI |
-| 공방 감정 조율 장치 UI(28정차 사연 4 완료 즉시 조율, 톱니 120) + 「기쁨」("생일 축하해.") 해금 연출 + 1구간 개통 처리 | 연료 자동 구매 설정 UI, 역 특산물 교역, 전체 화면 앱 자동 숨김 |
+| 공방 감정 조율 장치 UI(28정차 사연 4 완료 즉시 조율, 톱니 120) + 「기쁨」(작은 생일 파티) 해금 연출 + 1구간 개통 처리 | 연료 자동 구매 설정 UI, 역 특산물 교역, 전체 화면 앱 자동 숨김 |
 | `user://save.json` 원자적 저장·백업 복구 + 벽시계·잠금(60분 경계)·절전 오프라인 정산 + 3채널 오디오(ASMR/BGM/SFX) 뼈대 | 전체 120시간 경제 재보정, Export Release 메모리 120MB 최적화 |
 | `.\run.cmd story` 빠른 체험 모드 (40배속 + 디버그 점프) | 도트 스프라이트 시트 최종 교체(캐릭터 v3 시안 확정 후 순차 교체) |
 
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | **Phase 3A** | Core API 확장 + `GameSession` 파사드 + 다장 `StoryEngine` + 0구간 `[초안]` JSON + 단위/통합 테스트 | `src/DesktopRail.Core/` 확장(`EconomyRules`, `TrainSimulation`, `CrewMember`, `Snapshots`, `SnapshotJson`, `GameSession`, `Story/*`), `game/data/story_ch0.json`, `tests/DesktopRail.Core.Tests/` | 기존 54개 xUnit 테스트 무수정 통과 + Phase 3A 신규 테스트 전량 통과 + 실제 `story_ch0.json` 무결성·0구간 완주·대본 변경 복원 테스트 통과 + `dotnet build game/DesktopRail.Game.csproj` 경고 0·오류 0 |
 | **Phase 3B** | 서사 UI(강제 오프닝/튜토리얼 컷신, 알림 배지 컷신, 비방해 말풍선), 확장 뷰 4탭(`구역 상세 \| 외부 주행 \| 일지 \| 승무원`), `InteriorView` 승무원 표시 | `game/CutsceneOverlay.cs`, `game/DialogueBubble.cs`, `game/JournalView.cs`, `game/CrewView.cs`, `game/UiStyle.cs`, `src/DesktopRail.Core/SessionFrameGuard.cs`, `game/Main.cs`·`InteriorView.cs` 연동 | 오프닝 → 첫 역 도착 → 말풍선/일지 기록 → 첫 승무원 무료 배치 → 0구간 사연 진행이 화면에서 완결되고, 일반 뷰 호버 반투명·클릭 투과·비포커스 유지 |
-| **Phase 3C** | 공방 감정 조율 장치 UI, 「기쁨」("생일 축하해.") 알림형 클라이맥스 연출, 1구간 개통 배너, `.\run.cmd story` 빠른 체험 모드 | `game/EmotionTunerView.cs`(또는 `InteriorView` 공방 통합), `run.cmd` `story` 프리셋, `Main.cs` `--dev-story` 모드 | `.\run.cmd story`의 40배속 + 디버그 점프로 수 분 내에 오프닝 → 사연 4개 → 전조·승무원 → 톱니 120 조율 → 「기쁨」 해금 → 1구간 상한 상승까지 끊김 없이 체험 가능 |
+| **Phase 3C** | 공방 감정 조율 장치 UI, 「기쁨」 알림형 클라이맥스(작은 생일 파티) 연출, 1구간 개통 배너, `.\run.cmd story` 빠른 체험 모드 | `game/EmotionTunerView.cs`(또는 `InteriorView` 공방 통합), `run.cmd` `story` 프리셋, `Main.cs` `--dev-story` 모드 | `.\run.cmd story`의 40배속 + 디버그 점프로 수 분 내에 오프닝 → 사연 4개 → 전조·승무원 → 톱니 120 조율 → 「기쁨」 해금 → 1구간 상한 상승까지 끊김 없이 체험 가능 |
 | **Phase 3D** | `user://save.json` 원자적 저장/백업 복구, 벽시계+잠금(60분 경계)+절전 오프라인 정산, `WM_QUERYENDSESSION`/`WM_ENDSESSION` 저장, 3채널 오디오 뼈대 | `game/SaveService.cs`, `game/OfflineReportOverlay.cs`, `game/AudioController.cs`, `src/DesktopRail.Windows/DesktopListener.cs` 확장 | 종료·재실행 시 전체 상태 100% 복원, 손상 JSON `.bak` 복구, 벽시계·잠금 60분·절전 오프라인 정산 중복/유실 0건, 3채널 개별 볼륨/음소거 저장 |
 
 ### 1.3 전체 구조도
@@ -309,7 +309,7 @@ public sealed class GameSession
   - `ch0_story_1` (정차 1~4): **베르너** (회중시계 수리공) → 기억 조각 +2, `mat_joy_spark`.
   - `ch0_story_2` (정차 9~12): **클라라** (우편배달부) → 기억 조각 +2, `mat_joy_letter`. 사연 완료 후 중간 전조 2(정차 16)에서 차장 승무원(`crew_ch0_mid`, 선호 구역 `Inn`)으로 합류! *(GDD 4.3 전용 승객 영입)*
   - `ch0_story_3` (정차 17~20): **미노** (오르골을 품은 소년) → 기억 조각 +3, `mat_joy_melody`.
-  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 「기쁨」 "생일 축하해." 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
+  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 「기쁨」 생일 파티 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
   - `ch0_foreshadow_1` (정차 8, 사연 1 완료 후): 전조 1 (`girlState = "observing"`).
   - `ch0_foreshadow_2` (정차 16): 전조 2 (`girlState = "stirring"`) + `crew_ch0_mid` 클라라 합류.
   - `ambientPools`: 0구간 일반 정차(12회)를 반복 없이 채울 수 있도록 **15줄 이상** + 역별(`stationIndex: 0|1|2|null`)·소녀 상태별(`girlStates`) 태그로 구성.
@@ -355,7 +355,7 @@ public sealed class GameSession
 
 ### 4.2 Phase 3C 계약 — 공방 감정 조율 UI & `.\run.cmd story` (L12)
 
-- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」("생일 축하해.") 컷신 재생 + 1구간 개통 안내.
+- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」 해금(작은 생일 파티) 컷신 재생 + 1구간 개통 안내.
 - **`.\run.cmd story`**:
   - 실제 `user://save.json`과 격리(메모리 전용 `--no-save`).
   - 기본 40배속 + 초기 자원(금화 3,000, 톱니 200) + 외부 뷰 우클릭 디버그 메뉴(`다음 정차로 이동`, `+1시간 경과`, `사연 4 완료로 점프`). *(40배속만으로는 28정차 약 11분 소요되므로, 수 분 내 체험 완료 기준은 디버그 점프 활용을 전제한다, L12.)*
