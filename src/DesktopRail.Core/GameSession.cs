@@ -1,3 +1,4 @@
+using DesktopRail.Core.Codex;
 using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core;
@@ -14,10 +15,12 @@ public sealed class GameSession
         StoryEngine story,
         DateTimeOffset? offlineSinceUtc = null,
         AudioSettingsSnapshot? audioSettings = null,
-        UiSettingsSnapshot? uiSettings = null)
+        UiSettingsSnapshot? uiSettings = null,
+        CodexCatalog? codex = null)
     {
         Simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
         Story = story ?? throw new ArgumentNullException(nameof(story));
+        Codex = codex ?? CodexCatalog.Empty;
         OfflineSinceUtc = offlineSinceUtc;
         AudioSettings = audioSettings ?? new AudioSettingsSnapshot();
         UiSettings = uiSettings ?? new UiSettingsSnapshot();
@@ -30,28 +33,31 @@ public sealed class GameSession
         Story.StateMutated += MarkDirty;
     }
 
-    public static GameSession CreateNew(IReadOnlyList<StoryChapterData> chapters)
+    public static GameSession CreateNew(IReadOnlyList<StoryChapterData> chapters, CodexCatalog? codex = null)
     {
         var sim = new TrainSimulation();
         var story = new StoryEngine(chapters);
-        return new GameSession(sim, story);
+        return new GameSession(sim, story, codex: codex);
     }
 
-    public static GameSession CreateNew(StoryChapterData chapter) =>
-        CreateNew(new[] { chapter });
+    public static GameSession CreateNew(StoryChapterData chapter, CodexCatalog? codex = null) =>
+        CreateNew(new[] { chapter }, codex);
 
     /// <summary>
     /// 스냅샷에서 세션을 복원한다(M-2: OfflineSinceUtc가 null이었던 정상 주행 세이브는 IsInGarage=false로 복원).
     /// 앱 재실행 시 SavedAtUtc 기준 오프라인 정산까지 한 번에 수행하려면 LoadAndSettle을 사용한다.
     /// </summary>
-    public static GameSession FromSnapshot(SaveGameSnapshot snapshot, IReadOnlyList<StoryChapterData> chapters)
+    public static GameSession FromSnapshot(
+        SaveGameSnapshot snapshot,
+        IReadOnlyList<StoryChapterData> chapters,
+        CodexCatalog? codex = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var sim = TrainSimulation.FromSnapshot(snapshot.Train ?? new TrainStateSnapshot());
         var story = new StoryEngine(chapters);
         story.RestoreSnapshot(snapshot.Story ?? new StoryStateSnapshot(), sim);
 
-        return new GameSession(sim, story, snapshot.OfflineSinceUtc, snapshot.Audio, snapshot.Ui);
+        return new GameSession(sim, story, snapshot.OfflineSinceUtc, snapshot.Audio, snapshot.Ui, codex);
     }
 
     /// <summary>
@@ -62,10 +68,11 @@ public sealed class GameSession
         SaveGameSnapshot snapshot,
         IReadOnlyList<StoryChapterData> chapters,
         DateTimeOffset utcNow,
-        bool autoClaimIfBelowReportThreshold = true)
+        bool autoClaimIfBelowReportThreshold = true,
+        CodexCatalog? codex = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var session = FromSnapshot(snapshot, chapters);
+        var session = FromSnapshot(snapshot, chapters, codex);
         session.EnterOffline(snapshot.OfflineSinceUtc ?? snapshot.SavedAtUtc);
         var settlement = session.SettleOffline(utcNow, autoClaim: false);
 
@@ -81,6 +88,7 @@ public sealed class GameSession
 
     public TrainSimulation Simulation { get; }
     public StoryEngine Story { get; }
+    public CodexCatalog Codex { get; }
 
     /// <summary>차고 진입·절전·종료 시 기록되는 단일 오프라인 기준 시각(정산 후 null, H2).</summary>
     public DateTimeOffset? OfflineSinceUtc { get; private set; }

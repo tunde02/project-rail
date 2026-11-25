@@ -29,6 +29,7 @@ public sealed class StoryEngine
     private readonly HashSet<string> _collectedMaterials = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unlockedEmotionIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _viewedCodexIds = new(StringComparer.Ordinal);
     private readonly List<string> _pendingCutsceneIds = new();
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _readonlyPendingCutsceneIds;
 
@@ -109,6 +110,7 @@ public sealed class StoryEngine
     public IReadOnlySet<string> CollectedMaterials => _collectedMaterials;
     public IReadOnlySet<string> UnlockedEmotionIds => _unlockedEmotionIds;
     public IReadOnlySet<string> Flags => _flags;
+    public IReadOnlySet<string> ViewedCodexIds => _viewedCodexIds;
     public IReadOnlyList<string> PendingCutsceneIds => _readonlyPendingCutsceneIds;
     public IReadOnlyList<NarrativePresentation> PendingCutscenes => _readonlyCutsceneQueue;
     public IReadOnlyList<JournalEntry> Journal => _readonlyJournal;
@@ -136,6 +138,29 @@ public sealed class StoryEngine
     {
         if (!_chaptersBySection.TryGetValue(section, out var ch)) return null;
         return GetOrCreateProgress(ch.ChapterId).ActiveStory;
+    }
+
+    /// <summary>사연이 완료되었거나 현재 진행 단계가 stepIndex(1-based) 이상에 도달했는지 판정한다(L5).</summary>
+    public bool HasReachedStoryStep(string storyId, int stepIndex)
+    {
+        if (string.IsNullOrWhiteSpace(storyId) || stepIndex < 1) return false;
+        if (_completedStoryIds.Contains(storyId)) return true;
+        if (!_storiesById.TryGetValue(storyId, out var pair)) return false;
+
+        var prog = GetOrCreateProgress(pair.Chapter.ChapterId);
+        return prog.ActiveStory is { } active
+               && string.Equals(active.StoryId, storyId, StringComparison.Ordinal)
+               && active.CurrentStep >= stepIndex;
+    }
+
+    /// <summary>도감 항목을 확인(읽음) 처리한다. 처음 확인된 항목일 때만 true를 반환하고 StateMutated를 발행한다.</summary>
+    public bool MarkCodexViewed(string entryId)
+    {
+        if (string.IsNullOrWhiteSpace(entryId)) return false;
+        string trimmed = entryId.Trim();
+        if (!_viewedCodexIds.Add(trimmed)) return false;
+        StateMutated?.Invoke();
+        return true;
     }
 
     public void SetAway(bool isAway) => IsAway = isAway;
@@ -447,6 +472,7 @@ public sealed class StoryEngine
             UnlockedEmotionIds = _unlockedEmotionIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             Flags = _flags.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             PendingCutsceneIds = _pendingCutsceneIds.ToList(),
+            ViewedCodexIds = _viewedCodexIds.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             Journal = _journal.ToList(),
             LastAlertElapsedSeconds = SnapshotJson.SanitizeFinite(_lastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),
             ChapterProgress = chapterSnapshots,
@@ -465,6 +491,7 @@ public sealed class StoryEngine
         _collectedMaterials.Clear();
         _unlockedEmotionIds.Clear();
         _flags.Clear();
+        _viewedCodexIds.Clear();
         _pendingCutsceneIds.Clear();
         _journal.Clear();
         _journalEntryIds.Clear();
@@ -485,6 +512,8 @@ public sealed class StoryEngine
             if (!string.IsNullOrWhiteSpace(id)) _unlockedEmotionIds.Add(id);
         foreach (var id in snapshot.Flags ?? new())
             if (!string.IsNullOrWhiteSpace(id)) _flags.Add(id);
+        foreach (var id in snapshot.ViewedCodexIds ?? new())
+            if (!string.IsNullOrWhiteSpace(id)) _viewedCodexIds.Add(id.Trim());
 
         foreach (var entry in snapshot.Journal ?? new())
         {

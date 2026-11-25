@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "chapterId": "ch0",
+  "section": 0,
+  "entries": [
+    {
+      "id": "codex_art_girl_clockwork",
+      "category": "artifact",
+      "name": "태엽 소녀의 등 태엽",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_girl_clockwork",
+      "order": 1,
+      "unlockCondition": {
+        "type": "hasFlag",
+        "targetId": "opening_done"
+      },
+      "unlockHint": "지하 벙커에서 깨어나 여정을 시작하면 기록됩니다.",
+      "relatedStoryId": null,
+      "relatedPassenger": null,
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_art_pocket_watch",
+      "category": "artifact",
+      "name": "베르너의 회중시계",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_pocket_watch",
+      "order": 2,
+      "unlockCondition": {
+        "type": "storyStepReached",
+        "targetId": "ch0_story_1",
+        "stepIndex": 2
+      },
+      "unlockHint": "첫 번째 승객 베르너가 회중시계 이야기를 꺼내면 기록됩니다.",
+      "relatedStoryId": "ch0_story_1",
+      "relatedPassenger": "베르너 (늙은 회중시계 수리공)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_mat_joy_spark",
+      "category": "material",
+      "name": "태엽 불꽃",
+      "subtitle": "감정 재료 · 0구간",
+      "iconKey": "mat_joy_spark",
+      "order": 3,
+      "unlockCondition": {
+        "type": "hasMaterial",
+        "targetId": "mat_joy_spark"
+      },
+      "unlockHint": "베르너의 사연을 끝까지 함께하고 배웅하면 기록됩니다.",
+      "relatedStoryId": "ch0_story_1",
+      "relatedPassenger": "베르너 (늙은 회중시계 수리공)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_art_mail_bundle",
+      "category": "artifact",
+      "name": "미배달 우편 꾸러미",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_mail_bundle",
+      "order": 4,
+      "unlockCondition": {
+        "type": "storyStepReached",
+        "targetId": "ch0_story_2",
+        "stepIndex": 1
+      },
+      "unlockHint": "두 번째 승객 클라라가 열차에 올라타면 기록됩니다.",
+      "relatedStoryId": "ch0_story_2",
+      "relatedPassenger": "클라라 (고가선 우편배달부)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_mat_joy_letter",
+      "category": "material",
+      "name": "봉인 왁스 조각",
+      "subtitle": "감정 재료 · 0구간",
+      "iconKey": "mat_joy_letter",
+      "order": 5,
+      "unlockCondition": {
+        "type": "hasMaterial",
+        "targetId": "mat_joy_letter"
+      },
+      "unlockHint": "클라라의 사연을 끝까지 함께하고 배웅하면 기록됩니다.",
+      "relatedStoryId": "ch0_story_2",
+      "relatedPassenger": "클라라 (고가선 우편배달부)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_art_music_box",
+      "category": "artifact",
+      "name": "미노의 작은 오르골",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_music_box",
+      "order": 6,
+      "unlockCondition": {
+        "type": "storyStepReached",
+        "targetId": "ch0_story_3",
+        "stepIndex": 1
+      },
+      "unlockHint": "세 번째 승객 미노가 열차에 올라타면 기록됩니다.",
+      "relatedStoryId": "ch0_story_3",
+      "relatedPassenger": "미노 (오르골을 품은 소년)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_mat_joy_melody",
+      "category": "material",
+      "name": "오르골 빗살",
+      "subtitle": "감정 재료 · 0구간",
+      "iconKey": "mat_joy_melody",
+      "order": 7,
+      "unlockCondition": {
+        "type": "hasMaterial",
+        "targetId": "mat_joy_melody"
+      },
+      "unlockHint": "미노의 사연을 끝까지 함께하고 배웅하면 기록됩니다.",
+      "relatedStoryId": "ch0_story_3",
+      "relatedPassenger": "미노 (오르골을 품은 소년)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_art_birthday_cake",
+      "category": "artifact",
+      "name": "마르타의 생일 케이크",
+      "subtitle": "물건 · 0구간",
+      "iconKey": "art_birthday_cake",
+      "order": 8,
+      "unlockCondition": {
+        "type": "storyStepReached",
+        "targetId": "ch0_story_4",
+        "stepIndex": 1
+      },
+      "unlockHint": "네 번째 승객 마르타가 열차에 올라타면 기록됩니다.",
+      "relatedStoryId": "ch0_story_4",
+      "relatedPassenger": "마르타 (황동 종탑 아래 빵집 제빵사)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    },
+    {
+      "id": "codex_mat_joy_candle",
+      "category": "material",
+      "name": "밀랍 초 조각",
+      "subtitle": "감정 재료 · 0구간",
+      "iconKey": "mat_joy_candle",
+      "order": 9,
+      "unlockCondition": {
+        "type": "hasMaterial",
+        "targetId": "mat_joy_candle"
+      },
+      "unlockHint": "마르타의 사연을 끝까지 함께하고 배웅하면 기록됩니다.",
+      "relatedStoryId": "ch0_story_4",
+      "relatedPassenger": "마르타 (황동 종탑 아래 빵집 제빵사)",
+      "summary": "TODO(대본)",
+      "girlNote": "TODO(대본)"
+    }
+  ]
+}

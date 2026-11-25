@@ -85,6 +85,7 @@ public sealed record StoryStateSnapshot
     public List<string> UnlockedEmotionIds { get; init; } = new();
     public List<string> Flags { get; init; } = new();
     public List<string> PendingCutsceneIds { get; init; } = new();
+    public List<string> ViewedCodexIds { get; init; } = new();
     public List<JournalEntry> Journal { get; init; } = new();
     public double LastAlertElapsedSeconds { get; init; } = DefaultLastAlertElapsedSeconds;
     public Dictionary<string, ChapterProgressSnapshot> ChapterProgress { get; init; } = new();
@@ -281,6 +282,12 @@ public static class SnapshotJson
             UnlockedEmotionIds = (st.UnlockedEmotionIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             Flags = (st.Flags ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             PendingCutsceneIds = (st.PendingCutsceneIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
+            ViewedCodexIds = (st.ViewedCodexIds ?? new())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList(),
             Journal = cleanJournal,
             LastAlertElapsedSeconds = SanitizeFinite(st.LastAlertElapsedSeconds, StoryStateSnapshot.DefaultLastAlertElapsedSeconds),
             ChapterProgress = cleanChapterProgress,
