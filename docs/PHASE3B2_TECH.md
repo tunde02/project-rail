@@ -633,6 +633,8 @@ Core 계약과 데이터 무결성을 먼저 테스트로 잠근 뒤, 테스트 
 
 ## 10. 정차 연출 (피드백 8번)
 
+> **2026-11-26 대체됨**: 이 절의 2단계 매핑(1× 원거리 접근 + 내부 도착 뒤 8초 감속, 고배속 내부 거리 75~100% 선형 접근)은 `docs/VIEW_RENDER_STUDY.md` 17절 "정류장 도착 시퀀스"로 바뀌었다. 감속 8초 상수와 선로 무슬립 원칙은 시퀀스 안에 그대로 남았다. 아래는 기록으로 둔다.
+
 ### 10.1 현재 동작의 한계 (`game/ExteriorView.cs`)
 
 현재 `ExteriorView`는 `sim.LegProgressRatio >= 0.60`부터 `SmoothOut`으로 정류장을 `viewport.End.X + 40dp → centerStationX`까지 끌어당기고(`ExteriorView.cs:257-264`), `LegProgressRatio > 0.90`에서 속도를 미리 줄이다가(`ExteriorView.cs:71-75`) `ArriveAtStation()` 순간 `centerStationX`에 멈춘다.
