@@ -1,0 +1,394 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Mutex = System.Threading.Mutex;
+using DesktopRail.Core;
+using DesktopRail.Core.Codex;
+using DesktopRail.Core.Dev;
+using DesktopRail.Core.Story;
+using DesktopRail.Windows;
+using Godot;
+
+namespace DesktopRail.Game;
+
+/// <summary>
+/// 트레이·외부 뷰 우클릭 메뉴·디버그 메뉴, 입력 기록.
+/// </summary>
+public partial class Main
+{
+    // ---- 트레이 & 외부 뷰 우클릭 메뉴 ----
+
+    private void SetupMenus()
+    {
+        _trayMenu = new PopupMenu();
+        AddChild(_trayMenu);
+        _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
+        _trayMenu.AddChild(_trayHeightMenu);
+
+        _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
+        _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
+        // 피드백 1차 #1: AddSubmenuNodeItem에 id=-1(기본값)을 쓰면 항목 인덱스(0..N)가 ID로 자동 부여되어
+        // 다른 항목 ID와 충돌하므로 101+ 대역의 명시적 ID를 항상 지정한다.
+        _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
+        _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
+        _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
+        _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
+        _trayMenu.AddSeparator();
+        _trayMenu.AddItem("종료", (int)TrayMenuId.Quit);
+        _trayMenu.IdPressed += OnTrayMenu;
+
+        _tray = new StatusIndicator { Tooltip = "DesktopRail", Icon = MakeTrayIcon() };
+        AddChild(_tray);
+        _tray.Menu = _tray.GetPathTo(_trayMenu);
+
+        _viewMenu = new PopupMenu();
+        AddChild(_viewMenu);
+        _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
+        _viewMenu.AddChild(_viewHeightMenu);
+
+        _viewMenu.AddItem("일반 뷰로 전환", (int)ViewMenuId.ToNormal);
+        _viewMenu.AddItem("이전 확장 탭으로 돌아가기", (int)ViewMenuId.ToLastPanel);
+        _viewMenu.AddSeparator();
+        _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
+        _viewMenu.AddItem("일지 열기", (int)ViewMenuId.ToJournal);
+        _viewMenu.AddItem("승무원 관리 열기", (int)ViewMenuId.ToCrew);
+        _viewMenu.AddItem("자원 효율 열기", (int)ViewMenuId.ToResource);
+        _viewMenu.AddItem("도감 열기", (int)ViewMenuId.ToCodex);
+        _viewMenu.AddSeparator();
+        _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
+        _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
+        _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
+        _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
+        _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
+        _viewMenu.AddSeparator();
+        _viewMenu.AddItem("최소화 (휠클릭)", (int)ViewMenuId.Collapse);
+        if (_devStoryMode)
+        {
+            _viewDevMenu = BuildDevMenu("ViewDevMenu");
+            _viewMenu.AddChild(_viewDevMenu);
+            _viewMenu.AddSeparator();
+            _viewMenu.AddSubmenuNodeItem("[DEV] 테스트 단축", _viewDevMenu, (int)ViewMenuId.DevSubmenu);
+
+            _devMenu = BuildDevMenu("DevMenu");
+            AddChild(_devMenu);
+            _devMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
+        }
+        _viewMenu.IdPressed += OnViewMenu;
+        _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
+
+        // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
+        foreach (var menu in new[] { _trayMenu, _trayHeightMenu, _viewMenu, _viewHeightMenu, _viewDevMenu, _devMenu })
+        {
+            if (menu is null) continue;
+            int baseSize = menu.GetThemeFontSize("font_size");
+            menu.AddThemeFontSizeOverride("font_size", baseSize + (int)UiStyle.FontBoostDp); // PopupMenu 테마는 DPI 배율을 따로 받지 않으므로 픽셀 그대로 더한다
+        }
+    }
+
+    private PopupMenu BuildDevMenu(string name)
+    {
+        var menu = new PopupMenu { Name = name };
+        menu.AddRadioCheckItem("배속 1×", (int)DevMenuId.Speed1);
+        menu.AddRadioCheckItem("배속 5×", (int)DevMenuId.Speed5);
+        menu.AddRadioCheckItem("배속 20×", (int)DevMenuId.Speed20);
+        menu.AddRadioCheckItem("배속 40×", (int)DevMenuId.Speed40);
+        menu.AddRadioCheckItem("배속 100×", (int)DevMenuId.Speed100);
+        menu.AddSeparator();
+        menu.AddItem("다음 역 직전으로 이동 (92%)", (int)DevMenuId.Leg92);
+        menu.AddItem("다음 역 즉시 도착", (int)DevMenuId.NextStation);
+        menu.AddItem("다음 사연/이벤트 정류장으로 점프", (int)DevMenuId.NextStoryStop);
+        menu.AddItem("+1시간 경과 (첫 승무원 등)", (int)DevMenuId.Plus1Hour);
+        menu.AddItem("자원 지급 (+5,000G / +500톱니)", (int)DevMenuId.GrantResources);
+        menu.AddItem("연료 부족 정지 유발", (int)DevMenuId.TriggerFuelStall);
+        menu.AddItem("0구간 사연 4 완료 직전 점프 (28정차)", (int)DevMenuId.SectionClimaxReady);
+        menu.IdPressed += OnDevMenu;
+        return menu;
+    }
+
+    private void ShowDevMenu()
+    {
+        if (!_devStoryMode || _devMenu == null) return;
+        UpdateMenus();
+        Vector2I screenPos = DisplayServer.MouseGetPosition();
+        _devMenu.Position = screenPos;
+        _devMenu.ResetSize();
+        _devMenu.Popup();
+    }
+
+    private PopupMenu BuildHeightSubmenu(string name)
+    {
+        var menu = new PopupMenu { Name = name };
+        foreach (int pct in ExteriorHeightOptions)
+            menu.AddRadioCheckItem(pct == 45 ? $"{pct}% (기본)" : $"{pct}%", pct);
+        menu.IdPressed += OnExteriorHeightSelected;
+        return menu;
+    }
+
+    private void OnExteriorHeightSelected(long percent)
+    {
+        _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent((int)percent);
+        _session.UiSettings = _session.UiSettings with { ExteriorHeightPercent = _exteriorHeightPercent };
+        SaveUiSettings();
+        if ((_view == ActiveView.ExteriorView || IsPanelExpandedView) && _state == DockState.Expanded && !_cutscene.IsActive)
+            ApplyState(DockState.Expanded);
+        else
+            UpdateMenus();
+    }
+
+    private static ImageTexture MakeTrayIcon()
+    {
+        var img = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+        var brass = new Color(0.80f, 0.60f, 0.25f);
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+            {
+                float d = new Vector2(x - 7.5f, y - 7.5f).Length();
+                img.SetPixel(x, y, d < 7 ? (d > 4.5f ? brass : new Color(0.25f, 0.18f, 0.10f)) : Colors.Transparent);
+            }
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    private void UpdateMenus()
+    {
+        if (_trayMenu != null)
+        {
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ExteriorMode), _view == ActiveView.ExteriorView);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.AlwaysOnTop), _alwaysOnTop);
+            int autoIdx = _trayMenu.GetItemIndex((int)TrayMenuId.Autostart);
+            bool exported = !OS.HasFeature("editor");
+            _trayMenu.SetItemDisabled(autoIdx, !exported);
+            _trayMenu.SetItemChecked(autoIdx, exported && Autostart.IsEnabled());
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.InputLog), _log != null);
+        }
+        if (_viewMenu != null)
+        {
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
+            bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
+            bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation || Sim.IsEventHoldActive;
+            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
+        }
+        foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu })
+        {
+            if (hm == null) continue;
+            foreach (int pct in ExteriorHeightOptions)
+                hm.SetItemChecked(hm.GetItemIndex(pct), pct == _exteriorHeightPercent);
+        }
+        foreach (var dm in new[] { _devMenu, _viewDevMenu })
+        {
+            if (dm == null) continue;
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed1), Math.Abs(_simSpeedScale - 1.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed5), Math.Abs(_simSpeedScale - 5.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed20), Math.Abs(_simSpeedScale - 20.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed40), Math.Abs(_simSpeedScale - 40.0) < 0.01);
+            dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed100), Math.Abs(_simSpeedScale - 100.0) < 0.01);
+        }
+    }
+
+    private void OnTrayMenu(long id)
+    {
+        switch ((TrayMenuId)id)
+        {
+            case TrayMenuId.ToggleOpen:
+                if (_state == DockState.Collapsed)
+                {
+                    SwitchToNormalBar();
+                    SyncForcedCutscene();
+                }
+                else
+                {
+                    if (_cutscene.IsActive)
+                    {
+                        _cutscene.CloseWithoutComplete();
+                        _preCutsceneState = null;
+                    }
+                    ApplyState(DockState.Collapsed);
+                }
+                break;
+            case TrayMenuId.ExteriorMode:
+                if (_cutscene.IsForcedActive) break;
+                if (_view == ActiveView.ExteriorView) SwitchToNormalBar();
+                else SwitchToExteriorView(expanded: true, hideHud: true);
+                break;
+            case TrayMenuId.AlwaysOnTop:
+                _alwaysOnTop = !_alwaysOnTop;
+                _session.UiSettings = _session.UiSettings with { AlwaysOnTop = _alwaysOnTop };
+                SaveUiSettings();
+                DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
+                ApplyOverlayStyle();
+                break;
+            case TrayMenuId.Autostart:
+                if (Autostart.IsEnabled()) Autostart.Disable();
+                else Autostart.Enable(OS.GetExecutablePath());
+                break;
+            case TrayMenuId.InputLog:
+                ToggleInputLog();
+                break;
+            case TrayMenuId.Quit:
+                Quit();
+                return;
+        }
+        UpdateMenus();
+    }
+
+    private void OnViewMenu(long id)
+    {
+        switch ((ViewMenuId)id)
+        {
+            case ViewMenuId.ToNormal:
+                SwitchToNormalBar();
+                break;
+            case ViewMenuId.ToLastPanel:
+                SwitchToLastPanelView();
+                break;
+            case ViewMenuId.ToInterior:
+                SwitchToInteriorView();
+                break;
+            case ViewMenuId.ToJournal:
+                SwitchToJournalView();
+                break;
+            case ViewMenuId.ToCrew:
+                SwitchToCrewView();
+                break;
+            case ViewMenuId.ToResource:
+                SwitchToResourceView();
+                break;
+            case ViewMenuId.ToCodex:
+                SwitchToCodexView();
+                break;
+            case ViewMenuId.ToggleSize:
+                // L-2: 패널·확장 외부 뷰에서 해제하면 기본 바로 복귀, 기본 바에서 켜면 다른 외부 뷰 진입 경로와 동일하게 HUD 숨김 외부 뷰로 진입
+                if (IsPanelExpandedView || _state == DockState.Expanded)
+                    SwitchToNormalBar();
+                else if (_view == ActiveView.NormalBar)
+                    SwitchToExteriorView(expanded: true, hideHud: true);
+                else
+                    SwitchToExteriorView(expanded: true, hideHud: _hideHudInExterior);
+                break;
+            case ViewMenuId.ToggleStay:
+                Sim.ToggleStay();
+                break;
+            case ViewMenuId.DepartNow:
+                // M4: 비상 출발은 GameSession.DepartNow()로 스토리 홀드 추적과 시뮬레이션을 원자적으로 정리
+                _session.DepartNow();
+                break;
+            case ViewMenuId.ToggleHud:
+                // M1: HUD 표시 토글 후 ApplyState를 반드시 재실행해 HUD/배지/클릭 영역을 즉시 재계산
+                _hideHudInExterior = !_hideHudInExterior;
+                ApplyState(_state);
+                break;
+            case ViewMenuId.Collapse:
+                CollapseToMiniTab();
+                break;
+        }
+        UpdateMenus();
+        QueueRedraw();
+    }
+
+    private void OnDevMenu(long id)
+    {
+        if (!_devStoryMode) return;
+        double now = _clock.Elapsed.TotalSeconds;
+
+        switch ((DevMenuId)id)
+        {
+            case DevMenuId.Speed1:
+                _simSpeedScale = 1.0;
+                ShowStatusToast("[DEV] 배속 1×", now, 2.5);
+                break;
+            case DevMenuId.Speed5:
+                _simSpeedScale = 5.0;
+                ShowStatusToast("[DEV] 배속 5×", now, 2.5);
+                break;
+            case DevMenuId.Speed20:
+                _simSpeedScale = 20.0;
+                ShowStatusToast("[DEV] 배속 20×", now, 2.5);
+                break;
+            case DevMenuId.Speed40:
+                _simSpeedScale = 40.0;
+                ShowStatusToast("[DEV] 배속 40×", now, 2.5);
+                break;
+            case DevMenuId.Speed100:
+                _simSpeedScale = 100.0;
+                ShowStatusToast("[DEV] 배속 100×", now, 2.5);
+                break;
+            case DevMenuId.Leg92:
+                DevJumps.SetLegProgressRatio(_session, 0.92);
+                ShowStatusToast($"[DEV] {Sim.NextStationName} 직전(92%) 이동", now, 3.0);
+                break;
+            case DevMenuId.NextStation:
+                DevJumps.JumpToNextStation(_session);
+                ShowStatusToast($"[DEV] 다음 역 도착 (정차 {Sim.SectionStops}/{Sim.RequiredStopsForCurrentSection})", now, 3.0);
+                break;
+            case DevMenuId.NextStoryStop:
+                bool found = DevJumps.JumpToNextStoryStop(_session);
+                ShowStatusToast(found
+                    ? $"[DEV] 사연/이벤트 정류장 도착 (정차 {Sim.SectionStops}/{Sim.RequiredStopsForCurrentSection})"
+                    : "[DEV] 추가 사연/이벤트 정류장 없음", now, 3.5);
+                break;
+            case DevMenuId.Plus1Hour:
+                DevJumps.AdvanceElapsed(_session, 3600.0);
+                ShowStatusToast($"[DEV] +1시간 경과 (누적 {UiStyle.FormatElapsed(Sim.ElapsedSeconds)})", now, 3.5);
+                break;
+            case DevMenuId.GrantResources:
+                Sim.GrantResources(5_000, 500);
+                ShowStatusToast($"[DEV] +5,000G / +500톱니 지급 (보유 {Sim.Coins:0}G, {Sim.Gears:0}톱니)", now, 3.0);
+                break;
+            case DevMenuId.TriggerFuelStall:
+                DevJumps.TriggerFuelStall(_session);
+                ShowStatusToast("[DEV] 연료 부족 정지 유발", now, 3.5);
+                break;
+            case DevMenuId.SectionClimaxReady:
+                bool reached = DevJumps.JumpToSectionClimaxReady(_session);
+                ShowStatusToast(reached
+                    ? $"[DEV] 0구간 사연 4 완료 도달 (정차 {Sim.SectionStops}, 재료 {Story.CollectedMaterials.Count}종)"
+                    : "[DEV] 0구간 사연 4 도달 실패", now, 4.0);
+                break;
+        }
+
+        SyncForcedCutscene();
+        UpdateBadgeLayout();
+        UpdateMenus();
+        QueueRedraw();
+    }
+
+    // ---- 입력 기록 ----
+
+    private void ToggleInputLog()
+    {
+        if (_log != null)
+        {
+            if (_log.Flush() is { } last) AppendLog(last);
+            _log = null;
+            return;
+        }
+        _log = new InputMinuteLog();
+        GD.Print($"input log: on, folder {ProjectSettings.GlobalizePath("user://input_log")}");
+    }
+
+    private static void AppendLog(MinuteRecord record)
+    {
+        string dir = ProjectSettings.GlobalizePath("user://input_log");
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, $"{record.Minute:yyyy-MM-dd}.csv");
+        bool isNew = !File.Exists(path);
+        using var w = new StreamWriter(path, append: true);
+        if (isNew) w.WriteLine(InputMinuteLog.CsvHeader);
+        w.WriteLine(record.ToCsv());
+        GD.Print($"input log: wrote {record.ToCsv()} -> {path}");
+    }
+
+    private void DevPrintStrokes(int[] strokes, double delta)
+    {
+        for (int i = 0; i < 4; i++) _devTotals[i] += strokes[i];
+        _devTimer += delta;
+        if (_devTimer < 1) return;
+        _devTimer = 0;
+        if (_devTotals.Any(n => n > 0))
+            GD.Print($"strokes {string.Join(",", _devTotals)}");
+        _devTotals = new int[4];
+    }
+}
