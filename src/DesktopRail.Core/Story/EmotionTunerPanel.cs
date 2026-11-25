@@ -22,7 +22,8 @@ public sealed record EmotionTunerPanelState(
     string? EmotionName,
     EmotionTunerStatus? Status,
     string? ClimaxEventId,
-    int MaxUnlockedSection)
+    int MaxUnlockedSection,
+    bool OpenedNextSection = false)
 {
     public static readonly EmotionTunerPanelState Empty = new(EmotionTunerPhase.None, null, null, null, null, 0);
 }
@@ -39,7 +40,13 @@ public static class EmotionTunerPanel
         ArgumentNullException.ThrowIfNull(story);
         ArgumentNullException.ThrowIfNull(sim);
 
+        // 해금한 감정의 클라이맥스 장면을 아직 보지 않았으면 다음 구간 장의 조율보다 먼저 [장면 보기]를 보여 준다.
+        // 다음 장 대본이 로드된 세션에서도 해금 직후 단계가 Gathering으로 건너뛰지 않게 한다(교차 검토 H1).
+        var latest = LatestUnlockedChapter(story);
         var status = story.GetEmotionTunerStatus(sim);
+        if (latest?.Emotion is { } pending && story.PendingCutsceneIds.Contains(pending.ClimaxEventId))
+            return UnlockedState(EmotionTunerPhase.AwaitingScene, latest, status, sim);
+
         if (status is { IsUnlocked: false })
         {
             var current = FindChapterByEmotion(story, status.EmotionId);
@@ -53,24 +60,9 @@ public static class EmotionTunerPanel
         }
 
         // 현재 구간 감정이 이미 해금됐거나(6구간 등) 다음 장 대본이 없으면 가장 최근 해금 감정을 보여 준다.
-        StoryChapterData? latest = null;
-        foreach (var chapter in story.GetLoadedChapters())
-        {
-            if (chapter.Emotion is { } emo && story.UnlockedEmotionIds.Contains(emo.Id)
-                && (latest is null || chapter.Section > latest.Section))
-                latest = chapter;
-        }
-        if (latest?.Emotion is not { } done)
+        if (latest?.Emotion is null)
             return EmotionTunerPanelState.Empty;
-
-        bool scenePending = story.PendingCutsceneIds.Contains(done.ClimaxEventId);
-        return new EmotionTunerPanelState(
-            scenePending ? EmotionTunerPhase.AwaitingScene : EmotionTunerPhase.Completed,
-            done.Id,
-            done.Name,
-            status,
-            done.ClimaxEventId,
-            sim.MaxUnlockedSection);
+        return UnlockedState(EmotionTunerPhase.Completed, latest, status, sim);
     }
 
     /// <summary>[장면 보기]로 열 클라이맥스 컷신을 큐에서 찾는다(비파괴 조회, 완료 처리는 컷신 종료 경로가 한다).</summary>
@@ -87,17 +79,34 @@ public static class EmotionTunerPanel
         return null;
     }
 
-    /// <summary>로드된 장의 감정 클라이맥스 이벤트 ID 목록(컷신 오버레이의 해금 연출 대상 판정용).</summary>
-    public static IReadOnlySet<string> ClimaxEventIds(StoryEngine story)
+    /// <summary>생일 파티 무대(CelebrationStage)를 붙이는 감정 ID. 다른 감정의 해금 연출은 감정마다 따로 만든다.</summary>
+    public const string CelebrationEmotionId = "joy";
+
+    /// <summary>
+    /// 생일 파티 무대를 붙일 클라이맥스 이벤트 ID 목록(「기쁨」 장 한정, 교차 검토 M4).
+    /// 다른 장의 클라이맥스에는 케이크·종이 장식이 뜨지 않는다.
+    /// </summary>
+    public static IReadOnlySet<string> CelebrationEventIds(StoryEngine story)
     {
         ArgumentNullException.ThrowIfNull(story);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var chapter in story.GetLoadedChapters())
         {
-            if (chapter.Emotion is { ClimaxEventId: { Length: > 0 } id })
+            if (chapter.Emotion is { ClimaxEventId: { Length: > 0 } id } emo
+                && string.Equals(emo.Id, CelebrationEmotionId, StringComparison.Ordinal))
                 ids.Add(id);
         }
         return ids;
+    }
+
+    /// <summary>
+    /// 진행 막대에 표시할 톱니 수. 소비 판정(TrainSimulation.CanSpendGears)과 같은 허용 오차를 써서
+    /// Ready인데 119/120으로 보이는 어긋남을 막는다(교차 검토 L1).
+    /// </summary>
+    public static int DisplayedGears(EmotionTunerStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        return (int)Math.Floor(Math.Min(status.CurrentGears + 1e-9, status.RequiredGears));
     }
 
     /// <summary>
@@ -114,6 +123,33 @@ public static class EmotionTunerPanel
                 return i;
         }
         return lines.Count / 2;
+    }
+
+    private static StoryChapterData? LatestUnlockedChapter(StoryEngine story)
+    {
+        StoryChapterData? latest = null;
+        foreach (var chapter in story.GetLoadedChapters())
+        {
+            if (chapter.Emotion is { } emo && story.UnlockedEmotionIds.Contains(emo.Id)
+                && (latest is null || chapter.Section > latest.Section))
+                latest = chapter;
+        }
+        return latest;
+    }
+
+    /// <summary>해금한 감정 기준 상태. 마지막 구간(6구간)처럼 다음 구간이 열리지 않았으면 OpenedNextSection=false(교차 검토 L4).</summary>
+    private static EmotionTunerPanelState UnlockedState(
+        EmotionTunerPhase phase, StoryChapterData chapter, EmotionTunerStatus? status, TrainSimulation sim)
+    {
+        var emo = chapter.Emotion!;
+        return new EmotionTunerPanelState(
+            phase,
+            emo.Id,
+            emo.Name,
+            status,
+            emo.ClimaxEventId,
+            sim.MaxUnlockedSection,
+            sim.MaxUnlockedSection > chapter.Section);
     }
 
     private static StoryChapterData? FindChapterByEmotion(StoryEngine story, string emotionId)

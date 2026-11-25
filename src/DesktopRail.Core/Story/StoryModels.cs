@@ -230,9 +230,13 @@ public enum EmotionUnlockFailure
     WrongSection,
     AlreadyUnlocked,
     StoriesIncomplete,
+    /// <summary>필수 사연은 끝났지만 그 대화를 아직 확인하지 않았다(교차 검토 M1).</summary>
+    StoryDialoguePending,
     MaterialsMissing,
     InsufficientSectionStops,
     InsufficientGears,
+    /// <summary>차고 정차(절전·종료 대기) 중이라 조율하지 않는다(GameSession 전용).</summary>
+    InGarage,
 }
 
 /// <summary>감정 조율 실행 결과(ClimaxCutscene은 정보용이며 재생은 컷신 큐 단일 경로, M7).</summary>

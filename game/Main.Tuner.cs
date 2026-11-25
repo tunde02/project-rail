@@ -27,13 +27,20 @@ public partial class Main
             return;
         }
         var state = EmotionTunerPanel.Evaluate(Story, Sim);
-        _tuner.Draw(this, _interior.ViewportRect, state, Story.CollectedMaterials.Count, now, _scale);
+        _tuner.Draw(this, _interior.ViewportRect, state, now, _scale);
     }
 
-    /// <summary>조율 카드 클릭을 처리한다. 카드 안 클릭이면 true(뒤 단면 드래그·칸 선택으로 넘기지 않음).</summary>
+    /// <summary>
+    /// 조율 카드 클릭을 처리한다. 카드 안 클릭이면 true(뒤 단면 드래그·칸 선택으로 넘기지 않음).
+    /// 카드 위 휠도 소비해 뒤 단면이 줌되지 않게 한다(교차 검토 L6).
+    /// </summary>
     private bool HandleTunerInput(InputEvent e, double now)
     {
-        if (!IsTunerCardVisible || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
+        if (!IsTunerCardVisible || e is not InputEventMouseButton mb)
+            return false;
+        if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)
+            return _tuner.CardRect.Size.X > 1f && _tuner.CardRect.HasPoint(mb.Position);
+        if (mb.ButtonIndex != MouseButton.Left || !mb.Pressed)
             return false;
         if (!_tuner.HandleClick(mb.Position, out var action))
             return false;
@@ -42,13 +49,18 @@ public partial class Main
         {
             case EmotionTunerView.Action.Tune:
             {
+                // 해금하면 열차가 다음 구간으로 넘어가므로 감정 이름은 실행 전에 잡아 둔다(교차 검토 H1).
+                string? emotionName = Story.GetEmotionTunerStatus(Sim)?.EmotionName;
                 var result = _session.TryUnlockCurrentEmotion();
                 if (result.Succeeded)
                 {
                     _tuner.Flash(now);
-                    var state = EmotionTunerPanel.Evaluate(Story, Sim);
                     string opened = result.SectionAdvanced ? $" · {Sim.MaxUnlockedSection}구간 선로 개통" : "";
-                    ShowStatusToast($"「{state.EmotionName}」 조율 완료{opened} — [장면 보기]로 확인하세요", now, 6.0);
+                    ShowStatusToast($"「{emotionName}」 조율 완료{opened} — [장면 보기]로 확인하세요", now, 6.0);
+                }
+                else if (result.Failure == EmotionUnlockFailure.InGarage)
+                {
+                    ShowStatusToast("차고 정차 중에는 조율할 수 없습니다.", now);
                 }
                 else
                 {

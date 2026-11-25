@@ -278,9 +278,12 @@ public partial class Main
         float infoRight = devInHeader ? _devBtnRect.Position.X - Px(6) : _panelStayBtnRect.Position.X - Px(6);
         float infoMaxW = infoRight - infoLeft;
         bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
+        // 헤더 폭에 다 들어가지 않는 토스트는 잘리지 않게 본문 상단 폴백 배너로 넘긴다(교차 검토 L3).
+        bool toastFitsHeader = hasActiveToast
+            && font.GetStringSize(_statusToastText!, HorizontalAlignment.Left, -1, Fs(FontDp - 1)).X <= infoMaxW;
         if (infoMaxW >= Px(140))
         {
-            if (hasActiveToast)
+            if (toastFitsHeader)
             {
                 DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(25)), _statusToastText!,
                     HorizontalAlignment.Left, infoMaxW, Fs(FontDp - 1), UiStyle.BrassBright);
@@ -407,7 +410,7 @@ public partial class Main
         float pulse = 0.75f + 0.25f * Mathf.Sin((float)(now * 3.6));
         DrawDialogueBadge(now);
 
-        int pendingNotifCutscenes = Story.CountPendingCutscenes(CutsceneDisplayMode.Notification);
+        int pendingNotifCutscenes = PendingNotificationCutsceneCount();
         if (_sceneBadgeRect.Size.X > 1f && pendingNotifCutscenes > 0)
         {
             string label = pendingNotifCutscenes > 1 ? $"▶ 새 장면 ({pendingNotifCutscenes})" : "▶ 새 장면";

@@ -198,7 +198,7 @@ public partial class Main
             }
             if (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(mb.Position))
             {
-                if (!_cutscene.IsForcedActive && Story.TryPeekCutscene(CutsceneDisplayMode.Notification, out var notif) && notif is not null)
+                if (!_cutscene.IsForcedActive && NextNotificationCutscene() is { } notif)
                 {
                     OpenCutscene(notif, isReplay: false);
                     QueueRedraw();

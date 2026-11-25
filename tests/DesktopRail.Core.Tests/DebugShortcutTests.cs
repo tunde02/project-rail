@@ -110,6 +110,14 @@ public sealed class DebugShortcutTests
         Assert.Equal(4, session.Story.CollectedMaterials.Count);
         Assert.Equal(9, catalog.CountUnlocked(session.Story));
 
+        // 28정차 마르타 배웅 대화를 읽기 전에는 조율할 수 없다(교차 검토 M1, 오너 결정).
+        var waiting = session.Story.GetEmotionTunerStatus(session.Simulation);
+        Assert.NotNull(waiting);
+        Assert.False(waiting!.CanUnlock);
+        Assert.Equal("마지막 사연 대화를 먼저 확인하세요", waiting.BlockReason);
+
+        while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
+            session.Story.AcknowledgeBubble(bubble.EntryId);
         var tuner = session.Story.GetEmotionTunerStatus(session.Simulation);
         Assert.NotNull(tuner);
         Assert.True(tuner!.CanUnlock, $"Expected emotion tuner unlockable, blockReason={tuner.BlockReason}");

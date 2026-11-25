@@ -296,12 +296,42 @@ public partial class Main
         if (Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds)
             _offlineBadgeRect = PlaceBadge(Px(108));
 
-        if (Story.CountPendingCutscenes(CutsceneDisplayMode.Notification) > 0)
+        if (PendingNotificationCutsceneCount() > 0)
             _sceneBadgeRect = PlaceBadge(Px(108));
 
         if (hasHud && UnreadDialogueBadgeCount() > 0)
             _journalBadgeRect = PlaceBadge(Px(112));
     }
+
+    /// <summary>
+    /// [▶ 새 장면] 배지가 열 알림 컷신. 지금 재생 중인 장면은 큐에 남아 있어도 빼서,
+    /// 재생 중 배지를 눌러 같은 장면이 1줄부터 다시 시작되지 않게 한다(교차 검토 H2).
+    /// </summary>
+    private NarrativePresentation? NextNotificationCutscene()
+    {
+        foreach (var item in Story.PendingCutscenes)
+        {
+            if (item.DisplayMode == CutsceneDisplayMode.Notification && !IsPlayingCutscene(item))
+                return item;
+        }
+        return null;
+    }
+
+    private int PendingNotificationCutsceneCount()
+    {
+        int count = 0;
+        foreach (var item in Story.PendingCutscenes)
+        {
+            if (item.DisplayMode == CutsceneDisplayMode.Notification && !IsPlayingCutscene(item))
+                count++;
+        }
+        return count;
+    }
+
+    private bool IsPlayingCutscene(NarrativePresentation item) =>
+        _cutscene.Current is { } cur
+        && (string.Equals(cur.EntryId, item.EntryId, StringComparison.Ordinal)
+            || string.Equals(cur.SourceId, item.SourceId, StringComparison.Ordinal));
 
     /// <summary>확인 대기 스토리 대화가 있고 말풍선을 아직 열지 않았으면 대화 알림을 띄운다.</summary>
     private bool ShouldShowDialogueBadge => Story.PendingStoryDialogueCount > 0 && !_bubble.IsOpen;
@@ -421,7 +451,7 @@ public partial class Main
         }
         else if (_cutscene.IsActive)
         {
-            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || overHudRect || overBadge || overDevBtn);
+            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || _cutscene.IsOverStage(local) || overHudRect || overBadge || overDevBtn);
         }
         else if (IsPanelExpandedView && _state == DockState.Expanded)
         {

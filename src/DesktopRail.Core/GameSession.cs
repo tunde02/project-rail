@@ -252,9 +252,14 @@ public sealed class GameSession
     /// <summary>수령함의 밤사이 정산 보상을 수령한다.</summary>
     public OfflineClaimResult ClaimOfflineRewards() => Simulation.ClaimOfflineRewards();
 
-    /// <summary>현재 구간의 감정을 조율·해금한다.</summary>
+    /// <summary>
+    /// 현재 구간의 감정을 조율·해금한다.
+    /// 차고 정차(절전·종료 대기) 중에는 Advance처럼 진행을 멈추므로 조율도 막는다(교차 검토 M5).
+    /// </summary>
     public EmotionUnlockResult TryUnlockCurrentEmotion()
     {
+        if (IsInGarage)
+            return new EmotionUnlockResult(false, EmotionUnlockFailure.InGarage, null, false);
         var ch = Story.GetChapterForSection(Simulation.Section);
         if (ch?.Emotion is not { } emo)
             return new EmotionUnlockResult(false, EmotionUnlockFailure.UnknownEmotion, null, false);

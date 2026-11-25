@@ -68,7 +68,10 @@ public partial class Main
                 break;
             case 2:
                 string path = _devShotOut ?? ProjectSettings.GlobalizePath($"user://shots/{_devShot}.png");
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                // 파일 이름만 받으면(--dev-shot-out=shot.png) 디렉터리가 빈 문자열이다(교차 검토 L2).
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
                 var err = GetViewport().GetTexture().GetImage().SavePng(path);
                 GD.Print($"dev-shot: {_devShot} -> {path} ({err})");
                 Quit();

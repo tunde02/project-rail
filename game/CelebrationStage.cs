@@ -30,6 +30,14 @@ public sealed class CelebrationStage
 
     public bool Applies(NarrativePresentation? p) => p is not null && _eventIds.Contains(p.SourceId);
 
+    /// <summary>새 컷신을 시작할 때 무대를 1막으로 되돌린다(같은 장면을 다시 열어도 2막에 머물지 않게, 교차 검토 H2).</summary>
+    public void Reset()
+    {
+        _activeEntryId = null;
+        _time = 0;
+        _revealAt = -1;
+    }
+
     public void Update(NarrativePresentation? current, int lineIndex, float dt)
     {
         if (!Applies(current))
@@ -48,24 +56,38 @@ public sealed class CelebrationStage
             _revealAt = _time;
     }
 
+    /// <summary>
+    /// 카드 양옆 무대 영역. 창이 좁아 양옆 공간이 모자라면 false(카드 위 종이 장식만 건다).
+    /// 그리기와 클릭 차단 판정(교차 검토 L5)이 같은 영역을 쓰도록 한곳에서 계산한다.
+    /// </summary>
+    public static bool TryGetStageRects(Rect2 panel, float scale, out Rect2 left, out Rect2 right)
+    {
+        float margin = 16f * scale;
+        float room = panel.Position.X - margin * 2f;
+        if (room < 150f * scale)
+        {
+            left = right = new Rect2();
+            return false;
+        }
+        float w = MathF.Min(250f * scale, room);
+        left = new Rect2(panel.Position.X - margin - w, panel.Position.Y, w, panel.Size.Y);
+        right = new Rect2(panel.End.X + margin, panel.Position.Y, w, panel.Size.Y);
+        return true;
+    }
+
     public void Draw(CanvasItem canvas, Vector2 winSize, Rect2 panel, NarrativePresentation current, int lineIndex, float scale)
     {
         bool isLast = lineIndex >= current.Lines.Count - 1;
         float reveal = _revealAt < 0 ? 0f : Mathf.Clamp((float)(_time - _revealAt) / 1.2f, 0f, 1f);
         float tune = Mathf.Clamp((float)_time / 2.4f, 0f, 1f);
 
-        float margin = 16f * scale;
-        float room = panel.Position.X - margin * 2f;
-        if (room < 150f * scale)
+        if (!TryGetStageRects(panel, scale, out var left, out var right))
         {
             DrawBunting(canvas, new Vector2(panel.Position.X + 8f * scale, panel.Position.Y + 2f * scale),
                 new Vector2(panel.End.X - 8f * scale, panel.Position.Y + 2f * scale), 5f * scale, scale, reveal);
             return;
         }
 
-        float w = MathF.Min(250f * scale, room);
-        var left = new Rect2(panel.Position.X - margin - w, panel.Position.Y, w, panel.Size.Y);
-        var right = new Rect2(panel.End.X + margin, panel.Position.Y, w, panel.Size.Y);
         DrawStageFrame(canvas, left, scale);
         DrawStageFrame(canvas, right, scale);
         DrawTuner(canvas, left, tune, reveal, scale);

@@ -108,7 +108,7 @@ public partial class Main
         _session = GameSession.CreateNew(chapters, codex);
         _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
-        _cutscene.Stage.SetEventIds(EmotionTunerPanel.ClimaxEventIds(_session.Story));
+        _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
         _unreadCacheDirty = true;
         LoadUiSettings();
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);

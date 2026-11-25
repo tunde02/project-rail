@@ -50,7 +50,7 @@ public sealed class EmotionTunerView
         return true;
     }
 
-    public void Draw(CanvasItem canvas, Rect2 viewport, EmotionTunerPanelState state, int collectedMaterials, double now, float scale)
+    public void Draw(CanvasItem canvas, Rect2 viewport, EmotionTunerPanelState state, double now, float scale)
     {
         _lastPhase = state.Phase;
         if (state.Phase == EmotionTunerPhase.None)
@@ -67,8 +67,17 @@ public sealed class EmotionTunerView
         float headerH = 30f * scale;
         float btnH = 26f * scale;
         float cardW = MathF.Min(260f * scale, viewport.Size.X - 16f * scale);
-        float cardH = MathF.Min(headerH + rows * rowH + 18f * scale + btnH + pad * 1.5f, viewport.Size.Y - 12f * scale);
+        float noteH = 18f * scale;
+        float cardH = MathF.Min(headerH + rows * rowH + noteH + btnH + pad * 1.5f, viewport.Size.Y - 12f * scale);
         _cardRect = new Rect2(viewport.End.X - cardW - 8f * scale, viewport.End.Y - cardH - 6f * scale, cardW, cardH);
+        _buttonRect = new Rect2(_cardRect.Position.X + pad, _cardRect.End.Y - pad - btnH, cardW - pad * 2f, btnH);
+
+        // 뷰포트가 낮아 카드가 자연 높이보다 작으면 행 간격을 줄이고, 그래도 모자라면 안내 문구를 생략해
+        // 버튼과 겹치지 않게 한다(교차 검토 M3).
+        float bodyRoom = _buttonRect.Position.Y - (_cardRect.Position.Y + headerH + 4f * scale);
+        if (rows * rowH + noteH > bodyRoom)
+            rowH = MathF.Max(13f * scale, (bodyRoom - noteH) / rows);
+        bool noteFits = rows * rowH + noteH <= bodyRoom;
 
         bool flashing = now < _flashUntil;
         float flash = flashing ? (float)((_flashUntil - now) / 1.6) : 0f;
@@ -87,7 +96,8 @@ public sealed class EmotionTunerView
         float iconR = 11f * scale;
         var iconC = new Vector2(_cardRect.Position.X + pad + iconR + 2f * scale, _cardRect.Position.Y + headerH * 0.5f + 2f * scale);
         int slotCount = Math.Max(1, state.Status?.RequiredMaterials ?? 4);
-        int filledSlots = unlocked ? slotCount : Math.Min(collectedMaterials, slotCount);
+        // 현재 구간 장의 재료 수만 센다(이전 구간 재료까지 세면 새 장 시작부터 슬롯이 다 켜진다, 교차 검토 M2).
+        int filledSlots = unlocked ? slotCount : Math.Min(state.Status?.CollectedMaterials ?? 0, slotCount);
         float pulse = state.Phase == EmotionTunerPhase.Ready ? 0.5f + 0.5f * MathF.Sin((float)now * 4f) : 0f;
         canvas.DrawArc(iconC, iconR, 0f, Mathf.Tau, 20, UiStyle.Brass, Mathf.Max(1f, 1.3f * scale));
         Color core = unlocked ? glow : new Color(0.35f, 0.75f, 0.74f, 0.35f + pulse * 0.5f);
@@ -124,7 +134,7 @@ public sealed class EmotionTunerView
                 y += rowH;
             }
             DrawProgressRow(canvas, font, new Vector2(_cardRect.Position.X + pad, y), rowW, "톱니",
-                (int)Math.Floor(Math.Min(st.CurrentGears, st.RequiredGears)), (int)Math.Round(st.RequiredGears), scale);
+                EmotionTunerPanel.DisplayedGears(st), (int)Math.Round(st.RequiredGears), scale);
             y += rowH;
 
             buttonLabel = "감정 조율 실행";
@@ -134,12 +144,13 @@ public sealed class EmotionTunerView
         }
         else
         {
+            // 마지막 구간(6구간)은 다음 선로가 없으므로 구간 개통 문구 대신 완료만 알린다(교차 검토 L4).
             canvas.DrawString(font, new Vector2(_cardRect.Position.X + pad, y + 12f * scale),
-                $"조율 완료 · {state.MaxUnlockedSection}구간 선로 개통",
+                state.OpenedNextSection ? $"조율 완료 · {state.MaxUnlockedSection}구간 선로 개통" : "조율 완료 · 마지막 구간",
                 HorizontalAlignment.Left, rowW, UiStyle.FontPx(10f, scale), UiStyle.TextPrimary);
             y += rowH;
             canvas.DrawString(font, new Vector2(_cardRect.Position.X + pad, y + 12f * scale),
-                "시설 레벨·칸 증설 상한이 늘어났습니다",
+                state.OpenedNextSection ? "시설 레벨·칸 증설 상한이 늘어났습니다" : "더 열릴 선로는 없습니다",
                 HorizontalAlignment.Left, rowW, UiStyle.FontPx(9f, scale), UiStyle.TextSecondary);
             y += rowH;
 
@@ -150,13 +161,12 @@ public sealed class EmotionTunerView
             noteCol = glow;
         }
 
-        if (note is not null)
+        if (note is not null && noteFits)
         {
             canvas.DrawString(font, new Vector2(_cardRect.Position.X + pad, y + 12f * scale), note,
                 HorizontalAlignment.Left, rowW, UiStyle.FontPx(9f, scale), noteCol);
         }
 
-        _buttonRect = new Rect2(_cardRect.Position.X + pad, _cardRect.End.Y - pad - btnH, rowW, btnH);
         bool highlight = buttonEnabled && (state.Phase == EmotionTunerPhase.AwaitingScene || pulse > 0.5f);
         UiStyle.DrawButton(canvas, _buttonRect, buttonLabel, buttonEnabled, highlight, scale, font, 10f);
     }
