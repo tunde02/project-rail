@@ -201,7 +201,7 @@ stateDiagram-v2
     state "Expanded / ExteriorView (40~60% 공용, 탭 바 없음)" as Expanded_Exterior
 
     Docked_NormalBar --> Expanded_Panel : 손잡이 좌클릭 / 배지 클릭
-    Expanded_Panel --> Docked_NormalBar : [∨] 좌클릭 / 휠클릭
+    Expanded_Panel --> Docked_NormalBar : [∨] 좌클릭 / 우클릭 [일반 뷰]
     Expanded_Panel --> Collapsed : [∨] 우클릭
     Docked_NormalBar --> Collapsed : 손잡이 우클릭
     Collapsed --> Docked_NormalBar : 클릭 (대화 대기 시 말풍선 즉시 재생)
@@ -209,7 +209,7 @@ stateDiagram-v2
     Expanded_Panel --> Expanded_Exterior : 헤더 [외부 뷰] 클릭\n(_lastPanelView 저장, hideHud=true)
     Docked_NormalBar --> Expanded_Exterior : HUD [외부뷰] / 트레이 메뉴\n(hideHud=true)
 
-    Expanded_Exterior --> Docked_NormalBar : 휠클릭 / 우클릭 [일반 뷰]
+    Expanded_Exterior --> Docked_NormalBar : 우클릭 [일반 뷰] / 트레이 [외부 주행 뷰] 해제
     Expanded_Exterior --> Expanded_Panel : 우상단 호버 [◀ 패널] / 우클릭 탭 열기
     Expanded_Exterior --> Collapsed : 우클릭 [접기]
 ```
@@ -642,7 +642,7 @@ Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리하되, **�
 
 ```text
 [1× 정상 속도 (speedScale <= 1): 선로 좌표계 완전 결속]
-  • 감속 거리 D_brake = v0 * T_brake / 3   (T_brake = 2.8s, EaseOutCubic 초기 속도가 정확히 v0와 일치)
+  • 감속 거리 D_brake = v0 * T_brake / 3   (T_brake = StationApproachMath.DefaultBrakeDurationSeconds = 5.6s, 기존 2.8s 대비 2배 확대 — 14.2절 참조, EaseOutCubic 초기 속도가 정확히 v0와 일치)
   • 화면 클램프: D_eff = min(D_brake, max(120 * scale, viewport.End.X - 72 * scale - centerStationX))
                  T_eff = 3 * D_eff / max(v0, 1)   (클램프 시에도 초기 속도 v0 연속성 유지)
   • BrakeStartX = centerStationX + D_eff
@@ -654,8 +654,8 @@ Core 시뮬레이션과 시각 프레젠테이션을 명확히 분리하되, **�
 
 [고속 배속 (speedScale > 1, 20×·40× 테스트 모드): 가시 예고 + 감속 레일 동기화]
   • 주행 중(0.75 <= LegProgressRatio < 1.0): 화면 우측 끝(viewport.End.X + 20dp) → BrakeStartX 선형 접근
-  • 감속 시간 T_fast: 일반 정차 = clamp((DwellSeconds / speedScale) * 0.60, 0.35, 2.8)
-                      강제 머무름(IsEventHoldActive) 또는 StayOnNextStation = max(T_fast, 1.4)
+  • 감속 시간 T_fast: 일반 정차 = clamp((DwellSeconds / speedScale) * 0.60, 0.35, T_eff)
+                      강제 머무름(IsEventHoldActive) 또는 StayOnNextStation = max(T_fast, min(T_eff, 2.0))
   • 감속 구간 선로 스크롤 속도: v_brake(u) = (3 * D_eff / T_fast) * (1 - u)^2 로 승강장과 지면 동기화
 
 [내부 도착 순간: TotalStops 증가 (ArriveAtStation 발생)]
@@ -898,5 +898,68 @@ Step 1~8 구현 커밋(`429b2f5`, `a0c2c9d`, `3763b60`)에 대한 Claude Opus �
 | 6 | 큰 `dt` 1회(`Advance(3600)`)가 첫 이벤트 역에서 멈추고 `TotalStops == 1` | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`LargeSingleAdvance_WithAutoHoldEnabled_StopsAtFirstEventStation`) |
 | 7 | `LoadAndSettle` 재수화 vs 실행 중 `EnterOffline` 정책 고정(L-5) | **추가** | `tests/DesktopRail.Core.Tests/EventStationHoldTests.cs` (`LoadAndSettle_AfterLongOffline_RetainsRehydrationPolicyWhileRuntimeEnterOfflineReleasesHold`) |
 | 8 | `run.cmd` 저장소 밖 폴더 실행 확인 | **실측 검증 (xUnit 제외)** | 배치 스크립트 경로 해석 항목으로 xUnit 대상이 아님. 저장소 하위 폴더(`docs/`)에서 임시 mock 실행 파일로 원본 `run.cmd`의 기본/`story`/`fast`/`rich`/`story --dev-speed=100` 호출 시 `--path "...\phase-3b2\game"` 및 인자 전개 정상 확인. |
+
+---
+
+## 14. 오너 실기 피드백 1차 반영 (2026-11-25)
+
+실기 플레이테스트에서 보고된 4개 항목을 수정·검증했다.
+
+### 14.1 확장 창 높이 메뉴 비활성화 버그 수정 (`game/Main.cs`)
+
+- **근본 원인**:
+  - `SetupMenus()`에서 `_viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu)` 호출 시 `id` 인자를 생략해 Godot 4 `PopupMenu` 기본값 `-1`이 전달되었다.
+  - Godot 4 `PopupMenu`는 `id == -1`이면 현재 `ItemCount`(항목 인덱스)를 ID로 자동 부여한다. `"확장 창 높이"`가 **index 10**에 추가되면서 **자동 ID `10`**을 차지했다.
+  - 그런데 `ViewMenuId.DepartNow`의 정수 값도 **`10`**(index 12)이었다. 매번 메뉴 갱신 시 `UpdateMenus()`의 `_viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow)`가 항목을 위에서부터 검색해 `즉시 출발`(index 12) 대신 **index 10(`확장 창 높이`)를 먼저 찾아 주행 중(`canDepartNow == false`)마다 비활성화**했다.
+  - 같은 구조로 `AddSeparator()`(자동 ID 2, 8 등) 역시 0부터 시작하는 `ViewMenuId` enum(`ToInterior = 2`, `ToggleSize = 8`)과 충돌하고 있었다.
+- **수정**:
+  - `TrayMenuId`(`101+`), `ViewMenuId`(`201+`), `DevMenuId`(`301+`)로 ID 대역을 분리해 자동 ID(`0..20`)와 충돌 가능성을 원천 차단했다.
+  - 모든 `AddSubmenuNodeItem` 호출에 명시적 ID(`TrayMenuId.HeightSubmenu`, `ViewMenuId.HeightSubmenu`, `ViewMenuId.DevSubmenu`)를 지정했다.
+  - 일반 뷰(불투명)·확장 패널 5탭·외부 주행 뷰 어디서든 우클릭 뷰 메뉴와 트레이 메뉴에서 `확장 창 높이`(40~60%)를 항상 선택할 수 있다(우클릭 뷰 메뉴의 `--dev-story` 제한도 제거).
+
+### 14.2 정차 연출 시작 거리 약 2배 확대 및 단일 조정 상수화 (`StationApproachMath.cs`, `ExteriorView.cs`)
+
+- **단일 상수 위치와 값**:
+  - **`src/DesktopRail.Core/StationApproachMath.cs`** — `public const double DefaultBrakeDurationSeconds = 5.6;` (기존 `2.8`초의 정확히 2배).
+  - 감속 시작 거리는 레일 무슬립(`C¹` 속도 연속) 공식 `D_brake = v0 * DefaultBrakeDurationSeconds / 3`으로 자동 연동되어, 1× 기본 속도 기준 **약 63.5dp → 약 127dp**로 2배 확대된다.
+  - 오너가 추후 시작 거리를 미세 조정할 때는 `DefaultBrakeDurationSeconds` 상수 하나만 바꾸면 1× 접근·감속 거리(`D_brake`)와 고속 배속 시작 거리·감속 상한이 함께 동기화된다.
+- **순수 헬퍼 분리 (`StationApproachMath.ComputeBrakeMetrics`)**:
+  - 좁은 창에서 `D_brake`가 뷰포트 우측 여백으로 클램프되더라도 `T_eff = 3 * D_eff / v0`로 유효 감속 시간을 자동 보정해, 클램프 여부와 무관하게 도착 순간 초기 속도 `v0` 연속성과 무슬립 원칙을 보장한다(`StationBrakeMetricsTests`로 검증).
+  - 고속 배속 이벤트 역·머무름 정차의 최소 감속 시간도 `1.4s → min(T_eff, 2.0s)`로 완만하게 상향했다.
+
+### 14.3 일반 뷰 호버 반투명 제거 및 휠클릭 반투명(클릭 통과) 토글 (`Snapshots.cs`, `Native.cs`, `DesktopListener.cs`, `Main.cs`)
+
+- **동작 변경 요약**:
+  - 일반 뷰(`NormalBar`)에서 마우스 호버 시 자동으로 반투명화되던 로직을 제거해 **깜빡임을 해소**했다.
+  - **기본값은 불투명(1.0) + 클릭 막음**(`UiSettingsSnapshot.NormalBarPassThrough = false`)이며, 마지막 선택은 `UiSettingsSnapshot.NormalBarPassThrough`에 저장되어 세이브/로드 왕복을 유지한다(필드 없는 구 세이브 JSON은 `false`로 하위 호환).
+  - **휠클릭(중간 버튼)**은 더 이상 확장 뷰 진입/복귀 단축키가 아니라, 일반 뷰 창 영역 위에서 **반투명(0.40 · 클릭 통과) ↔ 불투명(1.0 · 클릭 막음)**을 전환하는 전용 토글이다. 전환 시 배경 필이 있는 짧은 상태 토스트(2.8초)를 표시한다.
+  - 확장 뷰 진입은 버튼(컴팩트 HUD 손잡이·`외부뷰` 버튼) 및 메뉴로만 수행하며, 외부 뷰 복귀는 우상단 `[◀ 패널]` 버튼·우클릭 메뉴·트레이 메뉴로 통일했다. 메뉴 라벨·외부 뷰 힌트·GDD(`docs/GDD.md`)의 구 휠클릭 안내도 일괄 정정했다.
+- **클릭 통과(`WS_EX_TRANSPARENT`) 중 휠클릭 감지 방식과 채택 이유**:
+  - **방식**: 기존 `DesktopListener`(`src/DesktopRail.Windows/DesktopListener.cs`)의 전용 숨김 메시지 창에 **Raw Input 마우스(`UsagePage = 0x01, Usage = 0x02, RIDEV_INPUTSINK`)**를 키보드와 함께 등록했다. `WM_INPUT`에서 `RIM_TYPEMOUSE` + `RI_MOUSE_MIDDLE_BUTTON_DOWN`을 수신하면 `GetCursorPos` 화면 좌표를 `ConcurrentQueue<MiddleClickPoint>`에 적재하고, `Main._Process()`가 매 프레임 꺼내어 **일반 뷰 창 영역 안에서의 휠클릭만** 토글한다.
+  - **채택 이유**:
+    1. 이미 검증된 `DesktopListener` 숨김 창·스레드·1초 주기 등록 감시(`EnsureRegistrations`)를 재사용하므로 전역 저수준 마우스 훅(`WH_MOUSE_LL`) 없이 구현된다. `WH_MOUSE_LL`은 모든 마우스 이동마다 동기 콜백을 발생시켜 입력 지연·`LowLevelHooksTimeout` 자동 해제·백신/안티치트 오탐 위험이 크다(`PHASE1_TECH.md` 3절과 동일 원칙).
+    2. `WS_EX_NOACTIVATE` + `WS_EX_TRANSPARENT` 확장 스타일과 충돌이 0건이며 다른 앱의 포커스를 절대 빼앗지 않는다.
+    3. `GetCursorPos` 창 영역 필터로 브라우저 탭 닫기 등 창 바깥에서의 휠클릭에는 반응하지 않는다.
+    4. 불투명 상태 중복 토글을 막기 위해 `_listener != null`일 때는 Raw Input을 단일 경로로 사용하고, `_UnhandledInput` 휠클릭은 리스너 초기화 실패 시(`_listener is null`) 폴백으로만 동작한다.
+  - **알려진 트레이드오프 및 안전망**: Raw Input은 OS 입력을 소비(차단)하지 않으므로, 반투명(클릭 통과) 상태에서 창 위를 휠클릭할 때 아래쪽 창에도 휠클릭이 함께 전달될 수 있다. 이를 보완하고 트랙패드 사용자도 전환할 수 있도록 트레이 메뉴와 우클릭 뷰 메뉴에 **`반투명 · 클릭 통과 (휠클릭)`** 체크 항목을 함께 제공한다.
+- **반투명 상태에서의 알림 배지·대화 대기 알림·호버 툴팁 보장**:
+  - `NormalBar` 반투명 모드(`_normalBarPassThrough == true`)에서는 `targetOpacity = 0.40f`로 고정(호버 변화 없음)하고 `clickThrough = !(overBadge || overDevBtn)`로 설정한다. 따라서 `🌙 밤사이 정산`, `▶ 새 장면`, `✉ 놓친 대사` 배지 클릭은 반투명 상태에서도 즉시 동작한다.
+  - 이벤트 역 도착 시 강제 컷신(`Forced`)은 `_cutscene.IsActive` 분기가 우선해 즉시 불투명(1.0)으로 전환되며, 비강제 컷신(`Notification`)은 `▶ 새 장면` 배지, 말풍선 대화(`IsEventHoldActive`)는 말풍선·HUD `[대화 중]` 표시가 그대로 동작한다.
+  - 반투명(클릭 통과) 상태에서 아래 창 작업 중 호버 툴팁이 튀어나와 방해하지 않도록 `UpdateHoverTooltip`에 `_clickThrough` 가드를 추가했다.
+
+### 14.4 호버 툴팁 글자 크기 +2pt (`game/HoverTooltip.cs`)
+
+- 전 폰트 크기를 +2pt 상향했다: 제목 `11 → 13dp`, 태그 `9 → 11dp`, 본문 `9.5 → 11.5dp`, 메타·런타임 수치 `8.8 → 10.8dp` (최소 픽셀 하한도 11/10/10/10으로 상향).
+- 커진 글씨의 줄바꿈 균형을 맞추기 위해 툴팁 최대 너비를 `280 → 320dp`, 최소 너비를 `130 → 160dp`, 패딩을 `10/8 → 12/9dp`로 조정하고, 제목 폭 계산 시 우측 태그 폭을 차감해 겹침을 방지했다.
+
+### 14.5 검증 결과
+
+- 신규 테스트 3개 파일(9개 테스트 케이스) 추가 — 기존 테스트 파일 무수정:
+  - `tests/DesktopRail.Core.Tests/StationBrakeMetricsTests.cs` (단일 상수 `5.6s`·2배 거리·비클램프/클램프 `C¹` 속도 연속성 5케이스)
+  - `tests/DesktopRail.Core.Tests/UiSettingsSnapshotTests.cs` (`NormalBarPassThrough` 기본 `false`·`GameSession`/JSON 왕복·구 세이브 JSON 하위 호환 3케이스)
+  - `tests/DesktopRail.Core.Tests/DesktopListenerRegistrationTests.cs` (Win32 `DesktopListener` 키보드·마우스 Raw Input `RIDEV_INPUTSINK` 동시 등록 실측 1케이스)
+- `dotnet test DesktopRail.slnx`: **144개 전체 통과** (실패 0, 건너뜀 0).
+- `dotnet build game/DesktopRail.Game.csproj --no-incremental`: **경고 0, 오류 0**.
+
 
 

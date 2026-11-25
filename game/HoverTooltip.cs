@@ -23,7 +23,7 @@ public readonly record struct TooltipContent(
 public sealed class HoverTooltip
 {
     private const float HoverDelaySeconds = 0.10f;
-    private const float MaxWidthDp = 280f;
+    private const float MaxWidthDp = 320f;
 
     private string? _candidateKey;
     private float _hoverElapsed;
@@ -87,22 +87,23 @@ public sealed class HoverTooltip
             return;
 
         var font = ThemeDB.FallbackFont;
-        float padX = 10f * scale;
-        float padY = 8f * scale;
+        float padX = 12f * scale;
+        float padY = 9f * scale;
         float maxBoxW = MathF.Min(MaxWidthDp * scale, winSize.X - 16f * scale);
-        if (maxBoxW < 80f * scale)
+        if (maxBoxW < 96f * scale)
             return;
         float innerMaxW = maxBoxW - padX * 2f;
 
-        int titleFontSize = Mathf.Max(9, Mathf.RoundToInt(11f * scale));
-        int tagFontSize = Mathf.Max(8, Mathf.RoundToInt(9f * scale));
-        int bodyFontSize = Mathf.Max(8, Mathf.RoundToInt(9.5f * scale));
-        int metaFontSize = Mathf.Max(8, Mathf.RoundToInt(8.8f * scale));
+        // 오너 실기 피드백 1차 반영: 기존(11 / 9 / 9.5 / 8.8pt) 대비 전 구간 +2pt 확대
+        int titleFontSize = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
+        int tagFontSize = Mathf.Max(10, Mathf.RoundToInt(11f * scale));
+        int bodyFontSize = Mathf.Max(10, Mathf.RoundToInt(11.5f * scale));
+        int metaFontSize = Mathf.Max(10, Mathf.RoundToInt(10.8f * scale));
 
         EnsureWrapCache(font, innerMaxW, bodyFontSize, metaFontSize);
 
         float titleW = UiStyle.MeasureWidth(font, _content.Title, titleFontSize);
-        float tagW = string.IsNullOrEmpty(_content.Tag) ? 0f : UiStyle.MeasureWidth(font, _content.Tag, tagFontSize) + 10f * scale;
+        float tagW = string.IsNullOrEmpty(_content.Tag) ? 0f : UiStyle.MeasureWidth(font, _content.Tag, tagFontSize) + 12f * scale;
         float neededW = MathF.Min(innerMaxW, titleW + tagW);
 
         for (int i = 0; i < _wrappedBody.Count; i++)
@@ -112,18 +113,18 @@ public sealed class HoverTooltip
         for (int i = 0; i < _wrappedLive.Count; i++)
             neededW = MathF.Max(neededW, UiStyle.MeasureWidth(font, _wrappedLive[i], metaFontSize));
 
-        float boxW = MathF.Min(maxBoxW, MathF.Max(130f * scale, neededW + padX * 2f));
+        float boxW = MathF.Min(maxBoxW, MathF.Max(160f * scale, neededW + padX * 2f));
         float lineHBody = bodyFontSize * 1.42f;
         float lineHMeta = metaFontSize * 1.40f;
         float headerH = titleFontSize * 1.45f;
 
         float totalH = padY * 2f + headerH;
         if (_wrappedBody.Count > 0)
-            totalH += 4f * scale + _wrappedBody.Count * lineHBody;
+            totalH += 5f * scale + _wrappedBody.Count * lineHBody;
         if (_wrappedMeta.Count > 0)
-            totalH += 5f * scale + _wrappedMeta.Count * lineHMeta;
+            totalH += 6f * scale + _wrappedMeta.Count * lineHMeta;
         if (_wrappedLive.Count > 0)
-            totalH += 5f * scale + _wrappedLive.Count * lineHMeta;
+            totalH += 6f * scale + _wrappedLive.Count * lineHMeta;
 
         // 기본 앵커: 커서 우측 하단 (14dp, 16dp) → 창 밖으로 넘치면 좌측/상단 자동 반전 후 클램핑
         float offX = 14f * scale;
@@ -152,10 +153,11 @@ public sealed class HoverTooltip
         float leftX = box.Position.X + padX;
         float textW = box.Size.X - padX * 2f;
 
-        // 1단: 제목 + 짧은 태그
+        // 1단: 제목 + 짧은 태그 (겹침 방지를 위해 제목 최대 폭에서 태그 폭 제외)
         float titleBaseline = curY + titleFontSize * 0.92f;
+        float titleMaxW = tagW > 0f ? MathF.Max(24f * scale, textW - tagW) : textW;
         canvas.DrawString(font, new Vector2(leftX, titleBaseline), _content.Title,
-            HorizontalAlignment.Left, textW, titleFontSize, UiStyle.BrassBright);
+            HorizontalAlignment.Left, titleMaxW, titleFontSize, UiStyle.BrassBright);
 
         if (!string.IsNullOrEmpty(_content.Tag))
         {

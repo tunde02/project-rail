@@ -7,7 +7,7 @@ namespace DesktopRail.Game;
 /// <summary>
 /// Phase 3B 비방해 말풍선 UI(docs/PHASE3_TECH.md 3.2·4.1절).
 /// - StoryEngine의 비파괴 TryPeekBubble / AcknowledgeBubble 큐와 연동해 표시 완료 전 유실을 방지한다.
-/// - 클릭을 가로채지 않으며(클릭 투과 준수), 일반 뷰 호버 반투명(Main.Modulate) 시 함께 반투명해진다.
+/// - 클릭을 가로채지 않으며(클릭 투과 준수), 일반 뷰 반투명(클릭 통과) 모드(Main.Modulate) 시 함께 반투명해진다.
 /// - 대사 1줄 기본 표시 시간 6.0초(DialogueLine.DurationSec 생략 시) 적용.
 /// </summary>
 public sealed class DialogueBubble

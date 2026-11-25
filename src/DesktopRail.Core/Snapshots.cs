@@ -102,10 +102,15 @@ public sealed record AudioSettingsSnapshot(
     bool SfxMuted = false,
     bool KeyClickSfx = false);
 
-/// <summary>UI 설정 스냅샷(ExteriorHeightPercent는 패널 5탭·외부 주행 공용 확장 창 높이, 기본 45%).</summary>
+/// <summary>
+/// UI 설정 스냅샷.
+/// - ExteriorHeightPercent: 패널 5탭·외부 주행 공용 확장 창 높이(40~60%, 기본 45%).
+/// - NormalBarPassThrough: 일반 뷰 반투명(클릭 통과) 토글 상태(기본 false = 불투명·클릭 막음).
+/// </summary>
 public sealed record UiSettingsSnapshot(
     int ExteriorHeightPercent = 45,
-    bool AlwaysOnTop = true);
+    bool AlwaysOnTop = true,
+    bool NormalBarPassThrough = false);
 
 /// <summary>
 /// 통합 세이브 루트 스냅샷. SchemaVersion은 이 최상위 객체 한 곳에서만 관리한다(M5).

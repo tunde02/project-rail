@@ -21,8 +21,6 @@ public sealed class ExteriorView
         public float Size;
     }
 
-    private const float BaseScrollSpeed = 68.0f;
-    private const float BrakeDuration1x = 2.8f;
     private const float StationWidthDp = 320.0f;
 
     private readonly List<SteamPuff> _puffs = new(40);
@@ -49,7 +47,7 @@ public sealed class ExteriorView
     // 2단계 정차 연출(BrakingToStop) 상태
     private bool _brakingToStop;
     private float _brakeElapsed;
-    private float _brakeDuration = BrakeDuration1x;
+    private float _brakeDuration = (float)StationApproachMath.DefaultBrakeDurationSeconds;
     private float _brakeStartDist;
     private string _brakeStationName = "";
 
@@ -79,12 +77,12 @@ public sealed class ExteriorView
     {
         float sw = StationWidthDp * scale;
         float centerX = viewportX + viewportWidth * 0.5f - sw * 0.5f;
-        float v0 = (float)(BaseScrollSpeed * Math.Max(0.1, sim.CurrentSpeedMultiplier) * scale);
-        float dBrake = v0 * BrakeDuration1x / 3.0f;
-        float maxDist = MathF.Max(120f * scale, (viewportX + viewportWidth) - 72f * scale - centerX);
-        float dEff = MathF.Min(dBrake, maxDist);
-        float tEff = 3.0f * dEff / MathF.Max(v0, 1.0f);
-        return (centerX, sw, v0, dEff, tEff);
+        var m = StationApproachMath.ComputeBrakeMetrics(
+            sim.CurrentSpeedMultiplier,
+            scale,
+            centerX,
+            viewportX + viewportWidth);
+        return (centerX, sw, (float)m.V0, (float)m.EffectiveDistance, (float)m.EffectiveDuration);
     }
 
     public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize, double speedScale = 1.0)
@@ -118,11 +116,12 @@ public sealed class ExteriorView
             _brakeStationName = sim.CurrentStationName;
             _hasDepartingStation = false;
 
+            float maxBrakeDur = (float)StationApproachMath.DefaultBrakeDurationSeconds;
             if (speedScale > 1.01)
             {
-                float tFast = Mathf.Clamp((float)(EconomyRules.DwellSeconds / speedScale) * 0.60f, 0.35f, BrakeDuration1x);
+                float tFast = Mathf.Clamp((float)(EconomyRules.DwellSeconds / speedScale) * 0.60f, 0.35f, maxBrakeDur);
                 if (sim.IsEventHoldActive || sim.StayOnNextStation)
-                    tFast = MathF.Max(tFast, 1.4f);
+                    tFast = MathF.Max(tFast, MathF.Min(maxBrakeDur, 2.0f));
                 _brakeDuration = tFast;
             }
             else
@@ -176,7 +175,7 @@ public sealed class ExteriorView
             else
                 _speedFactor = Mathf.Max(targetFactor, _speedFactor - dt * 1.8f); // 연료 부족 정지 관성 감속
 
-            speedPx = (float)(BaseScrollSpeed * sim.CurrentSpeedMultiplier * _speedFactor * scale);
+            speedPx = (float)(StationApproachMath.BaseScrollSpeed * sim.CurrentSpeedMultiplier * _speedFactor * scale);
         }
 
         _scroll += speedPx * dt;
