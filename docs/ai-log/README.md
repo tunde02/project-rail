@@ -69,9 +69,9 @@
 ## 등장하는 AI와 도구
 | 이름 | 쓰인 곳 | 비고 |
 |---|---|---|
-| Antigravity(Gemini 4 Neon Medium/High) | 초기 기획 인터뷰, 무드보드·시안 이미지, 경제 검토, Phase 1 설계 검토, Phase 2 구현(메인 세션), Phase 3·3B-2 설계·구현 워커(3B-2는 `gemini-4-neon-medium`), 도감 감상문, rail 봇 | IDE 앱, `agy` CLI, Orca 워커 세 가지 형태로 썼다 |
+| Antigravity(Gemini 4 Neon Medium/High) | 초기 기획 인터뷰, 무드보드·시안 이미지, 경제 검토, Phase 1 설계 검토, Phase 2 구현(메인 세션), Phase 3·3B-2 설계·구현 워커(3B-2는 `gemini-4-neon-medium`), 도감 감상문, 뷰 렌더링 설계 교차 검토(`gemini-4-neon-medium`), rail 봇 | IDE 앱, `agy` CLI, Orca 워커 세 가지 형태로 썼다 |
 | Antigravity `image-generator` 서브에이전트 | 무드보드·바이옴·캐릭터·열차 내부 시안 | 서버 503·할당량 초과로 여러 번 보류 |
-| Claude Code(Opus 5.5) | 경제 설계(메인 세션), Phase 2·3A·3B·3B-2 독립 교차 검토(Orca 워커), rail 봇, Gemini 사용량이 바닥난 뒤 3B-2 실기 2차 구현 워커 | 교차 검토는 읽기 전용 |
+| Claude Code(Opus 5.5) | 경제 설계(메인 세션), Phase 2·3A·3B·3B-2 독립 교차 검토(Orca 워커), rail 봇, Gemini 사용량이 바닥난 뒤 3B-2 실기 2차 구현 워커, 뷰 렌더링 개편 검토 문서·구현 워커 | 교차 검토는 읽기 전용 |
 | Herdr 앱 | 2026-11-23 Claude 메인 세션이 Gemini 검토·바이옴 작업을 새 패널로 위임 | 이후 Orca로 옮김 |
 | Orca | 워커 디스패치, 봇(rail), 항목(item)으로 오너 결정 받기 | 2026-11-24 밤부터 |
 
@@ -98,10 +98,11 @@
 | 16 | 11-25 | [캐릭터 시트 v3 반복](2026-11-25_캐릭터-시트-v3-반복.md) | rail 봇(Claude) + Antigravity 이미지 워커 | 8회 반복, 1회 생성 규칙·Python 배치·크롭 레퍼런스·머리 기준 가이드·1:1 합성, 초상화 v3g·전신 v3j 확정 |
 | 17 | 11-25 | [0구간 대본 톤 수정](2026-11-25_0구간-대본-톤-수정.md) | rail 봇(Claude) + Claude 워커·Gemini 워커 | Claude 2회 수정 vs Gemini 독립 버전 비교, Gemini 버전 채택·대사 담당 재배정 |
 | 18 | 11-25 | [Phase 3B-2 — 확장 뷰·도감·정차 연출·스토리 대화 확인 대기](2026-11-25_phase-3b2-확장-뷰-도감-정차-연출.md) | rail 봇 + Gemini 워커 → Claude 워커, Claude 교차 검토 2회 | 설계 2분할, 교차 검토 19건·10건, 실기 2회, Gemini 사용량 부족으로 Claude 재배정, rail 실수 2건을 오너가 바로잡음, 테스트 92→154 |
+| 19 | 11-26 | [뷰 렌더링 개편 — 오너 제안을 측정으로 검증](2026-11-26_뷰-렌더링-개편.md) | rail 봇 + Claude 워커, Gemini 교차 검토 | 제안 검토 → Gemini가 B4→B2로 순서 역전 → 측정으로 원인(창 리사이즈 자체) 규명 → B4 보류. 6층 하늘, 2분 도착 시퀀스, 최소화 뷰, 테스트 154→224 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
-- 문서: `docs/GDD.md`, `docs/PHASE1_TECH.md` 10절, `docs/PHASE2_TECH.md` 7절, `docs/PHASE3_TECH.md` 6·7절(`tunde02/phase-3b`), `docs/PHASE3B2_TECH.md` 13~15절, `docs/HANDOFF.md`, `AGENTS.md`
+- 문서: `docs/GDD.md`, `docs/PHASE1_TECH.md` 10절, `docs/PHASE2_TECH.md` 7절, `docs/PHASE3_TECH.md` 6·7절(`tunde02/phase-3b`), `docs/PHASE3B2_TECH.md` 13~15절, `docs/VIEW_RENDER_STUDY.md`, `docs/HANDOFF.md`, `AGENTS.md`
 - Claude Code 대화 기록: `~/.claude/projects/` 아래 `C--Users-JSH-Documents-Workspace-project-rail`, `…-phase-3a`, `…-phase-3b`, `C--Users-JSH--orca-bots-rail`
 - Antigravity IDE 기록: `~/.gemini/antigravity/brain/<대화 ID>/.system_generated/logs/transcript.jsonl`
 - Antigravity CLI(`agy`) 기록: `~/.gemini/antigravity-cli/conversations/<대화 ID>.db`(SQLite, 단계별 protobuf), 봇 작업 파일 `~/.gemini/antigravity-cli/brain/6b1d17f4-…/scratch/`
