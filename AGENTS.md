@@ -11,6 +11,7 @@
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
+- `docs/procedures/`: 반복 업무 절차(오너 결정 카드, 실기 확인, 워커 지시서·교차 검토, 작업 마무리, AI 활용 로그). 해당 업무를 하기 전에 읽는다. Claude는 `.claude/skills/`의 같은 이름 스킬로 부른다.
 - `tools/economy_sim.py`: 경제 시뮬레이터.
 
 ## 프로토타입 & 빌드
