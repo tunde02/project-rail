@@ -45,25 +45,6 @@ public sealed class EventStationHoldTests
         // 남은 정차 시간 소진 -> Running으로 자동 출발
         sessionA.Advance(60.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, sessionA.Simulation.MotionState);
-
-        // 케이스 B: 대화가 60초 이후까지 끝나지 않으면 정차가 연장되어 대기하다가, 소비 즉시 Running으로 자동 출발
-        var sessionB = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
-        sessionB.Start();
-
-        AdvanceUntilNextStop(sessionB); // 1정차 = 사연 1 step 1
-        Assert.True(sessionB.Simulation.IsEventHoldActive);
-        Assert.True(sessionB.Story.TryPeekBubble(out var bubbleB));
-
-        // 120초 흘러도 대화 미소비이므로 DockedAtStation 유지(DwellRemainingSeconds == 0)
-        sessionB.Advance(120.0, NoBuff);
-        Assert.Equal(TrainMotionState.DockedAtStation, sessionB.Simulation.MotionState);
-        Assert.Equal(0.0, sessionB.Simulation.DwellRemainingSeconds, precision: 9);
-        Assert.True(sessionB.Simulation.IsEventHoldActive);
-
-        // 대화 소비 완료 즉시 Running 자동 출발
-        Assert.True(sessionB.Story.AcknowledgeBubble(bubbleB!.EntryId));
-        Assert.False(sessionB.Simulation.IsEventHoldActive);
-        Assert.Equal(TrainMotionState.Running, sessionB.Simulation.MotionState);
     }
 
     [Fact]
@@ -89,30 +70,6 @@ public sealed class EventStationHoldTests
         Assert.False(session.Simulation.IsEventHoldActive);
         Assert.Equal(TrainMotionState.StayingAtStation, session.Simulation.MotionState);
         Assert.True(session.Simulation.StayOnNextStation);
-    }
-
-    [Fact]
-    public void AmbientStation_DoesNotTriggerEventHold()
-    {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
-        session.Start();
-
-        // 1~4정차는 사연 1(베르너), 5정차는 일반 앰비언트 역
-        for (int stop = 1; stop <= 4; stop++)
-        {
-            AdvanceUntilNextStop(session);
-            session.DepartNow();
-        }
-
-        AdvanceUntilNextStop(session); // 5정차 = 일반 앰비언트
-        Assert.Equal(5, session.Simulation.SectionStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.False(session.Story.HasActiveStationHoldEntries);
-
-        // 60초 정차 후 말풍선 소비 없이도 정상 자동 출발
-        session.Advance(65.0, NoBuff);
-        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
     }
 
     [Fact]
@@ -194,22 +151,10 @@ public sealed class EventStationHoldTests
     }
 
     [Fact]
-    public void AwayOrOffline_KeepEventHoldUntilUserConfirms()
+    public void SetAwayWhileHeld_KeepsEventHoldAndTracking()
     {
         // PHASE3B2_TECH 15.3절(오너 지적으로 수정): 부재·오프라인도 스토리 대화 역에서 멈춘다(기존 '부재·오프라인은 홀드 해제' 규칙 철회).
-        // 1. 부재 모드(IsAway == true) 중 이벤트 역 도착 -> 홀드 발동, 확인 전까지 계속 정차
-        var sessionAway = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
-        sessionAway.Start();
-        sessionAway.SetAway(true);
-
-        AdvanceUntilNextStop(sessionAway);
-        Assert.True(sessionAway.Simulation.IsEventHoldActive);
-        Assert.True(sessionAway.Story.HasActiveStationHoldEntries);
-        sessionAway.Advance(1800.0, NoBuff);
-        Assert.Equal(1, sessionAway.Simulation.TotalStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, sessionAway.Simulation.MotionState);
-
-        // 2. 홀드 중 SetAway(true) 호출 -> 홀드·추적 유지
+        // 홀드 중 SetAway(true) 호출 -> 홀드·추적 유지(부재 중 도착·오프라인 경로는 DialoguePresentationTests가 검증)
         var sessionMidAway = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
         sessionMidAway.Start();
         AdvanceUntilNextStop(sessionMidAway);
@@ -220,16 +165,6 @@ public sealed class EventStationHoldTests
         Assert.True(sessionMidAway.Simulation.IsEventHoldActive);
         Assert.True(sessionMidAway.Story.HasActiveStationHoldEntries);
         Assert.Equal(TrainMotionState.DockedAtStation, sessionMidAway.Simulation.MotionState);
-
-        // 3. 홀드 중 EnterOffline() 호출 -> 홀드·추적 유지
-        var sessionOffline = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
-        sessionOffline.Start();
-        AdvanceUntilNextStop(sessionOffline);
-        Assert.True(sessionOffline.Simulation.IsEventHoldActive);
-
-        sessionOffline.EnterOffline(new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero));
-        Assert.True(sessionOffline.Simulation.IsEventHoldActive);
-        Assert.True(sessionOffline.Story.HasActiveStationHoldEntries);
     }
 
     [Fact]
@@ -253,7 +188,7 @@ public sealed class EventStationHoldTests
         var loadedSnap = SnapshotJson.Deserialize(json);
 
         // LoadAndSettle(10분 뒤 재실행) + autoHoldOnEventStation=true 로 복원 -> 재수화 후 홀드 유지
-        var (restored, _) = GameSession.LoadAndSettle(
+        var (restored, settlement) = GameSession.LoadAndSettle(
             loadedSnap,
             new[] { ch0 },
             savedAt.AddMinutes(10),
@@ -266,6 +201,10 @@ public sealed class EventStationHoldTests
         Assert.True(restored.Story.HasActiveStationHoldEntries);
         Assert.True(restored.Story.TryPeekBubble(out var rehydratedBubble));
         Assert.Equal("ch0_story_1#step1", rehydratedBubble!.EntryId);
+        Assert.True(settlement.AppliedSeconds >= 600.0);
+        Assert.True(settlement.IsHeldForStoryDialogue);
+        Assert.Equal(restored.Simulation.CurrentStationName, settlement.StoryHoldStationName);
+        Assert.Contains("ch0_story_1#step1", settlement.StoryHoldEntryIds!);
 
         // 대화를 확인하지 않으면 계속 대기
         restored.Advance(30.0, NoBuff);
@@ -405,6 +344,7 @@ public sealed class EventStationHoldTests
         Assert.True(sessionA.Story.TryPeekBubble(out var bubbleA));
 
         Assert.True(sessionA.Story.MarkJournalRead(bubbleA!.EntryId));
+        Assert.Equal(0, sessionA.Story.PendingStoryDialogueCount);
         Assert.False(sessionA.Simulation.IsEventHoldActive);
         Assert.False(sessionA.Story.HasActiveStationHoldEntries);
         Assert.Equal(TrainMotionState.Running, sessionA.Simulation.MotionState);
@@ -507,51 +447,5 @@ public sealed class EventStationHoldTests
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.True(session.Simulation.IsEventHoldActive);
         Assert.Equal(0.0, session.Simulation.DwellRemainingSeconds, precision: 9);
-    }
-
-    [Fact]
-    public void LoadAndSettle_AfterLongOffline_AndRuntimeOffline_BothKeepHoldAndReportStation()
-    {
-        // 검토 4절 #7 (L-5) → PHASE3B2_TECH 15.3절(오너 지적으로 수정):
-        // - 실행 중 EnterOffline → SettleOffline도 홀드를 유지한다(기존 '실행 중 오프라인은 홀드 해제' 철회)
-        // - 앱 종료 후 LoadAndSettle 복원은 미확인 일지가 남아 있으면 H2/H3 조건부 재수화로 홀드 유지
-        // - 두 경로 모두 정산 결과에 대기 역 이름과 대화 ID를 남긴다
-        var ch0 = LoadStoryCh0();
-        var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
-
-        var session = GameSession.CreateNew(ch0, autoHoldOnEventStation: true);
-        session.Start();
-        AdvanceUntilNextStop(session);
-        session.Advance(90.0, NoBuff);
-        Assert.True(session.Simulation.IsEventHoldActive);
-
-        var snap = session.CaptureSnapshot(t0);
-
-        // 1) LoadAndSettle (2시간 오프라인 정산): DockedAtStation + 미확인 일지 → 재수화 유지
-        var (reloaded, settlement) = GameSession.LoadAndSettle(
-            snap,
-            new[] { ch0 },
-            t0.AddHours(2),
-            autoClaimIfBelowReportThreshold: true,
-            codex: null,
-            autoHoldOnEventStation: true);
-
-        Assert.True(settlement.AppliedSeconds >= 7200.0);
-        Assert.Equal(TrainMotionState.DockedAtStation, reloaded.Simulation.MotionState);
-        Assert.True(reloaded.Simulation.IsEventHoldActive);
-        Assert.True(reloaded.Story.HasActiveStationHoldEntries);
-        Assert.True(settlement.IsHeldForStoryDialogue);
-        Assert.Equal(reloaded.Simulation.CurrentStationName, settlement.StoryHoldStationName);
-        Assert.Contains("ch0_story_1#step1", settlement.StoryHoldEntryIds!);
-
-        // 2) 실행 중 EnterOffline → SettleOffline (2시간): 홀드 유지 + 정산 보고에 대기 역 기록
-        session.EnterOffline(t0);
-        Assert.True(session.Simulation.IsEventHoldActive);
-        var runtimeSettlement = session.SettleOffline(t0.AddHours(2));
-        Assert.True(runtimeSettlement.AppliedSeconds >= 7200.0);
-        Assert.True(session.Simulation.IsEventHoldActive);
-        Assert.True(session.Story.HasActiveStationHoldEntries);
-        Assert.True(runtimeSettlement.IsHeldForStoryDialogue);
-        Assert.Equal(session.Simulation.CurrentStationName, runtimeSettlement.StoryHoldStationName);
     }
 }

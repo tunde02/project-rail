@@ -100,21 +100,6 @@ public sealed class DialoguePresentationTests
     }
 
     [Fact]
-    public void ReadingPendingStoryDialogueInJournal_CountsAsConfirmation()
-    {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
-        session.Start();
-        AdvanceUntilNextStop(session);
-        session.Advance(90.0, NoBuff);
-        Assert.True(session.Story.TryPeekBubble(out var bubble));
-
-        Assert.True(session.Story.MarkJournalRead(bubble!.EntryId));
-        Assert.Equal(0, session.Story.PendingStoryDialogueCount);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
-    }
-
-    [Fact]
     public void AmbientDialogue_IsJournalOnlyAsRead_AndNeverExtendsDwell()
     {
         var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
@@ -126,7 +111,10 @@ public sealed class DialoguePresentationTests
             session.DepartNow();
         }
         AdvanceUntilNextStop(session); // 5정차 = 일반 앰비언트
+        Assert.Equal(5, session.Simulation.SectionStops);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.False(session.Simulation.IsEventHoldActive);
+        Assert.False(session.Story.HasActiveStationHoldEntries);
 
         // 말풍선·알림 없음(대기열에 앰비언트 없음), 일지에는 읽음 상태로만 기록(놓친 대사 배지 비증가)
         Assert.DoesNotContain(session.CaptureSnapshot(DateTimeOffset.UnixEpoch).Story.PendingStoryDialogueIds, id => id.Contains("#ambient#"));

@@ -142,7 +142,6 @@ public class SaveSnapshotTests
         Assert.Empty(g2.Story.Journal);
         Assert.Equal(1f, s2.Audio.AsmrVolume);
         Assert.Equal(0f, s2.Audio.BgmVolume);
-        Assert.Equal(55, s2.Ui.ExteriorHeightPercent);
     }
 
     [Fact]

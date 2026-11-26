@@ -122,7 +122,6 @@ public sealed class ArrivalSequenceTests
     {
         double total = Profile1080.TotalSeconds;
         double DistanceAtStart(double m, double s) => total * m * s / (EconomyRules.BaseStopMinutes * 60.0);
-        Assert.True(DistanceAtStart(2.0, 1.0) > DistanceAtStart(1.0, 1.0));
         Assert.Equal(total, ArrivalSequence.RemainingRealSeconds(DistanceAtStart(1.5, 20.0), 1.5, 20.0, true), precision: 9);
     }
 

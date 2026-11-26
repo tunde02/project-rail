@@ -58,7 +58,7 @@ public sealed class DebugShortcutTests
 
         // 5~7정차는 일반 앰비언트, 8정차는 ch0_foreshadow_1(전조) 또는 9정차는 사연 2(클라라)
         Assert.True(DevJumps.JumpToNextStoryStop(session));
-        Assert.True(session.Simulation.SectionStops > 5);
+        Assert.Contains(session.Simulation.SectionStops, new[] { 8, 9 });
         Assert.True(session.Story.LastStationArrivalResult?.HasBlockingDialogue == true);
         Assert.True(session.Simulation.IsEventHoldActive);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
