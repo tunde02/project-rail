@@ -1,0 +1,436 @@
+From be417cc53d0aa77deda6baf5b0d79ffc145cc186 Mon Sep 17 00:00:00 2001
+From: Seongho Jin <snskrktja@naver.com>
+Date: Wed, 25 Nov 2026 15:22:25 +0900
+Subject: [PATCH 1/2] =?UTF-8?q?0=EA=B5=AC=EA=B0=84=20=EB=8C=80=EB=B3=B8=20?=
+ =?UTF-8?q?=ED=86=A4=20=EC=88=98=EC=A0=95:=20=EA=B3=BC=ED=95=99=EC=9E=90?=
+ =?UTF-8?q?=EC=9D=98=20=EA=B0=90=EC=A0=95=20=EC=A7=81=EC=A0=91=20=EC=96=B8?=
+ =?UTF-8?q?=EA=B8=89=20=EC=B6=95=EC=86=8C,=20=E3=80=8C=EA=B8=B0=EC=81=A8?=
+ =?UTF-8?q?=E3=80=8D=20=ED=95=B4=EA=B8=88=EC=9D=84=20=EB=A7=90=EC=97=86?=
+ =?UTF-8?q?=EB=8A=94=20=EC=83=9D=EC=9D=BC=20=ED=8C=8C=ED=8B=B0=20=EC=97=B0?=
+ =?UTF-8?q?=EC=B6=9C=EB=A1=9C=20=EB=B3=80=EA=B2=BD?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+오너 피드백(과학자가 초반부터 소녀의 감정을 너무 자주 언급함, "기쁨이란다…"가 갑자기
+다정함, "생일 축하해."를 직접 말하지 말 것)을 반영했다.
+
+- story_ch0.json: 오프닝·전조 1·사연 3·사연 4·앰비언트의 과학자 대사에서 감정 언급을 빼고
+  행동·간접 표현(핀셋을 챙겨 두라, 케이크 굽는 시간을 묻기, 남는 편지 봉투 모으기)으로 바꿨다.
+  클라이맥스는 "기쁨이란다…"·"생일 축하해."를 없애고, 과학자가 공방에 케이크·밀랍 초·
+  종이 장식을 차려 둔 채 딴청을 피우고 소녀가 이를 알아차리며 기쁨을 느끼는 흐름으로 바꿨다
+  (6줄 → 7줄). 스키마·화자·mood 허용값·[초안] 표기는 그대로다.
+- GDD 5.3 「기쁨」 해금 연출 설명과 이유, 4.4.9·7장, PHASE3_TECH 1장·3.3·4.2(3C 연출 의도),
+  AGENTS.md·HANDOFF.md의 "생일 축하해." 직접 대사 표현을 고쳤다.
+- StoryEngineTests: 클라이맥스가 "생일 축하해."를 포함하는지 보던 단언을, 컷신 큐가 대본에
+  정의된 클라이맥스 대사를 화자·내용·순서 그대로 전달하는지 보는 단언으로 바꿨다.
+
+검증: dotnet test DesktopRail.slnx 92/92 통과, dotnet build game/DesktopRail.Game.csproj 경고·오류 0.
+---
+ AGENTS.md                                     |  2 +-
+ docs/GDD.md                                   | 10 +++--
+ docs/HANDOFF.md                               |  4 +-
+ docs/PHASE3_TECH.md                           | 10 ++---
+ game/data/story_ch0.json                      | 45 ++++++++++---------
+ .../StoryEngineTests.cs                       |  7 ++-
+ 6 files changed, 43 insertions(+), 35 deletions(-)
+
+diff --git a/AGENTS.md b/AGENTS.md
+index 2bfeca1..4ccb6fe 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,6 +1,6 @@
+ # project-rail (DesktopRail: Clockwork)
+ 
+-스팀펑크 도트 데스크탑 방치형 + 서사 어드벤처. Godot 4.7(Compatibility) + C#. Phase 1(데스크탑 오버레이) 핵심 검증을 마치고, **오프닝 → 0구간 → 첫 감정 「기쁨」("생일 축하해.") 해금까지**의 수직 슬라이스 완성을 목표로 Phase 2·3을 진행 중이다.
++스팀펑크 도트 데스크탑 방치형 + 서사 어드벤처. Godot 4.7(Compatibility) + C#. Phase 1(데스크탑 오버레이) 핵심 검증을 마치고, **오프닝 → 0구간 → 첫 감정 「기쁨」(말없이 차려 둔 생일 파티) 해금까지**의 수직 슬라이스 완성을 목표로 Phase 2·3을 진행 중이다.
+ 
+ > 이 파일(`AGENTS.md`)이 프로젝트 공통 에이전트 지침의 기준 문서다. 사용자가 직접 지시를 내리는 세션이 메인 에이전트이며, 메인 에이전트는 특정 모델(Claude 등)에 고정되지 않는다. 어떤 모델·도구로 세션을 열든 이 문서를 따른다. 단, 곁다리 질의 전용 세션(`btw` 등)은 메인 에이전트에서 제외하며, 사용자의 명시적 요청 없이 파일 수정·커밋·워커 호출을 하지 않는다.
+ 
+diff --git a/docs/GDD.md b/docs/GDD.md
+index a402922..8c0fa72 100644
+--- a/docs/GDD.md
++++ b/docs/GDD.md
+@@ -293,7 +293,7 @@ flowchart LR
+ |---|---|---|
+ | 오프닝 → 첫 역 도착 | 10분 | 첫 실행 |
+ | 첫 승무원 합류 | 1시간 | 첫날 |
+-| 「기쁨」 해금 ("생일 축하해.") | 6~8시간 | 1~2일차 |
++| 「기쁨」 해금 (생일 파티 연출) | 6~8시간 | 1~2일차 |
+ | 「호기심」 | 18시간 | 3일차 |
+ | 「즐거움」 | 32시간 | 1주차 |
+ | 「슬픔」 | 50시간 | 2주차 |
+@@ -397,7 +397,9 @@ flowchart LR
+   - *(감정은 특정 바이옴에 1:1 고정되지 않고, 다양한 지역을 탐험하며 부품·재료·사연을 모아 순차적으로 해금)*
+ - **첫 번째 감정 — 「기쁨」**:
+   - 과학자가 딸처럼 아끼는 소녀에게 가장 먼저 선물하고 싶었던 가장 값진 감정.
+-  - 해금 시 핵심 연출: 과학자가 소녀에게 **"생일 축하해."**라고 건네며, *기쁨이라는 감정을 알게 된 오늘이야말로 비로소 세상에 태어난 날*이라는 의미를 담는다.
++  - 해금 시 핵심 연출: 과학자는 **대놓고 축하하지 않는다.** 공방에 작은 케이크(마르타에게 굽는 법을 배움)·밀랍 초·편지 봉투로 오린 종이 장식을 미리 차려 두고, 정작 본인은 등을 돌린 채 딴청을 피운다. 소녀가 그 준비를 알아차리는 순간 「기쁨」이 피어난다. *기쁨을 알게 된 오늘이 비로소 세상에 태어난 날*이라는 의미는 대사가 아니라 이 상황으로 전한다.
++    - 그렇게 정한 이유: 과학자는 시니컬한 겉모습 아래 다정함을 숨기는 인물(5.2)이라, 직접 "생일 축하해."라고 말하거나 감정을 설명하면 갑작스럽고 인물과 어긋난다(2026-11-25 오너 피드백).
++    - 0구간 동안 과학자는 소녀의 감정을 직접 입에 올리지 않는다. 복선은 핀셋을 챙겨 두라는 말, 케이크 굽는 시간을 묻는 말, 남는 편지 봉투를 모으는 말처럼 행동과 간접 표현으로만 둔다.
+ - **숨겨진 8번째 감정 — 「후회」 (에필로그 / 트루 아크)**:
+   - 과학자가 소녀에게 **의도적으로 심지 않으려 했던 감정**.
+   - 7대 감정을 모두 완성한 뒤, 온전한 마음을 갖게 된 태엽 소녀가 비로소 과학자의 마음속 빈자리와 과거를 눈치채면서 열리는 **최종 에필로그(트루 아크)**로 전개된다.
+@@ -424,7 +426,7 @@ flowchart LR
+ 
+ ## 7. 권장 개발 로드맵 (MVP 단계)
+ 
+-> **프로토타입 완성 목표 (2026-11-25 결정)**: 우선은 **오프닝 → 0구간(황혼의 구름 고가선) 운행 → 첫 번째 감정 「기쁨」("생일 축하해.") 해금까지**의 스토리를 담은 완전한 1사이클을 프로토타입 완성 목표로 잡는다. 전체 120시간 밸런스 튜닝, 2~6구간·확장 바이옴·후반 소비처 확장은 첫 감정 프로토타입을 완성한 이후에 다룬다.
++> **프로토타입 완성 목표 (2026-11-25 결정)**: 우선은 **오프닝 → 0구간(황혼의 구름 고가선) 운행 → 첫 번째 감정 「기쁨」(말없이 차려 둔 생일 파티) 해금까지**의 스토리를 담은 완전한 1사이클을 프로토타입 완성 목표로 잡는다. 전체 120시간 밸런스 튜닝, 2~6구간·확장 바이옴·후반 소비처 확장은 첫 감정 프로토타입을 완성한 이후에 다룬다.
+ 
+ 1. **Phase 0 — 기획 & 비주얼 기준 확립**
+    - 종합 기획서(`docs/GDD.md`) 및 무드 보드(`docs/MOODBOARD.md`) 작성
+@@ -439,7 +441,7 @@ flowchart LR
+    - 구역 상세 뷰(기관실·연료실·여관·공방 4구역 단면 + Pan/Zoom + 시설 업그레이드·칸 증설)
+ 4. **Phase 3 — 첫 감정 「기쁨」 수직 슬라이스 완성 (v0.3, 프로토타입 목표)**
+    - 오프닝 시퀀스(지하 벙커 → 조악한 증기 열차 출발)
+-   - 0구간 승객 사연·첫 승무원 합류·감정 조율 장치 → 첫 번째 감정 **「기쁨」("생일 축하해.")** 해금 연출
++   - 0구간 승객 사연·첫 승무원 합류·감정 조율 장치 → 첫 번째 감정 **「기쁨」(말없이 차려 둔 생일 파티)** 해금 연출
+    - 기본 세이브/로드 및 오디오(ASMR/BGM/SFX)
+ 5. **Phase 4 이후 — 본편 확장 & 밸런스** (첫 감정 프로토타입 완성 후 진행)
+    - 나머지 6대 감정(호기심~사랑) + 숨겨진 「후회」 에필로그, 확장 바이옴·스킨, 전체 120시간 경제 밸런스 및 후반 소비처 튜닝
+diff --git a/docs/HANDOFF.md b/docs/HANDOFF.md
+index d3f18e9..4edc6cb 100644
+--- a/docs/HANDOFF.md
++++ b/docs/HANDOFF.md
+@@ -56,10 +56,10 @@
+ | 4-1~4-3 트레이 메뉴, 5-1 중복 실행, 5-4 잠금·절전 복귀 | 아직 결과 못 받음 |
+ 
+ ## 5. 다음에 할 일 (우선순위 순)
+-> **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」("생일 축하해.") 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
++> **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」(말없이 차려 둔 생일 파티) 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
+ 
+ 1. **Phase 2 피드백 수정 확인**: 열차 중앙 배치, 정류장 원거리 접근·감속 정차·가속 출발/통과 연출, 일반 뷰(기본 불투명 + 호버 전체 반투명/클릭 투과), 외부 주행 뷰(불투명 유지 + 우클릭 뷰 메뉴 + 휠클릭 일반 뷰 복귀) 체험 확인.
+-2. **Phase 3 착수 — 첫 감정 「기쁨」 스토리 수직 슬라이스**: 오프닝 시퀀스 → 0구간 승객 사연·첫 승무원 합류 → 감정 조율 장치 → 「기쁨」("생일 축하해.") 해금 연출 구현.
++2. **Phase 3 착수 — 첫 감정 「기쁨」 스토리 수직 슬라이스**: 오프닝 시퀀스 → 0구간 승객 사연·첫 승무원 합류 → 감정 조율 장치 → 「기쁨」(말없이 차려 둔 생일 파티) 해금 연출 구현.
+ 3. **시안 보완 — 미완료 이미지 생성 작업 (중요: 다른 세션에서도 미완료 상태 인지 필요)**:
+    - **우선 미완료**: 캐릭터 시트 v3(`docs/moodboard/char_3_scientist_girl.jpg`) 미생성 상태. 2026-11-25 이미지 모델(`gemini-3.1-flash-image`) 서버 용량 부족(HTTP 503 UNAVAILABLE)으로 4회 실패해 보류됨. 레퍼런스 구성과 전체 프롬프트는 `docs/MOODBOARD.md` 부록 5번에 저장돼 있으므로, 서버 복구 시 바로 생성 후 직접 열어 검수(과학자 내림머리·소녀 세미롱/갸름한 하관/윗테 없는 밑테 안경/오른쪽 초상화 양쪽 입꼬리 상승/남색 원피스·흰 옷깃/측면 청회색 눈)한다.
+    - 캐릭터 v3 확정 후 후속 미완료 시안:
+diff --git a/docs/PHASE3_TECH.md b/docs/PHASE3_TECH.md
+index 8f90767..0e4f3a7 100644
+--- a/docs/PHASE3_TECH.md
++++ b/docs/PHASE3_TECH.md
+@@ -1,6 +1,6 @@
+ # Phase 3 기술 설계 — 첫 감정 「기쁨」 수직 슬라이스 (v0.3.1)
+ 
+-> GDD 7장 Phase 3의 구현 설계. Phase 1(단일 창 오버레이·전역 키보드 4그룹 버프)과 Phase 2(실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰) 위에, **오프닝(지하 벙커 출발) → 0구간(황혼의 구름 고가선) 사연 4개·첫 승무원 합류·중간 전조 → 공방 감정 조율 장치 → 첫 번째 감정 「기쁨」("생일 축하해.") 해금**까지 완전한 1사이클을 올린다.
++> GDD 7장 Phase 3의 구현 설계. Phase 1(단일 창 오버레이·전역 키보드 4그룹 버프)과 Phase 2(실시간 경제·운행 엔진, 외부 주행 뷰, 구역 상세 뷰) 위에, **오프닝(지하 벙커 출발) → 0구간(황혼의 구름 고가선) 사연 4개·첫 승무원 합류·중간 전조 → 공방 감정 조율 장치 → 첫 번째 감정 「기쁨」(말없이 차려 둔 생일 파티) 해금**까지 완전한 1사이클을 올린다.
+ >
+ > 이 설계는 타 계열 모델(Claude Opus 5.5)의 교차 검토(H1~H3, M1~M9, L1~L14)와 오너 확정 결정 4건을 반영해 개정되었다(상세 기록은 7절).
+ 
+@@ -15,7 +15,7 @@
+ | `DesktopRail.Core` Phase 3 API 확장(`SectionStops`, `MaxUnlockedSection`, `AdvanceSection`, 승무원 모델/`AddCrew`, `SpendGears`, `ApplyOffline`, `GameSession`, 단일 버전 `SaveGameSnapshot`) | 1~6구간(「호기심」~「사랑」) 및 숨겨진 「후회」 에필로그 서사 |
+ | 다장 확장 가능한 데이터 주도 스토리 엔진(`StoryEngine` in Core) + 외부 대본(`game/data/story_ch0.json` `[초안]`) | 확장 바이옴(강철 산업 협곡·에테르 부유 궤도 등) 렌더링 및 기차 스킨 |
+ | 강제 표시 오프닝/튜토리얼 컷신 + 알림형 컷신(클라이맥스 등), 비방해 말풍선, 놓친 대사 일지, 승무원 합류·구역 배치 UI | 장식품 상점·일반 승무원 구매 UI, 승객 회상 앨범 UI |
+-| 공방 감정 조율 장치 UI(28정차 사연 4 완료 즉시 조율, 톱니 120) + 「기쁨」("생일 축하해.") 해금 연출 + 1구간 개통 처리 | 연료 자동 구매 설정 UI, 역 특산물 교역, 전체 화면 앱 자동 숨김 |
++| 공방 감정 조율 장치 UI(28정차 사연 4 완료 즉시 조율, 톱니 120) + 「기쁨」(말없이 차려 둔 생일 파티) 해금 연출 + 1구간 개통 처리 | 연료 자동 구매 설정 UI, 역 특산물 교역, 전체 화면 앱 자동 숨김 |
+ | `user://save.json` 원자적 저장·백업 복구 + 벽시계·잠금(60분 경계)·절전 오프라인 정산 + 3채널 오디오(ASMR/BGM/SFX) 뼈대 | 전체 120시간 경제 재보정, Export Release 메모리 120MB 최적화 |
+ | `.\run.cmd story` 빠른 체험 모드 (40배속 + 디버그 점프) | 도트 스프라이트 시트 최종 교체(캐릭터 v3 시안 확정 후 순차 교체) |
+ 
+@@ -27,7 +27,7 @@
+ |---|---|---|---|
+ | **Phase 3A** | Core API 확장 + `GameSession` 파사드 + 다장 `StoryEngine` + 0구간 `[초안]` JSON + 단위/통합 테스트 | `src/DesktopRail.Core/` 확장(`EconomyRules`, `TrainSimulation`, `CrewMember`, `Snapshots`, `SnapshotJson`, `GameSession`, `Story/*`), `game/data/story_ch0.json`, `tests/DesktopRail.Core.Tests/` | 기존 54개 xUnit 테스트 무수정 통과 + Phase 3A 신규 테스트 전량 통과 + 실제 `story_ch0.json` 무결성·0구간 완주·대본 변경 복원 테스트 통과 + `dotnet build game/DesktopRail.Game.csproj` 경고 0·오류 0 |
+ | **Phase 3B** | 서사 UI(강제 오프닝/튜토리얼 컷신, 알림 배지 컷신, 비방해 말풍선), 확장 뷰 4탭(`구역 상세 \| 외부 주행 \| 일지 \| 승무원`), `InteriorView` 승무원 표시 | `game/CutsceneOverlay.cs`, `game/DialogueBubble.cs`, `game/JournalView.cs`, `game/CrewView.cs`, `game/UiStyle.cs`, `src/DesktopRail.Core/SessionFrameGuard.cs`, `game/Main.cs`·`InteriorView.cs` 연동 | 오프닝 → 첫 역 도착 → 말풍선/일지 기록 → 첫 승무원 무료 배치 → 0구간 사연 진행이 화면에서 완결되고, 일반 뷰 호버 반투명·클릭 투과·비포커스 유지 |
+-| **Phase 3C** | 공방 감정 조율 장치 UI, 「기쁨」("생일 축하해.") 알림형 클라이맥스 연출, 1구간 개통 배너, `.\run.cmd story` 빠른 체험 모드 | `game/EmotionTunerView.cs`(또는 `InteriorView` 공방 통합), `run.cmd` `story` 프리셋, `Main.cs` `--dev-story` 모드 | `.\run.cmd story`의 40배속 + 디버그 점프로 수 분 내에 오프닝 → 사연 4개 → 전조·승무원 → 톱니 120 조율 → 「기쁨」 해금 → 1구간 상한 상승까지 끊김 없이 체험 가능 |
++| **Phase 3C** | 공방 감정 조율 장치 UI, 「기쁨」(말없이 차려 둔 생일 파티) 알림형 클라이맥스 연출, 1구간 개통 배너, `.\run.cmd story` 빠른 체험 모드 | `game/EmotionTunerView.cs`(또는 `InteriorView` 공방 통합), `run.cmd` `story` 프리셋, `Main.cs` `--dev-story` 모드 | `.\run.cmd story`의 40배속 + 디버그 점프로 수 분 내에 오프닝 → 사연 4개 → 전조·승무원 → 톱니 120 조율 → 「기쁨」 해금 → 1구간 상한 상승까지 끊김 없이 체험 가능 |
+ | **Phase 3D** | `user://save.json` 원자적 저장/백업 복구, 벽시계+잠금(60분 경계)+절전 오프라인 정산, `WM_QUERYENDSESSION`/`WM_ENDSESSION` 저장, 3채널 오디오 뼈대 | `game/SaveService.cs`, `game/OfflineReportOverlay.cs`, `game/AudioController.cs`, `src/DesktopRail.Windows/DesktopListener.cs` 확장 | 종료·재실행 시 전체 상태 100% 복원, 손상 JSON `.bak` 복구, 벽시계·잠금 60분·절전 오프라인 정산 중복/유실 0건, 3채널 개별 볼륨/음소거 저장 |
+ 
+ ### 1.3 전체 구조도
+@@ -309,7 +309,7 @@ public sealed class GameSession
+   - `ch0_story_1` (정차 1~4): **베르너** (회중시계 수리공) → 기억 조각 +2, `mat_joy_spark`.
+   - `ch0_story_2` (정차 9~12): **클라라** (우편배달부) → 기억 조각 +2, `mat_joy_letter`. 사연 완료 후 중간 전조 2(정차 16)에서 차장 승무원(`crew_ch0_mid`, 선호 구역 `Inn`)으로 합류! *(GDD 4.3 전용 승객 영입)*
+   - `ch0_story_3` (정차 17~20): **미노** (오르골을 품은 소년) → 기억 조각 +3, `mat_joy_melody`.
+-  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 「기쁨」 "생일 축하해." 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
++  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 과학자가 케이크 굽는 시간을 묻는 「기쁨」 생일 파티 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
+   - `ch0_foreshadow_1` (정차 8, 사연 1 완료 후): 전조 1 (`girlState = "observing"`).
+   - `ch0_foreshadow_2` (정차 16): 전조 2 (`girlState = "stirring"`) + `crew_ch0_mid` 클라라 합류.
+   - `ambientPools`: 0구간 일반 정차(12회)를 반복 없이 채울 수 있도록 **15줄 이상** + 역별(`stationIndex: 0|1|2|null`)·소녀 상태별(`girlStates`) 태그로 구성.
+@@ -355,7 +355,7 @@ public sealed class GameSession
+ 
+ ### 4.2 Phase 3C 계약 — 공방 감정 조율 UI & `.\run.cmd story` (L12)
+ 
+-- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」("생일 축하해.") 컷신 재생 + 1구간 개통 안내.
++- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」 컷신 재생 + 1구간 개통 안내. 연출 의도: 과학자는 "생일 축하해."를 직접 말하지 않는다. 공방 작업대에 케이크·밀랍 초·종이 장식을 미리 차려 두고 딴청을 피우며, 소녀가 그 준비를 **대사 없이 알아차리는 순간**을 해금 연출로 보여 준다(케이크·장식 소품 표시 등 구체 UI는 3C에서 정한다, GDD 5.3).
+ - **`.\run.cmd story`**:
+   - 실제 `user://save.json`과 격리(메모리 전용 `--no-save`).
+   - 기본 40배속 + 초기 자원(금화 3,000, 톱니 200) + 외부 뷰 우클릭 디버그 메뉴(`다음 정차로 이동`, `+1시간 경과`, `사연 4 완료로 점프`). *(40배속만으로는 28정차 약 11분 소요되므로, 수 분 내 체험 완료 기준은 디버그 점프 활용을 전제한다, L12.)*
+diff --git a/game/data/story_ch0.json b/game/data/story_ch0.json
+index e4169fb..46e9451 100644
+--- a/game/data/story_ch0.json
++++ b/game/data/story_ch0.json
+@@ -77,8 +77,8 @@
+         },
+         {
+           "speaker": "scientist",
+-          "mood": "warm",
+-          "text": "불평은 타서 해. 네 첫 번째 감정을 찾으려면 이 고가선 끝까지 달려야 하니까."
++          "mood": "cynical",
++          "text": "불평은 타서 해. 쓸 만한 부품은 이 고가선 끝까지 가야 구할 수 있으니까."
+         }
+       ],
+       "effects": [
+@@ -185,8 +185,8 @@
+         },
+         {
+           "speaker": "scientist",
+-          "mood": "warm",
+-          "text": "…그걸 미소라고 부른다. 잘 기억해 두렴. 네가 곧 알게 될 것의 첫 조각이니까."
++          "mood": "cynical",
++          "text": "노인네가 시계 하나에 유난이군. …그 핀셋은 공방 서랍에 넣어 둬라. 또 쓸 일이 있을 테니."
+         }
+       ],
+       "effects": [
+@@ -259,29 +259,33 @@
+           "text": "[초안] 공방의 감정 조율 장치가 맞물리며, 네 개의 조각이 따뜻한 호박빛으로 녹아든다."
+         },
+         {
+-          "speaker": "girl",
+-          "mood": "surprised",
+-          "text": "…가슴이 이상할 만큼 가볍습니다. 안경 너머 세상이 조금 더 밝아 보입니다. 이게 무엇입니까?"
++          "speaker": "narrator",
++          "text": "[초안] 작업대 구석에 작은 케이크 하나. 밀랍 초가 켜져 있고, 편지 봉투를 오린 종이 장식이 걸려 있다. 과학자는 등을 돌린 채 나사만 조이고 있다."
+         },
+         {
+-          "speaker": "scientist",
+-          "mood": "warm",
+-          "text": "기쁨이란다. 네가 비로소 마음을 품고 세상에 태어난 날이지."
++          "speaker": "girl",
++          "mood": "surprised",
++          "text": "…작업대 위에 처음 보는 물체가 있습니다. 박사님, 이건 무엇입니까?"
+         },
+         {
+           "speaker": "scientist",
+-          "mood": "warm",
+-          "text": "생일 축하해."
++          "mood": "cynical",
++          "text": "몰라. 제빵사가 두고 갔겠지. 치우든가 말든가 알아서 해."
+         },
+         {
+           "speaker": "girl",
+           "mood": "smile",
+-          "text": "…고맙습니다. 저도 모르게, 입꼬리가 올라갑니다."
++          "text": "…두고 간 물건에 초까지 켜 둘 이유는 없습니다. 가슴이 이상할 만큼 가볍습니다. 입꼬리가, 저절로 올라갑니다."
++        },
++        {
++          "speaker": "scientist",
++          "mood": "cynical",
++          "text": "…이 나사, 헐겁군."
+         },
+         {
+           "speaker": "crew",
+           "speakerName": "마르타",
+-          "text": "마침 작은 케이크를 구워 왔어요! 다음 선로에도 저를 데려가 주실 거죠?"
++          "text": "어머, 케이크는 무사히 도착했네요? 굽는 법 배워 가신 보람이 있어요. 다음 선로에도 저를 데려가 주실 거죠?"
+         }
+       ],
+       "effects": [
+@@ -491,8 +495,8 @@
+           "lines": [
+             {
+               "speaker": "scientist",
+-              "mood": "warm",
+-              "text": "…꼬마 녀석, 제법 귀가 밝군. 톱니가 맑게 울리면 기분이 좋아지는 법이지."
++              "mood": "neutral",
++              "text": "…꼬마 녀석, 귀는 밝군. 그 태엽은 내가 직접 깎은 거다. 소리가 맑을 수밖에."
+             }
+           ],
+           "effects": []
+@@ -567,8 +571,8 @@
+             },
+             {
+               "speaker": "scientist",
+-              "mood": "warm",
+-              "text": "…곧 생기게 될 거다. 네가 처음으로 웃는 날이 바로 그날이니까."
++              "mood": "cynical",
++              "text": "…기록이 없으면 정하면 그만이다. 그보다 제빵사 양반, 그 바구니 속 물건은 굽는 데 얼마나 걸리오?"
+             }
+           ],
+           "effects": []
+@@ -773,13 +777,12 @@
+         {
+           "stationIndex": null,
+           "girlStates": [
+-            "observing",
+             "stirring"
+           ],
+           "line": {
+             "speaker": "scientist",
+-            "mood": "warm",
+-            "text": "[초안] 요즘 들어 네 말투가 조금 부드러워진 것 같군. 기분 탓인가.",
++            "mood": "cynical",
++            "text": "[초안] 차장, 남는 편지 봉투 있으면 공방에 두고 가라. …용도는 묻지 말고.",
+             "durationSec": 5.5
+           }
+         },
+diff --git a/tests/DesktopRail.Core.Tests/StoryEngineTests.cs b/tests/DesktopRail.Core.Tests/StoryEngineTests.cs
+index 3938c22..3e7daf1 100644
+--- a/tests/DesktopRail.Core.Tests/StoryEngineTests.cs
++++ b/tests/DesktopRail.Core.Tests/StoryEngineTests.cs
+@@ -335,12 +335,15 @@ public class StoryEngineTests
+         Assert.Equal("joy_unlocked", session.Story.GirlMoodState);
+         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_joy"); // 마르타 합류
+ 
+-        // 4. 「기쁨」 클라이맥스("생일 축하해.")는 알림형 컷신으로 컷신 큐 단일 경로에만 1회 등록(H3, M7)
++        // 4. 「기쁨」 클라이맥스(말없이 차려 둔 생일 파티)는 알림형 컷신으로 컷신 큐 단일 경로에만 1회 등록(H3, M7)
+         Assert.Equal(1, session.Story.PendingCutsceneCount);
+         Assert.True(session.Story.TryPeekCutscene(out var climax));
+         Assert.Equal("ch0_joy_climax", climax!.SourceId);
+         Assert.Equal(CutsceneDisplayMode.Notification, climax.DisplayMode);
+-        Assert.Contains(climax.Lines, l => l.Text.Contains("생일 축하해."));
++        // 컷신 큐가 대본에 정의된 클라이맥스 대사를 순서·내용 그대로 전달하는지 확인(특정 대사 문자열에 묶지 않음)
++        var climaxDef = ch0.Events.Single(e => e.Id == "ch0_joy_climax");
++        Assert.NotEmpty(climax.Lines);
++        Assert.Equal(climaxDef.Lines.Select(l => (l.Speaker, l.Text)), climax.Lines.Select(l => (l.Speaker, l.Text)));
+ 
+         // 중복 해금 차단
+         Assert.Equal(EmotionUnlockFailure.AlreadyUnlocked, session.Story.TryUnlockEmotion("joy", session.Simulation).Failure);
+-- 
+2.47.1.windows.1
+
+
+From 39e7d8ef10f917432923f5685c173631667ee547 Mon Sep 17 00:00:00 2001
+From: Seongho Jin <snskrktja@naver.com>
+Date: Wed, 25 Nov 2026 15:40:19 +0900
+Subject: [PATCH 2/2] =?UTF-8?q?0=EA=B5=AC=EA=B0=84=20=EB=8C=80=EB=B3=B8=20?=
+ =?UTF-8?q?2=EC=B0=A8=20=ED=86=A4=20=EC=88=98=EC=A0=95:=20=EA=B3=BC?=
+ =?UTF-8?q?=ED=95=99=EC=9E=90=20=EB=A7=90=EC=A4=84=EC=9E=84=ED=91=9C=20?=
+ =?UTF-8?q?=EC=B6=95=EC=86=8C,=20=EC=BC=80=EC=9D=B4=ED=81=AC=EB=8A=94=20?=
+ =?UTF-8?q?=EB=B6=80=ED=83=81=ED=95=B4=20=EB=B0=9B=EC=95=84=20=EC=98=A4?=
+ =?UTF-8?q?=EB=8A=94=20=ED=9D=90=EB=A6=84,=20=EC=B6=95=ED=95=98=EB=A5=BC?=
+ =?UTF-8?q?=20=EA=B0=84=EC=A0=91=EC=A0=81=EC=9C=BC=EB=A1=9C=20=EC=9D=B8?=
+ =?UTF-8?q?=EC=A0=95?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+오너 피드백 2차를 반영했다.
+
+- 과학자 대사 앞 "…"은 오프닝 첫 줄과 클라이맥스의 간접 축하 한 줄만 남기고 뺐다
+  (전조 1, 사연 3·4, 앰비언트 봉투 대사).
+- 과학자는 케이크를 직접 굽지 않는다. 사연 4에서 마르타에게 따로 부탁할 게 있다고 말하고,
+  클라이맥스에서 마르타가 부탁받은 케이크와 차장이 만든 봉투 장식을 은근히 드러낸다.
+- 클라이맥스의 "치우든가 말든가"와 "이 나사, 헐겁군"을 빼고, 쑥스러워하지만 차갑지 않은
+  간접 인정("빤히 보지 마라. 초 다 녹는다", "오늘 날짜는 공방 일지에 적어 둬라")으로 바꿨다.
+  "생일 축하해." 같은 직설 대사는 여전히 쓰지 않는다. 클라이맥스는 7줄 그대로다.
+- GDD 5.3 연출 설명을 딴청에서 간접 표현으로 고치고, 소품을 부탁해 모은 흐름과 이유를 적었다.
+  PHASE3_TECH 3.3·4.2도 맞췄다.
+
+검증: dotnet test DesktopRail.slnx 92/92 통과, dotnet build game/DesktopRail.Game.csproj 경고·오류 0.
+---
+ docs/GDD.md              |  6 +++---
+ docs/PHASE3_TECH.md      |  4 ++--
+ game/data/story_ch0.json | 20 ++++++++++----------
+ 3 files changed, 15 insertions(+), 15 deletions(-)
+
+diff --git a/docs/GDD.md b/docs/GDD.md
+index 8c0fa72..b06c810 100644
+--- a/docs/GDD.md
++++ b/docs/GDD.md
+@@ -397,9 +397,9 @@ flowchart LR
+   - *(감정은 특정 바이옴에 1:1 고정되지 않고, 다양한 지역을 탐험하며 부품·재료·사연을 모아 순차적으로 해금)*
+ - **첫 번째 감정 — 「기쁨」**:
+   - 과학자가 딸처럼 아끼는 소녀에게 가장 먼저 선물하고 싶었던 가장 값진 감정.
+-  - 해금 시 핵심 연출: 과학자는 **대놓고 축하하지 않는다.** 공방에 작은 케이크(마르타에게 굽는 법을 배움)·밀랍 초·편지 봉투로 오린 종이 장식을 미리 차려 두고, 정작 본인은 등을 돌린 채 딴청을 피운다. 소녀가 그 준비를 알아차리는 순간 「기쁨」이 피어난다. *기쁨을 알게 된 오늘이 비로소 세상에 태어난 날*이라는 의미는 대사가 아니라 이 상황으로 전한다.
+-    - 그렇게 정한 이유: 과학자는 시니컬한 겉모습 아래 다정함을 숨기는 인물(5.2)이라, 직접 "생일 축하해."라고 말하거나 감정을 설명하면 갑작스럽고 인물과 어긋난다(2026-11-25 오너 피드백).
+-    - 0구간 동안 과학자는 소녀의 감정을 직접 입에 올리지 않는다. 복선은 핀셋을 챙겨 두라는 말, 케이크 굽는 시간을 묻는 말, 남는 편지 봉투를 모으는 말처럼 행동과 간접 표현으로만 둔다.
++  - 해금 시 핵심 연출: 과학자는 **축하를 직접 말로 하지 않고 간접적으로 표현한다.** 공방에 작은 케이크·밀랍 초·편지 봉투로 오린 종이 장식을 미리 차려 둔다. 과학자가 직접 만들지 않고 승객과 승무원에게 부탁해 모은 것이다(케이크와 초는 제빵사 마르타, 봉투 장식은 차장 클라라). 소녀가 그 준비를 알아차리는 순간 「기쁨」이 피어난다. 과학자는 쑥스러워하며 "빤히 보지 마라, 초 다 녹는다", "오늘 날짜는 일지에 적어 둬라"처럼 축하를 간접적으로 인정한다. *기쁨을 알게 된 오늘이 비로소 세상에 태어난 날*이라는 의미는 직설 대사가 아니라 이 상황과 간접 표현으로 전한다.
++    - 그렇게 정한 이유: 과학자는 시니컬한 겉모습 아래 다정함을 숨기는 인물(5.2)이다. 직접 "생일 축하해."라고 말하거나 감정을 설명하면 갑작스럽고 인물과 어긋난다. 반대로 축하를 부정하거나 딴청만 피우면 지나치게 차가워진다. 그래서 무뚝뚝하지만 차갑지 않은 간접 표현으로 정했다(2026-11-25 오너 피드백 1·2차).
++    - 0구간 동안 과학자는 소녀의 감정을 직접 입에 올리지 않는다. 복선은 핀셋을 챙겨 두라는 말, 마르타에게 따로 부탁할 게 있다는 말, 차장에게 남는 편지 봉투를 부탁하는 말처럼 행동과 간접 표현으로만 둔다.
+ - **숨겨진 8번째 감정 — 「후회」 (에필로그 / 트루 아크)**:
+   - 과학자가 소녀에게 **의도적으로 심지 않으려 했던 감정**.
+   - 7대 감정을 모두 완성한 뒤, 온전한 마음을 갖게 된 태엽 소녀가 비로소 과학자의 마음속 빈자리와 과거를 눈치채면서 열리는 **최종 에필로그(트루 아크)**로 전개된다.
+diff --git a/docs/PHASE3_TECH.md b/docs/PHASE3_TECH.md
+index 0e4f3a7..3939c51 100644
+--- a/docs/PHASE3_TECH.md
++++ b/docs/PHASE3_TECH.md
+@@ -309,7 +309,7 @@ public sealed class GameSession
+   - `ch0_story_1` (정차 1~4): **베르너** (회중시계 수리공) → 기억 조각 +2, `mat_joy_spark`.
+   - `ch0_story_2` (정차 9~12): **클라라** (우편배달부) → 기억 조각 +2, `mat_joy_letter`. 사연 완료 후 중간 전조 2(정차 16)에서 차장 승무원(`crew_ch0_mid`, 선호 구역 `Inn`)으로 합류! *(GDD 4.3 전용 승객 영입)*
+   - `ch0_story_3` (정차 17~20): **미노** (오르골을 품은 소년) → 기억 조각 +3, `mat_joy_melody`.
+-  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 과학자가 케이크 굽는 시간을 묻는 「기쁨」 생일 파티 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
++  - `ch0_story_4` (정차 25~28): **마르타** (빵집 제빵사, 케이크를 전하는 사연 → 과학자가 마르타에게 따로 케이크를 부탁하는 「기쁨」 생일 파티 복선) → 기억 조각 +3, `mat_joy_candle`. 「기쁨」 해금 시 열차 승무원(`crew_ch0_joy`, 선호 구역 `Workshop`)으로 합류! *(GDD 4.3 전용 승객 영입, L14 시계공 중복 완전 해소)*
+   - `ch0_foreshadow_1` (정차 8, 사연 1 완료 후): 전조 1 (`girlState = "observing"`).
+   - `ch0_foreshadow_2` (정차 16): 전조 2 (`girlState = "stirring"`) + `crew_ch0_mid` 클라라 합류.
+   - `ambientPools`: 0구간 일반 정차(12회)를 반복 없이 채울 수 있도록 **15줄 이상** + 역별(`stationIndex: 0|1|2|null`)·소녀 상태별(`girlStates`) 태그로 구성.
+@@ -355,7 +355,7 @@ public sealed class GameSession
+ 
+ ### 4.2 Phase 3C 계약 — 공방 감정 조율 UI & `.\run.cmd story` (L12)
+ 
+-- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」 컷신 재생 + 1구간 개통 안내. 연출 의도: 과학자는 "생일 축하해."를 직접 말하지 않는다. 공방 작업대에 케이크·밀랍 초·종이 장식을 미리 차려 두고 딴청을 피우며, 소녀가 그 준비를 **대사 없이 알아차리는 순간**을 해금 연출로 보여 준다(케이크·장식 소품 표시 등 구체 UI는 3C에서 정한다, GDD 5.3).
++- **공방 감정 조율 UI**: `InteriorView`에서 `ZoneType.Workshop` 선택 시 `Story.GetEmotionTunerStatus(sim)` 표시(사연 4/4, 재료 4/4, 톱니 120/120). `[감정 조율 실행]` → `session.TryUnlockCurrentEmotion()` → 성공 시 알림 배지(또는 공방 내 즉시 `[장면 보기]` 버튼)로 「기쁨」 컷신 재생 + 1구간 개통 안내. 연출 의도: 과학자는 "생일 축하해."를 직접 말하지 않는다. 승객·승무원에게 부탁해 모은 케이크·밀랍 초·종이 장식을 공방 작업대에 미리 차려 둔다. 소녀가 그 준비를 **대사 없이 알아차리는 순간**을 해금 연출로 보여 주고, 과학자는 축하를 간접적으로만 인정한다(케이크·장식 소품 표시 등 구체 UI는 3C에서 정한다, GDD 5.3).
+ - **`.\run.cmd story`**:
+   - 실제 `user://save.json`과 격리(메모리 전용 `--no-save`).
+   - 기본 40배속 + 초기 자원(금화 3,000, 톱니 200) + 외부 뷰 우클릭 디버그 메뉴(`다음 정차로 이동`, `+1시간 경과`, `사연 4 완료로 점프`). *(40배속만으로는 28정차 약 11분 소요되므로, 수 분 내 체험 완료 기준은 디버그 점프 활용을 전제한다, L12.)*
+diff --git a/game/data/story_ch0.json b/game/data/story_ch0.json
+index 46e9451..a391141 100644
+--- a/game/data/story_ch0.json
++++ b/game/data/story_ch0.json
+@@ -186,7 +186,7 @@
+         {
+           "speaker": "scientist",
+           "mood": "cynical",
+-          "text": "노인네가 시계 하나에 유난이군. …그 핀셋은 공방 서랍에 넣어 둬라. 또 쓸 일이 있을 테니."
++          "text": "노인네가 시계 하나에 유난이군. 그 핀셋은 공방 서랍에 넣어 둬라. 또 쓸 일이 있을 테니."
+         }
+       ],
+       "effects": [
+@@ -269,23 +269,23 @@
+         },
+         {
+           "speaker": "scientist",
+-          "mood": "cynical",
+-          "text": "몰라. 제빵사가 두고 갔겠지. 치우든가 말든가 알아서 해."
++          "mood": "neutral",
++          "text": "제빵사한테 부탁해 둔 거다. 그렇게 빤히 보지 마라. 초 다 녹는다."
+         },
+         {
+           "speaker": "girl",
+           "mood": "smile",
+-          "text": "…두고 간 물건에 초까지 켜 둘 이유는 없습니다. 가슴이 이상할 만큼 가볍습니다. 입꼬리가, 저절로 올라갑니다."
++          "text": "…부탁해서 받아 두셨다는 말씀이군요. 가슴이 이상할 만큼 가볍습니다. 입꼬리가, 저절로 올라갑니다."
+         },
+         {
+           "speaker": "scientist",
+-          "mood": "cynical",
+-          "text": "…이 나사, 헐겁군."
++          "mood": "warm",
++          "text": "…오늘 날짜는 공방 일지에 적어 둬라. 내년에도 쓸 일이 있을 테니."
+         },
+         {
+           "speaker": "crew",
+           "speakerName": "마르타",
+-          "text": "어머, 케이크는 무사히 도착했네요? 굽는 법 배워 가신 보람이 있어요. 다음 선로에도 저를 데려가 주실 거죠?"
++          "text": "부탁하신 케이크, 때맞춰 잘 도착했네요. 봉투 장식은 차장님 솜씨라던데요? 다음 선로에도 저를 데려가 주실 거죠?"
+         }
+       ],
+       "effects": [
+@@ -496,7 +496,7 @@
+             {
+               "speaker": "scientist",
+               "mood": "neutral",
+-              "text": "…꼬마 녀석, 귀는 밝군. 그 태엽은 내가 직접 깎은 거다. 소리가 맑을 수밖에."
++              "text": "꼬마 녀석, 귀는 밝군. 그 태엽은 내가 직접 깎은 거다. 소리가 맑을 수밖에."
+             }
+           ],
+           "effects": []
+@@ -572,7 +572,7 @@
+             {
+               "speaker": "scientist",
+               "mood": "cynical",
+-              "text": "…기록이 없으면 정하면 그만이다. 그보다 제빵사 양반, 그 바구니 속 물건은 굽는 데 얼마나 걸리오?"
++              "text": "기록이 없으면 정하면 그만이다. 그보다 제빵사 양반, 내리기 전에 잠깐 얘기 좀 합시다. 부탁할 게 있소."
+             }
+           ],
+           "effects": []
+@@ -782,7 +782,7 @@
+           "line": {
+             "speaker": "scientist",
+             "mood": "cynical",
+-            "text": "[초안] 차장, 남는 편지 봉투 있으면 공방에 두고 가라. …용도는 묻지 말고.",
++            "text": "[초안] 차장, 남는 편지 봉투 있으면 공방에 두고 가라. 용도는 묻지 말고.",
+             "durationSec": 5.5
+           }
+         },
+-- 
+2.47.1.windows.1
+
