@@ -69,9 +69,9 @@
 ## 등장하는 AI와 도구
 | 이름 | 쓰인 곳 | 비고 |
 |---|---|---|
-| Antigravity(Gemini 4 Neon Medium/High) | 초기 기획 인터뷰, 무드보드·시안 이미지, 경제 검토, Phase 1 설계 검토, Phase 2 구현(메인 세션), Phase 3·3B-2 설계·구현 워커(3B-2는 `gemini-4-neon-medium`), 도감 감상문, 뷰 렌더링 설계 교차 검토(`gemini-4-neon-medium`), rail 봇 | IDE 앱, `agy` CLI, Orca 워커 세 가지 형태로 썼다 |
+| Antigravity(Gemini 4 Neon Medium/High) | 초기 기획 인터뷰, 무드보드·시안 이미지, 경제 검토, Phase 1 설계 검토, Phase 2 구현(메인 세션), Phase 3·3B-2 설계·구현 워커(3B-2는 `gemini-4-neon-medium`), 도감 감상문, 뷰 렌더링 설계 교차 검토(`gemini-4-neon-medium`), Phase 3C 구현 교차 검토(`gemini-4-neon-medium`), rail 봇 | IDE 앱, `agy` CLI, Orca 워커 세 가지 형태로 썼다 |
 | Antigravity `image-generator` 서브에이전트 | 무드보드·바이옴·캐릭터·열차 내부 시안 | 서버 503·할당량 초과로 여러 번 보류 |
-| Claude Code(Opus 5.5) | 경제 설계(메인 세션), Phase 2·3A·3B·3B-2 독립 교차 검토(Orca 워커), rail 봇, Gemini 사용량이 바닥난 뒤 3B-2 실기 2차 구현 워커, 뷰 렌더링 개편 검토 문서·구현 워커 | 교차 검토는 읽기 전용 |
+| Claude Code(Opus 5.5) | 경제 설계(메인 세션), Phase 2·3A·3B·3B-2 독립 교차 검토(Orca 워커), rail 봇, Gemini 사용량이 바닥난 뒤 3B-2 실기 2차 구현 워커, 뷰 렌더링 개편 검토 문서·구현 워커, Phase 3C 구현·검토 반영 워커 | 교차 검토는 읽기 전용 |
 | Herdr 앱 | 2026-11-23 Claude 메인 세션이 Gemini 검토·바이옴 작업을 새 패널로 위임 | 이후 Orca로 옮김 |
 | Orca | 워커 디스패치, 봇(rail), 항목(item)으로 오너 결정 받기 | 2026-11-24 밤부터 |
 
@@ -99,6 +99,7 @@
 | 17 | 11-25 | [0구간 대본 톤 수정](2026-11-25_0구간-대본-톤-수정.md) | rail 봇(Claude) + Claude 워커·Gemini 워커 | Claude 2회 수정 vs Gemini 독립 버전 비교, Gemini 버전 채택·대사 담당 재배정 |
 | 18 | 11-25 | [Phase 3B-2 — 확장 뷰·도감·정차 연출·스토리 대화 확인 대기](2026-11-25_phase-3b2-확장-뷰-도감-정차-연출.md) | rail 봇 + Gemini 워커 → Claude 워커, Claude 교차 검토 2회 | 설계 2분할, 교차 검토 19건·10건, 실기 2회, Gemini 사용량 부족으로 Claude 재배정, rail 실수 2건을 오너가 바로잡음, 테스트 92→154 |
 | 19 | 11-26 | [뷰 렌더링 개편 — 오너 제안을 측정으로 검증](2026-11-26_뷰-렌더링-개편.md) | rail 봇 + Claude 워커, Gemini 교차 검토 | 제안 검토 → Gemini가 B4→B2로 순서 역전 → 측정으로 원인(창 리사이즈 자체) 규명 → B4 보류. 6층 하늘, 2분 도착 시퀀스, 최소화 뷰, 테스트 154→224 |
+| 20 | 11-26 | [Phase 3C — 감정 조율 장치와 「기쁨」 해금 파티](2026-11-26_phase-3c-감정-조율-장치와-기쁨-해금.md) | rail 봇 + Claude 워커, Gemini 교차 검토 | 조율 카드·해금 파티 무대, Main.cs 분할, Gemini 교차 검토 13건(높음 2·중간 5·낮음 6) 전부 반영, 오너 결정 2건(대화 확인 뒤 조율·무대 클릭 막기), 스크린샷·보고서 위치 규칙 신설, 테스트 224→241 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
