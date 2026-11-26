@@ -13,6 +13,7 @@ public class GlossaryDataTests
         return File.ReadAllText(path);
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void UiGlossaryJson_ContainsAllRequiredKeysAndValidPlaceholders()
     {
@@ -56,6 +57,7 @@ public class GlossaryDataTests
         Assert.Contains("+5%", engineMeta);
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void GlossaryTokens_UnknownPlaceholder_FailsValidation()
     {

@@ -30,6 +30,7 @@ public sealed class CodexTests
         Assert.Equal(targetSectionStops, session.Simulation.SectionStops);
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void CodexCh0Json_LoadsAndPassesCrossValidationWithStoryCh0()
     {
@@ -57,6 +58,7 @@ public sealed class CodexTests
         });
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void CodexLoader_UnknownTargetIdOrInvalidStepOrDuplicateId_FailsValidation()
     {

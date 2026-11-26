@@ -51,3 +51,6 @@ desktop.ini
 # Python (tools/ 스크립트)
 # ==========================================
 __pycache__/
+
+# 검증 스크립트 결과(tools/run_checks.ps1)
+.checks/
