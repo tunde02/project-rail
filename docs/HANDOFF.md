@@ -71,7 +71,7 @@
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
 1. **Phase 3D 설계 → 교차 검토 → 구현**: `user://save.json` 원자적 저장·복구, 오프라인 정산 UI, 3채널 오디오(`docs/PHASE3_TECH.md` 4.3절).
-   - 3D에서 확정할 미뤄 둔 정책: 오프라인 중 정차 연장·대화 대기 처리(3B-2 구현 검토 L-5, `docs/ai-log/SUMMARY.md` 사례).
+   - 오프라인 중 스토리 대화 대기는 이미 정했다(`docs/PHASE3B2_TECH.md` 15.3절: 잠금·오프라인·재실행에서도 같은 역에서 기다림). Core(`GameSession.LoadAndSettle`, `OfflineSettlement.StoryHoldStationName`)는 준비돼 있고, 3D는 저장 연결과 정산 배지 표시만 한다.
    - 함께 하기로 한 구조 변경(오너 결정, `docs/ai-log/2026-11-26_코드-구조-분석-solid-테스트-godot.md`): 저장 분리(`ISaveStore` + `SaveRepository`), 오디오·정산 배지는 `GameSession` 도메인 이벤트 구독 클래스로, `ZonePresentation` 표, `TrainSimulation` 분해, 3D 새 UI는 Control 장면. 근거는 OOP 분석 보고서 3·5절.
    - Godot 스모크 러너(테스트 검토 보고서 2부)를 3D와 함께 도입.
    - 설계는 확정 전에 Gemini(`gemini-4-neon-medium`) 교차 검토를 거친다.
