@@ -63,16 +63,18 @@
 | **뷰 렌더링 개편** | **완료 — `main` 병합**(`5661fcd`) | 레일 기준 하늘·6층 패럴랙스, B2 리사이즈(섬광 20/31 → 1/31), 1배속 120초 도착 시퀀스(Core 도착 판정과 동기화), 최소화 뷰 개편. B4(창 고정 + `SetWindowRgn`)는 보류 (`docs/VIEW_RENDER_STUDY.md`) |
 | **Phase 3C** | **완료 — Gemini 구현 교차 검토 13건 반영 후 `main` 병합**(`b24bc2e`) | 공방 감정 조율 장치 카드(`EmotionTunerPanel`, 28정차 대화 확인 뒤 조율), 「기쁨」 해금 파티 무대(양옆 무대 클릭 차단) (`docs/PHASE3_TECH.md` 4.2절, `docs/ai-log/2026-11-26_phase-3c-감정-조율-장치와-기쁨-해금.md`) |
 | **코드 구조 분석·테스트 정리** | **완료 — `main` 병합**(`6ccac15`, `5462dfd`, `1ace131`) | OOP·SOLID 분석 보고서(`docs/ai-log/assets/oop-analysis/oop_solid_analysis.md`), 테스트 검토 보고서 1부 적용으로 241 → 234개. 2부(Godot 스모크 러너)는 3D와 함께 |
-| **Phase 3D** | **설계 착수** | `user://save.json` 원자적 저장·오프라인 정산 UI·3채널 오디오 (`docs/PHASE3_TECH.md` 4.3절, 설계 문서 `docs/PHASE3D_TECH.md` 예정) |
+| **Phase 3D** | **설계 v0.2(교차 검토 반영), 구현 대기** | `user://save.json` 원자적 저장·오프라인 정산 배지·3채널 오디오, 5단위 진행 (`docs/PHASE3D_TECH.md`) |
 
 ## 5. 다음에 할 일 (우선순위 순)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **Phase 3D 설계 → 교차 검토 → 구현**: `user://save.json` 원자적 저장·복구, 오프라인 정산 UI, 3채널 오디오(`docs/PHASE3_TECH.md` 4.3절).
-   - 오프라인 중 스토리 대화 대기는 이미 정했다(`docs/PHASE3B2_TECH.md` 15.3절: 잠금·오프라인·재실행에서도 같은 역에서 기다림). Core(`GameSession.LoadAndSettle`, `OfflineSettlement.StoryHoldStationName`)는 준비돼 있고, 3D는 저장 연결과 정산 배지 표시만 한다.
-   - 함께 하기로 한 구조 변경(오너 결정, `docs/ai-log/2026-11-26_코드-구조-분석-solid-테스트-godot.md`): 저장 분리(`ISaveStore` + `SaveRepository`), 오디오·정산 배지는 `GameSession` 도메인 이벤트 구독 클래스로, `ZonePresentation` 표, `TrainSimulation` 분해, 3D 새 UI는 Control 장면. 근거는 OOP 분석 보고서 3·5절.
-   - Godot 스모크 러너(테스트 검토 보고서 2부)를 3D와 함께 도입.
-   - 설계는 확정 전에 Gemini(`gemini-4-neon-medium`) 교차 검토를 거친다.
+1. **Phase 3D 구현** — 설계 v0.2 확정 후보(`docs/PHASE3D_TECH.md`, Gemini 교차 검토 11건 반영). 5단위로 순서대로, 단위마다 검증·병합(오너 결정 D4):
+   1. `TrainSimulation` 분해(동작 변경 없음)
+   2. `ZonePresentation`(동작 변경 없음, 이름 표기 통일안은 오너 확인)
+   3. 3D-1a 저장·복구·OS 종료 핸드셰이크·정산 배지(첫 Control 장면, 첫 커밋에서 포커스 없는 창의 입력 실측)
+   4. 3D-1b Godot 스모크 러너(boot, window, party, save-roundtrip)
+   5. 3D-2 오디오(임시 합성음, 최소화 뷰 우클릭 메뉴, 슬라이더 패널)
+   - 오프라인 중 스토리 대화 대기는 이미 정했다(`docs/PHASE3B2_TECH.md` 15.3절). 3D는 저장 연결과 배지 표시만 한다.
 2. **3D 직후 동작 변경 없는 정리**(OOP 분석 5.2절): `StoryEngine`의 `IStoryHost`, `SectionDefinition` 표.
 3. **밀린 사람 확인**:
    - Phase 3C: 1280×720·125%에서 조율 카드·파티 무대 표시, L5 무대 클릭·L6 휠·L3 토스트 폴백·H2 배지 실조작.
