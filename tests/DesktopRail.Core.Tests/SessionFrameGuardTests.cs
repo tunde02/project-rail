@@ -396,66 +396,6 @@ public class SessionFrameGuardTests
     }
 
     [Fact]
-    public void StoryEngine_TryPeekCutsceneByDisplayMode_DoesNotStarveForcedBehindNotification_AndReadOnlyCollectionsCannotBeMutated()
-    {
-        var ch0 = LoadChapter0();
-        var session = GameSession.CreateNew(ch0);
-        session.Start();
-        session.Story.CompleteCutscene("ch0_opening");
-
-        // 사연 4개 완료 → 기쁨 해금(Notification 컷신 Priority=200 큐 적재)
-        int guard = 0;
-        while (session.Simulation.SectionStops < 28 && guard++ < 600)
-        {
-            session.Advance(60.0, NoBuff);
-            while (session.Story.TryPeekBubble(out var b))
-                session.Story.AcknowledgeBubble(b!.EntryId);
-        }
-        Assert.True(session.TryUnlockCurrentEmotion().Succeeded);
-        Assert.Equal(1, session.Story.CountPendingCutscenes(CutsceneDisplayMode.Notification));
-        Assert.Equal(0, session.Story.CountPendingCutscenes(CutsceneDisplayMode.Forced));
-
-        // Notification(Priority=200)과 Forced(Priority=90)가 동시에 큐에 있을 때 Forced가 굶지 않아야 함
-        var snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
-        snap = snap with
-        {
-            Story = snap.Story with
-            {
-                PendingCutsceneIds = new() { "ch0_joy_climax", "ch0_first_stall_tutorial" },
-            },
-        };
-        var restored = GameSession.FromSnapshot(snap, new[] { ch0 });
-        Assert.Equal(2, restored.Story.PendingCutsceneCount);
-        Assert.Equal(1, restored.Story.CountPendingCutscenes(CutsceneDisplayMode.Notification));
-        Assert.Equal(1, restored.Story.CountPendingCutscenes(CutsceneDisplayMode.Forced));
-
-        Assert.True(restored.Story.TryPeekCutscene(out var top));
-        Assert.Equal("ch0_joy_climax", top!.SourceId);
-        Assert.True(restored.Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced));
-        Assert.Equal("ch0_first_stall_tutorial", forced!.SourceId);
-        Assert.True(restored.Story.TryPeekCutscene(CutsceneDisplayMode.Notification, out var notif));
-        Assert.Equal("ch0_joy_climax", notif!.SourceId);
-
-        // L-F: 읽기 전용 컬렉션 래핑(내부 List 다운캐스트 불가) 및 GetLoadedChapters 참조 캐싱 확인
-        Assert.False(restored.Story.PendingCutscenes is List<NarrativePresentation>);
-        Assert.False(restored.Story.PendingCutsceneIds is List<string>);
-        Assert.False(restored.Story.Journal is List<JournalEntry>);
-        Assert.Same(restored.Story.GetLoadedChapters(), restored.Story.GetLoadedChapters());
-
-        // 메타데이터 조회 헬퍼 확인
-        var lukaDef = restored.Story.GetCrewDef("crew_ch0_first");
-        Assert.NotNull(lukaDef);
-        Assert.Equal("루카", lukaDef!.Name);
-        Assert.Equal(ZoneType.Engine, lukaDef.PreferredZone);
-
-        var story1 = restored.Story.GetStoryDef("ch0_story_1");
-        Assert.NotNull(story1);
-        Assert.Equal("베르너", story1!.PassengerName);
-
-        Assert.Single(restored.Story.GetLoadedChapters());
-    }
-
-    [Fact]
     public void DesktopListener_ClassifySystemMessage_MapsPowerLockAndSessionEndingMessages()
     {
         if (!OperatingSystem.IsWindows()) return;

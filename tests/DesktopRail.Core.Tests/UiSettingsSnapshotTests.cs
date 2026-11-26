@@ -43,14 +43,27 @@ public sealed class UiSettingsSnapshotTests
         Assert.False(restored.UiSettings.AlwaysOnTop);
     }
 
+    [Theory]
+    [InlineData(47, 45)]
+    [InlineData(52, 50)]
+    [InlineData(53, 55)]
+    [InlineData(10, 40)]
+    [InlineData(99, 60)]
+    public void ExteriorHeightPercent_SnapsToFivePercentAndClampsTo40To60(int input, int expected)
+    {
+        Assert.Equal(expected, SnapshotJson.SanitizeExteriorHeightPercent(input));
+        var back = SnapshotJson.DeserializeUiSettings(
+            SnapshotJson.SerializeUiSettings(new UiSettingsSnapshot(ExteriorHeightPercent: input)));
+        Assert.Equal(expected, back!.ExteriorHeightPercent);
+    }
+
     [Fact]
     public void UiSettingsFile_RoundTrips_AndSanitizes()
     {
         var s = new UiSettingsSnapshot(ExteriorHeightPercent: 52, CollapsedTabX: 100, CollapsedTabY: 200);
         var back = SnapshotJson.DeserializeUiSettings(SnapshotJson.SerializeUiSettings(s));
         Assert.NotNull(back);
-        Assert.Equal(50, back!.ExteriorHeightPercent);
-        Assert.Equal(100, back.CollapsedTabX);
+        Assert.Equal(100, back!.CollapsedTabX);
         Assert.Equal(200, back.CollapsedTabY);
 
         // 한쪽 좌표만 있으면 위치 없음

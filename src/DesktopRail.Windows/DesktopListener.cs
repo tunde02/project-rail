@@ -263,7 +263,8 @@ public sealed class DesktopListener : IDisposable
         var kb = FindRawInputRegistration(usagePage: 1, usage: 6);
         string reg = kb is not { } d ? "keyboard=none"
             : $"keyboard target={(d.hwndTarget == _hwnd ? "ours" : $"0x{d.hwndTarget:X}")} flags=0x{d.dwFlags:X}";
-        return $"{reg} reRegistered={ReRegistrations} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
+        string mouse = FindRawInputRegistration(usagePage: 1, usage: 2) is null ? "mouse=none" : "mouse=registered";
+        return $"{reg} {mouse} reRegistered={ReRegistrations} thread={(_thread?.IsAlive == true ? "alive" : "dead")} lastKey={_sinceLastEvent.Elapsed.TotalSeconds:0}s";
     }
 
     private unsafe void HandleRawInput(IntPtr hRawInput)

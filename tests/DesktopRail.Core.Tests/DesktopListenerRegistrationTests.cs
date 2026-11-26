@@ -23,7 +23,7 @@ public sealed class DesktopListenerRegistrationTests
         string desc = listener.Describe();
         Assert.Contains("keyboard target=ours", desc);
         Assert.Contains("flags=0x100", desc);
-        Assert.DoesNotContain("mouse", desc);
+        Assert.Contains("mouse=none", desc); // 마우스 Raw Input 미등록(AGENTS.md: 마우스 입력은 건드리지 않는다)
         Assert.Contains("thread=alive", desc);
     }
 }
