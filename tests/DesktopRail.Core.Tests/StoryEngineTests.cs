@@ -293,7 +293,11 @@ public class StoryEngineTests
         Assert.Contains("ch0_foreshadow_1", restored.Story.FiredEventIds);
 
         // 발동 기록만 남을 뿐 말풍선·일지가 소급해서 생기지 않는다
+        int journalBefore = restored.Story.Journal.Count;
+        int bubblesBefore = restored.Story.PendingBubbleCount;
         restored.Advance(1.0, NoBuff);
+        Assert.Equal(journalBefore, restored.Story.Journal.Count); // ID 문자열과 무관하게 소급 기록이 늘지 않음
+        Assert.Equal(bubblesBefore, restored.Story.PendingBubbleCount);
         Assert.DoesNotContain(restored.Story.Journal, j => j.EntryId.Contains("ch0_foreshadow_1"));
         Assert.False(restored.Story.TryPeekBubble(out var retro) && retro!.EntryId.Contains("ch0_foreshadow_1"));
     }
