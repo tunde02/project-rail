@@ -12,6 +12,7 @@ public class StoryEngineTests
     private static StoryChapterData LoadChapter0() =>
         StoryScriptLoader.LoadFromJson(File.ReadAllText(StoryCh0Path));
 
+    [Trait("Category", "Data")]
     [Fact]
     public void StoryCh0Json_LoadsCleanlyAndMatchesEconomyRulesCanonicalSchedule()
     {
@@ -37,6 +38,7 @@ public class StoryEngineTests
         Assert.Empty(StoryScriptLoader.Validate(ch0));
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void StoryScriptLoader_DetectsEconomyMismatchScheduleDriftNullFieldsAndOverlap()
     {
@@ -362,6 +364,7 @@ public class StoryEngineTests
         Assert.Single(restored.Story.GetLoadedChapters());
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void Chapter0VerticalSlice_EndToEndFromOpeningToJoyUnlockAndSection1()
     {

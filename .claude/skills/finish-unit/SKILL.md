@@ -8,7 +8,7 @@ description: project-rail에서 작업 단위(Phase 단계, 기능, 문서 개�
 절차 본문은 `docs/procedures/finish-unit.md`에 있다. 먼저 그 파일을 읽고 1~5단계를 순서대로 따른다. Git 규칙은 `AGENTS.md` "Git" 절이 기준이다.
 
 Claude에서의 보충:
-- 검증 명령은 Bash로 돌리고, 실패하면 출력 원문과 함께 멈춘다.
+- 검증은 `pwsh -NoProfile -File tools/run_checks.ps1`로 돌리고 요약·로그만 읽는다. 실패하면 로그 원문과 함께 멈춘다.
 - AI 활용 로그는 `ai-log` 스킬로 쓴다.
 - 4단계 병합·푸시 확인은 마지막 정리 상자(wrap_up)의 질문으로 묻는다. 자동 모드가 막으면 다시 시도하지 말고 브랜치에 둔 채 알린다.
 - 커밋 메시지에 `Co-Authored-By`나 AI 작성 표기를 넣지 않는다.

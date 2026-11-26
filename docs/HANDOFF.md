@@ -11,11 +11,9 @@
 | Python 3 | 경제 시뮬레이터용(표준 라이브러리만 씀) | `python tools/economy_sim.py` |
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
-설치 뒤 확인 순서:
-1. `dotnet test DesktopRail.slnx` → 234개 통과 (Phase 3C 교차 검토 반영 뒤 241개에서 테스트 정리로 줄임, `docs/ai-log/SUMMARY.md` 단위 테스트 수)
-2. `dotnet build game/DesktopRail.Game.csproj` → 오류 0
-3. `dotnet run --project tools/KeyProbe -- --selftest` → `PASS`
-4. `python tools/economy_sim.py` → 출력 표가 GDD 4.4.11과 같음
+설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS
+- ① 데이터 9개 + ② 시뮬레이션 225개 = 234개 통과(Phase 3C 교차 검토 반영 뒤 241개에서 테스트 정리로 줄임)
+- 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
 - **사용자 메모리**(`~/.claude/projects/.../memory/`)는 옮겨지지 않는다. 핵심은 `AGENTS.md`와 아래 3절에 옮겨 두었다.

@@ -46,6 +46,7 @@ public sealed class DialoguePresentationTests
         },
     };
 
+    [Trait("Category", "Data")]
     [Fact]
     public void Chapter0_Classification_StoryAndForeshadowAreStory_AmbientPoolsAreAmbient()
     {
@@ -62,6 +63,7 @@ public sealed class DialoguePresentationTests
         Assert.Contains(ch0.PassengerStories.SelectMany(s => s.Steps), step => step.Lines.Count == 1);
     }
 
+    [Trait("Category", "Data")]
     [Fact]
     public void Loader_RejectsAmbientPresentationOnCutsceneChannel_AndParsesPresentationField()
     {

@@ -12,6 +12,7 @@
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
 - `docs/procedures/`: 반복 업무 절차. 언제 쓰는지는 아래 "시점별 절차".
+- `tools/economy_sim.py`: 경제 시뮬레이터. `tools/run_checks.ps1`: 검증 일괄 실행.
 
 ## 시점별 절차
 아래 시점이 오면 해당 절차를 먼저 읽고 따른다(`docs/procedures/<이름>.md`, Claude는 같은 이름 스킬). 건너뛰었으면 결과 보고에 건너뛴 이유를 적는다.
@@ -23,11 +24,23 @@
 | 다른 AI에게 지시서·교차 검토를 맡기거나, 받은 지적을 반영할 때 | `ai-handoff` |
 | 작업 단위를 끝내고 커밋·병합하기 전 | `finish-unit` |
 | 작업 단위를 커밋할 때(AI 활용 로그) | `ai-log` |
-- `tools/economy_sim.py`: 경제 시뮬레이터.
 
 ## 프로토타입 & 빌드
 - 구조: `game/`(Godot 4.7.2 .NET), `src/DesktopRail.Core`(순수 로직), `src/DesktopRail.Windows`(P/Invoke), `tests/`(xUnit), `tools/KeyProbe`(키 감지 확인). 솔루션은 `DesktopRail.slnx`.
-- 검증: `dotnet test DesktopRail.slnx`, `dotnet build game/DesktopRail.Game.csproj`, `dotnet run --project tools/KeyProbe -- --selftest`.
+- 검증: `.\tools\run_checks.ps1` 하나로 돌린다(데이터·시뮬레이션 테스트, 게임 빌드 경고 0, KeyProbe `--selftest`, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`). 결과는 `.checks/`에 남는다. 정해진 명령의 실행·기록에는 모델을 쓰지 않고, 모델은 로그를 읽어 판단만 한다.
+
+### 테스트 단계
+"무엇이 바뀌면 깨지는가"로 나눈다. 새 테스트는 이 기준으로 태그를 붙인다.
+
+| 단계 | 깨지는 원인 | 형태 | 실행 |
+|---|---|---|---|
+| ① 데이터 검증 | 대본·도감·용어 JSON 수정 | xUnit `[Trait("Category", "Data")]` | `run_checks.ps1 -Tier data`. 대본만 고쳤으면 이것만 |
+| ② 시뮬레이션 | Core 로직·공식 수정 | xUnit, 태그 없음 | `run_checks.ps1 -Tier sim` |
+| ③ 실제 실행 시나리오 | 게임 계층·창·OS 연동 | Godot를 띄워 정해진 입력으로 진행, xUnit `[Trait("Category", "Godot")]`. 켜지는지만 보면 스모크, 끝까지 진행하면 시나리오 | `run_checks.ps1 -Tier godot`. 실제 창이 떠서 기본 실행에서 뺀다 |
+| ④ 플레이 테스트 | 감성·체감·방향성 | 오너가 직접 | `owner-check` 절차의 확인표 |
+
+- ①과 ②가 겹치면 "데이터만 바꿔도 깨질 수 있고, 데이터 확인이 목적인가"로 ①에 넣는다(예: 실제 `story_ch0.json`으로 0구간 완주).
+- 경제 수치를 의도적으로 바꾸면 GDD 4.4.11을 고친 뒤 `run_checks.ps1 -UpdateEconomyBaseline`으로 기준 출력을 갱신한다.
 - 실행(사용자 PowerShell): `.\run.cmd`(진단), `.\run.cmd fast`(20배속 + 초기 자원), `.\run.cmd story`(스토리 테스트 단축).
 - 자동 검증의 가상 키는 F13만 쓴다. 사용자의 마우스를 움직이거나 다른 키를 보내지 않는다.
 - Windows 동작(클릭 투과, 포커스, 확장 스타일)은 Godot 문서와 다를 수 있으니 실측하고 결과를 기술 문서에 남긴다.
@@ -43,13 +56,16 @@
 ## 작업 위임과 모델 배정
 - 독립적으로 떼어 낼 큰 일은 Orca 워커나 하위 모델 서브 에이전트에 맡긴다. 같은 수준이면 토큰 효율이 좋은 Antigravity(Gemini) 워커를 먼저 쓴다.
 - 직접 하는 경우: 분배·취합 비용이 작업량보다 클 때, 결과를 보고 바로 다음 결정을 내려야 하는 순서형 작업(예: 경제 공식 변경과 보정).
-- 모델(`--model`). 판단이 어려우면 `gemini-4-neon-medium`. `gemini-4-neon-high`는 사용자가 지시할 때만 쓴다(Gemini 사용량 절약, 2026-11-25).
+- 모델. 판단이 어려우면 한 단계 위. `gemini-4-neon-high`는 사용자가 지시할 때만 쓴다(Gemini 사용량 절약, 2026-11-25). Claude 데스크탑 앱 세션에서는 `agy`를 띄우지 않고, Gemini 몫은 지시문을 오너에게 주어 구글 앱에서 돌린다(2026-11-26). 그래서 이 세션에서 바로 맡길 수 있는 것은 Claude 열이다(2026-11-27 추가).
 
-| 요구치 | 모델 | 예시 작업 |
-|---|---|---|
-| 낮음 | `gemini-4-hydrogen-medium` | 파일·문자열 찾기, 출력을 표로 옮기기, 이미지 크기·이름 확인, 링크 일괄 수정 |
-| 중간·높음 | `gemini-4-neon-medium` | 이미지 생성, 문서 초안, 시안 검수, C# 기능 추가, 경제 공식 분석, 문서 일관성, P/Invoke, 원인 모를 버그 |
-| 최상 | `gemini-4-carbon-medium` | 시스템 전체 구조 설계, 경제 전체 개편, 다른 에이전트 결과의 독립 검토 |
+| 요구치 | Gemini | Claude | 예시 작업 |
+|---|---|---|---|
+| 낮음 | `gemini-4-hydrogen-medium` | Haiku 5.5 | 파일·문자열 찾기, 출력을 표로 옮기기, 이미지 크기·이름 확인, 링크 일괄 수정, 검증 로그 요약 |
+| 중간 | `gemini-4-neon-medium` | Sonnet 5.5 | 문서 초안, 시안 검수, 테스트 작성, C# 기능 추가, 플레이 테스트 가이드 초안 |
+| 높음 | `gemini-4-neon-medium` | Opus 5.5 | 경제 공식 분석, 문서 일관성, P/Invoke, 원인 모를 버그, 실패한 테스트의 원인 추적 |
+| 최상 | `gemini-4-carbon-medium` | Opus 5.5 | 시스템 전체 구조 설계, 경제 전체 개편, 다른 에이전트 결과의 독립 검토 |
+
+- 이미지 생성은 표와 무관하게 Gemini 담당이다(아래 "비주얼·이미지 생성").
 
 - 틀려도 잘 안 보이는 일(수치 분석, 검수)은 한 단계 올리고, 기계적으로 확인되는 일은 한 단계 내려도 된다.
 - 설계·결정 작업은 같은 급이면 Claude가 조금 낫다. 사용량 여유는 사용자가 알려 준 상황을 따른다.
