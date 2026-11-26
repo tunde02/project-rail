@@ -433,6 +433,10 @@ public class StoryEngineTests
 
         // 1정차 완료
         session.Advance(EconomyRules.SectionDistances[6] * EconomyRules.BaseStopMinutes * 60.0 + 10.0, NoBuff);
+        // M1: 마지막 사연 대화를 확인한 뒤에만 조율할 수 있다.
+        Assert.Equal(EmotionUnlockFailure.StoryDialoguePending, session.TryUnlockCurrentEmotion().Failure);
+        while (story.TryPeekBubble(out var bubble) && bubble is not null)
+            story.AcknowledgeBubble(bubble.EntryId);
         var res = session.TryUnlockCurrentEmotion();
         Assert.True(res.Succeeded);
         Assert.False(res.SectionAdvanced);

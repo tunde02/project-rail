@@ -523,6 +523,7 @@ public sealed class StoryEngine
         string? block = null;
         if (isUnlocked) block = "이미 해금된 감정입니다.";
         else if (completedStories < emo.RequiredStoryIds.Count) block = $"핵심 사연 진행 중 ({completedStories}/{emo.RequiredStoryIds.Count})";
+        else if (HasPendingRequiredStoryDialogue(emo)) block = "마지막 사연 대화를 먼저 확인하세요";
         else if (collectedMaterials < emo.RequiredMaterials.Count) block = $"감정 재료 부족 ({collectedMaterials}/{emo.RequiredMaterials.Count})";
         else if (sim.SectionStops < minStops) block = $"정차 횟수 부족 ({sim.SectionStops}/{minStops})";
         else if (!sim.CanSpendGears(gearCost)) block = $"톱니 부족 ({sim.Gears:0}/{gearCost:0})";
@@ -570,6 +571,10 @@ public sealed class StoryEngine
         if (emo.RequiredStoryIds.Any(id => !_completedStoryIds.Contains(id)))
             return new EmotionUnlockResult(false, EmotionUnlockFailure.StoriesIncomplete, null, false);
 
+        // 오너 결정(교차 검토 M1): 필수 사연의 대화(28정차 배웅 등)를 확인하기 전에는 조율하지 않는다.
+        if (HasPendingRequiredStoryDialogue(emo))
+            return new EmotionUnlockResult(false, EmotionUnlockFailure.StoryDialoguePending, null, false);
+
         if (emo.RequiredMaterials.Any(id => !_collectedMaterials.Contains(id)))
             return new EmotionUnlockResult(false, EmotionUnlockFailure.MaterialsMissing, null, false);
 
@@ -598,6 +603,14 @@ public sealed class StoryEngine
         StateMutated?.Invoke();
         return new EmotionUnlockResult(true, EmotionUnlockFailure.None, climax, advanced);
     }
+
+    /// <summary>
+    /// 감정의 필수 사연 대화가 아직 확인 대기(말풍선 큐)에 남아 있는지.
+    /// 사연 완료·재료 지급은 도착 즉시 반영되지만 대화는 사용자가 읽어야 끝나므로,
+    /// 읽기 전에 조율하면 해금 장면 뒤에 배웅 대사가 뜨는 시간선 역전이 생긴다(교차 검토 M1, 오너 결정).
+    /// </summary>
+    private bool HasPendingRequiredStoryDialogue(EmotionDef emo) =>
+        _bubbleQueue.Any(b => emo.RequiredStoryIds.Contains(b.SourceId, StringComparer.Ordinal));
 
     public StoryStateSnapshot CaptureSnapshot()
     {

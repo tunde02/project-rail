@@ -8,7 +8,7 @@ namespace DesktopRail.Game;
 /// Phase 3B 컷신·튜토리얼 오버레이(docs/PHASE3_TECH.md 3.2·4.1절).
 /// - Forced(오프닝·첫 연료 부족 튜토리얼): 기본 바(18%)에서도 비포커스(NOACTIVATE) 55% 자동 확장 후 재생.
 /// - Notification(클라이맥스 등): 사용자가 우체통 배지 또는 일지에서 열 때만 재생.
-/// - 패널(PanelRect) 밖은 클릭 투과를 유지해 오너의 PC 작업을 방해하지 않는다.
+/// - 패널(PanelRect) 밖은 클릭 투과를 유지해 오너의 PC 작업을 방해하지 않는다(해금 클라이맥스 양옆 무대는 예외, 교차 검토 L5).
 /// </summary>
 public sealed class CutsceneOverlay
 {
@@ -20,15 +20,29 @@ public sealed class CutsceneOverlay
     private float _lineElapsed;
 
     private Rect2 _panelRect;
+    private float _layoutScale = 1f;
     private Rect2 _dialogueHitRect;
     private Rect2 _nextBtnRect;
     private Rect2 _skipBtnRect;
     private Rect2 _laterBtnRect;
+    private readonly CelebrationStage _stage = new();
+
+    /// <summary>Phase 3C: 감정 해금 클라이맥스 무대 연출(대상 이벤트 ID는 Main이 로드된 장에서 넣는다).</summary>
+    public CelebrationStage Stage => _stage;
 
     public bool IsActive => _current is not null;
     public NarrativePresentation? Current => _current;
     public bool IsForcedActive => _current is { DisplayMode: CutsceneDisplayMode.Forced } && !_isReplay;
     public Rect2 PanelRect => _panelRect;
+
+    /// <summary>
+    /// 해금 클라이맥스의 양옆 무대 위인지. 불투명 무대가 그려질 때만 그 위 클릭을 뒤 앱으로 통과시키지 않는다
+    /// (오너 결정, 교차 검토 L5). 무대가 없거나 좁은 창이면 false라 기존처럼 카드 밖은 클릭 투과다.
+    /// </summary>
+    public bool IsOverStage(Vector2 pos) =>
+        _current is not null && _panelRect.Size.X > 1f && _stage.Applies(_current)
+        && CelebrationStage.TryGetStageRects(_panelRect, _layoutScale, out var left, out var right)
+        && (left.HasPoint(pos) || right.HasPoint(pos));
 
     public void Start(NarrativePresentation presentation, bool isReplay = false)
     {
@@ -36,6 +50,15 @@ public sealed class CutsceneOverlay
         _isReplay = isReplay;
         _lineIndex = 0;
         _lineElapsed = 0f;
+        _stage.Reset();
+    }
+
+    /// <summary>개발용(--dev-shot): 지정한 줄로 바로 이동하고 타이핑 연출을 끝낸다.</summary>
+    public void DevJumpToLine(int index)
+    {
+        if (_current is null || _current.Lines.Count == 0) return;
+        _lineIndex = Math.Clamp(index, 0, _current.Lines.Count - 1);
+        _lineElapsed = (_current.Lines[_lineIndex].Text.Length + 10) / CharsPerSecond;
     }
 
     public void CloseWithoutComplete()
@@ -49,6 +72,7 @@ public sealed class CutsceneOverlay
 
     public void Update(float dt)
     {
+        _stage.Update(_current, _lineIndex, dt);
         if (_current is null) return;
         _lineElapsed += MathF.Max(0f, dt);
     }
@@ -62,6 +86,7 @@ public sealed class CutsceneOverlay
             return;
         }
 
+        _layoutScale = scale;
         float marginX = 24f * scale;
         float panelW = Mathf.Min(winSize.X - marginX * 2f, 680f * scale);
         float topPad = 14f * scale;
@@ -114,7 +139,7 @@ public sealed class CutsceneOverlay
             return false;
 
         if (!_panelRect.HasPoint(mb.Position))
-            return false;
+            return IsOverStage(mb.Position); // 무대 위 클릭은 아무 동작 없이 소비한다(L5)
 
         if (!IsForcedActive && _laterBtnRect.Size.X > 1f && _laterBtnRect.HasPoint(mb.Position))
         {
@@ -181,6 +206,9 @@ public sealed class CutsceneOverlay
 
         var font = ThemeDB.FallbackFont;
         float borderW = Mathf.Max(1.5f, 2f * scale);
+
+        if (_stage.Applies(_current))
+            _stage.Draw(canvas, winSize, _panelRect, _current, _lineIndex, scale);
 
         // 외곽 그림자 + 이중 황동 프레임 카드
         var shadow = new Rect2(_panelRect.Position + new Vector2(4f * scale, 5f * scale), _panelRect.Size);
