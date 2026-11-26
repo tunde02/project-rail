@@ -11,7 +11,18 @@
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
-- `docs/procedures/`: 반복 업무 절차(오너 결정 카드, 실기 확인, 워커 지시서·교차 검토, 작업 마무리, AI 활용 로그). 해당 업무를 하기 전에 읽는다. Claude는 `.claude/skills/`의 같은 이름 스킬로 부른다.
+- `docs/procedures/`: 반복 업무 절차. 언제 쓰는지는 아래 "시점별 절차".
+
+## 시점별 절차
+아래 시점이 오면 해당 절차를 먼저 읽고 따른다(`docs/procedures/<이름>.md`, Claude는 같은 이름 스킬). 건너뛰었으면 결과 보고에 건너뛴 이유를 적는다.
+
+| 시점 | 절차 |
+|---|---|
+| 오너에게 결정·선택을 물으려 할 때 | `decision-card` |
+| 오너가 직접 실행해 체감·화면을 확인해야 할 때 | `owner-check` |
+| 다른 AI에게 지시서·교차 검토를 맡기거나, 받은 지적을 반영할 때 | `ai-handoff` |
+| 작업 단위를 끝내고 커밋·병합하기 전 | `finish-unit` |
+| 작업 단위를 커밋할 때(AI 활용 로그) | `ai-log` |
 - `tools/economy_sim.py`: 경제 시뮬레이터.
 
 ## 프로토타입 & 빌드
