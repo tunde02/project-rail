@@ -15,8 +15,8 @@
   4. ~~Phase 3E ③ 선실 개수(`docs/PHASE3E_TECH.md` 5절)~~ **완료**(11-27, Gemini 주 에이전트, `ZoneState`·정차 중 선실 증설·연속 하중·그림 칸 V·UI·시뮬레이터, 테스트 246 → 247. Claude 구현 교차 검토 대상)
   5. ~~Phase 3E ④ 금화·톱니 재보정 + 첫 감정 「기쁨」 빠른 기준 ~2시간 목표 반영(D8 C-1)~~ **완료**(11-27, Gemini 주 에이전트, 0구간 사연 2개·`BaseStopMinutes=12`·금화/톱니/선실 수치 확정, 적극 「기쁨」 2.0~2.2h·평균 2.8~2.9h·0구간 구매 간격 7.8분·톱니 대기 25~26%·창고 3h·연료 정지 0회, 테스트 247. Claude 구현 교차 검토 대상)
   6. ~~Phase 3D 단위 ② `ZonePresentation`(C3, 동작 변경 없음)~~ **완료**(11-27, Gemini 주 에이전트, `game/ZonePresentation.cs` 신설·7개 뷰/스타일 파일 통합, 여관 표기 통일 A안 반영, `--dev-shot=tuner|party` 확인)
-  7. ~~Phase 3D 단위 ③ (3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 배지)~~ **완료**(11-27, Gemini 주 에이전트, `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge`, 테스트 249 → 265, 빌드 경고 0. Claude 구현 교차 검토 및 실기 확인 대상)
-  8. **다음: Phase 3D 단위 ④ (3D-1b Godot 스모크 러너)** → ⑤ (3D-2 3채널 오디오).
+  7. ~~Phase 3D 단위 ③ (3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 배지)~~ **완료**(11-27, Gemini 주 에이전트, `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge`, 실기 #1·#2 OK, 오프라인 금화 50%(D5 B안) 및 자원관리 마찰 완화 5건(D10) 반영, 테스트 268·빌드 경고 0)
+  8. **다음: Claude 교차 검토(`9dfc4a8..HEAD`) 반영 후 Phase 3D 단위 ④ (3D-1b Godot 스모크 러너)** → ⑤ (3D-2 3채널 오디오).
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -27,7 +27,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS
-- ① 데이터 9개 + ② 시뮬레이션 238개 = 247개 통과(Phase 3E ③ 뒤. 246개에서 선실 경계·승무원 연속 분모 테스트 1개 추가)
+- ① 데이터 9개 + ② 시뮬레이션 259개 = 268개 통과(Phase 3D ③ + D5 + D10 뒤)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
