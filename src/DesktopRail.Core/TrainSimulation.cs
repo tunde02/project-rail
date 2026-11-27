@@ -8,7 +8,7 @@ namespace DesktopRail.Core;
 /// </summary>
 public sealed partial class TrainSimulation
 {
-    internal readonly Dictionary<ZoneType, List<TrainCar>> _cars = new()
+    private readonly Dictionary<ZoneType, List<TrainCar>> _cars = new()
     {
         [ZoneType.Fuel] = new() { new TrainCar(ZoneType.Fuel) },
         [ZoneType.Engine] = new() { new TrainCar(ZoneType.Engine) },
@@ -17,8 +17,8 @@ public sealed partial class TrainSimulation
     };
 
     private readonly CrewRoster _roster;
-    internal double _innBuffWeightedSum;
-    internal double _innBuffWeightedSeconds;
+    private double _innBuffWeightedSum;
+    private double _innBuffWeightedSeconds;
     private double[] _lastBuffs = { 1.0, 1.0, 1.0, 1.0 };
 
     public TrainSimulation(int section = 0)
@@ -30,31 +30,31 @@ public sealed partial class TrainSimulation
     }
 
     public int Section { get; private set; }
-    public int MaxUnlockedSection { get; internal set; }
-    public int CurrentStationIndex { get; internal set; }
-    public bool IsFirstStop { get; internal set; } = true;
-    public int TotalStops { get; internal set; }
-    public int SectionStops { get; internal set; }
-    public int StallCount { get; internal set; }
+    public int MaxUnlockedSection { get; private set; }
+    public int CurrentStationIndex { get; private set; }
+    public bool IsFirstStop { get; private set; } = true;
+    public int TotalStops { get; private set; }
+    public int SectionStops { get; private set; }
+    public int StallCount { get; private set; }
 
-    public double Coins { get; internal set; }
-    public double Gears { get; internal set; }
-    public double FuelTank { get; internal set; }
-    public double SurplusFuel { get; internal set; }
-    public double DistanceProgress { get; internal set; }
+    public double Coins { get; private set; }
+    public double Gears { get; private set; }
+    public double FuelTank { get; private set; }
+    public double SurplusFuel { get; private set; }
+    public double DistanceProgress { get; private set; }
 
-    public TrainMotionState MotionState { get; internal set; } = TrainMotionState.Running;
-    public double DwellRemainingSeconds { get; internal set; }
-    public bool StayOnNextStation { get; internal set; }
+    public TrainMotionState MotionState { get; private set; } = TrainMotionState.Running;
+    public double DwellRemainingSeconds { get; private set; }
+    public bool StayOnNextStation { get; private set; }
     public bool IsEventHoldActive { get; private set; }
 
-    public StationArrivalSummary? LastArrival { get; internal set; }
-    public double ElapsedSeconds { get; internal set; }
+    public StationArrivalSummary? LastArrival { get; private set; }
+    public double ElapsedSeconds { get; private set; }
 
     // 오프라인(차고 정차) 별도 수령함 (GDD 4.4.8)
-    public double PendingOfflineFuel { get; internal set; }
-    public double PendingOfflineGears { get; internal set; }
-    public double PendingOfflineSeconds { get; internal set; }
+    public double PendingOfflineFuel { get; private set; }
+    public double PendingOfflineGears { get; private set; }
+    public double PendingOfflineSeconds { get; private set; }
     public bool HasPendingOfflineRewards => PendingOfflineFuel > 1e-9 || PendingOfflineGears > 1e-9;
 
     // 도메인 이벤트 (GameSession / StoryEngine 구독용)
@@ -66,8 +66,6 @@ public sealed partial class TrainSimulation
 
     public IReadOnlyList<TrainCar> CarsOf(ZoneType zone) => _cars[zone];
     public IReadOnlyList<CrewMember> Crew => _roster.Members;
-
-    internal CrewRoster Roster => _roster;
 
     /// <summary>배치 정산 완료된 사연 승무원 수(무료 첫 승무원 포함, M2).</summary>
     public int SettledStoryCrewCount => _roster.SettledStoryCrewCount;
@@ -542,12 +540,6 @@ public sealed partial class TrainSimulation
 
     /// <summary>GDD 4.4.6 우선순위(기관실 → 여관 → 공방 → 연료실, 승무원 적은 구역·앞 칸)로 추천 슬롯 반환.</summary>
     public (ZoneType Zone, int CarIndex)? SuggestCrewSlot(CrewKind kind = CrewKind.Story) => _roster.SuggestSlot(kind);
-
-    /// <summary>현재 시뮬레이션 상태를 직렬화 가능한 스냅샷으로 캡처한다.</summary>
-    public TrainStateSnapshot CaptureSnapshot() => TrainSnapshotMapper.Capture(this);
-
-    /// <summary>스냅샷으로부터 새 TrainSimulation을 안전하게 복원한다(경계·손상 값 보정 포함).</summary>
-    public static TrainSimulation FromSnapshot(TrainStateSnapshot snapshot) => TrainSnapshotMapper.FromSnapshot(snapshot);
 
     /// <summary>테스트·개발용 자원 지급.</summary>
     public void GrantResources(double coins, double gears)

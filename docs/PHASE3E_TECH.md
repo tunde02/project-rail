@@ -43,7 +43,7 @@ AI가 정한 것(되돌리기 쉬움, 교차 검토·오너 확인 시 바꿈. �
 
 | 단위 | 내용 | 동작 변경 | 이유 |
 |---|---|---|---|
-| ⓪ | 3D 단위 ① `TrainSimulation` 파일 분리만(`docs/PHASE3D_TECH.md` 2절 중 `TrainPreviewCalculator`·`TrainSnapshotMapper`·`CrewRoster` 분리와 `TransitionTo`). 하중·탱크 공식 통합(`LoadMultiplierFor`)은 하지 않는다 | 없음 | ③이 미리보기·승무원·스냅샷 코드를 다시 쓰므로 공식 통합은 ③에서 버려진다(검토 5번). 남는 이점은 ①·③ 워커가 1143줄 대신 600줄 이하 파일을 읽는 것(`AGENTS.md` 800줄 규칙). **완료**(11-27, `cd58238`, 592줄, 결과는 `PHASE3D_TECH.md` 2절) |
+| ⓪ | 3D 단위 ① `TrainSimulation` 파일 분리만(`docs/PHASE3D_TECH.md` 2절 중 `TrainPreviewCalculator`·`TrainSnapshotMapper`·`CrewRoster` 분리와 `TransitionTo`). 하중·탱크 공식 통합(`LoadMultiplierFor`)은 하지 않는다 | 없음 | ③이 미리보기·승무원·스냅샷 코드를 다시 쓰므로 공식 통합은 ③에서 버려진다(검토 5번). 남는 이점은 ①·③ 워커가 1143줄 대신 600줄 이하 파일을 읽는 것(`AGENTS.md` 800줄 규칙). **완료**(11-27, `cd58238`, 584줄, 스냅샷은 partial로 바꿈, 결과는 `PHASE3D_TECH.md` 2절) |
 | ① | S1 사연 분리 | 있음 | 오너 체감 문제의 가장 큰 몫(방치 사용자 시간의 60%가 대기). 경제 수치를 바꾸지 않고 독립적으로 끝난다 |
 | ② | K1 무작위 버프 | 있음 | 작고 독립적이다. 평균 버프 상수가 바뀌어 ④의 입력이 된다 |
 | ③ | R4 선실 개수 | 있음 | 경제 구조 변경. 수치는 임시값(현재 체감과 비슷하게)으로 두고 ④에서 정한다 |

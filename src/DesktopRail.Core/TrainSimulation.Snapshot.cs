@@ -1,51 +1,52 @@
 namespace DesktopRail.Core;
 
 /// <summary>TrainSimulation 상태와 TrainStateSnapshot 사이의 변환(캡처와 손상 값 보정 복원).</summary>
-internal static class TrainSnapshotMapper
+public sealed partial class TrainSimulation
 {
-    internal static TrainStateSnapshot Capture(TrainSimulation sim)
+    /// <summary>현재 시뮬레이션 상태를 직렬화 가능한 스냅샷으로 캡처한다.</summary>
+    public TrainStateSnapshot CaptureSnapshot()
     {
         var cars = new List<TrainCarSnapshot>();
         foreach (ZoneType zone in Enum.GetValues<ZoneType>())
         {
-            foreach (var car in sim._cars[zone])
+            foreach (var car in _cars[zone])
                 cars.Add(new TrainCarSnapshot(zone, car.Level));
         }
 
-        var crew = sim.Roster.Members.Select(c => new CrewMemberSnapshot(
+        var crew = _roster.Members.Select(c => new CrewMemberSnapshot(
             c.Id, c.Name, c.Kind, c.IsPlacementSettled, c.AssignedZone, c.AssignedCarIndex)).ToList();
 
         return new TrainStateSnapshot
         {
-            Section = sim.Section,
-            MaxUnlockedSection = sim.MaxUnlockedSection,
-            CurrentStationIndex = sim.CurrentStationIndex,
-            IsFirstStop = sim.IsFirstStop,
-            TotalStops = sim.TotalStops,
-            SectionStops = sim.SectionStops,
-            StallCount = sim.StallCount,
-            Coins = SnapshotJson.SanitizeNonNegative(sim.Coins),
-            Gears = SnapshotJson.SanitizeNonNegative(sim.Gears),
-            FuelTank = SnapshotJson.SanitizeNonNegative(sim.FuelTank),
-            SurplusFuel = SnapshotJson.SanitizeNonNegative(sim.SurplusFuel),
-            DistanceProgress = SnapshotJson.SanitizeNonNegative(sim.DistanceProgress),
-            MotionState = sim.MotionState,
-            DwellRemainingSeconds = SnapshotJson.SanitizeNonNegative(sim.DwellRemainingSeconds),
-            StayOnNextStation = sim.StayOnNextStation,
-            ElapsedSeconds = SnapshotJson.SanitizeNonNegative(sim.ElapsedSeconds),
-            InnBuffWeightedSum = SnapshotJson.SanitizeNonNegative(sim._innBuffWeightedSum),
-            InnBuffWeightedSeconds = SnapshotJson.SanitizeNonNegative(sim._innBuffWeightedSeconds),
-            PendingOfflineFuel = SnapshotJson.SanitizeNonNegative(sim.PendingOfflineFuel),
-            PendingOfflineGears = SnapshotJson.SanitizeNonNegative(sim.PendingOfflineGears),
-            PendingOfflineSeconds = SnapshotJson.SanitizeNonNegative(sim.PendingOfflineSeconds),
+            Section = Section,
+            MaxUnlockedSection = MaxUnlockedSection,
+            CurrentStationIndex = CurrentStationIndex,
+            IsFirstStop = IsFirstStop,
+            TotalStops = TotalStops,
+            SectionStops = SectionStops,
+            StallCount = StallCount,
+            Coins = SnapshotJson.SanitizeNonNegative(Coins),
+            Gears = SnapshotJson.SanitizeNonNegative(Gears),
+            FuelTank = SnapshotJson.SanitizeNonNegative(FuelTank),
+            SurplusFuel = SnapshotJson.SanitizeNonNegative(SurplusFuel),
+            DistanceProgress = SnapshotJson.SanitizeNonNegative(DistanceProgress),
+            MotionState = MotionState,
+            DwellRemainingSeconds = SnapshotJson.SanitizeNonNegative(DwellRemainingSeconds),
+            StayOnNextStation = StayOnNextStation,
+            ElapsedSeconds = SnapshotJson.SanitizeNonNegative(ElapsedSeconds),
+            InnBuffWeightedSum = SnapshotJson.SanitizeNonNegative(_innBuffWeightedSum),
+            InnBuffWeightedSeconds = SnapshotJson.SanitizeNonNegative(_innBuffWeightedSeconds),
+            PendingOfflineFuel = SnapshotJson.SanitizeNonNegative(PendingOfflineFuel),
+            PendingOfflineGears = SnapshotJson.SanitizeNonNegative(PendingOfflineGears),
+            PendingOfflineSeconds = SnapshotJson.SanitizeNonNegative(PendingOfflineSeconds),
             Cars = cars,
             Crew = crew,
-            LastArrival = sim.LastArrival,
+            LastArrival = LastArrival,
         };
     }
 
     /// <summary>스냅샷으로부터 새 TrainSimulation을 안전하게 복원한다(경계·손상 값 보정 포함).</summary>
-    internal static TrainSimulation FromSnapshot(TrainStateSnapshot snapshot)
+    public static TrainSimulation FromSnapshot(TrainStateSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -119,7 +120,7 @@ internal static class TrainSnapshotMapper
                 {
                     var carList = sim._cars[az];
                     int maxPerCar = kind == CrewKind.Story ? EconomyRules.MaxStoryCrewPerCar : EconomyRules.MaxGeneralCrewPerCar;
-                    int existingInCar = sim.Roster.Members.Count(x => x.Kind == kind && x.AssignedZone == az && x.AssignedCarIndex == ai);
+                    int existingInCar = sim._roster.Members.Count(x => x.Kind == kind && x.AssignedZone == az && x.AssignedCarIndex == ai);
                     if (ai >= 0 && ai < carList.Count && existingInCar < maxPerCar)
                     {
                         member.AssignedZone = az;
@@ -127,11 +128,11 @@ internal static class TrainSnapshotMapper
                     }
                 }
 
-                sim.Roster.AddRestored(member);
+                sim._roster.AddRestored(member);
             }
         }
 
-        sim.Roster.RecalculateCarCrewCounts();
+        sim._roster.RecalculateCarCrewCounts();
         sim.FuelTank = Math.Clamp(SnapshotJson.SanitizeNonNegative(snapshot.FuelTank), 0.0, sim.TankCapacity);
         return sim;
     }
