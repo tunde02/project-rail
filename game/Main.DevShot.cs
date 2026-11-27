@@ -1,38 +1,94 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using DesktopRail.Core.Dev;
 using DesktopRail.Core.Story;
+using DesktopRail.Windows;
 using Godot;
 
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 개발용 화면 캡처(--dev-story 전용): 마우스 입력 없이 장면까지 진행한 뒤 창 화면을 PNG로 저장하고 종료한다.
-/// - --dev-shot=tuner: 0구간 28정차(사연 4 완료)로 점프 → 구역 상세(공방) 조율 장치 카드
-/// - --dev-shot=party: 조율 실행 → 「기쁨」 클라이맥스 컷신 마지막 줄(파티 공개 후)
-/// - --dev-shot-out=경로.png: 저장 경로(기본 user://shots/{이름}.png)
+/// 개발용 화면 캡처(--dev-shot) 및 Phase 3D-1b Godot 스모크 러너(--dev-smoke)(docs/PHASE3D_TECH.md 5절).
+/// - --dev-smoke=boot           : 3초 진행, 예외·지속 오류 없음, 리스너 keyboard target=ours 단언
+/// - --dev-smoke=window         : 일반·확장·최소화 전환마다 확장 스타일 비트·창 Rect·클릭 투과 왕복 단언(마우스 미사용)
+/// - --dev-smoke=party          : 조율 직전 점프 → Ready → AwaitingScene → 클라이맥스 완료 → Completed 단언
+/// - --dev-smoke=save-roundtrip : 1회차(새 게임) 점프 후 저장 종료 / 2회차(복원) 정차·자원 일치 및 ~600초 1회 정산·배지 단언
+/// - --dev-shot=tuner|party     : 기존 캡처 경로 유지(--dev-story 전용)
 /// </summary>
 public partial class Main
 {
+    private const double SmokeTimeoutSeconds = 25.0;
+
+    private enum SmokeStepResult { Continue, Passed, PassedWithSave, Failed }
+
+    private interface ISmokeScenario
+    {
+        string Name { get; }
+        bool SuppressForcedCutscene { get; }
+        SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message);
+    }
+
     private string? _devShot;
     private string? _devShotOut;
     private int _devShotStep;
     private double _devShotAt;
 
+    private ISmokeScenario? _activeSmokeScenario;
+    private string? _unknownSmokeName;
+    private bool _smokeFinished;
+
+    private static readonly IReadOnlyDictionary<string, Func<ISmokeScenario>> SmokeScenarioRegistry =
+        new Dictionary<string, Func<ISmokeScenario>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["boot"] = () => new BootSmokeScenario(),
+            ["window"] = () => new WindowSmokeScenario(),
+            ["party"] = () => new PartySmokeScenario(),
+            ["save-roundtrip"] = () => new SaveRoundtripSmokeScenario(),
+        };
+
     private void InitDevShot(string[] userArgs)
     {
-        if (!_devStoryMode) return;
+        string? smokeName = null;
         foreach (string arg in userArgs)
         {
-            if (arg.StartsWith("--dev-shot=", StringComparison.Ordinal))
-                _devShot = arg["--dev-shot=".Length..];
+            if (arg.StartsWith("--dev-smoke=", StringComparison.OrdinalIgnoreCase))
+                smokeName = arg["--dev-smoke=".Length..].Trim();
             else if (arg.StartsWith("--dev-shot-out=", StringComparison.Ordinal))
                 _devShotOut = arg["--dev-shot-out=".Length..];
+            else if (_devStoryMode && arg.StartsWith("--dev-shot=", StringComparison.Ordinal))
+                _devShot = arg["--dev-shot=".Length..];
+        }
+
+        if (!string.IsNullOrEmpty(smokeName))
+        {
+            if (SmokeScenarioRegistry.TryGetValue(smokeName, out var factory))
+                _activeSmokeScenario = factory();
+            else
+                _unknownSmokeName = smokeName;
         }
     }
 
     private void UpdateDevShot()
     {
+        if (_unknownSmokeName is not null)
+        {
+            if (!_smokeFinished)
+            {
+                _smokeFinished = true;
+                GD.PrintErr($"SMOKE_FAIL[{_unknownSmokeName}]: unknown smoke scenario (supported: {string.Join(", ", SmokeScenarioRegistry.Keys)})");
+                Quit(exitCode: 1, save: false);
+            }
+            return;
+        }
+
+        if (_activeSmokeScenario is not null)
+        {
+            UpdateSmokeScenario();
+            return;
+        }
+
         if (_devShot is null) return;
         double now = _clock.Elapsed.TotalSeconds;
         if (now < _devShotAt) return;
@@ -46,10 +102,7 @@ public partial class Main
                 if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
                 _preCutsceneState = null;
                 DevJumps.JumpToSectionClimaxReady(_session);
-                while (Story.TryPeekCutscene(out var cut) && cut is not null)
-                    _session.CompleteCutscene(cut.SourceId);
-                while (Story.TryPeekBubble(out var bubble) && bubble is not null)
-                    _session.AcknowledgeBubble(bubble.EntryId);
+                DrainAllPendingNarrative();
                 if (_devShot == "party")
                 {
                     _session.TryUnlockCurrentEmotion();
@@ -67,16 +120,461 @@ public partial class Main
                 _devShotAt = now + 2.5;
                 break;
             case 2:
-                string path = _devShotOut ?? ProjectSettings.GlobalizePath($"user://shots/{_devShot}.png");
-                // 파일 이름만 받으면(--dev-shot-out=shot.png) 디렉터리가 빈 문자열이다(교차 검토 L2).
-                string? dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir))
-                    Directory.CreateDirectory(dir);
-                var err = GetViewport().GetTexture().GetImage().SavePng(path);
-                GD.Print($"dev-shot: {_devShot} -> {path} ({err})");
+                SaveViewportPng(_devShotOut ?? ProjectSettings.GlobalizePath($"user://shots/{_devShot}.png"), _devShot);
                 Quit(save: false);
                 break;
         }
         _devShotStep++;
+    }
+
+    private void UpdateSmokeScenario()
+    {
+        if (_smokeFinished || _activeSmokeScenario is null) return;
+
+        double now = _clock.Elapsed.TotalSeconds;
+        string name = _activeSmokeScenario.Name;
+
+        if (now > SmokeTimeoutSeconds)
+        {
+            _smokeFinished = true;
+            GD.PrintErr($"SMOKE_FAIL[{name}]: timeout after {now:F1}s");
+            Quit(exitCode: 1, save: false);
+            return;
+        }
+
+        try
+        {
+            SmokeStepResult result = _activeSmokeScenario.Tick(this, now, out string? msg);
+            switch (result)
+            {
+                case SmokeStepResult.Continue:
+                    return;
+                case SmokeStepResult.Passed:
+                    _smokeFinished = true;
+                    GD.Print(string.IsNullOrEmpty(msg) ? $"SMOKE_PASS[{name}]" : $"SMOKE_PASS[{name}] {msg}");
+                    Quit(exitCode: 0, save: false);
+                    return;
+                case SmokeStepResult.PassedWithSave:
+                    _smokeFinished = true;
+                    GD.Print(string.IsNullOrEmpty(msg) ? $"SMOKE_PASS[{name}]" : $"SMOKE_PASS[{name}] {msg}");
+                    Quit(exitCode: 0, save: true);
+                    return;
+                case SmokeStepResult.Failed:
+                    _smokeFinished = true;
+                    GD.PrintErr($"SMOKE_FAIL[{name}]: {msg ?? "assertion failed"}");
+                    Quit(exitCode: 1, save: false);
+                    return;
+            }
+        }
+        catch (Exception ex)
+        {
+            _smokeFinished = true;
+            GD.PrintErr($"SMOKE_FAIL[{name}]: unhandled exception: {ex}");
+            Quit(exitCode: 1, save: false);
+        }
+    }
+
+    private void DrainAllPendingNarrative()
+    {
+        while (Story.TryPeekCutscene(out var cut) && cut is not null)
+            _session.CompleteCutscene(cut.SourceId);
+        while (Story.TryPeekBubble(out var bubble) && bubble is not null)
+            _session.AcknowledgeBubble(bubble.EntryId);
+    }
+
+    private void SaveViewportPng(string path, string label)
+    {
+        // 파일 이름만 받으면(--dev-shot-out=shot.png) 디렉터리가 빈 문자열이다(교차 검토 L2).
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        var err = GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"dev-shot: {label} -> {path} ({err})");
+    }
+
+    private sealed class BootSmokeScenario : ISmokeScenario
+    {
+        public string Name => "boot";
+        public bool SuppressForcedCutscene => false;
+
+        public SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message)
+        {
+            message = null;
+            if (elapsedSeconds < 3.0)
+                return SmokeStepResult.Continue;
+
+            if (host._storyLoadError is not null)
+            {
+                message = $"story load error: {host._storyLoadError}";
+                return SmokeStepResult.Failed;
+            }
+            if (host._listenerError is not null)
+            {
+                message = $"listener error: {host._listenerError}";
+                return SmokeStepResult.Failed;
+            }
+            if (host.HasPersistentError)
+            {
+                message = $"persistent error active (saveReadOnly={host._saveReadOnlyReason})";
+                return SmokeStepResult.Failed;
+            }
+            if (host._listener is null)
+            {
+                message = "DesktopListener is null";
+                return SmokeStepResult.Failed;
+            }
+            string desc = host._listener.Describe();
+            if (!desc.Contains("keyboard target=ours", StringComparison.Ordinal))
+            {
+                message = $"unexpected listener state: {desc}";
+                return SmokeStepResult.Failed;
+            }
+            int chapters = host.Story.GetLoadedChapters().Count;
+            if (chapters <= 0)
+            {
+                message = "no story chapters loaded";
+                return SmokeStepResult.Failed;
+            }
+
+            message = $"elapsed={elapsedSeconds:F2}s chapters={chapters} {desc}";
+            return SmokeStepResult.Passed;
+        }
+    }
+
+    private sealed class WindowSmokeScenario : ISmokeScenario
+    {
+        private int _step;
+        private double _nextAt = 0.35;
+        private Vector2I _dockedSize;
+        private Vector2I _expandedSize;
+        private Vector2I _collapsedSize;
+
+        public string Name => "window";
+        public bool SuppressForcedCutscene => true;
+
+        public SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message)
+        {
+            message = null;
+            if (elapsedSeconds < _nextAt)
+                return SmokeStepResult.Continue;
+
+            switch (_step)
+            {
+                case 0:
+                    if (host._cutscene.IsActive) host._cutscene.CloseWithoutComplete();
+                    host._preCutsceneState = null;
+                    host.ApplyState(DockState.Docked);
+                    _step = 1;
+                    _nextAt = elapsedSeconds + 0.4;
+                    return SmokeStepResult.Continue;
+
+                case 1:
+                    if (!AssertWindowState(host, "Docked", expectClickThrough: false, out _dockedSize, out message))
+                        return SmokeStepResult.Failed;
+                    host.SwitchToInteriorView();
+                    _step = 2;
+                    _nextAt = elapsedSeconds + 0.4;
+                    return SmokeStepResult.Continue;
+
+                case 2:
+                    if (!AssertWindowState(host, "Expanded", expectClickThrough: false, out _expandedSize, out message))
+                        return SmokeStepResult.Failed;
+                    if (_expandedSize.Y <= _dockedSize.Y)
+                    {
+                        message = $"expected Expanded.Y ({_expandedSize.Y}) > Docked.Y ({_dockedSize.Y})";
+                        return SmokeStepResult.Failed;
+                    }
+                    host.CollapseToMiniTab();
+                    _step = 3;
+                    _nextAt = elapsedSeconds + 0.4;
+                    return SmokeStepResult.Continue;
+
+                case 3:
+                    if (!AssertWindowState(host, "Collapsed", expectClickThrough: null, out _collapsedSize, out message))
+                        return SmokeStepResult.Failed;
+                    if (_collapsedSize.X <= 0 || _collapsedSize.X != _collapsedSize.Y)
+                    {
+                        message = $"expected square Collapsed tab, got {_collapsedSize}";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    IntPtr hwnd = NativeHandle();
+                    WindowStyles.SetClickThrough(hwnd, true);
+                    var exOn = WindowStyles.ReadExStyle(hwnd);
+                    if (!exOn.Transparent)
+                    {
+                        message = $"SetClickThrough(true) did not set WS_EX_TRANSPARENT (ex=0x{exOn.Raw:X})";
+                        return SmokeStepResult.Failed;
+                    }
+                    WindowStyles.SetClickThrough(hwnd, false);
+                    var exOff = WindowStyles.ReadExStyle(hwnd);
+                    if (exOff.Transparent)
+                    {
+                        message = $"SetClickThrough(false) did not clear WS_EX_TRANSPARENT (ex=0x{exOff.Raw:X})";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    host.ApplyState(DockState.Docked);
+                    _step = 4;
+                    _nextAt = elapsedSeconds + 0.4;
+                    return SmokeStepResult.Continue;
+
+                case 4:
+                    if (!AssertWindowState(host, "DockedRestored", expectClickThrough: false, out var restoredSize, out message))
+                        return SmokeStepResult.Failed;
+                    if (restoredSize != _dockedSize)
+                    {
+                        message = $"restored Docked size {restoredSize} != initial {_dockedSize}";
+                        return SmokeStepResult.Failed;
+                    }
+                    message = $"docked={_dockedSize} expanded={_expandedSize} collapsed={_collapsedSize} clickThroughRoundtrip=ok";
+                    return SmokeStepResult.Passed;
+
+                default:
+                    message = $"invalid step {_step}";
+                    return SmokeStepResult.Failed;
+            }
+        }
+
+        private static bool AssertWindowState(
+            Main host,
+            string label,
+            bool? expectClickThrough,
+            out Vector2I actualSize,
+            out string? error)
+        {
+            actualSize = DisplayServer.WindowGetSize();
+            error = null;
+
+            IntPtr hwnd = NativeHandle();
+            if (hwnd == IntPtr.Zero)
+            {
+                error = $"{label}: native hwnd is zero";
+                return false;
+            }
+
+            var ex = WindowStyles.ReadExStyle(hwnd);
+            if (!ex.Layered || !ex.ToolWindow || !ex.NoActivate || ex.AppWindow)
+            {
+                error = $"{label}: overlay style mismatch (ex=0x{ex.Raw:X} layered={ex.Layered} tool={ex.ToolWindow} noActivate={ex.NoActivate} app={ex.AppWindow})";
+                return false;
+            }
+            if (expectClickThrough.HasValue && ex.Transparent != expectClickThrough.Value)
+            {
+                error = $"{label}: WS_EX_TRANSPARENT={ex.Transparent}, expected={expectClickThrough.Value}";
+                return false;
+            }
+            if (actualSize != host._winSize)
+            {
+                error = $"{label}: DisplayServer size {actualSize} != target {host._winSize}";
+                return false;
+            }
+            if (!WindowGeometry.TryGetRect(hwnd, out _, out _, out int nw, out int nh))
+            {
+                error = $"{label}: WindowGeometry.TryGetRect failed";
+                return false;
+            }
+            if (nw != host._winSize.X || nh != host._winSize.Y)
+            {
+                error = $"{label}: native rect size ({nw}x{nh}) != target ({host._winSize.X}x{host._winSize.Y})";
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private sealed class PartySmokeScenario : ISmokeScenario
+    {
+        private int _step;
+        private double _nextAt = 0.4;
+        private string? _climaxSourceId;
+
+        public string Name => "party";
+        public bool SuppressForcedCutscene => true;
+
+        public SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message)
+        {
+            message = null;
+            if (elapsedSeconds < _nextAt)
+                return SmokeStepResult.Continue;
+
+            switch (_step)
+            {
+                case 0:
+                    if (host._cutscene.IsActive) host._cutscene.CloseWithoutComplete();
+                    host._preCutsceneState = null;
+
+                    if (!DevJumps.JumpToSectionClimaxReady(host._session))
+                    {
+                        message = "DevJumps.JumpToSectionClimaxReady returned false";
+                        return SmokeStepResult.Failed;
+                    }
+                    host.DrainAllPendingNarrative();
+
+                    var readyState = EmotionTunerPanel.Evaluate(host.Story, host.Sim);
+                    if (readyState.Phase != EmotionTunerPhase.Ready)
+                    {
+                        message = $"expected EmotionTunerPhase.Ready, got {readyState.Phase}";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    var unlock = host._session.TryUnlockCurrentEmotion();
+                    if (!unlock.Succeeded)
+                    {
+                        message = $"TryUnlockCurrentEmotion failed: {unlock}";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    var awaitingState = EmotionTunerPanel.Evaluate(host.Story, host.Sim);
+                    if (awaitingState.Phase != EmotionTunerPhase.AwaitingScene)
+                    {
+                        message = $"expected EmotionTunerPhase.AwaitingScene after unlock, got {awaitingState.Phase}";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    var climax = EmotionTunerPanel.FindPendingClimax(host.Story, awaitingState);
+                    if (climax is null)
+                    {
+                        message = "FindPendingClimax returned null";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    _climaxSourceId = climax.SourceId;
+                    host.OpenCutscene(climax, isReplay: false);
+                    host._cutscene.DevJumpToLine(climax.Lines.Count - 1);
+                    _step = 1;
+                    _nextAt = elapsedSeconds + 0.8;
+                    return SmokeStepResult.Continue;
+
+                case 1:
+                    if (!string.IsNullOrEmpty(host._devShotOut))
+                        host.SaveViewportPng(host._devShotOut, "party");
+
+                    host._session.CompleteCutscene(_climaxSourceId!);
+                    host._cutscene.CloseWithoutComplete();
+
+                    var completedState = EmotionTunerPanel.Evaluate(host.Story, host.Sim);
+                    if (completedState.Phase != EmotionTunerPhase.Completed)
+                    {
+                        message = $"expected EmotionTunerPhase.Completed after climax, got {completedState.Phase}";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    message = $"phases=Ready->AwaitingScene->Completed emotion={completedState.EmotionId}";
+                    return SmokeStepResult.Passed;
+
+                default:
+                    message = $"invalid step {_step}";
+                    return SmokeStepResult.Failed;
+            }
+        }
+    }
+
+    private sealed class SaveRoundtripSmokeScenario : ISmokeScenario
+    {
+        private int _step;
+        private double _nextAt = 0.4;
+
+        public string Name => "save-roundtrip";
+        public bool SuppressForcedCutscene => true;
+
+        public SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message)
+        {
+            message = null;
+            if (elapsedSeconds < _nextAt)
+                return SmokeStepResult.Continue;
+
+            if (host._startedFreshGame)
+            {
+                if (!host.CanAutoSave)
+                {
+                    message = "write phase requires CanAutoSave == true (do not pass --no-save)";
+                    return SmokeStepResult.Failed;
+                }
+                if (host._cutscene.IsActive) host._cutscene.CloseWithoutComplete();
+                host._preCutsceneState = null;
+
+                if (!DevJumps.JumpToSectionClimaxReady(host._session))
+                {
+                    message = "DevJumps.JumpToSectionClimaxReady returned false";
+                    return SmokeStepResult.Failed;
+                }
+                host.DrainAllPendingNarrative();
+
+                GD.Print(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"SMOKE_STATE stops={host.Sim.SectionStops} coins={host.Sim.Coins:R} gears={host.Sim.Gears:R}"));
+                message = $"phase=write stops={host.Sim.SectionStops}";
+                return SmokeStepResult.PassedWithSave;
+            }
+
+            // 2회차: 저장 복원 + ~600초 1회 오프라인 정산 + 배지 표시 단언
+            switch (_step)
+            {
+                case 0:
+                    if (host._cutscene.IsActive) host._cutscene.CloseWithoutComplete();
+                    host._preCutsceneState = null;
+                    host.UpdateControlUiLayout();
+
+                    if (!host._startupSettlement.HasValue)
+                    {
+                        message = "startup settlement was null on reload";
+                        return SmokeStepResult.Failed;
+                    }
+                    double applied = host._startupSettlement.Value.AppliedSeconds;
+                    if (applied < 540.0 || applied > 660.0)
+                    {
+                        message = $"expected startup settlement ~600s (540..660), got {applied:F1}s";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (!host.Sim.HasPendingOfflineRewards)
+                    {
+                        message = "expected Sim.HasPendingOfflineRewards == true";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (Math.Abs(host.Sim.PendingOfflineSeconds - applied) > 1.0)
+                    {
+                        message = $"PendingOfflineSeconds ({host.Sim.PendingOfflineSeconds:F1}) != applied ({applied:F1})";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (host._offlineBadge is null || !host._offlineBadge.Visible)
+                    {
+                        message = $"expected OfflineReportBadge.Visible == true (badge={host._offlineBadge is not null})";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    _step = 1;
+                    _nextAt = elapsedSeconds + 1.2;
+                    return SmokeStepResult.Continue;
+
+                case 1:
+                    if (host._runtimeOfflineSettleCount != 0)
+                    {
+                        message = $"expected 0 runtime offline settles after startup settle, got {host._runtimeOfflineSettleCount}";
+                        return SmokeStepResult.Failed;
+                    }
+                    double expectedApplied = host._startupSettlement!.Value.AppliedSeconds;
+                    if (Math.Abs(host.Sim.PendingOfflineSeconds - expectedApplied) > 1.0)
+                    {
+                        message = $"offline settlement mutated after startup ({host.Sim.PendingOfflineSeconds:F1} vs {expectedApplied:F1})";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (host._offlineBadge is null || !host._offlineBadge.Visible)
+                    {
+                        message = "OfflineReportBadge hid unexpectedly";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    GD.Print(string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"SMOKE_RESTORED stops={host._startupRestoredStops} coins={host._startupRestoredCoins:R} gears={host._startupRestoredGears:R} applied={expectedApplied:F1}"));
+                    message = $"phase=verify stops={host._startupRestoredStops} applied={expectedApplied:F1}s";
+                    return SmokeStepResult.Passed;
+
+                default:
+                    message = $"invalid step {_step}";
+                    return SmokeStepResult.Failed;
+            }
+        }
     }
 }

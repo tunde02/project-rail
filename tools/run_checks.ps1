@@ -1,4 +1,4 @@
-<#
+﻿<#
 검증 일괄 실행. 정해진 명령을 돌리고 결과를 파일로 남긴다(모델 없이 돌리는 단계, AGENTS.md "테스트 단계").
 
   .\tools\run_checks.ps1                 # 기본: ① 데이터 + ② 시뮬레이션 + 빌드 + KeyProbe + 경제 시뮬레이터
@@ -59,6 +59,11 @@ if ($Tier -in 'all', 'sim') {
     $results[$results.Count - 1] += "  " + (Get-TestSummary $o)
 }
 if ($Tier -eq 'godot') {
+    Invoke-Step '게임 빌드 (경고 0)' {
+        $b = dotnet build game/DesktopRail.Game.csproj --nologo 2>&1 | Out-String
+        $b
+        if ($LASTEXITCODE -eq 0 -and $b -notmatch '\b[1-9]\d* Warning\(s\)|경고 [1-9]') { $global:LASTEXITCODE = 0 } else { $global:LASTEXITCODE = 1 }
+    } | Out-Null
     $o = Invoke-Step '③ 실제 실행 시나리오 (Category=Godot)' { dotnet test DesktopRail.slnx --filter 'Category=Godot' --nologo }
     $results[$results.Count - 1] += "  " + (Get-TestSummary $o)
 }

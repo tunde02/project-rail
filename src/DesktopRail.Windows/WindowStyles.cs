@@ -104,6 +104,26 @@ public static class WindowStyles
         long ex = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
         return (ex & Native.WS_EX_NOACTIVATE) != 0 && (ex & Native.WS_EX_TOOLWINDOW) != 0;
     }
+
+    public readonly record struct ExStyleSnapshot(
+        long Raw,
+        bool Layered,
+        bool ToolWindow,
+        bool NoActivate,
+        bool AppWindow,
+        bool Transparent);
+
+    public static ExStyleSnapshot ReadExStyle(IntPtr hwnd)
+    {
+        long ex = hwnd == IntPtr.Zero ? 0 : Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64();
+        return new ExStyleSnapshot(
+            Raw: ex,
+            Layered: (ex & Native.WS_EX_LAYERED) != 0,
+            ToolWindow: (ex & Native.WS_EX_TOOLWINDOW) != 0,
+            NoActivate: (ex & Native.WS_EX_NOACTIVATE) != 0,
+            AppWindow: (ex & Native.WS_EX_APPWINDOW) != 0,
+            Transparent: (ex & Native.WS_EX_TRANSPARENT) != 0);
+    }
 }
 
 /// <summary>작업표시줄 상태.</summary>
