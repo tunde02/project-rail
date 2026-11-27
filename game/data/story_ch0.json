@@ -89,10 +89,10 @@
       ]
     },
     {
-      "id": "ch0_first_crew",
+      "id": "ch0_luka_meet",
       "kind": "bubble",
       "displayMode": "notification",
-      "title": "[초안] 첫 번째 동료 — 루카",
+      "title": "[초안] 첫 만남 — 루카",
       "priority": 80,
       "once": true,
       "bypassAlertCooldown": true,
@@ -114,6 +114,28 @@
           "speaker": "scientist",
           "mood": "cynical",
           "text": "무임승차는 사양이다만, 기관실 손이 모자란 건 사실이지. 첫 자리는 공짜로 내주마."
+        }
+      ]
+    },
+    {
+      "id": "ch0_first_crew",
+      "kind": "bubble",
+      "displayMode": "notification",
+      "title": "[초안] 첫 번째 동료 — 루카",
+      "priority": 80,
+      "once": true,
+      "bypassAlertCooldown": true,
+      "trigger": {
+        "type": "onStationArrival",
+        "section": 0,
+        "afterEventConfirmed": "ch0_luka_meet",
+        "stopsAfterConfirm": 1
+      },
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "루카",
+          "text": "[초안] (루카가 낡은 공구 가방을 메고 기관실 문을 연다.) 자, 오늘부터 이 보일러는 내가 맡지."
         }
       ],
       "effects": [
@@ -170,12 +192,8 @@
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "minSectionStops": 8,
-        "maxSectionStops": 15,
-        "requiredCompletedStories": [
-          "ch0_story_1"
-        ],
-        "skipRetroactiveOnRestore": true
+        "afterStoryConfirmed": "ch0_story_1",
+        "stopsAfterConfirm": 4
       },
       "girlStateAfter": "observing",
       "lines": [
@@ -208,11 +226,8 @@
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "minSectionStops": 16,
-        "maxSectionStops": 24,
-        "requiredCompletedStories": [
-          "ch0_story_2"
-        ]
+        "afterStoryConfirmed": "ch0_story_2",
+        "stopsAfterConfirm": 1
       },
       "girlStateAfter": "stirring",
       "lines": [

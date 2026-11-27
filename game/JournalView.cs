@@ -237,7 +237,7 @@ public sealed class JournalView
             {
                 if (_markAllReadBtnRect.Size.X > 1f && _markAllReadBtnRect.HasPoint(mb.Position))
                 {
-                    session.Story.MarkAllJournalRead();
+                    session.MarkAllJournalRead();
                     if (_filter == JournalFilter.Unread)
                         _filter = JournalFilter.All;
                     return true;
@@ -267,7 +267,7 @@ public sealed class JournalView
                     {
                         _selectedEntryId = entryId;
                         _detailScrollY = 0f;
-                        session.Story.MarkJournalRead(entryId);
+                        session.MarkJournalRead(entryId);
                         return true;
                     }
                 }

@@ -46,7 +46,6 @@ public sealed partial class TrainSimulation
     public TrainMotionState MotionState { get; private set; } = TrainMotionState.Running;
     public double DwellRemainingSeconds { get; private set; }
     public bool StayOnNextStation { get; private set; }
-    public bool IsEventHoldActive { get; private set; }
 
     public StationArrivalSummary? LastArrival { get; private set; }
     public double ElapsedSeconds { get; private set; }
@@ -190,7 +189,7 @@ public sealed partial class TrainSimulation
             case TrainMotionState.DockedAtStation:
                 if (DwellRemainingSeconds > 0)
                     DwellRemainingSeconds = Math.Max(0.0, DwellRemainingSeconds - dtSeconds);
-                if (DwellRemainingSeconds <= 0 && !IsEventHoldActive)
+                if (DwellRemainingSeconds <= 0)
                 {
                     DwellRemainingSeconds = 0;
                     TransitionTo(StayOnNextStation
@@ -316,8 +315,6 @@ public sealed partial class TrainSimulation
         _innBuffWeightedSum = 0.0;
         _innBuffWeightedSeconds = 0.0;
 
-        IsEventHoldActive = false;
-
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
             TransitionTo(TrainMotionState.Running);
@@ -330,56 +327,9 @@ public sealed partial class TrainSimulation
         return true;
     }
 
-    /// <summary>
-    /// 이벤트 역 대화 소비가 끝날 때까지 정차를 연장한다(H1 'B 변형': DockedAtStation과 StayOnNextStation 보존).
-    /// </summary>
-    public void EnterEventHold()
-    {
-        if (MotionState is not (TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation))
-            return;
-        if (IsEventHoldActive) return;
-
-        IsEventHoldActive = true;
-        StateMutated?.Invoke();
-    }
-
-    /// <summary>
-    /// 이벤트 역 정차 연장을 해제한다(M4: 비활성 시 no-op).
-    /// 정차 타이머가 이미 만료된 상태면 StayOnNextStation에 따라 즉시 StayingAtStation 또는 Running으로 전환한다.
-    /// </summary>
-    public void ReleaseEventHold()
-    {
-        if (!IsEventHoldActive) return;
-
-        IsEventHoldActive = false;
-        if (MotionState == TrainMotionState.DockedAtStation)
-        {
-            if (DwellRemainingSeconds <= 0.0)
-            {
-                DwellRemainingSeconds = 0.0;
-                TransitionTo(StayOnNextStation
-                    ? TrainMotionState.StayingAtStation
-                    : TrainMotionState.Running);
-            }
-        }
-        else if (MotionState == TrainMotionState.StayingAtStation && !StayOnNextStation)
-        {
-            TransitionTo(TrainMotionState.Running);
-        }
-
-        StateMutated?.Invoke();
-    }
-
-    /// <summary>머무르기 토글. 이벤트 대화 홀드 중에는 출발시키지 않고 대화 후 머무름 예약만 토글한다(11.3절).</summary>
+    /// <summary>머무르기 토글. 정차 중이면 그 역에 계속 머물고, 머무는 중이면 출발하며, 달리는 중이면 다음 역 머무름을 예약한다.</summary>
     public void ToggleStay()
     {
-        if (IsEventHoldActive)
-        {
-            StayOnNextStation = !StayOnNextStation;
-            StateMutated?.Invoke();
-            return;
-        }
-
         if (MotionState == TrainMotionState.DockedAtStation)
         {
             StayOnNextStation = true;
@@ -398,20 +348,14 @@ public sealed partial class TrainSimulation
         StateMutated?.Invoke();
     }
 
-    /// <summary>정차·머무르기·이벤트 홀드 중 즉시 출발한다.</summary>
+    /// <summary>정차·머무르기 중 즉시 출발한다.</summary>
     public void DepartNow()
     {
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
-            IsEventHoldActive = false;
             StayOnNextStation = false;
             DwellRemainingSeconds = 0;
             TransitionTo(TrainMotionState.Running);
-            StateMutated?.Invoke();
-        }
-        else if (IsEventHoldActive)
-        {
-            IsEventHoldActive = false;
             StateMutated?.Invoke();
         }
     }
@@ -566,7 +510,6 @@ public sealed partial class TrainSimulation
     {
         if (MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
         {
-            IsEventHoldActive = false;
             StayOnNextStation = false;
             DwellRemainingSeconds = 0.0;
             TransitionTo(TrainMotionState.Running);

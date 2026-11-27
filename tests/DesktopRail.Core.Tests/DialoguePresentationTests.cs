@@ -76,47 +76,40 @@ public sealed class DialoguePresentationTests
     }
 
     [Fact]
-    public void StoryDialogueAtStation_NeverDepartsUntilUserConfirms_ThenAutoDeparts()
+    public void StoryDialogueAtStation_WaitsInQueueUntilConfirmed_WhileTrainKeepsSchedule()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        // PHASE3E_TECH 3.1절: 스토리 대화는 알림으로 남고 열차는 기본 정차 뒤 출발한다.
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
         AdvanceUntilNextStop(session); // 1정차 = 사연 1 step 1 (1줄짜리 대화)
-        Assert.True(session.Simulation.IsEventHoldActive);
         Assert.Equal(1, session.Story.PendingStoryDialogueCount);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
         Assert.Equal(DialoguePresentation.Story, bubble!.Presentation);
 
-        // 확인하지 않으면 30분이 지나도 정류장에 머문다
+        // 확인하지 않아도 30분 동안 열차는 다음 역들로 달리고, 대화는 대기열에 그대로 남는다
         for (int i = 0; i < 180; i++)
             session.Advance(10.0, NoBuff);
-        Assert.Equal(1, session.Simulation.TotalStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.Equal(1, session.Story.PendingStoryDialogueCount);
+        Assert.True(session.Simulation.TotalStops > 1);
+        Assert.True(session.Story.IsPendingStoryDialogue(bubble.EntryId));
 
-        // 사용자가 마지막 줄까지 확인하면 일지 읽음 + 정차 타이머(이미 만료)와 함께 즉시 출발
-        Assert.True(session.Story.AcknowledgeBubble(bubble.EntryId));
-        Assert.Equal(0, session.Story.PendingStoryDialogueCount);
+        // 사용자가 마지막 줄까지 확인하면 일지 읽음 + 대기열에서 빠진다
+        Assert.True(session.AcknowledgeBubble(bubble.EntryId));
+        Assert.False(session.Story.IsPendingStoryDialogue(bubble.EntryId));
         Assert.True(session.Story.Journal.Single(j => j.EntryId == bubble.EntryId).IsRead);
-        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
     }
 
     [Fact]
-    public void AmbientDialogue_IsJournalOnlyAsRead_AndNeverExtendsDwell()
+    public void AmbientDialogue_IsJournalOnlyAsRead_AndUsesBaseDwell()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
-        for (int stop = 1; stop <= 4; stop++)
-        {
-            AdvanceUntilNextStop(session);
-            session.DepartNow();
-        }
-        AdvanceUntilNextStop(session); // 5정차 = 일반 앰비언트
-        Assert.Equal(5, session.Simulation.SectionStops);
+        AdvanceUntilNextStop(session); // 1정차 = 사연 1 step 1(읽지 않음)
+        AdvanceUntilNextStop(session); // 2정차 = 안 읽은 핵심 대화가 있어 루카 만남을 미룬 일반 앰비언트(D7)
+        Assert.Equal(2, session.Simulation.SectionStops);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.False(session.Story.HasActiveStationHoldEntries);
+        Assert.False(session.Story.LastStationArrivalResult!.HasCoreDialogue);
 
         // 말풍선·알림 없음(대기열에 앰비언트 없음), 일지에는 읽음 상태로만 기록(놓친 대사 배지 비증가)
         Assert.DoesNotContain(session.CaptureSnapshot(DateTimeOffset.UnixEpoch).Story.PendingStoryDialogueIds, id => id.Contains("#ambient#"));
@@ -124,23 +117,26 @@ public sealed class DialoguePresentationTests
         Assert.True(ambient.IsRead);
         Assert.Single(ambient.Lines);
 
-        // 기본 정차(60초)만 채우고 출발 — 정차 시간이 늘지 않는다
+        // 기본 정차(60초)만 채우고 출발
         session.Advance(EconomyRules.DwellSeconds + 1.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
     }
 
     [Fact]
-    public void ExplicitAmbientPresentationOnArrivalEvent_DoesNotHold_StoryOverrideOnAmbientPoolDoes()
+    public void ExplicitAmbientPresentationOnArrivalEvent_IsNotCoreDialogue_StoryOverrideOnAmbientPoolQueues()
     {
-        var ambientEvent = GameSession.CreateNew(SingleArrivalEventChapter(NarrativeKind.Bubble, DialoguePresentation.Ambient), autoHoldOnEventStation: true);
+        var ambientEvent = GameSession.CreateNew(SingleArrivalEventChapter(NarrativeKind.Bubble, DialoguePresentation.Ambient));
         AdvanceUntilNextStop(ambientEvent);
-        Assert.False(ambientEvent.Simulation.IsEventHoldActive);
+        Assert.False(ambientEvent.Story.LastStationArrivalResult!.HasCoreDialogue);
         Assert.Equal(0, ambientEvent.Story.PendingStoryDialogueCount);
         Assert.True(ambientEvent.Story.Journal.Single(j => j.EntryId == "ev_arrival_dialogue").IsRead);
 
-        var storyEvent = GameSession.CreateNew(SingleArrivalEventChapter(NarrativeKind.Bubble, null), autoHoldOnEventStation: true);
+        var storyEvent = GameSession.CreateNew(SingleArrivalEventChapter(NarrativeKind.Bubble, null));
         AdvanceUntilNextStop(storyEvent);
-        Assert.True(storyEvent.Simulation.IsEventHoldActive);
+        Assert.Equal("ev_arrival_dialogue", storyEvent.Story.LastStationArrivalResult!.CoreEntryId);
+        Assert.Equal(1, storyEvent.Story.PendingStoryDialogueCount);
+        storyEvent.Advance(EconomyRules.DwellSeconds + 1.0, NoBuff);
+        Assert.Equal(TrainMotionState.Running, storyEvent.Simulation.MotionState);
 
         var storyPoolChapter = new StoryChapterData
         {
@@ -158,162 +154,109 @@ public sealed class DialoguePresentationTests
                 },
             },
         };
-        var storyPool = GameSession.CreateNew(storyPoolChapter, autoHoldOnEventStation: true);
+        var storyPool = GameSession.CreateNew(storyPoolChapter);
         AdvanceUntilNextStop(storyPool);
-        Assert.True(storyPool.Simulation.IsEventHoldActive);
         Assert.Equal(1, storyPool.Story.PendingStoryDialogueCount);
     }
 
     [Fact]
-    public void AwayArrival_HoldsAtStoryStation_NoDistanceAccrues_ThenDepartsAfterConfirm()
+    public void AwayArrival_TrainKeepsRunning_DialogueWaitsSilentlyForReturn()
     {
-        // 15.3절(오너 지적으로 수정): 잠금 중 도착해도 그 역에서 멈추고, 남은 시간 동안 주행 거리는 늘지 않는다.
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        // 3.1절: 잠금 중에도 열차는 달리고(스토리 역에서 서지 않음), 대화는 무음으로 쌓였다가 복귀 뒤 확인받는다.
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
         session.Story.CompleteCutscene("ch0_opening");
         session.SetAway(true);
 
         AdvanceUntilNextStop(session); // 잠금 중 1정차(사연 1 step 1)
-        Assert.True(session.Simulation.IsEventHoldActive);
-        double gearsAtArrival = session.Simulation.Gears;
-
-        // 잠금 50분: 같은 역에 멈춰 있고(역 수·구간 진행 고정), 정차 중 생산(톱니)은 계속된다
         session.Advance(3000.0, NoBuff);
-        Assert.Equal(1, session.Simulation.TotalStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.Equal(0.0, session.Simulation.LegProgressRatio, 1e-9);
-        Assert.True(session.Simulation.Gears > gearsAtArrival);
+        Assert.True(session.Simulation.TotalStops > 1);
 
-        // 복귀 뒤 알림이 떠 있고(무음), 확인하면 즉시 출발한다
         session.SetAway(false);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
         Assert.Equal("ch0_story_1#step1", bubble!.EntryId);
         Assert.False(bubble.PlayAlertSound);
-        Assert.True(session.Story.AcknowledgeBubble(bubble.EntryId));
-        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
+        Assert.True(session.AcknowledgeBubble(bubble.EntryId));
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), session.Story.GetActiveStory(0));
     }
 
     [Fact]
-    public void FrameGuardLock_ArrivesDuringLock_WaitsThroughOfflineOverflow_ReportsStation_IsIntendedWaitNotDeadlock()
+    public void FrameGuardLock_ArrivesDuringLock_KeepsRunning_SettlesOverflow_DialogueStillPending()
     {
-        // 15.3절: 잠금 60분 이내 실시간 보정(큰 dt) 중 도착 → 60분 초과분 오프라인 정산 → 복귀까지 같은 역 대기
+        // 잠금 60분 이내 실시간 보정(큰 dt) 중 도착 → 60분 초과분 오프라인 정산 → 복귀 뒤 대화는 대기열에 남아 있다
         var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
         session.Story.CompleteCutscene("ch0_opening");
         var guard = new SessionFrameGuard(t0);
 
         guard.ProcessFrame(session, 1.0, 1.0, NoBuff, t0.AddSeconds(1), new[] { DesktopSystemEvent.SessionLocked });
         guard.ProcessFrame(session, 3539.0, 1.0, NoBuff, t0.AddMinutes(59)); // 59분 멈춤 뒤 1프레임 실시간 보정
-        Assert.Equal(1, session.Simulation.TotalStops);
-        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Simulation.TotalStops > 1); // 스토리 역에서 서지 않고 계속 달렸다
 
         var unlock = guard.ProcessFrame(session, 1.0, 1.0, NoBuff, t0.AddHours(3), new[] { DesktopSystemEvent.SessionUnlocked });
         Assert.True(unlock.SettledOffline);
-        Assert.True(unlock.Settlement.IsHeldForStoryDialogue);
-        Assert.Equal(session.Simulation.CurrentStationName, unlock.Settlement.StoryHoldStationName);
-        Assert.Equal(new[] { "ch0_story_1#step1" }, unlock.Settlement.StoryHoldEntryIds);
-
-        // 의도된 대기: 몇 프레임을 더 돌려도 같은 역·같은 상태이며, 확인할 대화가 정확히 1건 남아 있다(데드락 아님)
-        for (int i = 0; i < 30; i++)
-            guard.ProcessFrame(session, 1.0, 1.0, NoBuff, t0.AddHours(3).AddSeconds(i + 1));
-        Assert.Equal(1, session.Simulation.TotalStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.Equal(new[] { "ch0_story_1#step1" }, session.Story.PendingStationHoldEntryIds.ToArray()); // 정차를 붙잡는 대화 1건
-        Assert.True(session.Story.PendingStoryDialogueCount >= 1); // 1시간 경과 첫 승무원 대화 알림도 함께 쌓일 수 있음
 
         Assert.True(session.Story.TryPeekBubble(out var bubble));
         Assert.Equal("ch0_story_1#step1", bubble!.EntryId);
-        Assert.True(session.Story.AcknowledgeBubble(bubble.EntryId));
-        Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
-        guard.ProcessFrame(session, 5.0, 1.0, NoBuff, t0.AddHours(3).AddSeconds(40));
-        Assert.True(session.Simulation.LegProgressRatio > 0.0);
+        Assert.True(session.AcknowledgeBubble(bubble.EntryId));
     }
 
     [Fact]
-    public void OfflineWhileHeld_SettlesProductionFully_KeepsHold_ReportsStation()
+    public void OfflineWithPendingDialogue_SettlesProductionFully_ThenDepartsOnSchedule()
     {
+        // 3.1절: 오프라인 정산은 연료·톱니 규칙 그대로이고, 정차 중 읽지 않은 대화가 있어도 대기 기록·정차 연장이 없다.
         var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
         AdvanceUntilNextStop(session);
-        session.Advance(90.0, NoBuff);
-        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
 
         session.EnterOffline(t0);
-        Assert.True(session.Simulation.IsEventHoldActive);
         var settlement = session.SettleOffline(t0.AddHours(3));
-        Assert.Equal(3 * 3600.0, settlement.AppliedSeconds, 1e-6); // 생산 정산은 그대로 끝까지
+        Assert.Equal(3 * 3600.0, settlement.AppliedSeconds, 1e-6);
         Assert.True(session.Simulation.HasPendingOfflineRewards);
-        Assert.True(settlement.IsHeldForStoryDialogue);
-        Assert.Equal(session.Simulation.CurrentStationName, settlement.StoryHoldStationName);
 
-        // 복귀 뒤에도 같은 역에서 대기, 확인하면 출발
-        session.Advance(60.0, NoBuff);
-        Assert.Equal(1, session.Simulation.TotalStops);
-        Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.True(session.Story.TryPeekBubble(out var bubble));
-        Assert.True(session.Story.AcknowledgeBubble(bubble!.EntryId));
+        // 복귀 뒤 남은 기본 정차만 채우고 출발하며, 대화는 대기열에 남아 있다
+        session.Advance(EconomyRules.DwellSeconds + 1.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
-
-        // 대기 중이 아니었으면 보고에 대기 정보가 없다
-        var free = session.SettleOffline(t0.AddHours(4));
-        Assert.False(free.IsHeldForStoryDialogue);
-        session.EnterOffline(t0.AddHours(4));
-        var running = session.SettleOffline(t0.AddHours(5));
-        Assert.False(running.IsHeldForStoryDialogue);
-        Assert.Null(running.StoryHoldEntryIds);
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_1#step1"));
     }
 
     [Fact]
-    public void SaveRestore_RevivesHoldAndPendingDialogueNotifications()
+    public void SaveRestore_RevivesPendingDialogueNotifications()
     {
         var ch0 = LoadStoryCh0();
         var t0 = new DateTimeOffset(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
 
-        // A. 잠금 중 도착해 대기 중 저장 → LoadAndSettle(2시간 뒤) 후에도 같은 역에서 홀드+알림, 보고에 대기 역
-        var away = GameSession.CreateNew(ch0, autoHoldOnEventStation: true);
+        // A. 잠금 중 도착한 대화를 읽지 않고 저장 → LoadAndSettle(2시간 뒤) 후에도 알림이 남아 있고 읽으면 확인된다
+        var away = GameSession.CreateNew(ch0);
         away.Start();
         away.Story.CompleteCutscene("ch0_opening");
         away.SetAway(true);
         AdvanceUntilNextStop(away);
-        away.Advance(600.0, NoBuff);
-        Assert.True(away.Simulation.IsEventHoldActive);
+        away.Advance(30.0, NoBuff);
         var awaySnap = SnapshotJson.Deserialize(SnapshotJson.Serialize(away.CaptureSnapshot(t0)));
         Assert.Equal(new[] { "ch0_story_1#step1" }, awaySnap.Story.PendingStoryDialogueIds);
 
-        var (awayRestored, report) = GameSession.LoadAndSettle(awaySnap, new[] { ch0 }, t0.AddHours(2), autoHoldOnEventStation: true);
-        Assert.True(awayRestored.Simulation.IsEventHoldActive);
-        Assert.Equal(1, awayRestored.Story.PendingStoryDialogueCount); // 저장 목록과 홀드 재수화가 겹쳐도 중복 없음
-        Assert.True(report.IsHeldForStoryDialogue);
-        awayRestored.Advance(600.0, NoBuff);
-        Assert.Equal(TrainMotionState.DockedAtStation, awayRestored.Simulation.MotionState);
+        var (awayRestored, _) = GameSession.LoadAndSettle(awaySnap, new[] { ch0 }, t0.AddHours(2));
+        Assert.Equal(1, awayRestored.Story.PendingStoryDialogueCount);
         Assert.True(awayRestored.Story.TryPeekBubble(out var revived));
-        Assert.True(awayRestored.Story.AcknowledgeBubble(revived!.EntryId));
-        Assert.Equal(TrainMotionState.Running, awayRestored.Simulation.MotionState);
+        Assert.True(awayRestored.AcknowledgeBubble(revived!.EntryId));
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), awayRestored.Story.GetActiveStory(0));
 
-        // B. 정류장 밖 대화 알림(주행 중)도 복원된다 — 홀드 없이 대기열만
-        var running = GameSession.CreateNew(ch0, autoHoldOnEventStation: true);
-        running.Start();
-        AdvanceUntilNextStop(running);
-        running.Advance(90.0, NoBuff);
-        running.DepartNow(); // 비상 출발: 홀드만 정리, 알림은 대기열에 남음
-        Assert.Equal(1, running.Story.PendingStoryDialogueCount);
-        var runSnap = SnapshotJson.Deserialize(SnapshotJson.Serialize(running.CaptureSnapshot(t0)));
-        var runRestored = GameSession.FromSnapshot(runSnap, new[] { ch0 }, autoHoldOnEventStation: true);
-        Assert.False(runRestored.Simulation.IsEventHoldActive);
-        Assert.Equal(1, runRestored.Story.PendingStoryDialogueCount);
-
-        // C. 이미 읽은 항목·고아 ID는 대기열로 되살리지 않는다(구 세이브·손상 방어)
-        var readSnap = runSnap with
+        // B. 이미 읽은 항목·고아 ID는 대기열로 되살리지 않는다(구 세이브·손상 방어)
+        var readSnap = awaySnap with
         {
-            Story = runSnap.Story with
+            Story = awaySnap.Story with
             {
-                Journal = runSnap.Story.Journal.Select(j => j with { IsRead = true }).ToList(),
+                Journal = awaySnap.Story.Journal.Select(j => j with { IsRead = true }).ToList(),
                 PendingStoryDialogueIds = new List<string> { "ch0_story_1#step1", "ghost_entry" },
             },
         };
-        var readRestored = GameSession.FromSnapshot(readSnap, new[] { ch0 }, autoHoldOnEventStation: true);
+        var readRestored = GameSession.FromSnapshot(readSnap, new[] { ch0 });
         Assert.Equal(0, readRestored.Story.PendingStoryDialogueCount);
+        // 3.1a절 교착 방지: 읽음인데 확인되지 않은 사연 단계는 복원 때 확인 처리해 다음 단계가 막히지 않는다
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), readRestored.Story.GetActiveStory(0));
     }
 }

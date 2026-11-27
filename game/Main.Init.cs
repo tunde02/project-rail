@@ -106,7 +106,6 @@ public partial class Main
             codex = CodexCatalog.Empty;
         }
         _session = GameSession.CreateNew(chapters, codex);
-        _session.AutoHoldOnEventStation = true;
         _session.Story.StateMutated += OnStoryStateMutated;
         _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
         _unreadCacheDirty = true;

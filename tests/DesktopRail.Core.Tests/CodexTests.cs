@@ -18,6 +18,7 @@ public sealed class CodexTests
     private static CodexChapterData LoadCodexCh0() =>
         CodexLoader.LoadFromJson(File.ReadAllText(CodexCh0Path));
 
+    /// <summary>도착할 때마다 뜬 대화를 바로 읽으며(제때 읽는 사용자) 목표 구간 정차까지 간다. 목표 역의 대화도 읽는다.</summary>
     private static void AdvanceToSectionStop(GameSession session, int targetSectionStops)
     {
         int guard = 0;
@@ -26,8 +27,15 @@ public sealed class CodexTests
             if (session.Simulation.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation)
                 session.Simulation.DepartNow();
             session.Advance(60.0, NoBuff);
+            ConfirmAll(session);
         }
         Assert.Equal(targetSectionStops, session.Simulation.SectionStops);
+    }
+
+    private static void ConfirmAll(GameSession session)
+    {
+        while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
+            session.AcknowledgeBubble(bubble.EntryId);
     }
 
     [Trait("Category", "Data")]
@@ -162,14 +170,18 @@ public sealed class CodexTests
         Assert.False(catalog.IsUnlocked("codex_art_pocket_watch", session.Story));
         Assert.False(catalog.IsUnlocked("codex_mat_joy_spark", session.Story));
 
-        // 2정차(사연 1 step 2): 회중시계 먼저 해금, 감정 재료는 아직 잠금 (2박자 해금)
-        AdvanceToSectionStop(session, 2);
+        // 2정차 루카 만남, 3정차 루카 합류(PHASE3E_TECH 3.4절)라 아직 step 2 전
+        AdvanceToSectionStop(session, 3);
+        Assert.False(session.Story.HasReachedStoryStep("ch0_story_1", 2));
+
+        // 4정차(사연 1 step 2): 읽으면 회중시계 먼저 해금, 감정 재료는 아직 잠금 (2박자 해금)
+        AdvanceToSectionStop(session, 4);
         Assert.True(session.Story.HasReachedStoryStep("ch0_story_1", 2));
         Assert.True(catalog.IsUnlocked("codex_art_pocket_watch", session.Story));
         Assert.False(catalog.IsUnlocked("codex_mat_joy_spark", session.Story));
 
-        // 4정차(사연 1 step 4 배웅): 감정 재료 해금, 회중시계도 완료 사연으로 계속 해금 유지
-        AdvanceToSectionStop(session, 4);
+        // 6정차(사연 1 step 4 배웅): 감정 재료 해금, 회중시계도 완료 사연으로 계속 해금 유지
+        AdvanceToSectionStop(session, 6);
         Assert.True(session.Story.HasReachedStoryStep("ch0_story_1", 2));
         Assert.True(catalog.IsUnlocked("codex_art_pocket_watch", session.Story));
         Assert.True(catalog.IsUnlocked("codex_mat_joy_spark", session.Story));
@@ -187,25 +199,26 @@ public sealed class CodexTests
         session.Start();
         Assert.Equal(1, catalog.CountUnlocked(session.Story));
 
-        // 사연 1 완료 (4정차): +2 = 3
-        AdvanceToSectionStop(session, 4);
+        // 제때 읽는 사용자 일정(PHASE3E_TECH 3.3절): 루카 만남 2·합류 3, 사연 1 1·4·5·6, 사연 2 11~14, 사연 3 19~22, 사연 4 27~30
+        // 사연 1 완료 (6정차): +2 = 3
+        AdvanceToSectionStop(session, 6);
         Assert.Equal(3, catalog.CountUnlocked(session.Story));
 
-        // 사연 2 시작 (9정차): 우편 꾸러미 해금 (+1 = 4)
-        AdvanceToSectionStop(session, 9);
+        // 사연 2 시작 (11정차): 우편 꾸러미 해금 (+1 = 4)
+        AdvanceToSectionStop(session, 11);
         Assert.Equal(4, catalog.CountUnlocked(session.Story));
         Assert.True(catalog.IsUnlocked("codex_art_mail_bundle", session.Story));
 
-        // 사연 2 완료 (12정차): 봉인 왁스 조각 해금 (+1 = 5)
-        AdvanceToSectionStop(session, 12);
+        // 사연 2 완료 (14정차): 봉인 왁스 조각 해금 (+1 = 5)
+        AdvanceToSectionStop(session, 14);
         Assert.Equal(5, catalog.CountUnlocked(session.Story));
 
-        // 사연 3 완료 (20정차): 오르골 + 빗살 (+2 = 7)
-        AdvanceToSectionStop(session, 20);
+        // 사연 3 완료 (22정차): 오르골 + 빗살 (+2 = 7)
+        AdvanceToSectionStop(session, 22);
         Assert.Equal(7, catalog.CountUnlocked(session.Story));
 
-        // 사연 4 완료 (28정차): 케이크 + 밀랍 초 (+2 = 9)
-        AdvanceToSectionStop(session, 28);
+        // 사연 4 완료 (30정차): 케이크 + 밀랍 초 (+2 = 9)
+        AdvanceToSectionStop(session, 30);
         Assert.Equal(9, catalog.CountUnlocked(session.Story));
         Assert.All(catalog.Entries, e => Assert.True(catalog.IsUnlocked(e, session.Story)));
     }

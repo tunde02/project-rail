@@ -154,8 +154,7 @@ public partial class Main
         if (!click) return;
         SwitchToNormalBar();
         SyncForcedCutscene();
-        // 15.2절: 최소화 뷰의 대화 알림을 눌렀으면 펼치면서 바로 대화를 연다(강제 컷신이 먼저면 컷신 뒤에 알림으로 남음)
-        if (!_cutscene.IsActive && Story.PendingStoryDialogueCount > 0)
-            OpenStoryDialogue();
+        // 미니 탭 좌클릭은 뷰만 바꾼다. 대기 중인 스토리 대화는 열지 않고 기본 바의 "새 대화" 알림으로 남긴다
+        // (2026-11-27 오너 실기 피드백. 이전 15.2절은 펼치면서 바로 대화를 열었다)
     }
 }

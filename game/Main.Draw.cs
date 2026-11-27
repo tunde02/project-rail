@@ -93,10 +93,9 @@ public partial class Main
     private void DrawCollapsedMiniTab(Color brass, Color dark, double now)
     {
         var font = ThemeDB.FallbackFont;
-        bool eventHold = Sim.IsEventHoldActive;
         int pendingCutscenes = Story.PendingCutsceneCount;
         int pendingDialogue = Story.PendingStoryDialogueCount;
-        bool urgentAlert = eventHold || pendingCutscenes > 0 || pendingDialogue > 0;
+        bool urgentAlert = pendingCutscenes > 0 || pendingDialogue > 0;
         int unreadDialogue = UnreadDialogueBadgeCount();
         bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
 
@@ -105,7 +104,7 @@ public partial class Main
         float borderW = Mathf.Max(1f, Px(2));
         if (urgentAlert)
         {
-            // 3.5절: 이벤트 역 대기 또는 컷신 대기 시 1.8초 주기의 완만한 맥동(알파 0.65~1.0)
+            // 3.5절: 스토리 대화·컷신 대기 시 1.8초 주기의 완만한 맥동(알파 0.65~1.0)
             float pulse = 0.5f + 0.5f * Mathf.Sin((float)(now * Math.Tau / 1.8));
             Color borderCol = brass.Lerp(UiStyle.BrassBright, _collapsedHovered ? 1f : pulse);
             borderCol.A = _collapsedHovered ? 1f : (0.65f + 0.35f * pulse);
@@ -115,7 +114,7 @@ public partial class Main
             float gaugeH = Mathf.Max(Px(16), _hudRect.Size.Y - pad * 2f - Px(13));
             DrawGaugeBars(new Rect2(pad, pad, _hudRect.Size.X - pad * 2f, gaugeH), compact: true);
 
-            string statusLabel = eventHold ? "대화 대기" : (pendingDialogue > 0 ? "새 대화" : "새 장면");
+            string statusLabel = pendingDialogue > 0 ? "새 대화" : "새 장면";
             DrawString(font, new Vector2(Px(2), _hudRect.End.Y - Px(5)), statusLabel,
                 HorizontalAlignment.Center, _hudRect.Size.X - Px(4), UiStyle.FontPx(8.5f, _scale, 7), UiStyle.BrassBright);
 
@@ -332,28 +331,25 @@ public partial class Main
 
     private string FormatMotionShort() => Sim.MotionState switch
     {
-        TrainMotionState.DockedAtStation when Sim.IsEventHoldActive => "대화 중",
         TrainMotionState.DockedAtStation => $"정차({Sim.DwellRemainingSeconds:0}s)",
         TrainMotionState.StayingAtStation => "머무르는 중",
         TrainMotionState.StalledOutOfFuel => "연료 정지",
         _ => $"→ {Sim.NextStationName} {Sim.LegProgressRatio * 100:0}%",
     };
 
-    private (string Label, bool Highlighted, bool EventAccent) GetStayButtonVisual(bool compact)
+    private (string Label, bool Highlighted) GetStayButtonVisual(bool compact)
     {
-        if (Sim.IsEventHoldActive)
-            return (Sim.StayOnNextStation ? (compact ? "대화✓" : "대화·머무름✓") : "대화 중", true, true);
         if (Sim.MotionState == TrainMotionState.StayingAtStation)
-            return ("출발", true, false);
+            return ("출발", true);
         if (Sim.StayOnNextStation)
-            return ("머무름✓", true, false);
-        return (compact ? "머무름" : "머무르기", false, false);
+            return ("머무름✓", true);
+        return (compact ? "머무름" : "머무르기", false);
     }
 
     private void DrawStayHeaderButton(Rect2 r, Color brass, Font font)
     {
-        var (label, highlighted, eventAccent) = GetStayButtonVisual(compact: false);
-        DrawHeaderActionButton(r, label, highlighted, eventAccent, brass, font);
+        var (label, highlighted) = GetStayButtonVisual(compact: false);
+        DrawHeaderActionButton(r, label, highlighted, eventAccent: false, brass, font);
     }
 
     private void DrawHeaderActionButton(Rect2 r, string label, bool highlighted, bool eventAccent, Color brass, Font font)
@@ -394,7 +390,7 @@ public partial class Main
 
         var font = ThemeDB.FallbackFont;
         float pulse = 0.65f + 0.35f * Mathf.Sin((float)(now * Math.Tau / 1.8));
-        string label = Sim.IsEventHoldActive ? "💬 대화 대기" : "💬 새 대화";
+        string label = "💬 새 대화";
         if (pending > 1) label += $" ({pending})";
         DrawRect(_dialogueBadgeRect, new Color(0.14f, 0.24f, 0.30f, 0.97f));
         DrawRect(_dialogueBadgeRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, pulse),
@@ -467,9 +463,9 @@ public partial class Main
         DrawLine(c + new Vector2(-w, h * a), c + new Vector2(0, -h * a), dark, borderW);
         DrawLine(c + new Vector2(0, -h * a), c + new Vector2(w, h * a), dark, borderW);
 
-        // 머무르기 버튼 (11.3절 이벤트 역 대화 중 상태 포함)
-        var (stayLabel, staying, eventAccent) = GetStayButtonVisual(compact: true);
-        DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font, eventAccent);
+        // 머무르기 버튼
+        var (stayLabel, staying) = GetStayButtonVisual(compact: true);
+        DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font);
 
         // 외부 주행 뷰 / 일반 뷰 전환 버튼
         bool isExt = _view == ActiveView.ExteriorView;

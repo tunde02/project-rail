@@ -181,10 +181,13 @@ public static class StoryScriptLoader
             }
         }
 
-        // 3. Events 검증 + 전조/사연 충돌 및 중간 전조 시점 검사(M-3, L-6, L8)
+        // 3. Events 검증 + 전조/사연 충돌 및 승무원 합류 이벤트 검사(M-3, L-6, L8, PHASE3E_TECH 3.3절)
         var eventMap = new Dictionary<string, StoryEventDef>(StringComparer.Ordinal);
-        bool hasMidForeshadowAtExpectedStop = false;
-        int expectedMidStop = validSection ? EconomyRules.MidSectionForeshadowStop(data.Section) : -1;
+        bool hasCrewJoinEvent = false;
+        var allEventIds = (data.Events ?? new())
+            .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id))
+            .Select(e => e.Id)
+            .ToHashSet(StringComparer.Ordinal);
 
         foreach (var ev in data.Events ?? new())
         {
@@ -219,11 +222,30 @@ public static class StoryScriptLoader
             if (ev.Trigger.MaxSectionStops is { } maxS && ev.Trigger.MinSectionStops is { } minS && maxS < minS)
                 errors.Add($"event '{ev.Id}' maxSectionStops ({maxS}) < minSectionStops ({minS}).");
 
-            if (ev.Kind == NarrativeKind.Foreshadow && ev.Trigger.Type == StoryTriggerType.OnStationArrival && ev.Trigger.MinSectionStops is { } fStop)
-            {
-                if (fStop == expectedMidStop)
-                    hasMidForeshadowAtExpectedStop = true;
+            if (ev.Effects?.Any(e => e?.Type == StoryEffectType.AddCrew) == true)
+                hasCrewJoinEvent = true;
 
+            // 3.3절: 사연 확인 기준 트리거는 실제 정차 번호가 확인 시점에 따라 달라지므로 정차 번호 충돌 검사 대신 참조·간격만 검사한다
+            bool isStoryConfirmTrigger = !string.IsNullOrWhiteSpace(ev.Trigger.AfterStoryConfirmed);
+            bool isEventConfirmTrigger = !string.IsNullOrWhiteSpace(ev.Trigger.AfterEventConfirmed);
+            if (isStoryConfirmTrigger && isEventConfirmTrigger)
+                errors.Add($"event '{ev.Id}' must not set both afterStoryConfirmed and afterEventConfirmed.");
+            if (isStoryConfirmTrigger || isEventConfirmTrigger)
+            {
+                if (isStoryConfirmTrigger && !storyMap.ContainsKey(ev.Trigger.AfterStoryConfirmed!))
+                    errors.Add($"event '{ev.Id}' afterStoryConfirmed references story '{ev.Trigger.AfterStoryConfirmed}' that is not in this chapter.");
+                if (isEventConfirmTrigger)
+                {
+                    if (string.Equals(ev.Trigger.AfterEventConfirmed, ev.Id, StringComparison.Ordinal))
+                        errors.Add($"event '{ev.Id}' afterEventConfirmed must not reference itself.");
+                    else if (!allEventIds.Contains(ev.Trigger.AfterEventConfirmed!))
+                        errors.Add($"event '{ev.Id}' afterEventConfirmed references event '{ev.Trigger.AfterEventConfirmed}' that is not in this chapter.");
+                }
+                if (ev.Trigger.StopsAfterConfirm < 1)
+                    errors.Add($"event '{ev.Id}' stopsAfterConfirm ({ev.Trigger.StopsAfterConfirm}) must be >= 1.");
+            }
+            else if (ev.Kind == NarrativeKind.Foreshadow && ev.Trigger.Type == StoryTriggerType.OnStationArrival && ev.Trigger.MinSectionStops is { } fStop)
+            {
                 foreach (var st in sortedStories)
                 {
                     int stEnd = st.StartAtSectionStop + (st.Steps?.Count ?? 0) - 1;
@@ -233,9 +255,9 @@ public static class StoryScriptLoader
             }
         }
 
-        if (validateEconomySchedule && validSection && !hasMidForeshadowAtExpectedStop)
+        if (validateEconomySchedule && validSection && !hasCrewJoinEvent)
         {
-            errors.Add($"chapter '{data.ChapterId}' is missing a foreshadow event at EconomyRules.MidSectionForeshadowStop({data.Section}) = {expectedMidStop}.");
+            errors.Add($"chapter '{data.ChapterId}' has no crew join event (an event with an addCrew effect).");
         }
 
         // 4. Emotion 검증 + EconomyRules 교차 검증(M1, L-6, L7)

@@ -20,7 +20,7 @@ public sealed class DebugShortcutTests
     [Fact]
     public void DevJumps_JumpToNextStation_ArrivesCleanlyWithArrivalSettlement()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
         // 주행 상태에서 1차 점프
@@ -30,9 +30,8 @@ public sealed class DebugShortcutTests
         Assert.NotNull(session.Simulation.LastArrival);
         Assert.True(session.Simulation.Coins > 0);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
-        Assert.True(session.Simulation.IsEventHoldActive);
 
-        // 정차/홀드 상태에서 2차 점프 -> 기존 홀드 정리 후 다음 역 도착
+        // 정차 상태에서 2차 점프 -> 즉시 출발 후 다음 역 도착
         double coinsAfterFirst = session.Simulation.Coins;
         Assert.True(DevJumps.JumpToNextStation(session));
         Assert.Equal(2, session.Simulation.TotalStops);
@@ -46,46 +45,55 @@ public sealed class DebugShortcutTests
     }
 
     [Fact]
-    public void DevJumps_JumpToNextStoryStop_SkipsAmbientAndHoldsAtStoryStation()
+    public void DevJumps_JumpToNextStoryStop_ConfirmsPendingAndStopsAtNextCoreDialogue()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
-        // 1~4정차(베르너 사연 1) 통과
+        // 대화를 읽지 않고 4정차까지: 1 사연 1 step 1, 2·3·4는 안 읽은 핵심 대화가 있어 일반 정차(D7)
         for (int i = 0; i < 4; i++)
             Assert.True(DevJumps.JumpToNextStation(session));
         Assert.Equal(4, session.Simulation.SectionStops);
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1), session.Story.GetActiveStory(0));
 
-        // 5~7정차는 일반 앰비언트, 8정차는 ch0_foreshadow_1(전조) 또는 9정차는 사연 2(클라라)
+        // 점프는 쌓인 대화(사연 1 step 1)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 루카 만남)에 선다
         Assert.True(DevJumps.JumpToNextStoryStop(session));
-        Assert.Contains(session.Simulation.SectionStops, new[] { 8, 9 });
-        Assert.True(session.Story.LastStationArrivalResult?.HasBlockingDialogue == true);
-        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.Equal(5, session.Simulation.SectionStops);
+        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
-        Assert.NotEqual(NarrativeKind.Ambient, bubble!.Kind);
+        Assert.Equal("ch0_luka_meet", bubble!.EntryId);
+
+        // 다음 점프는 루카 합류(6정차), 그다음은 사연 1 step 2(7정차)
+        Assert.True(DevJumps.JumpToNextStoryStop(session));
+        Assert.Equal(6, session.Simulation.SectionStops);
+        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.True(DevJumps.JumpToNextStoryStop(session));
+        Assert.Equal(7, session.Simulation.SectionStops);
+        Assert.Equal("ch0_story_1#step2", session.Story.LastStationArrivalResult?.CoreEntryId);
     }
 
     [Fact]
-    public void DevJumps_AdvanceElapsed_BypassesIntermediateEventHoldsAndRestoresSetting()
+    public void DevJumps_AdvanceElapsed_AdvancesExactSecondsAndPassesFirstCrewStop()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
         double elapsedBefore = session.Simulation.ElapsedSeconds;
         DevJumps.AdvanceElapsed(session, 3600.0);
 
-        Assert.True(session.AutoHoldOnEventStation);
         Assert.Equal(elapsedBefore + 3600.0, session.Simulation.ElapsedSeconds, precision: 6);
-        Assert.False(session.Simulation.IsEventHoldActive);
-        Assert.Contains("ch0_first_crew", session.Story.FiredEventIds);
-        Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
+        // 사연 1 단계 1을 읽지 않았으므로(D7) 루카 만남도, 합류도 아직이다
+        Assert.Equal(1, session.Story.PendingStoryDialogueCount);
+        Assert.DoesNotContain("ch0_luka_meet", session.Story.FiredEventIds);
+        Assert.DoesNotContain("ch0_first_crew", session.Story.FiredEventIds);
+        Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
     }
 
     [Fact]
     public void DevJumps_TriggerFuelStall_FiresFirstStallTutorialCutscene()
     {
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
         Assert.True(DevJumps.TriggerFuelStall(session));
@@ -97,27 +105,20 @@ public sealed class DebugShortcutTests
     }
 
     [Fact]
-    public void DevJumps_JumpToSectionClimaxReady_ReachesStop28WithAllMaterialsAndCodex()
+    public void DevJumps_JumpToSectionClimaxReady_CompletesAllStoriesAt30WithMaterialsAndCodex()
     {
         var catalog = LoadCodexCh0();
-        var session = GameSession.CreateNew(LoadStoryCh0(), catalog, autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(LoadStoryCh0(), catalog);
         session.Start();
 
+        // PHASE3E_TECH 3.4절: 점프 중 뜬 대화는 자동 확인하고, 필수 사연이 모두 완료될 때까지(제때 읽으면 30정차) 간다
         Assert.True(DevJumps.JumpToSectionClimaxReady(session));
-        Assert.Equal(28, session.Simulation.SectionStops);
-        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.Equal(30, session.Simulation.SectionStops);
         Assert.Equal(4, session.Story.CompletedStoryIds.Count);
         Assert.Equal(4, session.Story.CollectedMaterials.Count);
         Assert.Equal(9, catalog.CountUnlocked(session.Story));
+        Assert.Equal(0, session.Story.PendingStoryDialogueCount);
 
-        // 28정차 마르타 배웅 대화를 읽기 전에는 조율할 수 없다(교차 검토 M1, 오너 결정).
-        var waiting = session.Story.GetEmotionTunerStatus(session.Simulation);
-        Assert.NotNull(waiting);
-        Assert.False(waiting!.CanUnlock);
-        Assert.Equal("마지막 사연 대화를 먼저 확인하세요", waiting.BlockReason);
-
-        while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
-            session.Story.AcknowledgeBubble(bubble.EntryId);
         var tuner = session.Story.GetEmotionTunerStatus(session.Simulation);
         Assert.NotNull(tuner);
         Assert.True(tuner!.CanUnlock, $"Expected emotion tuner unlockable, blockReason={tuner.BlockReason}");
