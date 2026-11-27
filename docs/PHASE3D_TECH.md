@@ -178,6 +178,10 @@ _Ready
 - 배지: 5분 이상이면 뜨고, 닫으면 수령, 5분 미만은 조용히 수령. 대화 대기 역 표시. 기존 즉시 모드 배지 없음.
 - 4.6절 6번 실측 결과 기록. 로그오프 1회 실측(4.3절 불확실).
 - `run_checks.ps1` PASS, 빌드 경고 0.
+- **결과(11-27, 구현 완료 — 실기 실측 대기)**:
+  - Core(`src/DesktopRail.Core/Persistence/`): `ISaveStore`, `SaveRepository`(L11 복구·격리·미래 스키마 보호·`ui_settings.json` 1회 이전), `AutosavePolicy`(5초 dirty 디바운스·60초 주기·즉시 저장), `SessionEndCoordinator`(WM_QUERYENDSESSION/WM_ENDSESSION/취소·2초 타임아웃 폴백). `GameSession`(`UpdateUiSettings`/`UpdateAudioSettings`, 런타임 전용 `OfflineSettled`), `SessionFrameGuard`(`EnteredGarage`).
+  - 게임: `UserDirSaveStore`(lock 직렬화·`Flush(true)`·`File.Replace`/`File.Move`·`--save-dir`), `Main.Persistence.cs`, 첫 Control 장면 `game/ui/OfflineReportBadge.tscn`+`.cs`(`FocusMode=None`, 동적 `_scale` 테마, 기존 즉시 모드 `_offlineBadgeRect` 제거), `Quit(exitCode, save)`.
+  - 테스트: `PersistenceTests` 16개 추가(총 265개 PASS, 빌드 경고 0). 실기 확인 항목: 포커스 없는 창에서 `OfflineReportBadge`의 `[받기]` 버튼 클릭·비포커스 유지(4.6절 6번) 및 로그오프 1회 실측(4.3절).
 
 ## 5. 단위 ④ — 3D-1b Godot 스모크 러너
 

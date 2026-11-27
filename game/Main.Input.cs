@@ -215,15 +215,6 @@ public partial class Main
                 }
                 return;
             }
-            if (_offlineBadgeRect.Size.X > 1f && _offlineBadgeRect.HasPoint(mb.Position))
-            {
-                var claim = _session.ClaimOfflineRewards();
-                double totalFuel = claim.FuelToTank + claim.FuelToSurplus;
-                ShowStatusToast($"밤사이 정산 수령 완료 (+연료 {totalFuel:0.0}, +톱니 {claim.GearsClaimed:0.0})", now);
-                UpdateBadgeLayout();
-                QueueRedraw();
-                return;
-            }
         }
 
         // 6B. 컴팩트 HUD 버튼들 — _hudRect.Size.X > 1f 단일 조건으로 유령 클릭 원천 차단(H4)

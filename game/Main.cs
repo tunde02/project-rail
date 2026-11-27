@@ -155,7 +155,6 @@ public partial class Main : Node2D
     /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
     private Rect2 _dialogueBadgeRect;
     private Rect2 _journalBadgeRect;
-    private Rect2 _offlineBadgeRect;
     private Rect2 _devBtnRect;
     private bool _clickThrough;
 
@@ -167,7 +166,7 @@ public partial class Main : Node2D
     private bool _unreadCacheDirty = true;
     private readonly HashSet<string> _pendingCutsceneIdScratch = new(StringComparer.Ordinal);
 
-    private bool HasPersistentError => _storyLoadError is not null || _listenerError is not null;
+    private bool HasPersistentError => _storyLoadError is not null || _listenerError is not null || _saveReadOnlyReason is not null;
 
     private InputMinuteLog? _log;
     private StatusIndicator? _tray;
@@ -194,10 +193,10 @@ public partial class Main : Node2D
         or ActiveView.ResourceView or ActiveView.CodexView;
 
     /// <summary>
-    /// M-D / 12.1절: Phase 3D 자동 저장 안전 모드 판정용.
-    /// --no-save 격리 모드이거나 대본 로드 실패로 장이 0개인 세션은 기존 세이브 덮어쓰기를 막기 위해 자동 저장을 비활성화한다.
+    /// M-D / 12.1절 / PHASE3D_TECH 4.1절: 자동 저장 안전 모드 판정.
+    /// --no-save 격리 모드, 대본 로드 실패(장 0개), 미래 스키마 읽기 전용 모드에서는 디스크에 쓰지 않는다.
     /// </summary>
-    public bool CanAutoSave => !_noSaveMode && _session is not null && _session.Story.GetLoadedChapters().Count > 0;
+    public bool CanAutoSave => CanSaveRepositoryWrite(_session);
 
     public override void _Process(double delta)
     {
@@ -251,6 +250,9 @@ public partial class Main : Node2D
             }
         }
 
+        // Phase 3D-1a: 정산 직후·차고 진입·OS 종료 즉시 저장 + 5초 dirty 디바운스 + 60초 주기 저장
+        ProcessPersistenceFrame(frameOutcome, sysEvents, utcNow);
+
         if (_log != null && _log.Add(strokes, DateTime.Now) is { } record)
             AppendLog(record);
 
@@ -273,6 +275,7 @@ public partial class Main : Node2D
         _bubble.Update(visualDt, _session, canShowBubble);
 
         UpdateBadgeLayout();
+        UpdateControlUiLayout();
 
         UpdateMiniTabDrag();
         UpdateHoverAndClickThrough(visualDt);
@@ -427,8 +430,10 @@ public partial class Main : Node2D
             Quit();
     }
 
-    private void Quit()
+    private void Quit(int exitCode = 0, bool save = true)
     {
+        if (save)
+            SaveNow(DateTimeOffset.UtcNow, "quit");
         if (_log?.Flush() is { } last) AppendLog(last);
         _listener?.Dispose();
         _listener = null;
@@ -436,6 +441,6 @@ public partial class Main : Node2D
         _instanceMutex?.Dispose();
         _instanceMutex = null;
         ShutdownDevPerf();
-        GetTree().Quit();
+        GetTree().Quit(exitCode);
     }
 }

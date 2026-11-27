@@ -218,7 +218,7 @@ public partial class Main
     /// </summary>
     private void UpdateBadgeLayout()
     {
-        _sceneBadgeRect = _journalBadgeRect = _offlineBadgeRect = _dialogueBadgeRect = new Rect2();
+        _sceneBadgeRect = _journalBadgeRect = _dialogueBadgeRect = new Rect2();
         if (_state == DockState.Collapsed) return;
 
         bool hasHud = _hudRect.Size.X > 1f;
@@ -291,10 +291,6 @@ public partial class Main
         // 15.2절: 열차를 세워 두는 대화 알림을 가장 먼저 배치한다
         if (showDialogueBadge)
             _dialogueBadgeRect = PlaceBadge(Px(150));
-
-        // 다른 UI 수령 경로가 없는 밤사이 정산 배지를 최우선 배치
-        if (Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds)
-            _offlineBadgeRect = PlaceBadge(Px(108));
 
         if (PendingNotificationCutsceneCount() > 0)
             _sceneBadgeRect = PlaceBadge(Px(108));

@@ -74,7 +74,7 @@ public partial class Main
                     Directory.CreateDirectory(dir);
                 var err = GetViewport().GetTexture().GetImage().SavePng(path);
                 GD.Print($"dev-shot: {_devShot} -> {path} ({err})");
-                Quit();
+                Quit(save: false);
                 break;
         }
         _devShotStep++;

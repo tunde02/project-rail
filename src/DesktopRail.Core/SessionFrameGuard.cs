@@ -19,7 +19,8 @@ public readonly record struct FrameStepOutcome(
     OfflineSettlement Settlement,
     bool AutoClaimedOffline,
     bool SessionEndingRequested,
-    double AppliedRealtimeDelta);
+    double AppliedRealtimeDelta,
+    bool EnteredGarage = false);
 
 /// <summary>
 /// PHASE3_TECH.md 4.3절 H1 프레임 처리 계약 구현체.
@@ -66,6 +67,8 @@ public sealed class SessionFrameGuard
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(groupMultipliers);
+
+        bool wasInGarage = session.IsInGarage;
 
         double safeScale = double.IsNaN(speedScale) || double.IsInfinity(speedScale) || speedScale < 0.0
             ? 0.0
@@ -221,6 +224,7 @@ public sealed class SessionFrameGuard
                 session.Advance(appliedDelta, groupMultipliers);
         }
 
-        return new FrameStepOutcome(settledOffline, settlement, autoClaimed, sessionEnding, appliedDelta);
+        bool enteredGarage = !wasInGarage && session.IsInGarage;
+        return new FrameStepOutcome(settledOffline, settlement, autoClaimed, sessionEnding, appliedDelta, enteredGarage);
     }
 }

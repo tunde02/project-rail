@@ -129,8 +129,7 @@ public partial class Main
     private void OnExteriorHeightSelected(long percent)
     {
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent((int)percent);
-        _session.UiSettings = _session.UiSettings with { ExteriorHeightPercent = _exteriorHeightPercent };
-        SaveUiSettings();
+        _session.UpdateUiSettings(_session.UiSettings with { ExteriorHeightPercent = _exteriorHeightPercent });
         if ((_view == ActiveView.ExteriorView || IsPanelExpandedView) && _state == DockState.Expanded && !_cutscene.IsActive)
             ApplyState(DockState.Expanded);
         else
@@ -215,8 +214,7 @@ public partial class Main
                 break;
             case TrayMenuId.AlwaysOnTop:
                 _alwaysOnTop = !_alwaysOnTop;
-                _session.UiSettings = _session.UiSettings with { AlwaysOnTop = _alwaysOnTop };
-                SaveUiSettings();
+                _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
                 DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
                 ApplyOverlayStyle();
                 break;

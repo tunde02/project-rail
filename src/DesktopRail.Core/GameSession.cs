@@ -84,7 +84,7 @@ public sealed class GameSession
         ArgumentNullException.ThrowIfNull(snapshot);
         var session = FromSnapshot(snapshot, chapters, codex);
         session.EnterOffline(snapshot.OfflineSinceUtc ?? snapshot.SavedAtUtc);
-        var settlement = session.SettleOffline(utcNow, autoClaim: false);
+        var settlement = session.SettleOfflineInternal(utcNow, autoClaim: false, raiseEvent: false);
 
         if (autoClaimIfBelowReportThreshold
             && session.Simulation.HasPendingOfflineRewards
@@ -92,6 +92,9 @@ public sealed class GameSession
         {
             session.ClaimOfflineRewards();
         }
+
+        if (settlement.AppliedSeconds <= 0.0)
+            session.ClearDirty();
 
         return (session, settlement);
     }
@@ -117,6 +120,23 @@ public sealed class GameSession
 
     public AudioSettingsSnapshot AudioSettings { get; set; }
     public UiSettingsSnapshot UiSettings { get; set; }
+
+    /// <summary>런타임 SettleOffline 직후 발행되는 이벤트(앱 시작 LoadAndSettle에서는 발행하지 않음, PHASE3D_TECH 4.5절).</summary>
+    public event Action<OfflineSettlement>? OfflineSettled;
+
+    /// <summary>UI 설정을 변경하고 자동 저장 dirty 플래그를 세운다(생성자 초기화와 구분, PHASE3D_TECH 4.1절).</summary>
+    public void UpdateUiSettings(UiSettingsSnapshot settings)
+    {
+        UiSettings = settings ?? throw new ArgumentNullException(nameof(settings));
+        MarkDirty();
+    }
+
+    /// <summary>오디오 설정을 변경하고 자동 저장 dirty 플래그를 세운다(PHASE3D_TECH 4.1절).</summary>
+    public void UpdateAudioSettings(AudioSettingsSnapshot settings)
+    {
+        AudioSettings = settings ?? throw new ArgumentNullException(nameof(settings));
+        MarkDirty();
+    }
 
     /// <summary>세션 시작 시 오프닝 등 Startup 이벤트를 평가한다.</summary>
     public void Start() => Story.EvaluateStartup(Simulation);
@@ -176,7 +196,10 @@ public sealed class GameSession
     /// M-5: 이전 오프라인 수령함이 아직 미수령 상태이면 새 양수 경과 정산 직전에 자동 수령해
     /// 누적 12시간 상한으로 새 정산이 0으로 잠기는 문제를 방지한다.
     /// </summary>
-    public OfflineSettlement SettleOffline(DateTimeOffset utcNow, bool autoClaim = false)
+    public OfflineSettlement SettleOffline(DateTimeOffset utcNow, bool autoClaim = false) =>
+        SettleOfflineInternal(utcNow, autoClaim, raiseEvent: true);
+
+    private OfflineSettlement SettleOfflineInternal(DateTimeOffset utcNow, bool autoClaim, bool raiseEvent)
     {
         if (OfflineSinceUtc is not { } since)
             return new OfflineSettlement(0.0, 0.0, 0.0, 0.0, false);
@@ -189,6 +212,8 @@ public sealed class GameSession
 
         var result = Simulation.ApplyOffline(elapsed, autoClaim);
         MarkDirty();
+        if (raiseEvent)
+            OfflineSettled?.Invoke(result);
         return result;
     }
 

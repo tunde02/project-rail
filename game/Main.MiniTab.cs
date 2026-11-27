@@ -16,45 +16,10 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
-    private const string UiSettingsPath = "user://ui_settings.json";
-
     private bool _miniTabPressed;
     private bool _miniTabDragging;
     private Vector2I _miniTabPressMouse;
     private Vector2I _miniTabPressWindow;
-
-    private void LoadUiSettings()
-    {
-        if (_noSaveMode) return;
-        try
-        {
-            string path = ProjectSettings.GlobalizePath(UiSettingsPath);
-            if (!File.Exists(path)) return;
-            var loaded = SnapshotJson.DeserializeUiSettings(File.ReadAllText(path));
-            if (loaded is not null)
-                _session.UiSettings = loaded;
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"UI 설정 읽기 실패(기본값으로 계속): {e.Message}");
-        }
-    }
-
-    private void SaveUiSettings()
-    {
-        if (_noSaveMode) return;
-        try
-        {
-            string path = ProjectSettings.GlobalizePath(UiSettingsPath);
-            string tmp = path + ".tmp";
-            File.WriteAllText(tmp, SnapshotJson.SerializeUiSettings(_session.UiSettings));
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"UI 설정 저장 실패: {e.Message}");
-        }
-    }
 
     /// <summary>최소화 뷰를 둘 화면 사각형. 저장 위치가 화면 밖이면 보이는 곳으로 끌어온다.</summary>
     private Rect2I ResolveMiniTabRect(int size, Rect2I primaryUsable, int? x, int? y)
@@ -146,8 +111,7 @@ public partial class Main
         {
             _miniTabDragging = false;
             Vector2I p = DisplayServer.WindowGetPosition();
-            _session.UiSettings = _session.UiSettings with { CollapsedTabX = p.X, CollapsedTabY = p.Y };
-            SaveUiSettings();
+            _session.UpdateUiSettings(_session.UiSettings with { CollapsedTabX = p.X, CollapsedTabY = p.Y });
             return;
         }
 

@@ -111,7 +111,7 @@ public partial class Main
         if (_devPerfSeconds > 0 && _clock.Elapsed.TotalSeconds >= _devPerfSeconds)
         {
             _devPerfSeconds = 0;
-            Quit();
+            Quit(save: false);
         }
     }
 

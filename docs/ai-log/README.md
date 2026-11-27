@@ -114,6 +114,7 @@
 | 30 | 11-27 | [Phase 3E ③ — R4 선실 개수](2026-11-27_phase-3e-3-선실-개수.md) | Gemini(Antigravity 메인) | `TrainCar`→`ZoneState`(효율 L+선실 C+승무원), 그림 칸 V·연속 승무원 분모 D·연속 하중·정차 중 선실 증설, UI·시뮬레이터·스냅샷 개편, 테스트 246→247 |
 | 31 | 11-27 | [Phase 3E ④ — R1·R2 경제 재보정과 첫 감정 2시간(D8 C-1)](2026-11-27_phase-3e-4-경제-재보정.md) | Gemini(Antigravity 메인) | 오너 결정 D8(C-1): 0구간 사연 4→2개(클라라·마르타)·기본 역 간격 15→12분, 적극 「기쁨」 2.0~2.2h·구매 간격 7.8분·톱니 대기 25~26%·창고 3h·연료 정지 0회, 테스트 247 |
 | 32 | 11-27 | [Phase 3D ② — ZonePresentation 통합](2026-11-27_phase-3d-2-zone-presentation.md) | Gemini(Antigravity 메인) | 구역 이름·강조색·차체/실내 팔레트를 `ZonePresentation.cs`(`TrainSkin`) 표 하나로 통합(동작 변경 없음), 7개 파일 정리, `--dev-shot` 확인, 테스트 247·경고 0 |
+| 33 | 11-27 | [Phase 3D ③ — 3D-1a 저장·복구·OS 종료·정산 배지](2026-11-27_phase-3d-3-저장-복구-정산-배지.md) | Gemini(Antigravity 메인) | `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge` 구현, 테스트 249→265·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

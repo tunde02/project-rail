@@ -53,8 +53,11 @@ public partial class Main
         TextureFilter = TextureFilterEnum.Nearest;
         GetTree().AutoAcceptQuit = false;
         StartListener();
+        WireSessionEndingHook();
         SetupMenus();
+        SetupControlUi();
         ApplyState(DockState.Docked);
+        UpdateControlUiLayout();
         SyncForcedCutscene();
         Callable.From(ReleaseStartupFocus).CallDeferred();
     }
@@ -105,24 +108,31 @@ public partial class Main
             GD.PushWarning($"도감 카탈로그 초기화 실패(빈 도감으로 계속 진행): {e.Message}");
             codex = CodexCatalog.Empty;
         }
-        _session = GameSession.CreateNew(chapters, codex);
+        DateTimeOffset utcNow = DateTimeOffset.UtcNow;
+        _session = LoadOrCreateSession(userArgs, chapters, codex, utcNow, out bool isFreshGame, out string? startupToast);
         _session.Story.StateMutated += OnStoryStateMutated;
+        _session.OfflineSettled += OnRuntimeOfflineSettled;
         _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
         _unreadCacheDirty = true;
-        LoadUiSettings();
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);
         _alwaysOnTop = _session.UiSettings.AlwaysOnTop;
-        _frameGuard = new SessionFrameGuard(DateTimeOffset.UtcNow);
+        _frameGuard = new SessionFrameGuard(utcNow);
 
-        if (userArgs.Contains("--dev-rich"))
-            Sim.GrantResources(50_000, 5_000);
-        else if (_devStoryMode)
-            Sim.GrantResources(3_000, 200);
+        // --dev-rich / --dev-story 초기 자원 지급은 새 게임에서만(PHASE3D_TECH 4.4절)
+        if (isFreshGame)
+        {
+            if (userArgs.Contains("--dev-rich"))
+                Sim.GrantResources(50_000, 5_000);
+            else if (_devStoryMode)
+                Sim.GrantResources(3_000, 200);
+        }
 
         _session.Start();
 
         if (_storyLoadError is not null)
             ShowStatusToast($"⚠ 스토리 대본 로드 실패: {_storyLoadError}", _clock.Elapsed.TotalSeconds, 10.0);
+        else if (startupToast is not null)
+            ShowStatusToast(startupToast, _clock.Elapsed.TotalSeconds, 8.0);
     }
 
     private void OnStoryStateMutated() => _unreadCacheDirty = true;

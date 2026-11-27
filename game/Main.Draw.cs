@@ -176,6 +176,11 @@ public partial class Main
             text = $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}";
             color = new Color(1f, 0.55f, 0.32f);
         }
+        else if (_saveReadOnlyReason != null)
+        {
+            text = $"⚠ {_saveReadOnlyReason}";
+            color = UiStyle.AlertAmber;
+        }
         else if (_listenerError != null)
         {
             text = $"키보드 감지 실패: {_listenerError}";
@@ -245,10 +250,14 @@ public partial class Main
                 _expandedRect.Size.X - Px(12), Px(21));
             string errText = _storyLoadError is not null
                 ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
-                : $"⚠ 키보드 감지 실패: {_listenerError}";
+                : _saveReadOnlyReason is not null
+                    ? $"⚠ {_saveReadOnlyReason}"
+                    : $"⚠ 키보드 감지 실패: {_listenerError}";
             Color errColor = _storyLoadError is not null
                 ? new Color(1f, 0.55f, 0.32f)
-                : new Color(1f, 0.45f, 0.42f);
+                : _saveReadOnlyReason is not null
+                    ? UiStyle.AlertAmber
+                    : new Color(1f, 0.45f, 0.42f);
             DrawRect(errStrip, new Color(0.18f, 0.08f, 0.08f, 0.92f));
             DrawRect(errStrip, new Color(errColor.R, errColor.G, errColor.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
             DrawString(font, errStrip.Position + new Vector2(Px(8), Px(15)), errText,
@@ -426,14 +435,6 @@ public partial class Main
             DrawCircle(new Vector2(_journalBadgeRect.Position.X + Px(8), _journalBadgeRect.GetCenter().Y), Px(3), UiStyle.UnreadDot);
             DrawString(font, new Vector2(_journalBadgeRect.Position.X + Px(12), CenteredBaseline(_journalBadgeRect, Fs(FontDp - 1))), label,
                 HorizontalAlignment.Center, _journalBadgeRect.Size.X - Px(16), Fs(FontDp - 1), UiStyle.TextPrimary);
-        }
-
-        if (_offlineBadgeRect.Size.X > 1f && Sim.HasPendingOfflineRewards)
-        {
-            DrawRect(_offlineBadgeRect, new Color(0.14f, 0.19f, 0.24f, 0.95f));
-            DrawRect(_offlineBadgeRect, UiStyle.SuccessMint, filled: false, width: Mathf.Max(1f, Px(1.4f)));
-            DrawString(font, new Vector2(_offlineBadgeRect.Position.X + Px(4), CenteredBaseline(_offlineBadgeRect, Fs(FontDp - 1))), "🌙 밤사이 정산",
-                HorizontalAlignment.Center, _offlineBadgeRect.Size.X - Px(8), Fs(FontDp - 1), UiStyle.SuccessMint);
         }
     }
 
