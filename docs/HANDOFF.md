@@ -15,8 +15,9 @@
   4. ~~Phase 3E ③ 선실 개수(`docs/PHASE3E_TECH.md` 5절)~~ **완료**(11-27, Gemini 주 에이전트, `ZoneState`·정차 중 선실 증설·연속 하중·그림 칸 V·UI·시뮬레이터, 테스트 246 → 247. Claude 구현 교차 검토 대상)
   5. ~~Phase 3E ④ 금화·톱니 재보정 + 첫 감정 「기쁨」 빠른 기준 ~2시간 목표 반영(D8 C-1)~~ **완료**(11-27, Gemini 주 에이전트, 0구간 사연 2개·`BaseStopMinutes=12`·금화/톱니/선실 수치 확정, 적극 「기쁨」 2.0~2.2h·평균 2.8~2.9h·0구간 구매 간격 7.8분·톱니 대기 25~26%·창고 3h·연료 정지 0회, 테스트 247. Claude 구현 교차 검토 대상)
   6. ~~Phase 3D 단위 ② `ZonePresentation`(C3, 동작 변경 없음)~~ **완료**(11-27, Gemini 주 에이전트, `game/ZonePresentation.cs` 신설·7개 뷰/스타일 파일 통합, 여관 표기 통일 A안 반영, `--dev-shot=tuner|party` 확인)
-  7. ~~Phase 3D 단위 ③ (3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 배지)~~ **완료**(11-27, Gemini 주 에이전트, `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge`, 실기 #1·#2 OK, 오프라인 금화 50%(D5 B안) 및 자원관리 마찰 완화 5건(D10) 반영, 테스트 268·빌드 경고 0)
-  8. **다음: Claude 교차 검토(`9dfc4a8..HEAD`) 반영 후 Phase 3D 단위 ④ (3D-1b Godot 스모크 러너)** → ⑤ (3D-2 3채널 오디오).
+  7. ~~Phase 3D 단위 ③ (3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 배지)~~ **완료**(11-27, Gemini 주 에이전트, `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge`, 실기 #1·#2 OK, 오프라인 금화 50%(D5 B안) 및 자원관리 마찰 완화 5건(D10) 반영, Claude 교차 검토 13건 전량 반영(`ef58b60`), 테스트 272·빌드 경고 0)
+  8. ~~Phase 3D 단위 ④ (3D-1b Godot 스모크 러너)~~ **완료**(11-28, Gemini 주 에이전트, `ISmokeScenario` 러너·`boot`/`window`/`party`/`save-roundtrip` 4종·xUnit `[Trait("Category", "Godot")]` 래퍼·`-Tier godot` 4/4 PASS(12s))
+  9. **다음: Phase 3D 단위 ⑤ (3D-2 3채널 오디오 + 최소화 뷰 우클릭 메뉴 + 슬라이더 패널)**.
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -26,8 +27,8 @@
 | Python 3 | 경제 시뮬레이터용(표준 라이브러리만 씀) | `python tools/economy_sim.py` |
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
-설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS
-- ① 데이터 9개 + ② 시뮬레이션 259개 = 268개 통과(Phase 3D ③ + D5 + D10 뒤)
+설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
+- ① 데이터 9개 + ② 시뮬레이션 263개 = 272개 통과 + ③ Godot 스모크 4개 통과(Phase 3D ④ 뒤)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
@@ -83,7 +84,7 @@
 | **Phase 3E ②** | **완료** | 무작위 버프: 세는 키마다 4게이지 중 1/4 무작위 분배, 게이지당 40타(D6), 네 게이지 공용 5초 유지+3초 감소(A2), 실제 분배 `dealt` 시각화 연동, `ResourceView`·`ui_glossary.json`·시뮬레이터·GDD 4.4.11 갱신(평균 버프 ×1.13, 0구간 조율 톱니 150, 평균 「기쁨」 6.3h). 테스트 246 (`docs/PHASE3E_TECH.md` 4절) |
 | **Phase 3E ③** | **완료** | 선실 개수: `TrainCar` → `ZoneState`(효율 L + 선실 C + 승무원), 그림 칸 `V = 1 + min(3, ⌊C/5⌋)`(A4), 승무원 연속 분모 `D = 1 + (C-1)/5`(A6), 선실 증설 정차 중 제한, 연속 하중 `k_C = 0.04`, 구역 단위 스냅샷·UI(`InteriorView`·`CrewView`·`ExteriorView`·`ResourceView`)·시뮬레이터(임시 수치, 평균 「기쁨」 6.3h). 테스트 247 (`docs/PHASE3E_TECH.md` 5절) |
 | **Phase 3E ④** | **완료** | 경제 재보정 + D8 C-1: 첫 감정 「기쁨」 빠른 기준 ~2시간 목표에 맞춰 0구간 사연 2개(클라라·마르타, 베르너·미노는 git 히스토리 보관·1구간 재활용 가능)·`BaseStopMinutes=12`·`GearsPerMin=0.28`·`StoreHours=3`·`TunerHours=0.5`·업그레이드/선실/상한 확정. 적극 「기쁨」 2.0~2.2h·평균 2.8~2.9h·0구간 구매 간격 7.8분·톱니 대기 25~26%·연료 정지 0회. 테스트 247 (`docs/PHASE3E_TECH.md` 6절, `docs/GDD.md` 4.4절) |
-| **Phase 3D** | **진행 중 — 단위 ①(3E ⓪)·②(`ZonePresentation`)·③(3D-1a 저장·복구·배지) 완료, 다음 단위 ④(3D-1b 스모크 러너)** | `user://save.json` 원자적 저장·오프라인 정산 배지·3채널 오디오, 5단위 진행 (`docs/PHASE3D_TECH.md`) |
+| **Phase 3D** | **진행 중 — 단위 ①(3E ⓪)·②(`ZonePresentation`)·③(3D-1a 저장·복구·배지)·④(3D-1b 스모크 러너) 완료, 다음 단위 ⑤(3D-2 오디오)** | `user://save.json` 원자적 저장·오프라인 정산 배지·Godot 스모크 4종·3채널 오디오, 5단위 진행 (`docs/PHASE3D_TECH.md`) |
 
 ## 5. 다음에 할 일 (우선순위 순)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
@@ -96,8 +97,8 @@
    1. ~~`TrainSimulation` 분해(동작 변경 없음)~~ — Phase 3E ⓪로 완료(11-27)
    2. ~~`ZonePresentation`(동작 변경 없음, 여관 표기 통일 A안 확정)~~ — 완료(11-27)
    3. ~~3D-1a 저장·복구·OS 종료 핸드셰이크·정산 배지(첫 Control 장면)~~ — 완료(11-27, 실기 Control 클릭·로그오프 실측 대기)
-   4. **다음: 3D-1b Godot 스모크 러너**(boot, window, party, save-roundtrip)
-   5. 3D-2 오디오(임시 합성음, 최소화 뷰 우클릭 메뉴, 슬라이더 패널)
+   4. ~~3D-1b Godot 스모크 러너(boot, window, party, save-roundtrip)~~ — 완료(11-28, `-Tier godot` 4/4 PASS)
+   5. **다음: 3D-2 오디오**(임시 합성음, 최소화 뷰 우클릭 메뉴, 슬라이더 패널)
    - 오프라인 중 스토리 대화 대기는 이미 정했다(`docs/PHASE3B2_TECH.md` 15.3절). 3D는 저장 연결과 배지 표시만 한다.
 2. **3D 직후 동작 변경 없는 정리**(OOP 분석 5.2절): `StoryEngine`의 `IStoryHost`, `SectionDefinition` 표.
 3. **밀린 사람 확인**:

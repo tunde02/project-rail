@@ -196,6 +196,10 @@ _Ready
   4. `save-roundtrip`(시나리오): xUnit 래퍼가 임시 폴더로 `--save-dir`을 준다. 1회차: 28정차 점프 → 종료(저장). 래퍼가 `save.json`의 `savedAtUtc`를 10분 전으로 고친다(검토 M6). 2회차: 실행 → 정차 수·자원이 같고, 오프라인 정산이 약 600초로 한 번만 일어났는지(배지 표시 포함) 단언.
 - xUnit 래퍼: `[Trait("Category", "Godot")]`. 기본 실행에서 빠지고 `run_checks.ps1 -Tier godot`로만 돈다. Godot 경로는 `run.cmd`와 같은 winget 탐색.
 - F13 입력 스모크(보고서 4번)는 스캔코드 그룹 분류 확인이 먼저라 뺀다.
+- **결과(11-28, 완료)**:
+  - `game/Main.DevShot.cs`: `ISmokeScenario` 러너(`--dev-smoke=<이름>`)와 4개 시나리오(`boot`, `window`, `party`, `save-roundtrip`) 구현(기존 `--dev-shot=tuner|party` 유지, 실패 시 `Quit(1, save: false)`·타임아웃 25초 안전망). `src/DesktopRail.Windows/WindowStyles.cs`에 확장 스타일 비트 조회 `ReadExStyle` 추가, `Main.Persistence.cs`에 복원·정산 검증용 스냅샷 상태 기록, `Main.cs`에 시나리오 중 강제 컷신 억제.
+  - `tests/DesktopRail.Core.Tests/GodotSmokeTests.cs`: `[Collection("GodotSmoke")]`(직렬 실행) + `[Trait("Category", "Godot")]` xUnit 래퍼 4종 구현(`save-roundtrip`은 임시 `--save-dir`로 1회차 저장 → `savedAtUtc` 10분 전 조작 → 2회차 복원·정산 1회·배지 표시 단언). `tools/run_checks.ps1`의 `-Tier godot`에 게임 빌드(경고 0) 선행 추가.
+  - 검증: `.\tools\run_checks.ps1 -Tier godot` **4/4 PASS (12s)**, ① 데이터 9 + ② 시뮬레이션 263 = 272 PASS, 게임 빌드 경고 0, 경제 기준 일치 PASS, `KeyProbe --selftest` 사용자 PowerShell PASS(`0,0,0,2`).
 
 ## 6. 단위 ⑤ — 3D-2 3채널 오디오
 

@@ -317,8 +317,8 @@ public partial class Main : Node2D
 
     private void SyncForcedCutscene()
     {
-        // 측정용 뷰 순환 중에는 강제 컷신(55% 고정)이 순환을 막지 않게 억제한다.
-        if (_devWindowCycle || _cutscene.IsActive || _state == DockState.Collapsed) return;
+        // 측정용 뷰 순환·스모크 시나리오 중에는 강제 컷신(55% 고정)이 순환·단언을 막지 않게 억제한다.
+        if (_devWindowCycle || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state == DockState.Collapsed) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);

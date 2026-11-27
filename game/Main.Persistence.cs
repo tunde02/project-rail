@@ -21,6 +21,12 @@ public partial class Main
     private readonly SessionEndCoordinator _sessionEndCoordinator = new();
     private readonly ManualResetEventSlim _sessionEndSaveSignal = new(false);
     private string? _saveReadOnlyReason;
+    private bool _startedFreshGame = true;
+    private OfflineSettlement? _startupSettlement;
+    private int _startupRestoredStops;
+    private double _startupRestoredCoins;
+    private double _startupRestoredGears;
+    private int _runtimeOfflineSettleCount;
 
     private CanvasLayer? _controlLayer;
     private OfflineReportBadge? _offlineBadge;
@@ -54,6 +60,12 @@ public partial class Main
         out string? startupToast)
     {
         isFreshGame = true;
+        _startedFreshGame = true;
+        _startupSettlement = null;
+        _startupRestoredStops = 0;
+        _startupRestoredCoins = 0.0;
+        _startupRestoredGears = 0.0;
+        _runtimeOfflineSettleCount = 0;
         startupToast = null;
         _saveReadOnlyReason = null;
         _saveRepo = null;
@@ -72,12 +84,17 @@ public partial class Main
             case SaveLoadKind.Loaded:
             case SaveLoadKind.RecoveredFromBackup:
                 isFreshGame = false;
+                _startedFreshGame = false;
                 var (loadedSession, settlement) = GameSession.LoadAndSettle(
                     loadResult.Snapshot!,
                     chapters,
                     utcNow,
                     autoClaimIfBelowReportThreshold: true,
                     codex: codex);
+                _startupSettlement = settlement;
+                _startupRestoredStops = loadedSession.Simulation.SectionStops;
+                _startupRestoredCoins = loadedSession.Simulation.Coins;
+                _startupRestoredGears = loadedSession.Simulation.Gears;
 
                 if (loadResult.Kind == SaveLoadKind.RecoveredFromBackup)
                     startupToast = "⚠ 세이브 파일 손상으로 백업(.bak)에서 복구했습니다.";
@@ -230,6 +247,7 @@ public partial class Main
 
     private void OnRuntimeOfflineSettled(OfflineSettlement settlement)
     {
+        _runtimeOfflineSettleCount++;
         if (_devDiag)
         {
             GD.Print($"offline settled event: applied={settlement.AppliedSeconds:0}s fuel={settlement.FuelProduced:0.0} gears={settlement.GearsProduced:0.0}");
