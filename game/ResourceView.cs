@@ -21,7 +21,7 @@ public sealed class ResourceView
 
     private static readonly string[] GroupSubtitles =
     {
-        "왼손 자음", "오른손 모음", "제어 키", "숫자·특수",
+        "무작위 · 연료 생산", "무작위 · 주행 속도", "무작위 · 역 운임", "무작위 · 톱니 제작",
     };
 
     private static readonly string[] GroupGlossaryKeys =
@@ -89,7 +89,7 @@ public sealed class ResourceView
     {
         float headerH = 20f * scale;
         canvas.DrawString(font, new Vector2(area.Position.X + 2f * scale, area.Position.Y + 15f * scale),
-            "키보드 리듬 버프 (4그룹 · 비방해 보너스 최대 +50% — 카드에 마우스를 올리면 상세 안내)",
+            "키보드 리듬 버프 (무작위 1/4 분배 · 게이지당 40타 · 최대 +50% — 카드에 마우스를 올리면 상세 안내)",
             HorizontalAlignment.Left, area.Size.X - 4f * scale, UiStyle.FontPx(9.5f, scale, 8), UiStyle.TextSecondary);
 
         float cardsY = area.Position.Y + headerH;

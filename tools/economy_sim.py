@@ -205,17 +205,17 @@ DECOR_PER_SECTION = 5  # 구간이 열릴 때마다 그 바이옴 장식품이 �
 DECOR_COIN = [500, 3000, 10000, 20000, 40000, 50000, 90000]  # 구간별 장식품 1개 가격(금화)
 DECOR_GEAR = [100, 350, 700, 1200, 2400, 2800, 4800]  # 구간별 장식품 1개 가격(톱니)
 
-# ---- 가상 입력 패턴 (GDD 4.4.5 키보드 버프를 시간에 따라 바뀌게 검증) ----
-CAP_STROKES = (20, 20, 20, 10)  # 그룹별 상한까지 필요한 입력 수 (GDD 4.4.5)
+# ---- 가상 입력 패턴 (GDD 4.4.5·PHASE3E_TECH 4절: 무작위 1/4 분배, 게이지당 40타, 공용 유지 5초+3초) ----
+CAP_STROKES = (40, 40, 40, 40)  # 게이지별 상한까지 필요한 입력 수 (D6)
 BUFF_MAX = 0.5
-HOLD_SEC = 5.0  # 마지막 입력 뒤 5초 유지
+HOLD_SEC = 5.0  # 어느 키든 마지막 입력 뒤 5초 동안 네 게이지 공용 유지 (A2)
 FADE_SEC = 3.0  # 이어서 3초에 걸쳐 0으로 선형 감소
-# 활동: (타자 구간 평균 길이(분), 타자 중 분당 타수, 쉼 평균 길이(분), 그룹 1~4 비율)
+# 활동: (타자 구간 평균 길이(분), 타자 중 분당 타수, 쉼 평균 길이(분))
 ACTIVITIES = {
-    "코딩": (3, 120, 4, (0.33, 0.27, 0.25, 0.15)),  # 짧게 치고 오래 생각한다. 기호·숫자가 많다
-    "문서": (6, 180, 2.5, (0.40, 0.38, 0.19, 0.03)),  # 길게 이어 친다
-    "웹": (1, 30, 6, (0.30, 0.25, 0.40, 0.05)),  # 검색어·스크롤 키 정도
-    "회의": (0, 0, 0, None),  # 회의·읽기·자리 비움: 입력 없음
+    "코딩": (3, 120, 4),  # 짧게 치고 오래 생각한다
+    "문서": (6, 180, 2.5),  # 길게 이어 친다
+    "웹": (1, 30, 6),  # 검색어·스크롤 키 정도
+    "회의": (0, 0, 0),  # 회의·읽기·자리 비움: 입력 없음
 }
 DAY_TEMPLATES = {  # 하루 실행 시간 중 활동 비중. 30~90분 덩어리로 섞는다
     "개발자": {"코딩": 0.5, "웹": 0.2, "문서": 0.1, "회의": 0.2},
@@ -250,7 +250,7 @@ def _gauge_integral(level, idle_start, dt):
 
 
 class InputPattern:
-    """하루마다 다른 가상 입력 기록을 만들고, 실제 BuffGauge(5초 유지·3초 감소)를 분 내 초 단위로 적분해 분당 평균 버프를 돌려준다."""
+    """하루마다 다른 가상 입력 기록을 만들고, 실제 BuffSet(무작위 1/4·40타·공용 유지 5초+3초)을 분 내 초 단위로 적분해 분당 평균 버프를 돌려준다."""
 
     def __init__(self, name):
         self.name = name
@@ -262,37 +262,44 @@ class InputPattern:
             acts, weights = zip(*DAY_TEMPLATES[self.name].items())
             strokes = []
             while len(strokes) < ONLINE_HOURS * 60:
-                bout, kpm, pause, share = ACTIVITIES[rng.choices(acts, weights)[0]]
+                bout, kpm, pause = ACTIVITIES[rng.choices(acts, weights)[0]]
                 end = len(strokes) + rng.randint(30, 90)
                 typing = rng.random() < bout / (bout + pause) if bout else False
                 while len(strokes) < end:
                     if typing:
-                        k = kpm * rng.uniform(0.6, 1.4)
-                        strokes.append(tuple(k * x for x in share))
+                        strokes.append(int(round(kpm * rng.uniform(0.6, 1.4))))
                     else:
-                        strokes.append((0, 0, 0, 0))
+                        strokes.append(0)
                     if bout and rng.random() < 1 / (bout if typing else pause):
                         typing = not typing
-            lvl, last, t_min, out = [0.0] * 4, [-1e9] * 4, 0.0, []
-            for row in strokes[:ONLINE_HOURS * 60]:
+            lvl, last, t_min, out = [0.0] * 4, -1e9, 0.0, []
+            for cnt in strokes[:ONLINE_HOURS * 60]:
                 t_end = t_min + 60.0
-                row_b = []
-                for g in range(4):
-                    cnt = int(round(row[g]))
-                    if cnt <= 0:
-                        area = _gauge_integral(lvl[g], t_min - last[g], 60.0)
-                    else:
-                        step = 60.0 / cnt
-                        cur_t, area = t_min, 0.0
-                        for i in range(cnt):
-                            st = t_min + (i + rng.uniform(0.15, 0.85)) * step
-                            area += _gauge_integral(lvl[g], cur_t - last[g], st - cur_t)
-                            lvl[g] = min(1.0, _gauge_level_at(lvl[g], st - last[g]) + 1.0 / CAP_STROKES[g])
-                            last[g] = st
-                            cur_t = st
-                        area += _gauge_integral(lvl[g], cur_t - last[g], t_end - cur_t)
-                    row_b.append(1.0 + BUFF_MAX * (area / 60.0))
-                out.append(tuple(row_b))
+                if cnt <= 0:
+                    areas = [_gauge_integral(lvl[g], t_min - last, 60.0) for g in range(4)]
+                else:
+                    step = 60.0 / cnt
+                    cur_t = t_min
+                    areas = [0.0] * 4
+                    for i in range(cnt):
+                        st = t_min + (i + rng.uniform(0.15, 0.85)) * step
+                        idle_cur = cur_t - last
+                        dt = st - cur_t
+                        idle_st = st - last
+                        for g in range(4):
+                            if lvl[g] > 0.0:
+                                areas[g] += _gauge_integral(lvl[g], idle_cur, dt)
+                                lvl[g] = _gauge_level_at(lvl[g], idle_st)
+                        picked = rng.randrange(4)
+                        lvl[picked] = min(1.0, lvl[picked] + 1.0 / CAP_STROKES[picked])
+                        last = st
+                        cur_t = st
+                    idle_cur = cur_t - last
+                    dt_rem = t_end - cur_t
+                    for g in range(4):
+                        if lvl[g] > 0.0:
+                            areas[g] += _gauge_integral(lvl[g], idle_cur, dt_rem)
+                out.append(tuple(1.0 + BUFF_MAX * (areas[g] / 60.0) for g in range(4)))
                 t_min = t_end
             self.days[n] = out
         return self.days[n]
@@ -306,8 +313,8 @@ class InputPattern:
 
 
 # ---- 시나리오 (그룹 1, 2, 3, 4) ----
-# 평균 사용자 버프는 5초 유지·3초 감소 기준 개발자(×1.12/1.12/1.12/1.08)·사무직(×1.16/1.16/1.16/1.01)의 중간값
-SCENARIOS = {"방치": (1.0, 1.0, 1.0, 1.0), "평균": (1.14, 1.14, 1.14, 1.05), "적극": (1.5, 1.5, 1.5, 1.5)}
+# 평균 사용자 버프는 무작위 1/4·게이지당 40타·공용 유지(5초+3초) 기준 개발자(×1.11)·사무직(×1.15)의 중간값
+SCENARIOS = {"방치": (1.0, 1.0, 1.0, 1.0), "평균": (1.13, 1.13, 1.13, 1.13), "적극": (1.5, 1.5, 1.5, 1.5)}
 POLICIES = ["최저가", "효율"] + (["연료 미룸"] if "--stress" in sys.argv else [])  # 연료 미룸: 연료실은 살 것이 그것뿐일 때만
 CALIBRATE_ON = ("평균", "최저가")
 ZONES = ["fuel", "engine", "inn", "workshop"]

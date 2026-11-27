@@ -44,4 +44,13 @@ public sealed class BuffGauge
         _levelAtLastInput = Math.Min(1.0, Level(now) + (double)n / StrokesToFull);
         _lastInput = now;
     }
+
+    /// <summary>타수를 더하지 않고 현재 레벨을 고정한 채 유지 시간을 새로 시작한다(공용 유지용, PHASE3E_TECH 4.2절).</summary>
+    public void Touch(double now)
+    {
+        double cur = Level(now);
+        if (cur <= 0) return;
+        _levelAtLastInput = cur;
+        _lastInput = now;
+    }
 }

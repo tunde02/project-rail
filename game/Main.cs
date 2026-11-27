@@ -211,7 +211,7 @@ public partial class Main : Node2D
         UpdateDevShot();
         int[] strokes = _counter.Drain();
         double now = _clock.Elapsed.TotalSeconds;
-        _buffs.Add(strokes, now);
+        int[] dealt = _buffs.AddRandom(strokes.Sum(), now);
 
         double[] mults =
         {
@@ -267,7 +267,7 @@ public partial class Main : Node2D
         SyncForcedCutscene();
 
         float visualDt = (float)Math.Clamp(delta, 0.0, 0.25);
-        UpdateVisualizer(strokes, now, visualDt);
+        UpdateVisualizer(dealt, now, visualDt);
         if (_state != DockState.Collapsed)
             _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale);
 

@@ -32,11 +32,11 @@ public static class EconomyRules
     public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
 
     // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
-    public static readonly int[] SectionCoreStoryCounts = { 4, 6, 9, 8, 9, 9, 7 }; // 총 52개 (0구간 4×4=정준 28정차 확정, 루카 만남·합류에 밀려 제때 읽으면 30정차)
+    public static readonly int[] SectionCoreStoryCounts = { 4, 6, 9, 8, 8, 9, 7 }; // 총 51개 (0구간 4×4=정준 28정차 확정, 루카 만남·합류에 밀려 제때 읽으면 30정차)
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 140.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 }; // economy_sim.py 보정 결과(GDD 4.4.11)
+    public static readonly double[] EmotionTunerGears = { 150.0, 620.0, 1260.0, 2030.0, 3710.0, 4650.0, 7830.0 }; // economy_sim.py 보정 결과(GDD 4.4.11)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
