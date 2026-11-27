@@ -101,35 +101,24 @@ public class TrainSimulationPhase3Tests
         Assert.Equal(1, sim.ZoneOf(ZoneType.Inn).StoryCrew);
         Assert.Equal(1, sim.SettledStoryCrewCount);
 
-        // 2번째 승무원: 정상 순번(n=2) = 100 * 1.6^1 = 160G
-        Assert.Equal(160.0, sim.NextStoryCrewPlacementCost, Tol);
-        Assert.True(sim.AddCrew("c2", "클라라"));
-        var c2 = sim.Crew.Single(c => c.Id == "c2");
-        Assert.False(c2.IsAssigned); // 유료라 대기실 등록
-
-        // 금화 부족 시 실패
-        Assert.Equal(CrewAssignResult.InsufficientCoins, sim.TryAssignCrew("c2", ZoneType.Workshop));
-        Assert.False(c2.IsPlacementSettled);
-
-        // 160G 지급 후 배치 성공 → 공방 생산·창고 용량 +20%
+        // 2번째 승무원도 전면 무료(0G)이며 합류 시 자동 배치(2026-11-28 오너 결정)
+        Assert.Equal(0.0, sim.NextStoryCrewPlacementCost, Tol);
         double baseWorkshopCap = sim.GearStorageCapacity;
-        sim.GrantResources(160.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Workshop));
-        Assert.Equal(0.0, sim.Coins, Tol);
+        Assert.True(sim.AddCrew("c2", "클라라", preferredZone: ZoneType.Workshop));
+        var c2 = sim.Crew.Single(c => c.Id == "c2");
+        Assert.True(c2.IsAssigned);
+        Assert.Equal(ZoneType.Workshop, c2.AssignedZone);
         Assert.True(c2.IsPlacementSettled);
+        Assert.Equal(0.0, sim.Coins, Tol);
         Assert.Equal(baseWorkshopCap * 1.2, sim.GearStorageCapacity, Tol);
 
-        // 3번째 승무원: 정상 순번(n=3) = 100 * 1.6^2 = 256G
-        Assert.Equal(256.0, sim.NextStoryCrewPlacementCost, Tol);
-        Assert.True(sim.AddCrew("c3", "마르타"));
-        sim.GrantResources(256.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c3", ZoneType.Fuel));
+        // 3번째 승무원도 무료 자동 배치 → 연료실 생산 +20%
+        Assert.Equal(0.0, sim.NextStoryCrewPlacementCost, Tol);
+        Assert.True(sim.AddCrew("c3", "마르타", preferredZone: ZoneType.Fuel));
         Assert.Equal(1.2, sim.FuelProductionPerMin(1.0), Tol);
 
         // 구역 승무원 자리 상한(1칸 = 사연 승무원 최대 2명) 검증
-        Assert.True(sim.AddCrew("c4", "테스트4"));
-        sim.GrantResources(1000.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c4", ZoneType.Fuel));
+        Assert.True(sim.AddCrew("c4", "테스트4", preferredZone: ZoneType.Fuel));
         Assert.Equal(CrewAssignResult.ZoneSlotFull, sim.TryAssignCrew("c1", ZoneType.Fuel));
 
         // 배치 해제 후 재할당은 무료(IsPlacementSettled 유지)

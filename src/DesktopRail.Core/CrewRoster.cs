@@ -24,9 +24,16 @@ internal sealed class CrewRoster
 
     /// <summary>
     /// 승무원을 합류시킨다(중복 ID 차단). assigned는 무료 자동 배치가 성공했는지(성공 시 TryAssign이 coins를 갱신한다).
-    /// 오너 결정 2: 첫 사연 승무원(비용 0G)은 autoAssignIfFree=true일 때 추천 구역에 즉시 무료 배치(IsPlacementSettled=true)한다.
+    /// 2026-11-28 오너 결정: 승무원 배치는 전면 무료(0G)이며, 합류 시 선호 구역(빈 자리 없으면 추천 구역)에 즉시 자동 배치한다.
     /// </summary>
-    public bool AddCrew(string id, string name, CrewKind kind, bool autoAssignIfFree, ref double coins, out bool assigned)
+    public bool AddCrew(
+        string id,
+        string name,
+        CrewKind kind,
+        bool autoAssignIfFree,
+        ref double coins,
+        out bool assigned,
+        ZoneType? preferredZone = null)
     {
         assigned = false;
         if (string.IsNullOrWhiteSpace(id)) return false;
@@ -37,8 +44,14 @@ internal sealed class CrewRoster
 
         if (autoAssignIfFree && kind == CrewKind.Story && NextStoryCrewPlacementCost <= 0.0)
         {
-            if (SuggestZone(CrewKind.Story) is { } zone)
-                assigned = TryAssign(id, zone, ref coins) == CrewAssignResult.Success;
+            if (preferredZone is { } pref && TryAssign(id, pref, ref coins) == CrewAssignResult.Success)
+            {
+                assigned = true;
+            }
+            else if (SuggestZone(CrewKind.Story) is { } fallbackZone)
+            {
+                assigned = TryAssign(id, fallbackZone, ref coins) == CrewAssignResult.Success;
+            }
         }
         return true;
     }

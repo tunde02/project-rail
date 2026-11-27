@@ -29,6 +29,7 @@ public sealed partial class TrainSimulation
             Gears = SnapshotJson.SanitizeNonNegative(Gears),
             FuelTank = SnapshotJson.SanitizeNonNegative(FuelTank),
             SurplusFuel = SnapshotJson.SanitizeNonNegative(SurplusFuel),
+            SurplusGears = SnapshotJson.SanitizeNonNegative(SurplusGears),
             DistanceProgress = SnapshotJson.SanitizeNonNegative(DistanceProgress),
             MotionState = MotionState,
             DwellRemainingSeconds = SnapshotJson.SanitizeNonNegative(DwellRemainingSeconds),
@@ -41,6 +42,7 @@ public sealed partial class TrainSimulation
             PendingOfflineCoins = SnapshotJson.SanitizeNonNegative(PendingOfflineCoins),
             PendingOfflineSeconds = SnapshotJson.SanitizeNonNegative(PendingOfflineSeconds),
             Zones = zones,
+            QueuedCabinZones = _queuedCabinZones.ToList(),
             Crew = crew,
             LastArrival = LastArrival,
         };
@@ -65,6 +67,7 @@ public sealed partial class TrainSimulation
             Coins = SnapshotJson.SanitizeNonNegative(snapshot.Coins),
             Gears = SnapshotJson.SanitizeNonNegative(snapshot.Gears),
             SurplusFuel = SnapshotJson.SanitizeNonNegative(snapshot.SurplusFuel),
+            SurplusGears = SnapshotJson.SanitizeNonNegative(snapshot.SurplusGears),
             DistanceProgress = SnapshotJson.SanitizeNonNegative(snapshot.DistanceProgress),
             MotionState = Enum.IsDefined(snapshot.MotionState) ? snapshot.MotionState : TrainMotionState.Running,
             DwellRemainingSeconds = SnapshotJson.SanitizeNonNegative(snapshot.DwellRemainingSeconds),
@@ -93,6 +96,15 @@ public sealed partial class TrainSimulation
                 var zs = sim._zones[z.Zone];
                 zs.Level = Math.Clamp(z.Level, 1, maxLv);
                 zs.Cabins = z.Zone == ZoneType.Engine ? 1 : Math.Clamp(z.Cabins, 1, maxCabins);
+            }
+        }
+
+        if (snapshot.QueuedCabinZones is not null)
+        {
+            foreach (var qz in snapshot.QueuedCabinZones)
+            {
+                if (Enum.IsDefined(qz) && qz != ZoneType.Engine && sim._zones[qz].Cabins < EconomyRules.MaxCabins(qz, maxUnlocked))
+                    sim._queuedCabinZones.Add(qz);
             }
         }
 

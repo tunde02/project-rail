@@ -134,7 +134,7 @@ public sealed partial class InteriorView
         // 3-b) 역 톱니 판매 버튼 호버
         if (_sellGearBtnRect.Size.X > 1f && _sellGearBtnRect.HasPoint(localMouse))
         {
-            string live = $"현재 역 매입가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0} · 정차 중 최대 20개씩 판매";
+            string live = $"현재 역 매입가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0} · 일반 1개 / Shift 5개 / Ctrl 전량 판매";
             content = glossary.GetTooltip("res_gears", live, "톱니 판매");
             return true;
         }

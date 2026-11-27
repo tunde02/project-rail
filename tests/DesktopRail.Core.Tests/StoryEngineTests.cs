@@ -280,7 +280,7 @@ public class StoryEngineTests
         Assert.True(luka.IsAssigned);
         Assert.True(luka.IsPlacementSettled);
         Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
-        Assert.Equal(160.0, session.Simulation.NextStoryCrewPlacementCost, 1e-6);
+        Assert.Equal(0.0, session.Simulation.NextStoryCrewPlacementCost, 1e-6);
         // H-1 실증 2(1시간 전 구간 이동 뒤 3600초 합류)는 첫 승무원이 시간 트리거였을 때의 회귀다.
         // 2026-11-27부터 0구간 2정차 도착 트리거라, 정상 플레이에서는 2정차 전에 0구간을 떠날 수 없어 뺐다.
     }

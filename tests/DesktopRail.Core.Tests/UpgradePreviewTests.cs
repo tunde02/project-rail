@@ -108,9 +108,9 @@ public sealed class UpgradePreviewTests
         Assert.Equal(0.05, burn.Delta, precision: 9);
 
         var restart = Assert.Single(preview.SecondaryEffects, e => e.Id == MetricId.RestartFuelThreshold);
-        Assert.Equal(30.0, restart.Before, precision: 9);
-        Assert.Equal(31.5, restart.After, precision: 9);
-        Assert.Equal(1.5, restart.Delta, precision: 9);
+        Assert.Equal(EconomyRules.RestartMinutes, restart.Before, precision: 9);
+        Assert.Equal(EconomyRules.RestartMinutes * 1.05, restart.After, precision: 9);
+        Assert.Equal(EconomyRules.RestartMinutes * 0.05, restart.Delta, precision: 9);
     }
 
     [Fact]

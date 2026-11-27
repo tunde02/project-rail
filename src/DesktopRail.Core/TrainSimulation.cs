@@ -41,7 +41,12 @@ public sealed partial class TrainSimulation
     public double Gears { get; private set; }
     public double FuelTank { get; private set; }
     public double SurplusFuel { get; private set; }
+    public double SurplusGears { get; private set; }
     public double DistanceProgress { get; private set; }
+
+    private readonly HashSet<ZoneType> _queuedCabinZones = new();
+    public IReadOnlySet<ZoneType> QueuedCabinZones => _queuedCabinZones;
+    public bool IsCabinQueued(ZoneType zone) => _queuedCabinZones.Contains(zone);
 
     public TrainMotionState MotionState { get; private set; } = TrainMotionState.Running;
     public double DwellRemainingSeconds { get; private set; }
@@ -186,9 +191,15 @@ public sealed partial class TrainSimulation
         _innBuffWeightedSum += groupMultipliers[2] * dtSeconds;
         _innBuffWeightedSeconds += dtSeconds;
 
-        // 톱니 생산(정차·정지 중에도 계속 생산, 창고 상한까지; 기존 초과분은 보존)
+        // 톱니 생산(정차·정지 중에도 계속 생산; 창고 3시간분 초과분은 SurplusGears에 적립해 다음 역에서 자동 판매, 2026-11-28 오너 결정)
+        double producedGears = GearProductionPerMin(groupMultipliers[3]) * dtMin;
         double gearCap = GearStorageCapacity;
-        Gears = Math.Min(Gears + GearProductionPerMin(groupMultipliers[3]) * dtMin, Math.Max(Gears, gearCap));
+        double gearRoom = Math.Max(0.0, gearCap - Gears);
+        double toStore = Math.Min(producedGears, gearRoom);
+        Gears += toStore;
+        double overflowGears = producedGears - toStore;
+        if (overflowGears > 1e-12)
+            SurplusGears += overflowGears;
 
         // 연료 생산
         double producedFuel = FuelProductionPerMin(groupMultipliers[0]) * dtMin;
@@ -275,9 +286,11 @@ public sealed partial class TrainSimulation
         double fare = seats * occRate * legDist * EconomyRules.UnitFare * avgInnBuff
                     + EconomyRules.StopBonusBase * legDist * Math.Pow(2.0, Section);
         double fuelCoins = SurplusFuel * EconomyRules.FuelSellPrice;
+        double gearCoins = SurplusGears * EconomyRules.GearSellPrice(arrivalStation);
 
-        Coins += fare + fuelCoins;
+        Coins += fare + fuelCoins + gearCoins;
         SurplusFuel = 0.0;
+        SurplusGears = 0.0;
         _innBuffWeightedSum = 0.0;
         _innBuffWeightedSeconds = 0.0;
 
@@ -292,7 +305,8 @@ public sealed partial class TrainSimulation
             fare,
             fuelCoins,
             occRate,
-            avgInnBuff);
+            avgInnBuff,
+            gearCoins);
 
         if (StayOnNextStation)
         {
@@ -303,6 +317,16 @@ public sealed partial class TrainSimulation
         {
             TransitionTo(TrainMotionState.DockedAtStation);
             DwellRemainingSeconds = EconomyRules.DwellSeconds;
+        }
+
+        // 2026-11-28 오너 결정: 주행 중 예약해 둔 선실 증설을 정류장 도착 직후 자동 실행
+        if (_queuedCabinZones.Count > 0)
+        {
+            foreach (var qz in _queuedCabinZones.ToArray())
+            {
+                if (TryAddCabin(qz))
+                    _queuedCabinZones.Remove(qz);
+            }
         }
 
         StationArrived?.Invoke(new StationArrivalEventArgs(Section, SectionStops, TotalStops, arrivalStation, LastArrival));
@@ -411,6 +435,29 @@ public sealed partial class TrainSimulation
         Coins = Math.Max(0.0, Coins - c);
         Gears = Math.Max(0.0, Gears - g);
         zs.Cabins++;
+        _queuedCabinZones.Remove(zone);
+        StateMutated?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// 주행 중 다음 역 자동 선실 증설 예약을 토글한다(2026-11-28 오너 결정).
+    /// 정차 중이면 즉시 증설을 시도하며, 기관실이거나 구간 최대 선실이면 false를 반환한다.
+    /// </summary>
+    public bool ToggleCabinQueue(ZoneType zone)
+    {
+        if (!Enum.IsDefined(zone) || zone == ZoneType.Engine) return false;
+        var zs = _zones[zone];
+        if (zs.Cabins >= EconomyRules.MaxCabins(zone, MaxUnlockedSection))
+        {
+            _queuedCabinZones.Remove(zone);
+            return false;
+        }
+        if (IsDockedAtStation)
+            return TryAddCabin(zone);
+
+        if (!_queuedCabinZones.Remove(zone))
+            _queuedCabinZones.Add(zone);
         StateMutated?.Invoke();
         return true;
     }
@@ -476,12 +523,12 @@ public sealed partial class TrainSimulation
 
     /// <summary>
     /// 승무원을 합류시킨다(중복 ID 차단).
-    /// 오너 결정 2: 첫 사연 승무원(비용 0G)은 autoAssignIfFree=true일 때 추천 슬롯에 즉시 무료 배치(IsPlacementSettled=true)한다.
+    /// 2026-11-28 오너 결정: 승무원 배치는 전면 무료이며, 합류 시 선호 구역(빈 자리 없으면 추천 구역)에 즉시 자동 배치한다.
     /// </summary>
-    public bool AddCrew(string id, string name, CrewKind kind = CrewKind.Story, bool autoAssignIfFree = true)
+    public bool AddCrew(string id, string name, CrewKind kind = CrewKind.Story, bool autoAssignIfFree = true, ZoneType? preferredZone = null)
     {
         double coins = Coins;
-        if (!_roster.AddCrew(id, name, kind, autoAssignIfFree, ref coins, out _)) return false;
+        if (!_roster.AddCrew(id, name, kind, autoAssignIfFree, ref coins, out _, preferredZone)) return false;
         Coins = coins;
 
         // L-3: 무료 자동 배치가 실패하거나 빈 슬롯이 없어도 승무원 추가 dirty 신호는 반드시 발행(배치 성공 시에도 1회)

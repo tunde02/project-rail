@@ -30,6 +30,7 @@ public sealed record TrainStateSnapshot
     public double Gears { get; init; }
     public double FuelTank { get; init; }
     public double SurplusFuel { get; init; }
+    public double SurplusGears { get; init; }
     public double DistanceProgress { get; init; }
 
     public TrainMotionState MotionState { get; init; } = TrainMotionState.Running;
@@ -48,6 +49,7 @@ public sealed record TrainStateSnapshot
     public double PendingOfflineSeconds { get; init; }
 
     public List<ZoneSnapshot> Zones { get; init; } = new();
+    public List<ZoneType> QueuedCabinZones { get; init; } = new();
     public List<CrewMemberSnapshot> Crew { get; init; } = new();
     public StationArrivalSummary? LastArrival { get; init; }
 }

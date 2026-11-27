@@ -52,7 +52,7 @@ public class GlossaryDataTests
 
         // 대표 치환 결과 확인(EconomyRules 단일 원본 연동 검증)
         string fuelBody = GlossaryTokens.Format(entries.GetProperty("res_fuel").GetProperty("body").GetString()!);
-        Assert.Contains("30분치", fuelBody);
+        Assert.Contains($"{EconomyRules.RestartMinutes:0}분치", fuelBody);
         string engineMeta = GlossaryTokens.Format(entries.GetProperty("zone_engine").GetProperty("meta").GetString()!);
         Assert.Contains("+5%", engineMeta);
     }

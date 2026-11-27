@@ -532,7 +532,7 @@ public sealed partial class StoryEngine
             GirlMoodState = emo.GirlStateAfter;
 
         if (!string.IsNullOrWhiteSpace(emo.RewardCrewId) && _crewDefsById.TryGetValue(emo.RewardCrewId, out var crewDef))
-            sim.AddCrew(crewDef.Id, crewDef.Name);
+            sim.AddCrew(crewDef.Id, crewDef.Name, preferredZone: crewDef.PreferredZone);
 
         bool advanced = sim.CanAdvanceSection && sim.AdvanceSection();
 
@@ -649,7 +649,7 @@ public sealed partial class StoryEngine
                     break;
                 case StoryEffectType.AddCrew when !string.IsNullOrWhiteSpace(eff.TargetId):
                     if (sim is not null && _crewDefsById.TryGetValue(eff.TargetId, out var crew))
-                        sim.AddCrew(crew.Id, crew.Name);
+                        sim.AddCrew(crew.Id, crew.Name, preferredZone: crew.PreferredZone);
                     break;
                 case StoryEffectType.GrantMemoryFragments when eff.Amount > 0:
                     MemoryFragments += eff.Amount;

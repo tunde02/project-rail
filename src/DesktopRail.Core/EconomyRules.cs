@@ -36,7 +36,7 @@ public static class EconomyRules
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 70.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py 재보정(효율 금화 전용·선실 톱니 34)
+    public static readonly double[] EmotionTunerGears = { 140.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py 재보정(초과 톱니 자동 판매·승무원 무료 반영)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
@@ -59,7 +59,7 @@ public static class EconomyRules
     public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
     public const double GearSellBasePrice = 2.0;    // 역 톱니 기준 판매가 (역 시세 배율 적용, 2026-11-27 오너 피드백)
     public const double TankHours = 8.0;            // 연료 탱크 용량: 1레벨 소비의 8시간분 × 하중
-    public const double RestartMinutes = 30.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 30분분)
+    public const double RestartMinutes = 10.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 10분분, 2026-11-28 오너 결정. 이전 30분)
 
     public const double EngineStep = 0.05;          // 기관실 속도 배율 = 1 + 0.05(L-1)
 
@@ -228,14 +228,12 @@ public static class EconomyRules
     }
 
     /// <summary>
-    /// 사연 승무원 일회성 배치 비용(GDD 4.4.6 + 오너 결정: 첫 승무원 settledCount=0만 0G 무료).
-    /// 0(1번째) = 0G, 1(2번째) = 160G, 2(3번째) = 256G.
+    /// 사연 승무원 일회성 배치 비용 — 2026-11-28 오너 결정으로 전면 무료(0G) 개편.
     /// </summary>
     public static double CrewPlacementCost(int settledStoryCrewCount)
     {
         if (settledStoryCrewCount < 0) throw new ArgumentOutOfRangeException(nameof(settledStoryCrewCount));
-        if (settledStoryCrewCount == 0) return 0.0;
-        return CrewBaseCoinCost * Math.Pow(CrewCostGrowth, settledStoryCrewCount);
+        return 0.0;
     }
 
     /// <summary>구간 k(0~6)의 감정 조율 장치 필요 톱니(GDD 4.4.11).</summary>

@@ -37,9 +37,10 @@ public sealed record StationArrivalSummary(
     double FareEarned,
     double FuelSoldCoins,
     double OccupancyRate,
-    double AverageInnBuff)
+    double AverageInnBuff,
+    double GearSoldCoins = 0.0)
 {
-    public double TotalCoins => FareEarned + FuelSoldCoins;
+    public double TotalCoins => FareEarned + FuelSoldCoins + GearSoldCoins;
 }
 
 /// <summary>정류장 도착 도메인 이벤트 인자(큰 dt 분할 루프에서도 매 정차 발행).</summary>

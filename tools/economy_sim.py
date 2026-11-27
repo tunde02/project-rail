@@ -163,9 +163,9 @@ GEARS_PER_MIN = 0.28
 STORE_HOURS = 3  # 공방 창고: 버프 없는 생산량의 3시간분(PHASE3E_TECH 6절, 목표 2~3시간분)
 CREW_BONUS = 0.2
 CREW_PER_CAR = 2
-CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1) (첫 승무원은 FIRST_CREW_FREE로 0G, 순번은 1로 카운트)
+CREW_COST = 0  # 2026-11-28 오너 결정: 승무원 배치 전면 무료(합류 시 선호 구역 자동 배치)
 CREW_COST_GROWTH = 1.6
-FIRST_CREW_FREE = True  # 오너 결정(2026-11-25): 첫 승무원만 무료(0G) 즉시 배치
+FIRST_CREW_FREE = True
 FIRST_CREW_STOP = 3  # 보정 모드(사연 없음)의 첫 승무원 합류 정차: 제때 읽으면 2정차 만남 → 3정차 합류
 FIRST_CREW_MEET_STOP = 2  # 오너 결정(2026-11-27): 루카는 0구간 2번째 정류장에서 만나고, 만남을 읽은 다음 정류장에서 합류
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
@@ -190,7 +190,8 @@ STATION_PRICE = [1.0, 0.8, 1.2, 0.9, 1.3, 1.1]  # 구간 안 역 순서별 시�
 AUTO_BUY_BELOW = 0.25  # 자동 구매: 탱크가 이 비율 아래로 내려가면
 AUTO_BUY_TO = 0.5  # 이 비율까지 채운다. 다음 업그레이드에 쓸 금화는 남긴다
 AUTO_BUY = "--autobuy" in sys.argv  # 기본은 수동 구매(시뮬레이터에서는 사지 않음). 설정에서 켜는 경우를 따로 검증한다
-RESTART_MIN = 30  # 연료가 바닥나 멈추면, 탱크에 지금 속도로 30분 달릴 연료가 찰 때 다시 출발한다
+RESTART_MIN = 10  # 연료가 바닥나 멈추면, 탱크에 지금 속도로 10분 달릴 연료가 찰 때 다시 출발한다(2026-11-28 오너 결정, 이전 30분)
+GEAR_SELL_BASE_PRICE = 2.0  # 톱니 1개당 기준 판매가(역 시세 배율 적용, 창고 초과분 자동 판매 및 정류장 수동 판매)
 
 # ---- 역별 탑승률 (GDD 4.4.5) ----
 # 구간 안 역 순서별 탑승률 배율. 구간 평균은 1.0(= 탑승률 75%)이고, 역마다 60~90%가 된다.
@@ -342,7 +343,7 @@ class Train:
         self.crew_total = self.crew_pending = 0
         self.coins = self.gears = 0.0
         self.tank = FUEL_PER_MIN * 60 * TANK_HOURS
-        self.surplus = self.dist = 0.0
+        self.surplus = self.surplus_gears = self.dist = 0.0
         self.purchases = 0
         self.section = 0
         self.decor = [0] * 7  # 구간별로 산 장식품 수
@@ -537,7 +538,11 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
         t.inn_acc += t.b["inn"]
         t.inn_n += 1
         prod = t.fuel_prod()
-        t.gears = min(t.gears + t.gear_rate(), max(t.gears, t.store_cap()))
+        gear_prod = t.gear_rate()
+        gear_room = max(0.0, t.store_cap() - t.gears)
+        to_store = min(gear_prod, gear_room)
+        t.gears += to_store
+        t.surplus_gears += max(0.0, gear_prod - to_store)
         if dwell > 0:
             dwell -= 1
             v = need = 0.0
@@ -564,9 +569,12 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             stops += 1
             dwell = DWELL_MIN
             fuel_income = t.surplus * FUEL_PRICE
-            earned = t.fare(d, stops - 1) + fuel_income
+            gear_price = GEAR_SELL_BASE_PRICE * STATION_PRICE[(stops - 1) % len(STATION_PRICE)]
+            gear_income = t.surplus_gears * gear_price
+            earned = t.fare(d, stops - 1) + fuel_income + gear_income
             t.inn_acc = t.inn_n = 0.0
             t.surplus = 0.0
+            t.surplus_gears = 0.0
             t.coins += earned
             t.buy_fuel(stops - 1)
             sec["income"] += earned

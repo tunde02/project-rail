@@ -97,20 +97,29 @@ public sealed partial class InteriorView
                     }
                     if (_addCabinBtnRect.Size.X > 1f && _addCabinBtnRect.HasPoint(mb.Position))
                     {
-                        int prevVisual = sim.ZoneOf(_selectedZone).VisualCarCount;
-                        if (sim.TryAddCabin(_selectedZone))
+                        var zs = sim.ZoneOf(_selectedZone);
+                        if (sim.IsDockedAtStation)
                         {
-                            var zs = sim.ZoneOf(_selectedZone);
-                            string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
-                            ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
+                            int prevVisual = zs.VisualCarCount;
+                            if (sim.TryAddCabin(_selectedZone))
+                            {
+                                string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
+                                ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
+                            }
+                            else
+                            {
+                                ShowFeedback("금화·톱니가 부족하거나 구간 최대 선실 수입니다.", now);
+                            }
                         }
-                        else if (!sim.IsDockedAtStation)
+                        else if (sim.ToggleCabinQueue(_selectedZone))
                         {
-                            ShowFeedback("선실 증설은 정류장에 정차 중일 때만 할 수 있습니다.", now);
+                            ShowFeedback(sim.IsCabinQueued(_selectedZone)
+                                ? $"{TrainSkin.Active[_selectedZone].Name} 선실 증설 예약됨 — 다음 역 도착 시 자동 증설!"
+                                : $"{TrainSkin.Active[_selectedZone].Name} 선실 증설 예약을 취소했습니다.", now);
                         }
                         else
                         {
-                            ShowFeedback("금화·톱니가 부족하거나 구간 최대 선실 수입니다.", now);
+                            ShowFeedback("현재 구간의 최대 선실 수에 도달했습니다.", now);
                         }
                         return true;
                     }
@@ -124,7 +133,8 @@ public sealed partial class InteriorView
                     }
                     if (_sellGearBtnRect.Size.X > 1f && _sellGearBtnRect.HasPoint(mb.Position))
                     {
-                        var (sold, earned) = sim.TrySellGears(20.0);
+                        double reqAmount = mb.CtrlPressed ? sim.Gears : (mb.ShiftPressed ? 5.0 : 1.0);
+                        var (sold, earned) = sim.TrySellGears(reqAmount);
                         ShowFeedback(sold > 0.01
                             ? $"톱니 {sold:0.0}개 판매 완료 (+{earned:0}G, 단가 {sim.CurrentGearSellPrice:0.0}G)"
                             : "정류장 정차 중이고 보유 톱니가 있어야 판매할 수 있습니다.", now);
@@ -478,15 +488,19 @@ public sealed partial class InteriorView
                 addLine1 = $"선실 상한 ({addPreview.MaxCabins}개)";
                 addLine2 = "다음 감정 해금 시 증설 상한 확장";
                 addSubCol = UiStyle.TextMuted;
+                DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, enabled: false, addSubCol, brass, font, scale);
             }
             else if (!addPreview.IsDocked)
             {
-                addLine1 = $"다음 역에서 증설 가능 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
-                string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                    ? $" · 하중 +{loadSec.Delta:0.00}"
-                    : "";
-                addLine2 = $"선실 {addPreview.CurrentCabins}→{addPreview.NextCabins} · {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadText}";
-                addSubCol = UiStyle.TextMuted;
+                bool queued = sim.IsCabinQueued(_selectedZone);
+                addLine1 = queued
+                    ? $"★ 증설 예약됨 ✓ ({addPreview.CurrentCabins}→{addPreview.NextCabins})"
+                    : $"증설 예약 {addPreview.CurrentCabins}→{addPreview.NextCabins} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+                addLine2 = queued
+                    ? "다음 역 도착 시 자동 증설 (클릭: 취소)"
+                    : $"다음 역 자동 증설 · {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}";
+                addSubCol = queued ? UiStyle.BrassBright : UiStyle.SuccessMint;
+                DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, enabled: true, addSubCol, brass, font, scale);
             }
             else
             {
@@ -499,8 +513,8 @@ public sealed partial class InteriorView
                 addSubCol = addPreview.CanAfford
                     ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
                     : UiStyle.TextSecondary;
+                DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
             }
-            DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
         }
         else
         {
@@ -519,14 +533,13 @@ public sealed partial class InteriorView
         DrawTwoLineActionButton(canvas, _buyFuelBtnRect, fuelLine1, fuelLine2, canBuyFuel,
             canBuyFuel ? UiStyle.SuccessMint : UiStyle.TextMuted, brass, font, scale);
 
-        // 4) 역 톱니 판매 버튼 (정차 중 보유 톱니 → 금화, 2026-11-27 오너 피드백)
+        // 4) 역 톱니 판매 버튼 (일반 1개 / Shift 5개 / Ctrl 전량, 2026-11-28 오너 결정)
         _sellGearBtnRect = new Rect2(cursorBtnX, btnY, btnW, btnH);
-        double sellAmount = Math.Min(20.0, Math.Floor(sim.Gears));
         bool canSellGear = atStation && sim.Gears >= 1.0;
         string gearLine1 = !atStation
             ? "톱니 판매 (역 정차 시)"
             : canSellGear
-                ? $"톱니 -{sellAmount:0} 판매 (+{sellAmount * sim.CurrentGearSellPrice:0}G)"
+                ? "톱니 판매 (1 / Shift:5 / Ctrl:전량)"
                 : "톱니 판매 (보유 부족)";
         string gearLine2 = $"단가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0}";
         DrawTwoLineActionButton(canvas, _sellGearBtnRect, gearLine1, gearLine2, canSellGear,
