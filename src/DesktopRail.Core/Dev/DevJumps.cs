@@ -18,7 +18,7 @@ public static class DevJumps
         ArgumentNullException.ThrowIfNull(session);
         if (session.IsInGarage) return;
 
-        session.DepartNow();
+        // PHASE3D_TECH 6.1절: 개발 점프는 출발 기적(TrainDeparted)을 울리지 않도록 EnsureRunningForDev 단일 경로 사용
         session.Simulation.EnsureRunningForDev();
         session.Simulation.SetLegProgressRatioForDev(ratio);
     }
@@ -29,7 +29,6 @@ public static class DevJumps
         ArgumentNullException.ThrowIfNull(session);
         if (session.IsInGarage) return false;
 
-        session.DepartNow();
         session.Simulation.EnsureRunningForDev();
 
         int targetStops = session.Simulation.TotalStops + 1;

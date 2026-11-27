@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Mutex = System.Threading.Mutex;
 using DesktopRail.Core;
+using DesktopRail.Core.Audio;
 using DesktopRail.Core.Codex;
 using DesktopRail.Core.Dev;
 using DesktopRail.Core.Story;
@@ -18,20 +19,30 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
+    private sealed record AudioSubmenuGroup(PopupMenu Root, PopupMenu Asmr, PopupMenu Bgm, PopupMenu Sfx);
+
+    private const int AudioChannelMuteId = 510;
+    private const int AudioChannelStepBaseId = 520; // 520 + pct (0..100)
+
     // ---- 트레이 & 외부 뷰 우클릭 메뉴 ----
 
     private void SetupMenus()
     {
+        _audioMenuGroups.Clear();
+
         _trayMenu = new PopupMenu();
         AddChild(_trayMenu);
         _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
         _trayMenu.AddChild(_trayHeightMenu);
+        var trayAudio = BuildAudioSubmenu("TrayAudio");
+        _trayMenu.AddChild(trayAudio.Root);
 
         _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
         _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
         // 피드백 1차 #1: AddSubmenuNodeItem에 id=-1(기본값)을 쓰면 항목 인덱스(0..N)가 ID로 자동 부여되어
         // 다른 항목 ID와 충돌하므로 101+ 대역의 명시적 ID를 항상 지정한다.
         _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
+        _trayMenu.AddSubmenuNodeItem("소리", trayAudio.Root, (int)TrayMenuId.AudioSubmenu);
         _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
         _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
         _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
@@ -42,6 +53,21 @@ public partial class Main
         _tray = new StatusIndicator { Tooltip = "DesktopRail", Icon = MakeTrayIcon() };
         AddChild(_tray);
         _tray.Menu = _tray.GetPathTo(_trayMenu);
+
+        // Phase 3D-2: 최소화 뷰 우클릭 메뉴(D3, docs/PHASE3D_TECH.md 6.4절)
+        _miniMenu = new PopupMenu { Name = "MiniTabMenu" };
+        AddChild(_miniMenu);
+        var miniAudio = BuildAudioSubmenu("MiniAudio");
+        _miniMenu.AddChild(miniAudio.Root);
+
+        _miniMenu.AddItem("펼치기", (int)MiniMenuId.ExpandNormal);
+        _miniMenu.AddItem("외부 주행 뷰로 펼치기", (int)MiniMenuId.ExpandExterior);
+        _miniMenu.AddSubmenuNodeItem("소리", miniAudio.Root, (int)MiniMenuId.AudioSubmenu);
+        _miniMenu.AddCheckItem("항상 위", (int)MiniMenuId.AlwaysOnTop);
+        _miniMenu.AddSeparator();
+        _miniMenu.AddItem("종료", (int)MiniMenuId.Quit);
+        _miniMenu.IdPressed += OnMiniMenu;
+        _miniMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
         _viewMenu = new PopupMenu();
         AddChild(_viewMenu);
@@ -62,6 +88,7 @@ public partial class Main
         _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
         _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
+        _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("최소화 (휠클릭)", (int)ViewMenuId.Collapse);
         if (_devStoryMode)
@@ -79,12 +106,128 @@ public partial class Main
         _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
         // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
-        foreach (var menu in new[] { _trayMenu, _trayHeightMenu, _viewMenu, _viewHeightMenu, _viewDevMenu, _devMenu })
+        var allMenus = new List<PopupMenu?>
+        {
+            _trayMenu, _trayHeightMenu, _miniMenu, _viewMenu, _viewHeightMenu, _viewDevMenu, _devMenu,
+        };
+        foreach (var ag in _audioMenuGroups)
+        {
+            allMenus.Add(ag.Root);
+            allMenus.Add(ag.Asmr);
+            allMenus.Add(ag.Bgm);
+            allMenus.Add(ag.Sfx);
+        }
+        foreach (var menu in allMenus)
         {
             if (menu is null) continue;
             int baseSize = menu.GetThemeFontSize("font_size");
             menu.AddThemeFontSizeOverride("font_size", baseSize + (int)UiStyle.FontBoostDp); // PopupMenu 테마는 DPI 배율을 따로 받지 않으므로 픽셀 그대로 더한다
         }
+    }
+
+    private AudioSubmenuGroup BuildAudioSubmenu(string prefix)
+    {
+        var root = new PopupMenu { Name = $"{prefix}Root" };
+        var asmr = BuildAudioChannelSubmenu($"{prefix}Asmr", AudioChannel.Asmr);
+        var bgm = BuildAudioChannelSubmenu($"{prefix}Bgm", AudioChannel.Bgm);
+        var sfx = BuildAudioChannelSubmenu($"{prefix}Sfx", AudioChannel.Sfx);
+        root.AddChild(asmr);
+        root.AddChild(bgm);
+        root.AddChild(sfx);
+
+        root.AddSubmenuNodeItem("환경음", asmr, (int)AudioMenuId.AsmrSubmenu);
+        root.AddSubmenuNodeItem("배경음", bgm, (int)AudioMenuId.BgmSubmenu);
+        root.AddSubmenuNodeItem("효과음", sfx, (int)AudioMenuId.SfxSubmenu);
+        root.AddCheckItem("키 입력 클릭음", (int)AudioMenuId.KeyClickSfx);
+        root.IdPressed += id =>
+        {
+            if (id == (int)AudioMenuId.KeyClickSfx)
+            {
+                var updated = _session.AudioSettings with { KeyClickSfx = !_session.AudioSettings.KeyClickSfx };
+                ApplyAudioSettingsFromUi(updated, commit: true);
+            }
+        };
+
+        var group = new AudioSubmenuGroup(root, asmr, bgm, sfx);
+        _audioMenuGroups.Add(group);
+        return group;
+    }
+
+    private PopupMenu BuildAudioChannelSubmenu(string name, AudioChannel channel)
+    {
+        var menu = new PopupMenu { Name = name };
+        menu.AddCheckItem("음소거", AudioChannelMuteId);
+        menu.AddSeparator();
+        foreach (int pct in AudioMath.MenuVolumeSteps)
+            menu.AddRadioCheckItem($"{pct}%", AudioChannelStepBaseId + pct);
+
+        menu.IdPressed += id =>
+        {
+            var cur = _session.AudioSettings;
+            AudioSettingsSnapshot updated;
+            if (id == AudioChannelMuteId)
+            {
+                updated = AudioMath.WithMuted(cur, channel, !AudioMath.IsMuted(cur, channel));
+            }
+            else if (id >= AudioChannelStepBaseId && id <= AudioChannelStepBaseId + 100)
+            {
+                int pct = (int)(id - AudioChannelStepBaseId);
+                updated = AudioMath.WithVolume(cur, channel, AudioMath.PercentToLinear(pct));
+                if (pct > 0)
+                    updated = AudioMath.WithMuted(updated, channel, false);
+            }
+            else
+            {
+                return;
+            }
+            ApplyAudioSettingsFromUi(updated, commit: true);
+        };
+        return menu;
+    }
+
+    private void ApplyAudioSettingsFromUi(AudioSettingsSnapshot updated, bool commit)
+    {
+        _audio?.ApplySettings(updated);
+        if (commit)
+        {
+            _session.UpdateAudioSettings(updated);
+            _soundPanel?.SyncFromSettings(updated);
+            UpdateMenus();
+        }
+    }
+
+    private void ShowMiniTabContextMenu()
+    {
+        if (_miniMenu is null) return;
+        UpdateMenus();
+        Vector2I screenPos = DisplayServer.MouseGetPosition();
+        _miniMenu.Position = screenPos;
+        _miniMenu.ResetSize();
+        _miniMenu.Popup();
+    }
+
+    private void OnMiniMenu(long id)
+    {
+        switch ((MiniMenuId)id)
+        {
+            case MiniMenuId.ExpandNormal:
+                SwitchToNormalBar();
+                SyncForcedCutscene();
+                break;
+            case MiniMenuId.ExpandExterior:
+                SwitchToExteriorView(expanded: true, hideHud: true);
+                break;
+            case MiniMenuId.AlwaysOnTop:
+                _alwaysOnTop = !_alwaysOnTop;
+                _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
+                DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
+                ApplyOverlayStyle();
+                break;
+            case MiniMenuId.Quit:
+                Quit();
+                return;
+        }
+        UpdateMenus();
     }
 
     private PopupMenu BuildDevMenu(string name)
@@ -170,6 +313,21 @@ public partial class Main
             _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
         }
+        if (_miniMenu != null)
+        {
+            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.AlwaysOnTop), _alwaysOnTop);
+        }
+        if (_session != null)
+        {
+            var audio = _session.AudioSettings;
+            foreach (var ag in _audioMenuGroups)
+            {
+                ag.Root.SetItemChecked(ag.Root.GetItemIndex((int)AudioMenuId.KeyClickSfx), audio.KeyClickSfx);
+                SyncAudioChannelMenu(ag.Asmr, audio.AsmrVolume, audio.AsmrMuted);
+                SyncAudioChannelMenu(ag.Bgm, audio.BgmVolume, audio.BgmMuted);
+                SyncAudioChannelMenu(ag.Sfx, audio.SfxVolume, audio.SfxMuted);
+            }
+        }
         foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu })
         {
             if (hm == null) continue;
@@ -185,6 +343,14 @@ public partial class Main
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed40), Math.Abs(_simSpeedScale - 40.0) < 0.01);
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed100), Math.Abs(_simSpeedScale - 100.0) < 0.01);
         }
+    }
+
+    private static void SyncAudioChannelMenu(PopupMenu menu, float volume, bool muted)
+    {
+        menu.SetItemChecked(menu.GetItemIndex(AudioChannelMuteId), muted);
+        int pct = AudioMath.LinearToPercent(volume);
+        foreach (int step in AudioMath.MenuVolumeSteps)
+            menu.SetItemChecked(menu.GetItemIndex(AudioChannelStepBaseId + step), pct == step);
     }
 
     private void OnTrayMenu(long id)
@@ -277,6 +443,9 @@ public partial class Main
                 // M1: HUD 표시 토글 후 ApplyState를 반드시 재실행해 HUD/배지/클릭 영역을 즉시 재계산
                 _hideHudInExterior = !_hideHudInExterior;
                 ApplyState(_state);
+                break;
+            case ViewMenuId.SoundSettings:
+                ToggleSoundPanel();
                 break;
             case ViewMenuId.Collapse:
                 CollapseToMiniTab();

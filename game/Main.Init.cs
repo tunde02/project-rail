@@ -54,12 +54,20 @@ public partial class Main
         GetTree().AutoAcceptQuit = false;
         StartListener();
         WireSessionEndingHook();
+        SetupAudio();
         SetupMenus();
         SetupControlUi();
         ApplyState(DockState.Docked);
-        UpdateControlUiLayout();
+        UpdateControlUiLayout(0f);
         SyncForcedCutscene();
         Callable.From(ReleaseStartupFocus).CallDeferred();
+    }
+
+    private void SetupAudio()
+    {
+        _audio = new AudioController { Name = "AudioController" };
+        AddChild(_audio);
+        _audio.Initialize(_session, () => _clock.Elapsed.TotalSeconds);
     }
 
     private static bool TryParseDevSpeed(string[] userArgs, out double speed)

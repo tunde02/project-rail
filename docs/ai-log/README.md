@@ -116,6 +116,7 @@
 | 32 | 11-27 | [Phase 3D ② — ZonePresentation 통합](2026-11-27_phase-3d-2-zone-presentation.md) | Gemini(Antigravity 메인) | 구역 이름·강조색·차체/실내 팔레트를 `ZonePresentation.cs`(`TrainSkin`) 표 하나로 통합(동작 변경 없음), 7개 파일 정리, `--dev-shot` 확인, 테스트 247·경고 0 |
 | 33 | 11-27 | [Phase 3D ③ — 3D-1a 저장·복구·OS 종료·정산 배지](2026-11-27_phase-3d-3-저장-복구-정산-배지.md) | Gemini(Antigravity 메인) | `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge` 구현, 테스트 249→265·경고 0 |
 | 34 | 11-28 | [Phase 3D ④ — 3D-1b Godot 스모크 러너](2026-11-28_phase-3d-4-godot-스모크-러너.md) | Gemini(Antigravity 메인) | `ISmokeScenario` 러너(`boot`·`window`·`party`·`save-roundtrip`) + xUnit `Category=Godot` 래퍼 4종 구현, `-Tier godot` 4/4 PASS(12s), 단위 테스트 272·경고 0 |
+| 35 | 11-28 | [Phase 3D ⑤ — 3D-2 3채널 오디오와 볼륨 UI](2026-11-28_phase-3d-5-3채널-오디오와-볼륨-ui.md) | Gemini(Antigravity 메인) | `AudioLogic`·6종 오디오 이벤트·임시 WAV 7종·3채널 버스·`AudioController`·최소화 뷰 우클릭 메뉴·`SoundPanel` 슬라이더 패널 구현, 단위 테스트 272→280·Godot 스모크 4/4 PASS·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

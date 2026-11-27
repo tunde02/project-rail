@@ -269,6 +269,11 @@ _Ready
 - BGM 파일이 없어도 오류 없이 동작한다.
 - 최소화 뷰 우클릭 메뉴에서 종료·소리 설정이 된다. 슬라이더 패널이 뜨고, 패널 위 클릭과 드래그가 뒤 앱으로 새지 않는다.
 - 사람 확인(`owner-check`): 소리 크기 균형, 패널 모양.
+- **결과(11-28, 완료)**:
+  - Core: `src/DesktopRail.Core/Audio/AudioLogic.cs`(`AudioChannel`·`AudioMath`·`SfxCooldownTracker`·`AmbientPlaybackPolicy`), `TrainSimulation.TrainDeparted`(정상 출발만 발행, 연료 회복·`EnsureRunningForDev` 제외), `StoryEngine.NarrativeAlertRaised`(말풍선·컷신 `PlayAlertSound==true`, 복원 시 억제), `GameSession` 6종 공개 이벤트(`StoryEngine` 처리 뒤 발행, H-1 계약). `DevJumps.SetLegProgressRatio`/`JumpToNextStation`의 불필요한 `DepartNow()` 제거로 개발 점프 기적 억제 확인.
+  - 음원·버스: `tools/gen_placeholder_audio.py`로 7개 임시 WAV(`game/audio/*.wav`, 44.1kHz 16bit mono) 생성 + `game/audio/README.md`, `game/default_bus_layout.tres`(`Master` 아래 `ASMR`/`BGM`/`SFX`) + `project.godot` 등록. `bgm_main.ogg` 빈 자리(없으면 경고 1회 후 무시).
+  - 게임·UI: `game/AudioController.cs`(무-import CLI 실행용 PCM WAV 폴백 포함, ASMR 1초 페이드아웃, SFX 0.3초 쿨다운 풀, 키 입력 클릭음), 최소화 뷰 우클릭 메뉴(`_miniMenu`, 드래그와 비충돌) 및 트레이 공용 "소리" 하위 메뉴(`Main.Menus.cs`), Control 슬라이더 패널 `game/ui/SoundPanel.tscn`+`.cs`(일반 바 가로 한 줄 / 확장 뷰 세로 3줄, 0.2초 슬라이드인, `FocusMode=None`, 밖 클릭 닫기, 드래그 중 버스 즉시 반영·놓을 때 저장).
+  - 검증: `AudioTests` 8개 추가 → ① 데이터 9 + ② 시뮬레이션 271 = **280개 PASS**, 게임 빌드 경고 0, ③ Godot 스모크 **4/4 PASS(12s)**, 경제 시뮬레이터 기준 일치 PASS. 사람 확인(`owner-check`) 대기.
 
 ## 7. 테스트 계획 (신규)
 

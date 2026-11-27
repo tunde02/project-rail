@@ -180,7 +180,7 @@ public sealed partial class StoryEngine
                 ev.Lines,
                 PlayAlertSound: !IsAway,
                 occurredAt,
-                ev.Priority));
+                ev.Priority), emitAlert: false);
         }
 
         // 15.4절: 확인 대기 중이던 스토리 대화를 큐 순서대로 되살린다(일지에 미확인으로 남은 항목만, 고아·읽음 ID는 폐기).

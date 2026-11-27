@@ -41,6 +41,15 @@ public partial class Main
             return;
         }
 
+        // Phase 3D-2(4.6절 3번): 사운드 슬라이더 패널이 열려 있을 때 패널 밖 클릭으로 닫기(백드롭 없이)
+        if (_soundPanel is { IsOpen: true } && e is InputEventMouseButton { Pressed: true } spMb
+            && !_soundPanel.GetGlobalRect().HasPoint(spMb.Position))
+        {
+            _soundPanel.Close();
+            if (spMb.ButtonIndex == MouseButton.Left)
+                return;
+        }
+
         // 0. --dev-story 전용 [DEV] 미니 버튼 클릭 (컷신/확장/외부/기본 바 공통)
         if (_devStoryMode && _state != DockState.Collapsed
             && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } devMb

@@ -15,6 +15,7 @@ namespace DesktopRail.Game;
 public partial class Main
 {
     private const string OfflineBadgeScenePath = "res://ui/OfflineReportBadge.tscn";
+    private const string SoundPanelScenePath = "res://ui/SoundPanel.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -30,6 +31,7 @@ public partial class Main
 
     private CanvasLayer? _controlLayer;
     private OfflineReportBadge? _offlineBadge;
+    private SoundPanel? _soundPanel;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -243,7 +245,38 @@ public partial class Main
         {
             GD.PushWarning($"오프라인 배지 장면 로드 실패: {OfflineBadgeScenePath}");
         }
+
+        var soundPacked = ResourceLoader.Load<PackedScene>(SoundPanelScenePath);
+        if (soundPacked is not null)
+        {
+            _soundPanel = soundPacked.Instantiate<SoundPanel>();
+            _soundPanel.SettingsPreviewed += OnSoundPanelPreviewed;
+            _soundPanel.SettingsCommitted += OnSoundPanelCommitted;
+            _controlLayer.AddChild(_soundPanel);
+        }
+        else
+        {
+            GD.PushWarning($"사운드 패널 장면 로드 실패: {SoundPanelScenePath}");
+        }
     }
+
+    private void ToggleSoundPanel()
+    {
+        if (_soundPanel is null || _session is null || _cutscene.IsActive || _state == DockState.Collapsed) return;
+        if (_soundPanel.IsOpen)
+            _soundPanel.Close();
+        else
+        {
+            _soundPanel.Open(_session.AudioSettings);
+            UpdateControlUiLayout(0f);
+        }
+    }
+
+    private void OnSoundPanelPreviewed(AudioSettingsSnapshot settings) =>
+        ApplyAudioSettingsFromUi(settings, commit: false);
+
+    private void OnSoundPanelCommitted(AudioSettingsSnapshot settings) =>
+        ApplyAudioSettingsFromUi(settings, commit: true);
 
     private void OnRuntimeOfflineSettled(OfflineSettlement settlement)
     {
@@ -267,30 +300,47 @@ public partial class Main
         QueueRedraw();
     }
 
-    private void UpdateControlUiLayout()
+    private void UpdateControlUiLayout(float dt = 0f)
     {
-        if (_controlLayer is null || _offlineBadge is null || _session is null) return;
+        if (_controlLayer is null || _session is null) return;
 
-        bool canShowControls = !_cutscene.IsActive && _state != DockState.Collapsed && _view != ActiveView.ExteriorView;
-        _controlLayer.Visible = canShowControls;
+        bool canShowLayer = !_cutscene.IsActive && _state != DockState.Collapsed;
+        _controlLayer.Visible = canShowLayer;
 
-        bool hasReportableOffline = canShowControls
-            && Sim.HasPendingOfflineRewards
-            && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-
-        if (!hasReportableOffline)
+        if (!canShowLayer)
         {
-            _offlineBadge.HideReport();
+            _offlineBadge?.HideReport();
+            _soundPanel?.CloseImmediate();
             return;
         }
 
-        _offlineBadge.ApplyScale(_scale);
-        _offlineBadge.ShowReport(Sim.PendingOfflineSeconds, Sim.PendingOfflineFuel, Sim.PendingOfflineGears, Sim.PendingOfflineCoins);
+        if (_offlineBadge is not null)
+        {
+            bool hasReportableOffline = _view != ActiveView.ExteriorView
+                && Sim.HasPendingOfflineRewards
+                && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
 
-        Vector2 size = _offlineBadge.GetCombinedMinimumSize();
-        float x = MathF.Max(Px(8), _winSize.X - size.X - Px(10));
-        float y = Px(10);
-        _offlineBadge.Position = new Vector2(x, y);
+            if (!hasReportableOffline)
+            {
+                _offlineBadge.HideReport();
+            }
+            else
+            {
+                _offlineBadge.ApplyScale(_scale);
+                _offlineBadge.ShowReport(Sim.PendingOfflineSeconds, Sim.PendingOfflineFuel, Sim.PendingOfflineGears, Sim.PendingOfflineCoins);
+
+                Vector2 size = _offlineBadge.GetCombinedMinimumSize();
+                float x = MathF.Max(Px(8), _winSize.X - size.X - Px(10));
+                float y = Px(10);
+                _offlineBadge.Position = new Vector2(x, y);
+            }
+        }
+
+        if (_soundPanel is { IsOpen: true })
+        {
+            bool compact = _state == DockState.Docked;
+            _soundPanel.UpdateSlideAndLayout(dt, new Vector2(_winSize.X, _winSize.Y), _scale, compact);
+        }
     }
 
     private void OnCabinQueueProcessed(ZoneType zone, bool succeeded)
@@ -318,6 +368,11 @@ public partial class Main
         }
         if (_offlineBadge is not null)
             _offlineBadge.ClaimRequested -= OnOfflineBadgeClaimed;
+        if (_soundPanel is not null)
+        {
+            _soundPanel.SettingsPreviewed -= OnSoundPanelPreviewed;
+            _soundPanel.SettingsCommitted -= OnSoundPanelCommitted;
+        }
         _sessionEndSaveSignal.Dispose();
     }
 }

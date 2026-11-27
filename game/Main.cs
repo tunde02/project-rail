@@ -34,6 +34,7 @@ public partial class Main : Node2D
         ToggleOpen = 101,
         ExteriorMode,
         HeightSubmenu,
+        AudioSubmenu,
         AlwaysOnTop,
         Autostart,
         InputLog,
@@ -53,6 +54,7 @@ public partial class Main : Node2D
         ToggleStay,
         DepartNow,
         ToggleHud,
+        SoundSettings,
         Collapse,
         DevSubmenu,
     }
@@ -70,6 +72,21 @@ public partial class Main : Node2D
         GrantResources,
         TriggerFuelStall,
         SectionClimaxReady,
+    }
+    private enum MiniMenuId
+    {
+        ExpandNormal = 401,
+        ExpandExterior,
+        AudioSubmenu,
+        AlwaysOnTop,
+        Quit,
+    }
+    private enum AudioMenuId
+    {
+        AsmrSubmenu = 501,
+        BgmSubmenu,
+        SfxSubmenu,
+        KeyClickSfx,
     }
 
     private readonly record struct ViewSnapshot(DockState State, ActiveView View, bool HideHud);
@@ -169,13 +186,16 @@ public partial class Main : Node2D
     private bool HasPersistentError => _storyLoadError is not null || _listenerError is not null || _saveReadOnlyReason is not null;
 
     private InputMinuteLog? _log;
+    private AudioController? _audio;
     private StatusIndicator? _tray;
     private PopupMenu? _trayMenu;
     private PopupMenu? _trayHeightMenu;
+    private PopupMenu? _miniMenu;
     private PopupMenu? _viewMenu;
     private PopupMenu? _viewHeightMenu;
     private PopupMenu? _devMenu;
     private PopupMenu? _viewDevMenu;
+    private readonly List<AudioSubmenuGroup> _audioMenuGroups = new();
     private double _redrawTimer;
     private double _simSpeedScale = 1.0;
 
@@ -204,7 +224,9 @@ public partial class Main : Node2D
         UpdateDevShot();
         int[] strokes = _counter.Drain();
         double now = _clock.Elapsed.TotalSeconds;
-        int[] dealt = _buffs.AddRandom(strokes.Sum(), now);
+        int totalStrokes = strokes.Sum();
+        int[] dealt = _buffs.AddRandom(totalStrokes, now);
+        _audio?.OnKeyStrokes(totalStrokes);
 
         double[] mults =
         {
@@ -263,6 +285,7 @@ public partial class Main : Node2D
         SyncForcedCutscene();
 
         float visualDt = (float)Math.Clamp(delta, 0.0, 0.25);
+        _audio?.UpdatePlayback(visualDt);
         UpdateVisualizer(dealt, now, visualDt);
         if (_state != DockState.Collapsed)
             _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale);
@@ -275,7 +298,7 @@ public partial class Main : Node2D
         _bubble.Update(visualDt, _session, canShowBubble);
 
         UpdateBadgeLayout();
-        UpdateControlUiLayout();
+        UpdateControlUiLayout(visualDt);
 
         UpdateMiniTabDrag();
         UpdateHoverAndClickThrough(visualDt);
@@ -327,6 +350,7 @@ public partial class Main : Node2D
 
     private void OpenCutscene(NarrativePresentation presentation, bool isReplay)
     {
+        _soundPanel?.CloseImmediate();
         if (_preCutsceneState is null)
             _preCutsceneState = new ViewSnapshot(_state, _view, _hideHudInExterior);
 

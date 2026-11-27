@@ -137,6 +137,9 @@ public sealed partial class StoryEngine
 
     public event Action? StateMutated;
 
+    /// <summary>말풍선 또는 컷신 대기열에 PlayAlertSound == true인 항목이 새로 들어갈 때 발행된다(PHASE3D_TECH 6.1절).</summary>
+    public event Action<NarrativePresentation>? NarrativeAlertRaised;
+
     public IReadOnlyList<StoryChapterData> GetLoadedChapters() => _orderedChapters;
 
     public StoryChapterData? GetChapterForSection(int section) =>
@@ -636,6 +639,8 @@ public sealed partial class StoryEngine
         if (IsPendingStoryDialogue(item.EntryId))
             return;
         _bubbleQueue.Enqueue(item);
+        if (item.PlayAlertSound)
+            NarrativeAlertRaised?.Invoke(item);
     }
 
     private void ApplyEffects(List<StoryEffectDef> effects, TrainSimulation? sim)
@@ -692,7 +697,7 @@ public sealed partial class StoryEngine
     }
 
     // L-8: 동일 우선순위 컷신의 삽입 순서를 보존하는 안정 삽입
-    private void EnqueueCutscene(NarrativePresentation item)
+    private void EnqueueCutscene(NarrativePresentation item, bool emitAlert = true)
     {
         if (_cutsceneQueue.Any(c => string.Equals(c.SourceId, item.SourceId, StringComparison.Ordinal)))
             return;
@@ -706,6 +711,8 @@ public sealed partial class StoryEngine
             }
         }
         _cutsceneQueue.Insert(insertAt, item);
+        if (emitAlert && item.PlayAlertSound)
+            NarrativeAlertRaised?.Invoke(item);
     }
 
     private MutableChapterProgress GetOrCreateProgress(string chapterId)

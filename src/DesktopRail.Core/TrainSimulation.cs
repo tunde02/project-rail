@@ -65,6 +65,7 @@ public sealed partial class TrainSimulation
     // 도메인 이벤트 (GameSession / StoryEngine 구독용)
     public event Action<double>? StepElapsed;
     public event Action<StationArrivalEventArgs>? StationArrived;
+    public event Action? TrainDeparted;
     public event Action<int>? FuelStalled;
     public event Action<int>? SectionAdvanced;
     public event Action<ZoneType, bool>? CabinQueueProcessed;
@@ -270,10 +271,21 @@ public sealed partial class TrainSimulation
             ArriveAtStation();
     }
 
-    /// <summary>운행 상태를 전환한다(출발 기적 등 전환 시점 훅을 붙일 단일 지점).</summary>
-    private void TransitionTo(TrainMotionState next)
+    /// <summary>
+    /// 운행 상태를 전환한다(출발 기적 등 전환 시점 훅의 단일 지점, PHASE3D_TECH 6.1절).
+    /// 정상 출발(DockedAtStation/StayingAtStation → Running)일 때만 TrainDeparted를 발행한다.
+    /// 연료 정지 회복(StalledOutOfFuel → Running)과 개발 점프(emitDeparted: false)에서는 내지 않는다.
+    /// </summary>
+    private void TransitionTo(TrainMotionState next, bool emitDeparted = true)
     {
+        var prev = MotionState;
         MotionState = next;
+        if (emitDeparted
+            && prev is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation
+            && next == TrainMotionState.Running)
+        {
+            TrainDeparted?.Invoke();
+        }
     }
 
     private void ArriveAtStation()
@@ -597,13 +609,13 @@ public sealed partial class TrainSimulation
         {
             StayOnNextStation = false;
             DwellRemainingSeconds = 0.0;
-            TransitionTo(TrainMotionState.Running);
+            TransitionTo(TrainMotionState.Running, emitDeparted: false);
         }
         else if (MotionState == TrainMotionState.StalledOutOfFuel)
         {
             double minFuel = Math.Max(TankCapacity * 0.5, RestartFuelThreshold + 30.0);
             FuelTank = Math.Clamp(Math.Max(FuelTank, minFuel), 0.0, TankCapacity);
-            TransitionTo(TrainMotionState.Running);
+            TransitionTo(TrainMotionState.Running, emitDeparted: false);
         }
     }
 

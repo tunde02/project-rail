@@ -45,13 +45,19 @@ public partial class Main
             _cutscene.CloseWithoutComplete();
             _preCutsceneState = null;
         }
+        _soundPanel?.CloseImmediate();
         _tooltip.Hide();
         ApplyState(DockState.Collapsed);
     }
 
-    /// <summary>최소화 뷰의 입력: 좌클릭 누름에서 드래그를 준비하고, 떼면 드래그였으면 위치 저장, 아니면 일반 뷰로.</summary>
+    /// <summary>최소화 뷰의 입력: 우클릭은 드래그 판정 없이 메뉴 열기, 좌클릭은 드래그 이동 또는 일반 뷰 전환.</summary>
     private void HandleMiniTabInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        {
+            ShowMiniTabContextMenu();
+            return;
+        }
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
         {
             if (mb.Pressed)

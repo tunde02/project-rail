@@ -13,6 +13,10 @@ run/low_processor_mode=true
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0, 0, 0, 0)
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [display]
 
 window/size/viewport_width=1280

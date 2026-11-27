@@ -452,7 +452,7 @@ public partial class Main
 
     private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)
     {
-        if (!cursorInWindow || _clickThrough || _state == DockState.Collapsed || _cutscene.IsActive || _interior.IsDragging)
+        if (!cursorInWindow || _clickThrough || _state == DockState.Collapsed || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
         {
             _tooltip.Hide();
             return;

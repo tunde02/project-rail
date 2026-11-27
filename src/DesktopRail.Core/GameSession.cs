@@ -27,10 +27,12 @@ public sealed class GameSession
 
         Simulation.StepElapsed += OnStepElapsed;
         Simulation.StationArrived += OnStationArrived;
+        Simulation.TrainDeparted += OnTrainDeparted;
         Simulation.FuelStalled += OnFuelStalled;
         Simulation.SectionAdvanced += OnSectionAdvanced;
         Simulation.StateMutated += MarkDirty;
         Story.StateMutated += MarkDirty;
+        Story.NarrativeAlertRaised += OnNarrativeAlertRaised;
     }
 
     public static GameSession CreateNew(
@@ -123,6 +125,24 @@ public sealed class GameSession
 
     /// <summary>런타임 SettleOffline 직후 발행되는 이벤트(앱 시작 LoadAndSettle에서는 발행하지 않음, PHASE3D_TECH 4.5절).</summary>
     public event Action<OfflineSettlement>? OfflineSettled;
+
+    /// <summary>정류장 도착 이벤트(StoryEngine.OnStationArrived 처리 뒤 발행, PHASE3D_TECH 6.1절).</summary>
+    public event Action<StationArrivalEventArgs>? StationArrived;
+
+    /// <summary>정상 출발 이벤트(DockedAtStation/StayingAtStation → Running, 연료 회복·개발 점프 제외).</summary>
+    public event Action? TrainDeparted;
+
+    /// <summary>연료 부족 정지 이벤트(StoryEngine.OnFuelStalled 처리 뒤 발행).</summary>
+    public event Action<int>? FuelStalled;
+
+    /// <summary>새 구간 개통 이벤트(StoryEngine.OnSectionAdvanced 처리 뒤 발행).</summary>
+    public event Action<int>? SectionAdvanced;
+
+    /// <summary>감정 조율 해금 성공 이벤트.</summary>
+    public event Action<EmotionUnlockResult>? EmotionUnlocked;
+
+    /// <summary>말풍선·컷신 대기열에 PlayAlertSound == true인 항목이 새로 들어갈 때 발행.</summary>
+    public event Action<NarrativePresentation>? NarrativeAlert;
 
     /// <summary>UI 설정을 변경하고 자동 저장 dirty 플래그를 세운다(생성자 초기화와 구분, PHASE3D_TECH 4.1절).</summary>
     public void UpdateUiSettings(UiSettingsSnapshot settings)
@@ -231,7 +251,10 @@ public sealed class GameSession
         var ch = Story.GetChapterForSection(Simulation.Section);
         if (ch?.Emotion is not { } emo)
             return new EmotionUnlockResult(false, EmotionUnlockFailure.UnknownEmotion, null, false);
-        return Story.TryUnlockEmotion(emo.Id, Simulation);
+        var result = Story.TryUnlockEmotion(emo.Id, Simulation);
+        if (result.Succeeded)
+            EmotionUnlocked?.Invoke(result);
+        return result;
     }
 
     /// <summary>통합 세이브 스냅샷을 생성한다(차고 중이면 기존 OfflineSinceUtc 보존, H2).</summary>
@@ -252,14 +275,30 @@ public sealed class GameSession
         Story.EvaluateTick(Simulation);
 
     // PHASE3E_TECH 3.1절: 스토리 대화가 생겨도 정차를 늘리지 않는다. 열차는 늘 기본 정차 뒤 출발한다.
-    private void OnStationArrived(StationArrivalEventArgs arrival) =>
+    // PHASE3D_TECH 6.1절: 바깥용 오디오/도메인 이벤트는 StoryEngine 처리 뒤에 발행한다(H-1 계약).
+    private void OnStationArrived(StationArrivalEventArgs arrival)
+    {
         Story.OnStationArrived(Simulation, arrival);
+        StationArrived?.Invoke(arrival);
+    }
 
-    private void OnFuelStalled(int stallCount) =>
+    private void OnTrainDeparted() =>
+        TrainDeparted?.Invoke();
+
+    private void OnFuelStalled(int stallCount)
+    {
         Story.OnFuelStalled(Simulation, stallCount);
+        FuelStalled?.Invoke(stallCount);
+    }
 
-    private void OnSectionAdvanced(int newSection) =>
+    private void OnSectionAdvanced(int newSection)
+    {
         Story.OnSectionAdvanced(Simulation, newSection);
+        SectionAdvanced?.Invoke(newSection);
+    }
+
+    private void OnNarrativeAlertRaised(NarrativePresentation presentation) =>
+        NarrativeAlert?.Invoke(presentation);
 
     private void MarkDirty() => IsDirty = true;
 }
