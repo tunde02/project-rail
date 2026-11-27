@@ -430,8 +430,10 @@ public sealed class EventStationHoldTests
         Assert.True(session.Story.HasActiveStationHoldEntries);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
 
-        // 2정차 항목을 확인해야 비로소 홀드가 해제됨
+        // 2정차 항목(사연 1 step 2 + 첫 승무원 루카 합류, 2026-11-27부터 같은 역)을 모두 확인해야 비로소 홀드가 해제됨
         Assert.True(session.Story.MarkJournalRead("ch0_story_1#step2"));
+        Assert.True(session.Simulation.IsEventHoldActive);
+        Assert.True(session.Story.MarkJournalRead("ch0_first_crew"));
         Assert.False(session.Simulation.IsEventHoldActive);
     }
 

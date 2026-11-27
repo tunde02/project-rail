@@ -91,6 +91,7 @@ CREW_PER_CAR = 2
 CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1) (첫 승무원은 FIRST_CREW_FREE로 0G, 순번은 1로 카운트)
 CREW_COST_GROWTH = 1.6
 FIRST_CREW_FREE = True  # 오너 결정(2026-11-25): 첫 승무원만 무료(0G) 즉시 배치
+FIRST_CREW_STOP = 2  # 오너 결정(2026-11-27): 첫 승무원은 0구간 2번째 정류장 도착 때 합류(이전: 누적 실행 1시간)
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 
 # ---- 비용 (GDD 4.4.6) ----
@@ -443,8 +444,6 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             t.b = dict(zip(ZONES, buffs(online)))
         t.inn_acc += t.b["inn"]
         t.inn_n += 1
-        if online == 60:
-            t.crew_pending += 1  # 첫 승무원
         prod = t.fuel_prod()
         t.gears = min(t.gears + t.gear_rate(), max(t.gears, t.store_cap()))
         if dwell > 0:
@@ -485,6 +484,8 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             sec["fuel_income"] += fuel_income
             sec["intervals"].append(online - sec["last"])
             sec["last"] = online
+            if k == 0 and stops == FIRST_CREW_STOP:
+                t.crew_pending += 1  # 첫 승무원
             if stories is not None and stops == math.ceil(stories[k] / 2) * STORY_LEN[k] * STORY_CYCLE:
                 t.crew_pending += 1  # 감정 사이 전조 시점에 사연 승무원 합류
         sec["minutes"] += 1

@@ -201,15 +201,8 @@ public class StoryEngineTests
         Assert.False(clara.IsAssigned);
         Assert.False(clara.IsPlacementSettled);
         Assert.Equal(160.0, session.Simulation.NextStoryCrewPlacementCost, 1e-6);
-
-        // H-1 실증 2 회귀: 1시간 전 구간 이동(0→1)이 일어나도 3600초 경과 시 루카가 영구 누락되지 않고 합류
-        var earlyJump = GameSession.CreateNew(ch0);
-        earlyJump.Start();
-        earlyJump.Story.CompleteCutscene("ch0_opening");
-        Assert.True(earlyJump.Simulation.AdvanceSection());
-        Assert.Equal(1, earlyJump.Simulation.Section);
-        earlyJump.Advance(3650.0, NoBuff);
-        Assert.Contains(earlyJump.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned);
+        // H-1 실증 2(1시간 전 구간 이동 뒤 3600초 합류)는 첫 승무원이 시간 트리거였을 때의 회귀다.
+        // 2026-11-27부터 0구간 2정차 도착 트리거라, 정상 플레이에서는 2정차 전에 0구간을 떠날 수 없어 뺐다.
     }
 
     [Fact]
@@ -395,21 +388,21 @@ public class StoryEngineTests
         Assert.Contains("ch0_foreshadow_2", session.Story.FiredEventIds);
         Assert.Equal("stirring", session.Story.GirlMoodState);
 
-        // 1시간 첫 승무원 루카(무료 즉시 배치) + 16정차 클라라(합류 대기) 확인
+        // 2정차 첫 승무원 루카(무료 즉시 배치) + 16정차 클라라(합류 대기) 확인
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned && c.IsPlacementSettled);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
 
-        // 3. 오너 결정 1: 28정차 사연 4 완료 즉시(톱니 120 충족) 조율 가능
+        // 3. 오너 결정 1: 28정차 사연 4 완료 즉시(0구간 톱니 충족) 조율 가능
         var tunerStatus = session.Story.GetEmotionTunerStatus(session.Simulation)!;
         Assert.Equal("joy", tunerStatus.EmotionId);
-        Assert.Equal(120.0, tunerStatus.RequiredGears, 1e-6);
+        Assert.Equal(EconomyRules.EmotionTunerGears[0], tunerStatus.RequiredGears, 1e-6);
         Assert.True(tunerStatus.CanUnlock);
 
         double gearsBefore = session.Simulation.Gears;
         var unlock = session.TryUnlockCurrentEmotion();
         Assert.True(unlock.Succeeded);
         Assert.True(unlock.SectionAdvanced);
-        Assert.Equal(gearsBefore - 120.0, session.Simulation.Gears, 1e-4);
+        Assert.Equal(gearsBefore - EconomyRules.EmotionTunerGears[0], session.Simulation.Gears, 1e-4);
         Assert.Contains("joy", session.Story.UnlockedEmotionIds);
         Assert.Equal("joy_unlocked", session.Story.GirlMoodState);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_joy"); // 마르타 합류

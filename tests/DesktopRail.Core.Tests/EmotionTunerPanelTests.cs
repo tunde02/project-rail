@@ -115,7 +115,7 @@ public sealed class EmotionTunerPanelTests
         Assert.NotNull(state.Status);
         Assert.Equal(0, state.Status!.CompletedStories);
         Assert.Equal(4, state.Status.RequiredStories);
-        Assert.Equal(120.0, state.Status.RequiredGears, 6);
+        Assert.Equal(EconomyRules.EmotionTunerGears[0], state.Status.RequiredGears, 6);
         Assert.Null(EmotionTunerPanel.FindPendingClimax(session.Story, state));
     }
 
@@ -265,7 +265,7 @@ public sealed class EmotionTunerPanelTests
         var (restored, settlement) = GameSession.LoadAndSettle(lacking.CaptureSnapshot(saved), new[] { ch0 }, saved.AddHours(12));
         Assert.True(settlement.AppliedSeconds > 0);
         restored.ClaimOfflineRewards();
-        Assert.True(restored.Simulation.Gears >= 120.0, $"gears={restored.Simulation.Gears}");
+        Assert.True(restored.Simulation.Gears >= EconomyRules.EmotionTunerGears[0], $"gears={restored.Simulation.Gears}");
         Assert.Equal(EmotionTunerPhase.Ready, EmotionTunerPanel.Evaluate(restored.Story, restored.Simulation).Phase);
     }
 
@@ -408,16 +408,17 @@ public sealed class EmotionTunerPanelTests
     [Fact]
     public void GearsJustBelowCost_ReadyDisplayAndUnlockAgree()
     {
-        // 테스트 9 + L1: 소비 판정 허용 오차(1e-9) 안쪽이면 Ready·해금 성공·표시 120/120이 모두 일치한다.
+        // 테스트 9 + L1: 소비 판정 허용 오차(1e-9) 안쪽이면 Ready·해금 성공·표시 130/130(0구간 톱니)이 모두 일치한다.
         var session = ClimaxReadySession(out _);
         var sim = session.Simulation;
         Assert.True(sim.SpendGears(sim.Gears).Succeeded);
-        sim.GrantResources(0, 120.0 - 1e-10);
-        Assert.True(sim.Gears < 120.0);
+        double cost = EconomyRules.EmotionTunerGears[0];
+        sim.GrantResources(0, cost - 1e-10);
+        Assert.True(sim.Gears < cost);
 
         var state = EmotionTunerPanel.Evaluate(session.Story, sim);
         Assert.Equal(EmotionTunerPhase.Ready, state.Phase);
-        Assert.Equal(120, EmotionTunerPanel.DisplayedGears(state.Status!));
+        Assert.Equal((int)cost, EmotionTunerPanel.DisplayedGears(state.Status!));
         Assert.True(session.TryUnlockCurrentEmotion().Succeeded);
     }
 }

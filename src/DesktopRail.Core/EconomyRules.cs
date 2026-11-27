@@ -36,13 +36,13 @@ public static class EconomyRules
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 120.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 };
+    public static readonly double[] EmotionTunerGears = { 130.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 };
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
     public const double CrewBaseCoinCost = 100.0;
     public const double CrewCostGrowth = 1.6;
-    public const double FirstCrewElapsedSeconds = 3600.0; // 누적 실행 1시간(GDD 4.4.6)
+    public const int FirstCrewSectionStop = 2; // 0구간 2번째 정류장 도착 때 합류(GDD 4.4.6, 2026-11-27 오너 결정. 이전: 누적 실행 1시간)
     public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
 
     public const double OfflineProductionRate = 0.5;          // 버프 제외 생산량의 50%
