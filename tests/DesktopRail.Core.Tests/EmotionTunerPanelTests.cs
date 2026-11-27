@@ -114,7 +114,7 @@ public sealed class EmotionTunerPanelTests
         Assert.Equal("ch0_joy_climax", state.ClimaxEventId);
         Assert.NotNull(state.Status);
         Assert.Equal(0, state.Status!.CompletedStories);
-        Assert.Equal(4, state.Status.RequiredStories);
+        Assert.Equal(EconomyRules.SectionCoreStoryCounts[0], state.Status.RequiredStories);
         Assert.Equal(EconomyRules.EmotionTunerGears[0], state.Status.RequiredGears, 6);
         Assert.Null(EmotionTunerPanel.FindPendingClimax(session.Story, state));
     }
@@ -324,19 +324,19 @@ public sealed class EmotionTunerPanelTests
         session.Start();
         session.Simulation.GrantResources(0, EconomyRules.EmotionTunerGears[0]);
         session.SetAway(true);
-        for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_4#step4"); guard++)
+        for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_2#step4"); guard++)
         {
             AcknowledgeAllBubbles(session);
             Assert.True(DevJumps.JumpToNextStation(session));
         }
         session.SetAway(false);
 
-        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_4#step4"));
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_2#step4"));
         var blocked = EmotionTunerPanel.Evaluate(session.Story, session.Simulation);
         Assert.Equal(EmotionTunerPhase.Gathering, blocked.Phase);
-        Assert.Equal(3, blocked.Status!.CompletedStories);
-        Assert.Equal(3, blocked.Status.CollectedMaterials);
-        Assert.Equal("핵심 사연 진행 중 (3/4)", blocked.Status.BlockReason);
+        Assert.Equal(1, blocked.Status!.CompletedStories);
+        Assert.Equal(1, blocked.Status.CollectedMaterials);
+        Assert.Equal("핵심 사연 진행 중 (1/2)", blocked.Status.BlockReason);
         double gears = session.Simulation.Gears;
         Assert.Equal(EmotionUnlockFailure.StoriesIncomplete, session.TryUnlockCurrentEmotion().Failure);
         Assert.Equal(gears, session.Simulation.Gears);

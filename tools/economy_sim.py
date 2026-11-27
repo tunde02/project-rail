@@ -36,8 +36,8 @@ import math
 import random
 import sys
 
-# ---- 목표 (GDD 4.4.9) ----
-TARGET_HOURS = [7, 18, 32, 50, 70, 95, 120]
+# ---- 목표 (GDD 4.4.9, 2026-11-27 D8: 첫 감정 빠른 기준 ~2시간) ----
+TARGET_HOURS = [2.6, 10, 20, 34, 52, 74, 100]
 EMOTIONS = ["기쁨", "호기심", "즐거움", "슬픔", "분노", "두려움", "사랑"]
 
 # ---- 하루 사용 패턴 (GDD 4.4.8, 4.4.9) ----
@@ -47,13 +47,13 @@ OFFLINE_RATE = 0.5  # 연료실·공방만, 버프 없는 생산량의 50%
 OFFLINE_MAX_HOURS = 12
 
 # ---- 노선과 사연 (GDD 4.4.7) ----
-BASE_STOP_MIN = 15  # 1레벨 속도로 거리 1.0을 가는 시간(분)
-FIRST_STOP_DIST = 0.67  # 오프닝 첫 역만 짧게(약 10분)
+BASE_STOP_MIN = 12  # 1레벨 속도로 거리 1.0을 가는 시간(분)
+FIRST_STOP_DIST = 0.67  # 오프닝 첫 역만 짧게(약 8분)
 SECTION_DIST = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5]  # 본편 7구간(k = 0~6)
 STORY_LEN = [4, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
-TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 28정차)
-LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차(2·3정차 루카 만남·합류에 2정차 밀려 제때 읽으면 30정차)
+TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 12정차)
+LOCKED_STORIES = {0: 2}  # 0구간 수직 슬라이스 확정(D8, C-1): 핵심 사연 2개 × 4정차(2·3정차 루카 만남·합류에 2정차 밀려 제때 읽으면 14정차)
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
 # 방치 사용자가 사연 단계가 전달된 뒤 그 대화를 확인하기까지의 실행 시간(분). 0이면 도착한 정차에서 바로 확인한다.
@@ -159,8 +159,8 @@ SEATS = 4
 OCCUPANCY = 0.75
 FARE = 5
 STOP_BONUS = 5  # 거리 1.0당, 구간마다 x2
-GEARS_PER_MIN = 0.5
-STORE_HOURS = 24  # 공방 창고: 버프 없는 생산량의 24시간분
+GEARS_PER_MIN = 0.28
+STORE_HOURS = 3  # 공방 창고: 버프 없는 생산량의 3시간분(PHASE3E_TECH 6절, 목표 2~3시간분)
 CREW_BONUS = 0.2
 CREW_PER_CAR = 2
 CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1) (첫 승무원은 FIRST_CREW_FREE로 0G, 순번은 1로 카운트)
@@ -170,16 +170,16 @@ FIRST_CREW_STOP = 3  # 보정 모드(사연 없음)의 첫 승무원 합류 정�
 FIRST_CREW_MEET_STOP = 2  # 오너 결정(2026-11-27): 루카는 0구간 2번째 정류장에서 만나고, 만남을 읽은 다음 정류장에서 합류
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 
-# ---- 비용 (GDD 4.4.6, PHASE3E_TECH 5.2절 임시값) ----
-COST_GROWTH = 1.2
-ENGINE_COST_GROWTH = 1.45
-UPGRADE_COIN = {"fuel": 30, "engine": 60, "inn": 40, "workshop": 30}
-UPGRADE_GEAR = {"fuel": 5, "engine": 10, "inn": 5, "workshop": 0}
-CABIN_GROWTH = 1.25  # 선실 증설 증가율(임시값)
-CABIN_BASE_GEAR = 10  # 세 구역 동일 톱니 기본값(임시값)
-TUNER_HOURS_OF_GEARS = 1.0
+# ---- 비용 (GDD 4.4.6, PHASE3E_TECH 6절 재보정) ----
+COST_GROWTH = 1.22
+ENGINE_COST_GROWTH = 1.42
+UPGRADE_COIN = {"fuel": 12, "engine": 30, "inn": 15, "workshop": 12}
+UPGRADE_GEAR = {"fuel": 3, "engine": 6, "inn": 4, "workshop": 0}
+CABIN_GROWTH = 1.32
+CABIN_BASE_GEAR = 24  # 선실 증설은 톱니 비중을 높게(정류장에서 톱니를 쓰는 리듬)
+TUNER_HOURS_OF_GEARS = 0.5
 ENGINE_CAP = lambda k: 7 + 3 * k  # 7 → 25
-ZONE_CAP = lambda k: 13 + 2 * k  # 13 → 25
+ZONE_CAP = lambda k: 15 + 3 * k  # 15 → 33
 CABIN_CAP = lambda k: 5 + 5 * k  # 0구간 5 → 6구간 35
 VISUAL_CARS = lambda z, c: 1 if z == "engine" else 1 + min(3, c // 5)
 CREW_DIVISOR = lambda z, c: 1.0 if z == "engine" else 1.0 + (c - 1) / 5.0
@@ -507,7 +507,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
 
     def new_sec():
         return {"purchases": 0, "income": 0.0, "fuel_income": 0.0, "minutes": 0, "intervals": [],
-                "last": online, "start": online, "engine_capped": None, "capped": 0,
+                "last": online, "start": online, "engine_capped": None, "capped": 0, "gear_wait": 0,
                 "decor": sum(t.decor), "decor_coins": t.decor_coins, "fuel_bought": t.fuel_bought,
                 "stalled": 0, "stall_count": t.stall_count}
 
@@ -581,8 +581,11 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             ready = reserve and t.gears >= tuner[k]
         t.shop(reserve, docked=(dwell > 0))
         sec["purchases"] += t.purchases - before
-        if not t.options(False):
+        rem_opts = t.options(False)
+        if not rem_opts:
             sec["capped"] += 1
+        elif t.coins >= rem_opts[0][0] and t.gears < rem_opts[0][1]:
+            sec["gear_wait"] += 1
         if sec["engine_capped"] is None and t.level["engine"] >= ENGINE_CAP(t.section):
             sec["engine_capped"] = online - sec["start"]
         if ready:
@@ -602,6 +605,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
                 "tuner_h": (tuner[k] / (t.gear_rate() * 60)) if tuner else None,
                 "income_h": sec["income"] / span * 60,
                 "capped": sec["capped"] / span,
+                "gear_wait": sec["gear_wait"] / span,
                 "decor": sum(t.decor) - sec["decor"],
                 "decor_share": (t.decor_coins - sec["decor_coins"]) / sec["income"] if sec["income"] else 0,
                 "fuel_bought": t.fuel_bought - sec["fuel_bought"],
@@ -676,7 +680,7 @@ def table(rec, verbose):
             lv = " ".join(f"{z[0].upper()}{'/'.join(map(str, r['levels'][z]))}" for z in ZONES)
             out.append(f"  {r['emotion']}: 정차 {r['stops']}, 하중 ×{r['load']:.2f}, 연료 생산/소비 {r['fuel_ratio']:.2f}, "
                        f"연료 판매 비중 {r['fuel_share'] * 100:.1f}%, 기관실 상한 도달 {ec}, 조율 장치 {r['tuner_h']:.2f}시간분, {lv}")
-            out.append(f"    금화 수입 {r['income_h']:,.0f}/시간, 살 업그레이드 없음 {r['capped'] * 100:.0f}%, "
+            out.append(f"    금화 수입 {r['income_h']:,.0f}/시간, 살 업그레이드 없음 {r['capped'] * 100:.0f}%, 톱니 대기 {r['gear_wait'] * 100:.0f}%, "
                        f"장식품 {r['decor']}개(수입의 {r['decor_share'] * 100:.0f}%), 연료 구매 {r['fuel_bought']:,.0f}, "
                        f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명")
     return "\n".join(out)

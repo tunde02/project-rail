@@ -24,19 +24,19 @@ public enum TrainMotionState
 /// </summary>
 public static class EconomyRules
 {
-    public const double BaseStopMinutes = 15.0;     // 1레벨 속도로 거리 1.0 주행 시간(분)
-    public const double FirstStopDistance = 0.67;   // 오프닝 첫 역 거리(약 10분)
+    public const double BaseStopMinutes = 12.0;     // 1레벨 속도로 거리 1.0 주행 시간(분, 2026-11-27 D8·④ 재보정)
+    public const double FirstStopDistance = 0.67;   // 오프닝 첫 역 거리(약 8분)
     public const double DwellSeconds = 60.0;        // 정류장 자동 정차 시간(1분)
 
     public static readonly double[] SectionDistances = { 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 };
     public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
 
     // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
-    public static readonly int[] SectionCoreStoryCounts = { 4, 7, 8, 9, 10, 9, 8 }; // 총 55개 (③ 선실 개수 임시 수치 기준, ④에서 재보정)
+    public static readonly int[] SectionCoreStoryCounts = { 2, 5, 8, 8, 11, 10, 10 }; // 총 54개 (0구간 C-1: 2×4=정준 12정차, 루카 만남·합류에 밀려 제때 읽으면 14정차)
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 460.0, 5790.0, 9480.0, 14160.0, 29290.0, 37400.0, 71160.0 }; // economy_sim.py 보정 결과(③ 임시 수치, ④에서 재보정)
+    public static readonly double[] EmotionTunerGears = { 140.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py ④ 재보정 결과(GDD 4.4.11)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
@@ -67,16 +67,16 @@ public static class EconomyRules
     public const double UnitFare = 5.0;
     public const double StopBonusBase = 5.0;        // 거리 1.0당 금화 5, 구간마다 ×2
 
-    public const double GearsPerMin = 0.5;
-    public const double StoreHours = 24.0;          // 공방 창고: 버프 제외 생산의 24시간분
+    public const double GearsPerMin = 0.28;
+    public const double StoreHours = 3.0;           // 공방 창고: 버프 제외 생산의 3시간분(PHASE3E_TECH 6절 재보정)
 
     public const double StoryCrewBonus = 0.2;
     public const double GeneralCrewBonus = 0.05;
 
-    public const double UpgradeGrowth = 1.2;
-    public const double EngineUpgradeGrowth = 1.45;
-    public const double CabinGrowth = 1.25;         // 선실 증설 비용 증가율 (임시값, ④에서 확정, PHASE3E_TECH 5.2절)
-    public const double CabinBaseGear = 10.0;       // 선실 증설 톱니 기본값 (세 구역 동일, 임시값)
+    public const double UpgradeGrowth = 1.22;
+    public const double EngineUpgradeGrowth = 1.42;
+    public const double CabinGrowth = 1.32;         // 선실 증설 비용 증가율 (④ 재보정 확정)
+    public const double CabinBaseGear = 24.0;       // 선실 증설 톱니 기본값 (세 구역 동일, 톱니 병목 10~30% 목표)
     public const int CabinsPerVisualCar = 5;        // 선실 5개마다 그림 칸 +1 (최대 +3 → 총 4칸, A4)
     public const int MaxExtraVisualCars = 3;
 
@@ -86,18 +86,18 @@ public static class EconomyRules
 
     public static double UpgradeBaseCoin(ZoneType zone) => zone switch
     {
-        ZoneType.Fuel => 30.0,
-        ZoneType.Engine => 60.0,
-        ZoneType.Inn => 40.0,
-        ZoneType.Workshop => 30.0,
+        ZoneType.Fuel => 12.0,
+        ZoneType.Engine => 30.0,
+        ZoneType.Inn => 15.0,
+        ZoneType.Workshop => 12.0,
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
 
     public static double UpgradeBaseGear(ZoneType zone) => zone switch
     {
-        ZoneType.Fuel => 5.0,
-        ZoneType.Engine => 10.0,
-        ZoneType.Inn => 5.0,
+        ZoneType.Fuel => 3.0,
+        ZoneType.Engine => 6.0,
+        ZoneType.Inn => 4.0,
         ZoneType.Workshop => 0.0,
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
@@ -121,7 +121,7 @@ public static class EconomyRules
     public static int MaxLevel(ZoneType zone, int section)
     {
         int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-        return zone == ZoneType.Engine ? 7 + 3 * k : 13 + 2 * k;
+        return zone == ZoneType.Engine ? 7 + 3 * k : 15 + 3 * k;
     }
 
     /// <summary>구간 k(0~6)에서의 구역당 최대 선실 수(PHASE3E_TECH 5.2절). 기관실은 항상 1 고정.</summary>

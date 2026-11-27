@@ -211,8 +211,9 @@ public sealed class ArrivalSequenceTests
     [Fact]
     public void RemainingRealSeconds_MatchesCoreDistanceFormula()
     {
-        Assert.Equal(900, ArrivalSequence.RemainingRealSeconds(1.0, 1.0, 1.0, true), precision: 9);
-        Assert.Equal(22.5, ArrivalSequence.RemainingRealSeconds(1.0, 1.0, 40.0, true), precision: 9);
+        double baseSec = EconomyRules.BaseStopMinutes * 60.0;
+        Assert.Equal(baseSec, ArrivalSequence.RemainingRealSeconds(1.0, 1.0, 1.0, true), precision: 9);
+        Assert.Equal(baseSec / 40.0, ArrivalSequence.RemainingRealSeconds(1.0, 1.0, 40.0, true), precision: 9);
         Assert.True(double.IsPositiveInfinity(ArrivalSequence.RemainingRealSeconds(1.0, 1.0, 1.0, running: false)));
         Assert.True(double.IsPositiveInfinity(ArrivalSequence.RemainingRealSeconds(1.0, 0.0, 1.0, true)));
     }
@@ -272,7 +273,8 @@ public sealed class ArrivalSequenceTests
             double sec = ArrivalPreview.MinLegRealSeconds(k);
             Assert.True(sec > ArrivalSequence.SequenceSeconds * 2, $"{k}구간 최고 속도 구간 시간 {sec:0}초");
         }
-        Assert.InRange(ArrivalPreview.MinLegRealSeconds(0), 317, 319);
+        // BaseStopMinutes=12분 기준 0구간 최고 속도 구간 시간 약 254.6초(4.2분 > 2분 시퀀스의 2배)
+        Assert.InRange(ArrivalPreview.MinLegRealSeconds(0), 253, 256);
         // 첫 역(거리 0.67): 1레벨 기관실 + 버프 최대에서도 약 402초
         double firstStop = EconomyRules.FirstStopDistance * EconomyRules.BaseStopMinutes * 60.0 / (1.0 + BuffGauge.MaxBonus);
         Assert.True(firstStop > ArrivalSequence.SequenceSeconds);

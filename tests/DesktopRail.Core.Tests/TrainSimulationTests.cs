@@ -24,8 +24,8 @@ public class TrainSimulationTests
     public void FirstStationArrival_SettlesFareBonusAndSurplusFuel()
     {
         var sim = new TrainSimulation();
-        // 첫 역 거리 0.67, 1레벨 속도 1.0 → 0.67 * 15분 = 10.05분 = 603초
-        for (int s = 0; s < 604; s++)
+        // 첫 역 거리 0.67, 1레벨 속도 1.0 → 0.67 * 12분 = 8.04분 = 482.4초
+        for (int s = 0; s < 483; s++)
             sim.Tick(1.0, NoBuff);
 
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
@@ -42,7 +42,7 @@ public class TrainSimulationTests
     public void DwellAndStayMode_ControlDeparture()
     {
         var sim = new TrainSimulation();
-        for (int s = 0; s < 604; s++)
+        for (int s = 0; s < 483; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
@@ -57,7 +57,7 @@ public class TrainSimulationTests
         Assert.Equal(TrainMotionState.Running, sim.MotionState);
 
         // 자동 정차(60초)는 시간이 지나면 스스로 출발
-        sim.Tick(15.0 * 60.0 + 1.0, NoBuff);
+        sim.Tick(EconomyRules.BaseStopMinutes * 60.0 + 1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
         sim.Tick(61.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, sim.MotionState);
@@ -99,7 +99,7 @@ public class TrainSimulationTests
         Assert.False(sim.CanAddCabin(ZoneType.Engine));
 
         // 첫 역 도착 후 정차 중 선실 증설 가능(레벨 조건 없음)
-        sim.Tick(604.0, NoBuff);
+        sim.Tick(483.0, NoBuff);
         Assert.True(sim.IsDockedAtStation);
         Assert.True(sim.CanAddCabin(ZoneType.Inn));
 
@@ -147,7 +147,7 @@ public class TrainSimulationTests
         Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c1", ZoneType.Fuel));
         Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Fuel));
 
-        sim.Tick(604.0, NoBuff); // 정차
+        sim.Tick(483.0, NoBuff); // 정차
         sim.ToggleStay();
         double prevProd = sim.FuelProductionPerMin(1.0);
         for (int c = 2; c <= 15; c++)
@@ -173,7 +173,7 @@ public class TrainSimulationTests
         Assert.Equal(0.0, sim.TryBuyFuel(50), Tol);
 
         // 첫 역 도착 후 정차 중 구매 가능 (0번 역 시세 1.0 → 단가 2.0)
-        for (int s = 0; s < 604; s++)
+        for (int s = 0; s < 483; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 

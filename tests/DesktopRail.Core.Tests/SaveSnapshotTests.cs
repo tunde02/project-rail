@@ -23,7 +23,7 @@ public class SaveSnapshotTests
 
         session.Simulation.GrantResources(50_000, 5_000);
         for (int i = 0; i < 9; i++) Assert.True(session.Simulation.TryUpgrade(ZoneType.Inn));
-        session.Advance(604.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
+        session.Advance(483.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
         Assert.True(session.Simulation.TryAddCabin(ZoneType.Inn)); // 정차 중 선실 증설
         session.Advance(96.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 출발 + 부분 주행 + 여관 버프 누적
         Assert.True(session.Simulation.AddCrew("crew_ch0_first", "루카"));
@@ -165,8 +165,9 @@ public class SaveSnapshotTests
         session.EnterOffline(t0.AddHours(12));
         var second = session.SettleOffline(t0.AddHours(24));
         Assert.Equal(12 * 3600.0, second.AppliedSeconds, Tol);
-        Assert.True(session.Simulation.Gears > gearsBeforeSecond); // 이전 180 톱니 자동 수령 확인
-        Assert.Equal(180.0, session.Simulation.PendingOfflineGears, Tol);
+        double expectedOfflineGears = EconomyRules.GearsPerMin * 720.0 * EconomyRules.OfflineProductionRate;
+        Assert.True(session.Simulation.Gears > gearsBeforeSecond); // 이전 오프라인 톱니 자동 수령 확인
+        Assert.Equal(expectedOfflineGears, session.Simulation.PendingOfflineGears, Tol);
 
         // 시계 역행(음수 경과): 보상 0이지만 OfflineSinceUtc는 정상 null 초기화되어 차고 고착 방지
         session.EnterOffline(t0.AddHours(25));

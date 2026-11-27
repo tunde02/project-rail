@@ -31,7 +31,7 @@ public class TrainSimulationPhase3Tests
         sim.GrantResources(1_000_000, 1_000_000);
 
         // 0구간 첫 역 도착 후 1구간으로 전환
-        sim.Tick(604.0, NoBuff);
+        sim.Tick(483.0, NoBuff);
         Assert.Equal(1, sim.SectionStops);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
@@ -176,9 +176,10 @@ public class TrainSimulationPhase3Tests
         Assert.Equal(0.0, sim.ElapsedSeconds, Tol);
         Assert.Equal(0, sim.TotalStops);
         Assert.Equal(0.0, sim.Coins, Tol);
-        // 1레벨 연료 1/분 × 720분 × 0.5 = 360, 톱니 0.5/분 × 720분 × 0.5 = 180
+        // 1레벨 연료 1/분 × 720분 × 0.5 = 360, 톱니 GearsPerMin × 720분 × 0.5
+        double expectedOfflineGears = EconomyRules.GearsPerMin * 720.0 * EconomyRules.OfflineProductionRate;
         Assert.Equal(360.0, s1.FuelProduced, Tol);
-        Assert.Equal(180.0, s1.GearsProduced, Tol);
+        Assert.Equal(expectedOfflineGears, s1.GearsProduced, Tol);
 
         // 미수령 상태에서 추가 호출해도 누적 12시간 상한 초과 불가
         var s2 = sim.ApplyOffline(3600.0);
@@ -190,14 +191,14 @@ public class TrainSimulationPhase3Tests
         var claim = sim.ClaimOfflineRewards();
         Assert.Equal(50.0, claim.FuelToTank, Tol);
         Assert.Equal(310.0, claim.FuelToSurplus, Tol);
-        Assert.Equal(180.0, claim.GearsClaimed, Tol);
-        Assert.Equal(gearCapBefore + 180.0, sim.Gears, Tol);
+        Assert.Equal(expectedOfflineGears, claim.GearsClaimed, Tol);
+        Assert.Equal(gearCapBefore + expectedOfflineGears, sim.Gears, Tol);
         Assert.Equal(0.0, sim.PendingOfflineSeconds, Tol);
         Assert.False(sim.HasPendingOfflineRewards);
 
         // 다음 Tick에서도 창고 초과 톱니가 깎이지 않고 보존되며, 첫 역에서 SurplusFuel 판매됨
-        sim.Tick(604.0, NoBuff);
-        Assert.True(sim.Gears >= gearCapBefore + 180.0 - 1e-6);
+        sim.Tick(483.0, NoBuff);
+        Assert.True(sim.Gears >= gearCapBefore + expectedOfflineGears - 1e-6);
         Assert.True(sim.LastArrival!.FuelSoldCoins >= 310.0 * EconomyRules.FuelSellPrice - 1e-3);
 
         // 연료 정지 상태에서 오프라인 수령으로 30분분 이상 채워지면 즉시 Running 복구

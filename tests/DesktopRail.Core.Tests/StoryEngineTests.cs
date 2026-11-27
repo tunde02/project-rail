@@ -47,15 +47,15 @@ public class StoryEngineTests
         // M-3 / 테스트 공백 #6: EconomyRules 단일 권위 일정 정합 단언
         Assert.Equal(EconomyRules.SectionCoreStoryCounts[0], ch0.PassengerStories.Count);
         Assert.All(ch0.PassengerStories, s => Assert.Equal(EconomyRules.SectionStoryLengths[0], s.Steps.Count));
-        Assert.Equal(new[] { 1, 9, 17, 25 }, ch0.PassengerStories.Select(s => s.StartAtSectionStop).ToArray());
+        Assert.Equal(new[] { 1, 9 }, ch0.PassengerStories.Select(s => s.StartAtSectionStop).ToArray());
         var lastStory = ch0.PassengerStories[^1];
         Assert.Equal(EconomyRules.RequiredSectionStops(0), lastStory.StartAtSectionStop + lastStory.Steps.Count - 1);
-        // PHASE3E_TECH 3.3절: 전조 1은 사연 1 확인 + 4정차, 클라라 합류(전조 2)는 사연 2 확인 다음 정류장
+        // PHASE3E_TECH 3.3절 + D8(C-1): 전조 1은 사연 1 확인 + 4정차, 클라라 합류(전조 2)는 사연 1 확인 다음 정류장
         var foreshadow1 = ch0.Events.Single(e => e.Id == "ch0_foreshadow_1");
         Assert.Equal("ch0_story_1", foreshadow1.Trigger.AfterStoryConfirmed);
         Assert.Equal(4, foreshadow1.Trigger.StopsAfterConfirm);
         var claraJoin = ch0.Events.Single(e => e.Id == "ch0_foreshadow_2");
-        Assert.Equal("ch0_story_2", claraJoin.Trigger.AfterStoryConfirmed);
+        Assert.Equal("ch0_story_1", claraJoin.Trigger.AfterStoryConfirmed);
         Assert.Equal(1, claraJoin.Trigger.StopsAfterConfirm);
         Assert.Contains(claraJoin.Effects, e => e.Type == StoryEffectType.AddCrew && e.TargetId == "crew_ch0_mid");
         // 2026-11-27 오너 실기 피드백: 루카는 2정차에서 만나고(합류 없음), 만남을 읽은 다음 정류장에서 합류
@@ -91,10 +91,10 @@ public class StoryEngineTests
         };
         Assert.Contains(StoryScriptLoader.Validate(badCost), e => e.Contains("tunerGearCost"));
 
-        // M-3: 사연 수 축소(3개) 검출
+        // M-3: 사연 수 축소(1개) 검출
         var fewerStories = valid with
         {
-            PassengerStories = valid.PassengerStories.Take(3).ToList(),
+            PassengerStories = valid.PassengerStories.Take(1).ToList(),
         };
         Assert.Contains(StoryScriptLoader.Validate(fewerStories), e => e.Contains("SectionCoreStoryCounts"));
 
@@ -308,7 +308,7 @@ public class StoryEngineTests
         AdvanceReadingToSectionStop(restored, 6);
         ConfirmAll(restored);
         Assert.Contains("ch0_story_1", restored.Story.CompletedStoryIds);
-        Assert.Contains("mat_joy_spark", restored.Story.CollectedMaterials);
+        Assert.Contains("mat_joy_letter", restored.Story.CollectedMaterials);
         Assert.Null(restored.Story.GetActiveStory(0));
 
         // L-4: CurrentStep=0(손상) 복원 시 1단계를 건너뛰지 않고 ActiveStory=null로 안전 복구
@@ -375,7 +375,7 @@ public class StoryEngineTests
 
         var restored = GameSession.FromSnapshot(snapAtStop12, new[] { editedCh0 });
         Assert.Contains("ch0_story_1", restored.Story.CompletedStoryIds);
-        Assert.Contains("mat_joy_spark", restored.Story.CollectedMaterials); // 재료 보전 확인
+        Assert.Contains("mat_joy_letter", restored.Story.CollectedMaterials); // 재료 보전 확인
         Assert.Null(restored.Story.GetActiveStory(0));
         Assert.Empty(restored.Story.PendingCutsceneIds); // 삭제된 컷신 ID 안전 폐기
         // SkipRetroactiveOnRestore=true인 ch0_foreshadow_1(minSectionStops=8)은 12정차 복원 시 소급 발동 방지
@@ -399,9 +399,9 @@ public class StoryEngineTests
         session.Start();
         session.Story.CompleteCutscene("ch0_opening");
 
-        // 사연 4개 완료 → 기쁨 해금(Notification 컷신 Priority=200 큐 적재)
+        // 사연 2개 완료 → 기쁨 해금(Notification 컷신 Priority=200 큐 적재)
         int guard = 0;
-        while (session.Story.CompletedStoryIds.Count < 4 && guard++ < 600)
+        while (session.Story.CompletedStoryIds.Count < 2 && guard++ < 600)
         {
             session.Advance(60.0, NoBuff);
             ConfirmAll(session);
@@ -446,7 +446,7 @@ public class StoryEngineTests
 
         var story1 = restored.Story.GetStoryDef("ch0_story_1");
         Assert.NotNull(story1);
-        Assert.Equal("베르너", story1!.PassengerName);
+        Assert.Equal("클라라", story1!.PassengerName);
 
         Assert.Single(restored.Story.GetLoadedChapters());
     }
@@ -465,28 +465,28 @@ public class StoryEngineTests
         Assert.True(session.Story.CompleteCutscene("ch0_opening"));
         Assert.Contains("opening_done", session.Story.Flags);
 
-        // 2. 도착마다 대화를 읽으며 사연 4개 완료까지 진행. 루카 만남 2 → 루카 합류 3 → 사연 1(1·4·5·6) → 전조 1 10
-        //    → 사연 2 11~14 → 클라라 15 → 사연 3 19~22 → 사연 4 27~30(PHASE3E_TECH 3.3절). 0구간 30정차
+        // 2. 도착마다 대화를 읽으며 사연 2개 완료까지 진행(D8 C-1): 루카 만남 2 → 루카 합류 3 → 사연 1(클라라, 1·4·5·6)
+        //    → 클라라 합류 7 → 전조 1 10 → 사연 2(마르타, 11~14). 0구간 14정차
         int guard = 0;
-        while (session.Story.CompletedStoryIds.Count < 4 && guard++ < 600)
+        while (session.Story.CompletedStoryIds.Count < 2 && guard++ < 600)
         {
             session.Advance(60.0, NoBuff);
             ConfirmAll(session);
         }
 
-        Assert.Equal(30, session.Simulation.SectionStops);
-        Assert.Equal(4, session.Story.CompletedStoryIds.Count);
-        Assert.Equal(4, session.Story.CollectedMaterials.Count);
-        Assert.Equal(10, session.Story.MemoryFragments); // 2 + 2 + 3 + 3
+        Assert.Equal(14, session.Simulation.SectionStops);
+        Assert.Equal(2, session.Story.CompletedStoryIds.Count);
+        Assert.Equal(2, session.Story.CollectedMaterials.Count);
+        Assert.Equal(5, session.Story.MemoryFragments); // 2 + 3
         Assert.Contains("ch0_foreshadow_1", session.Story.FiredEventIds);
         Assert.Contains("ch0_foreshadow_2", session.Story.FiredEventIds);
-        Assert.Equal("stirring", session.Story.GirlMoodState);
+        Assert.Equal("stirring", session.Story.GirlMoodState); // 7정차 observing → 10정차 stirring
 
-        // 3정차 첫 승무원 루카(무료 즉시 배치) + 15정차 클라라(합류 대기) 확인
+        // 3정차 첫 승무원 루카(무료 즉시 배치) + 7정차 클라라(합류 대기) 확인
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned && c.IsPlacementSettled);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
 
-        // 3. 오너 결정 1: 30정차 사연 4 완료(배웅 확인) 즉시(조율 톱니 충족 시) 조율 가능
+        // 3. 오너 결정 1: 14정차 사연 2 완료(배웅 확인) 즉시(조율 톱니 충족 시) 조율 가능
         session.Simulation.GrantResources(0, EconomyRules.EmotionTunerGears[0]);
         var tunerStatus = session.Story.GetEmotionTunerStatus(session.Simulation)!;
         Assert.Equal("joy", tunerStatus.EmotionId);

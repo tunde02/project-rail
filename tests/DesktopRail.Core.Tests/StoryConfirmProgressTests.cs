@@ -123,38 +123,38 @@ public sealed class StoryConfirmProgressTests
 
         // 배웅 단계가 도착했을 뿐 읽지 않았다: 보상·완료 없음
         Assert.Equal(0, session.Story.MemoryFragments);
-        Assert.DoesNotContain("mat_joy_spark", session.Story.CollectedMaterials);
+        Assert.DoesNotContain("mat_joy_letter", session.Story.CollectedMaterials);
         Assert.DoesNotContain("ch0_story_1", session.Story.CompletedStoryIds);
 
         int stopsAtRead = session.Simulation.SectionStops;
         Assert.True(session.AcknowledgeBubble("ch0_story_1#step4"));
         Assert.Equal(2, session.Story.MemoryFragments);
-        Assert.Contains("mat_joy_spark", session.Story.CollectedMaterials);
+        Assert.Contains("mat_joy_letter", session.Story.CollectedMaterials);
         Assert.Contains("ch0_story_1", session.Story.CompletedStoryIds);
         Assert.Null(session.Story.GetActiveStory(0));
         Assert.Equal(stopsAtRead, session.Story.CaptureSnapshot().ChapterProgress["ch0"].StoryConfirmedAtStop["ch0_story_1"]);
     }
 
     [Fact]
-    public void LateConfirmOfStory2_ClaraJoinsNextStop_AndStory3WaitsForGap()
+    public void LateConfirmOfStory1_ClaraJoinsNextStop_AndStory2WaitsForGap()
     {
         var session = StartCh0();
-        AdvanceReadingUntilDelivered(session, "ch0_story_2#step4");
-        Assert.Equal(14, session.Simulation.SectionStops);
+        AdvanceReadingUntilDelivered(session, "ch0_story_1#step4");
+        Assert.Equal(6, session.Simulation.SectionStops);
 
-        // 20정차까지 읽지 않는다: 클라라는 아직 합류하지 않는다
-        AdvanceToSectionStopWithoutReading(session, 20);
+        // 12정차까지 읽지 않는다: 클라라는 아직 합류하지 않는다
+        AdvanceToSectionStopWithoutReading(session, 12);
         Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
-        Assert.True(session.AcknowledgeBubble("ch0_story_2#step4"));
+        Assert.True(session.AcknowledgeBubble("ch0_story_1#step4"));
 
-        // 확인한 다음 정류장(21)에서 클라라 합류
+        // 확인한 다음 정류장(13)에서 클라라 합류
         AdvanceUntilNextStop(session);
-        Assert.Equal(21, session.Simulation.SectionStops);
+        Assert.Equal(13, session.Simulation.SectionStops);
         Assert.Equal("ch0_foreshadow_2", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
 
-        // 사연 3은 20 + 4 + 1 = 25정차 이후 첫 도착에서 시작(클라라와 겹치지 않음)
-        for (int stop = 22; stop <= 24; stop++)
+        // 14·15 일반, 16 전조 1(12 + 4), 사연 2(마르타)는 12 + 4 + 1 = 17정차에 시작(클라라·전조와 겹치지 않음)
+        for (int stop = 14; stop <= 16; stop++)
         {
             ConfirmAll(session);
             AdvanceUntilNextStop(session);
@@ -162,8 +162,8 @@ public sealed class StoryConfirmProgressTests
         }
         ConfirmAll(session);
         AdvanceUntilNextStop(session);
-        Assert.Equal(25, session.Simulation.SectionStops);
-        Assert.Equal(new ActiveStoryProgress("ch0_story_3", 1, false), session.Story.GetActiveStory(0));
+        Assert.Equal(17, session.Simulation.SectionStops);
+        Assert.Equal(new ActiveStoryProgress("ch0_story_2", 1, false), session.Story.GetActiveStory(0));
     }
 
     [Fact]
@@ -184,7 +184,12 @@ public sealed class StoryConfirmProgressTests
         Assert.DoesNotContain("ch0_foreshadow_1", restored.Story.FiredEventIds);
         Assert.Equal(16, restored.Story.CaptureSnapshot().ChapterProgress["ch0"].StoryConfirmedAtStop["ch0_story_1"]);
 
-        for (int stop = 17; stop <= 19; stop++)
+        // 17정차: 클라라 합류(16 + 1)
+        AdvanceUntilNextStop(restored);
+        Assert.Equal("ch0_foreshadow_2", restored.Story.LastStationArrivalResult?.CoreEntryId);
+        ConfirmAll(restored);
+
+        for (int stop = 18; stop <= 19; stop++)
         {
             AdvanceUntilNextStop(restored);
             Assert.DoesNotContain("ch0_foreshadow_1", restored.Story.FiredEventIds);
@@ -393,13 +398,13 @@ public sealed class StoryConfirmProgressTests
         var restored = GameSession.FromSnapshot(SnapshotJson.Deserialize(json), new[] { LoadStoryCh0() });
 
         Assert.DoesNotContain("ch0_story_1", restored.Story.CompletedStoryIds);
-        Assert.DoesNotContain("mat_joy_spark", restored.Story.CollectedMaterials);
+        Assert.DoesNotContain("mat_joy_letter", restored.Story.CollectedMaterials);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 4, false), restored.Story.GetActiveStory(0));
         Assert.Equal(1, restored.Story.PendingStoryDialogueCount);
 
         Assert.True(restored.AcknowledgeBubble("ch0_story_1#step4"));
         Assert.Contains("ch0_story_1", restored.Story.CompletedStoryIds);
-        Assert.Contains("mat_joy_spark", restored.Story.CollectedMaterials);
+        Assert.Contains("mat_joy_letter", restored.Story.CollectedMaterials);
         Assert.Equal(2, restored.Story.MemoryFragments);
         Assert.Equal(stops, restored.Story.CaptureSnapshot().ChapterProgress["ch0"].StoryConfirmedAtStop["ch0_story_1"]);
     }
@@ -414,7 +419,7 @@ public sealed class StoryConfirmProgressTests
         session.MarkAllJournalRead();
         Assert.Equal(0, session.Story.PendingStoryDialogueCount);
         Assert.Contains("ch0_story_1", session.Story.CompletedStoryIds);
-        Assert.Contains("mat_joy_spark", session.Story.CollectedMaterials);
+        Assert.Contains("mat_joy_letter", session.Story.CollectedMaterials);
 
         // 일지에서 항목 하나를 직접 읽어도 확인 경로를 탄다
         var other = StartCh0();
@@ -432,15 +437,15 @@ public sealed class StoryConfirmProgressTests
 
         AdvanceUntilNextStop(session); // 1정차: 단계 1 전달, 아직 안 읽음
         Assert.False(session.Story.HasReachedStoryStep("ch0_story_1", 1));
+        Assert.False(catalog.IsUnlocked("codex_art_mail_bundle", session.Story)); // 단계 1 조건
         session.AcknowledgeBubble("ch0_story_1#step1");
         Assert.True(session.Story.HasReachedStoryStep("ch0_story_1", 1));
+        Assert.True(catalog.IsUnlocked("codex_art_mail_bundle", session.Story));
 
         AdvanceReadingUntilDelivered(session, "ch0_story_1#step2");
         Assert.False(session.Story.HasReachedStoryStep("ch0_story_1", 2));
-        Assert.False(catalog.IsUnlocked("codex_art_pocket_watch", session.Story)); // 단계 2 조건
         session.AcknowledgeBubble("ch0_story_1#step2");
         Assert.True(session.Story.HasReachedStoryStep("ch0_story_1", 2));
-        Assert.True(catalog.IsUnlocked("codex_art_pocket_watch", session.Story));
     }
 
     [Fact]
@@ -653,7 +658,10 @@ public sealed class StoryConfirmProgressTests
         };
 
         var restored = GameSession.FromSnapshot(clearedSnap, new[] { LoadStoryCh0() });
-        // 확인 정차 기록이 없어도 0 폴백으로 ch0_foreshadow_1(0 + 4 <= 6)이 바로 다음 도착에서 막히지 않고 발동
+        // 확인 정차 기록이 없어도 0 폴백으로 ch0_foreshadow_2(클라라 합류, 등급 0)와 ch0_foreshadow_1(전조 1, 등급 1)이 차례로 막히지 않고 발동
+        AdvanceUntilNextStop(restored);
+        Assert.Equal("ch0_foreshadow_2", restored.Story.LastStationArrivalResult?.CoreEntryId);
+        ConfirmAll(restored);
         AdvanceUntilNextStop(restored);
         Assert.Equal("ch0_foreshadow_1", restored.Story.LastStationArrivalResult?.CoreEntryId);
         ConfirmAll(restored);

@@ -33,14 +33,10 @@
     "name": "기쁨",
     "requiredStoryIds": [
       "ch0_story_1",
-      "ch0_story_2",
-      "ch0_story_3",
-      "ch0_story_4"
+      "ch0_story_2"
     ],
     "requiredMaterials": [
-      "mat_joy_spark",
       "mat_joy_letter",
-      "mat_joy_melody",
       "mat_joy_candle"
     ],
     "minSectionStops": 0,
@@ -205,17 +201,17 @@
         "afterStoryConfirmed": "ch0_story_1",
         "stopsAfterConfirm": 4
       },
-      "girlStateAfter": "observing",
+      "girlStateAfter": "stirring",
       "lines": [
         {
           "speaker": "girl",
           "mood": "curious",
-          "text": "아까 그 노인은 회중시계가 다시 움직이자 안면 근육이 위로 당겨졌습니다. 물리적 이득은 없었는데요."
+          "text": "아까 그 승강장 사람들은 종이 몇 장을 읽었을 뿐인데 안면 근육이 위로 당겨졌습니다. 물리적 이득은 없었는데요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "그걸 미소라고 부른다. 물리적 이득이 없어도 사람은 원래 그래. 시계를 고쳐 준 보람은 있었겠군."
+          "text": "그걸 미소라고 부른다. 물리적 이득이 없어도 사람은 원래 그래. 편지를 전해 준 보람은 있었겠군."
         }
       ],
       "effects": [
@@ -236,10 +232,10 @@
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "afterStoryConfirmed": "ch0_story_2",
+        "afterStoryConfirmed": "ch0_story_1",
         "stopsAfterConfirm": 1
       },
-      "girlStateAfter": "stirring",
+      "girlStateAfter": "observing",
       "lines": [
         {
           "speaker": "girl",
@@ -282,7 +278,7 @@
       "lines": [
         {
           "speaker": "narrator",
-          "text": "[초안] 공방의 감정 조율 장치가 맞물리며, 네 개의 조각이 따뜻한 호박빛으로 녹아든다."
+          "text": "[초안] 공방의 감정 조율 장치가 맞물리며, 두 개의 조각이 따뜻한 호박빛으로 녹아든다."
         },
         {
           "speaker": "girl",
@@ -330,86 +326,10 @@
   "passengerStories": [
     {
       "id": "ch0_story_1",
-      "title": "[초안] 멈춘 회중시계 수리공",
-      "passengerName": "베르너",
-      "passengerRole": "늙은 회중시계 수리공",
-      "startAtSectionStop": 1,
-      "priority": 50,
-      "steps": [
-        {
-          "stepIndex": 1,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "베르너",
-              "text": "세상에, 고가선에서 증기 기적이 다시 울리다니! 황동 종탑역까지 태워 줄 수 있겠나?"
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 2,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "베르너",
-              "text": "대정지 날 멈춰 버린 아내의 회중시계를 아직도 못 고쳤네. 기차가 달리니 손이 근질거리구먼."
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 3,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "girl",
-              "mood": "neutral",
-              "text": "태엽 축이 0.2밀리미터 어긋났습니다. 이 핀셋으로 맞추면 즉시 작동합니다."
-            },
-            {
-              "speaker": "passenger",
-              "speakerName": "베르너",
-              "text": "허, 정말로 똑딱거리잖아! 아가씨 손재주가 대단하구먼!"
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 4,
-          "isFarewell": true,
-          "bypassAlertCooldown": true,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "베르너",
-              "text": "고맙네, 정말 오래간만에 웃어 봤어. 이 작은 태엽 불꽃을 답례로 받아 두게."
-            }
-          ],
-          "effects": [
-            {
-              "type": "grantMemoryFragments",
-              "amount": 2
-            },
-            {
-              "type": "grantMaterial",
-              "targetId": "mat_joy_spark"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "ch0_story_2",
       "title": "[초안] 끊긴 선로의 우편배달부",
       "passengerName": "클라라",
       "passengerRole": "고가선 우편배달부",
-      "startAtSectionStop": 9,
+      "startAtSectionStop": 1,
       "priority": 50,
       "steps": [
         {
@@ -481,87 +401,11 @@
       ]
     },
     {
-      "id": "ch0_story_3",
-      "title": "[초안] 작은 오르골을 품은 소년",
-      "passengerName": "미노",
-      "passengerRole": "오르골을 품은 소년",
-      "startAtSectionStop": 17,
-      "priority": 50,
-      "steps": [
-        {
-          "stepIndex": 1,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "미노",
-              "text": "와, 진짜 움직이는 기차다! 누나 등에 있는 건 내 오르골 태엽이랑 똑같이 생겼어요!"
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 2,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "girl",
-              "mood": "curious",
-              "text": "내 등 태엽은 동력 전달 장치이고, 네 것은 음향 발생 장치다. 용도가 다르다."
-            },
-            {
-              "speaker": "passenger",
-              "speakerName": "미노",
-              "text": "그래도 똑같이 째깍째깍 노래하잖아요! 누나 태엽 소리 되게 기분 좋아요."
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 3,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
-          "lines": [
-            {
-              "speaker": "scientist",
-              "mood": "warm",
-              "text": "꼬마 녀석, 제법 귀가 밝군. 마모 없이 맞물린 톱니 소리는 원래 맑게 울리는 법이다."
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 4,
-          "isFarewell": true,
-          "bypassAlertCooldown": true,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "미노",
-              "text": "내릴 역이에요! 누나도 언젠가 신나는 노래를 부르게 되면 좋겠어요. 이 오르골 빗살을 선물할게요!"
-            }
-          ],
-          "effects": [
-            {
-              "type": "grantMemoryFragments",
-              "amount": 3
-            },
-            {
-              "type": "grantMaterial",
-              "targetId": "mat_joy_melody"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "ch0_story_4",
+      "id": "ch0_story_2",
       "title": "[초안] 불 꺼진 빵집의 제빵사",
       "passengerName": "마르타",
       "passengerRole": "황동 종탑 아래 빵집 제빵사",
-      "startAtSectionStop": 25,
+      "startAtSectionStop": 9,
       "priority": 50,
       "steps": [
         {

@@ -120,12 +120,12 @@ public sealed class UpgradePreviewTests
         var preview = sim.GetUpgradePreview(ZoneType.Workshop);
 
         Assert.Equal(MetricId.GearProductionPerMin, preview.Primary.Id);
-        Assert.Equal(0.5, preview.Primary.Before, precision: 9);
-        Assert.Equal(0.625, preview.Primary.After, precision: 9);
+        Assert.Equal(EconomyRules.GearsPerMin, preview.Primary.Before, precision: 9);
+        Assert.Equal(EconomyRules.GearsPerMin * 1.25, preview.Primary.After, precision: 9);
 
         var cap = Assert.Single(preview.SecondaryEffects, e => e.Id == MetricId.GearStorageCapacity);
-        Assert.Equal(0.5 * 60.0 * 24.0, cap.Before, precision: 9);
-        Assert.Equal(0.625 * 60.0 * 24.0, cap.After, precision: 9);
+        Assert.Equal(EconomyRules.GearsPerMin * 60.0 * EconomyRules.StoreHours, cap.Before, precision: 9);
+        Assert.Equal(EconomyRules.GearsPerMin * 1.25 * 60.0 * EconomyRules.StoreHours, cap.After, precision: 9);
         Assert.True(cap.Delta > 0);
     }
 
@@ -217,7 +217,7 @@ public sealed class UpgradePreviewTests
         {
             var sim = new TrainSimulation(0);
             sim.GrantResources(10_000_000, 10_000_000);
-            sim.Tick(604.0, NoBuff); // 정차 중
+            sim.Tick(483.0, NoBuff); // 정차 중
 
             var preview = sim.GetAddCabinPreview(zone, zoneBuff: 1.0, engineBuff: 1.0);
             Assert.False(preview.IsEngineFixed);
