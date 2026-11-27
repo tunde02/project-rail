@@ -124,7 +124,9 @@ public sealed record UiSettingsSnapshot(
     int ExteriorHeightPercent = 45,
     bool AlwaysOnTop = true,
     int? CollapsedTabX = null,
-    int? CollapsedTabY = null);
+    int? CollapsedTabY = null,
+    int? MediumViewX = null,
+    int? MediumViewY = null);
 
 /// <summary>
 /// 통합 세이브 루트 스냅샷. SchemaVersion은 이 최상위 객체 한 곳에서만 관리한다(M5).
@@ -231,6 +233,8 @@ public static class SnapshotJson
         // 한쪽 좌표만 있으면 위치 없음으로 본다
         CollapsedTabX = u.CollapsedTabX.HasValue && u.CollapsedTabY.HasValue ? u.CollapsedTabX : null,
         CollapsedTabY = u.CollapsedTabX.HasValue && u.CollapsedTabY.HasValue ? u.CollapsedTabY : null,
+        MediumViewX = u.MediumViewX.HasValue && u.MediumViewY.HasValue ? u.MediumViewX : null,
+        MediumViewY = u.MediumViewX.HasValue && u.MediumViewY.HasValue ? u.MediumViewY : null,
     };
 
     public static double SanitizeFinite(double value, double fallback = 0.0) =>

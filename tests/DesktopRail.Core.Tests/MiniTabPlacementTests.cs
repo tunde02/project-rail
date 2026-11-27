@@ -64,4 +64,24 @@ public sealed class MiniTabPlacementTests
     {
         Assert.Equal(expected, MiniTabPlacement.IsDrag(dx, dy, scale));
     }
+
+    [Fact]
+    public void Rectangular_DefaultAndClamp_WorksForCollapsedAndMedium()
+    {
+        // V2 최소화(208×64), V1 중간(320×136) 기본 위치 = 기본 모니터 오른쪽 아래
+        Assert.Equal(new R(1712, 968, 208, 64), MiniTabPlacement.Resolve(null, null, 208, 64, Both, Primary));
+        Assert.Equal(new R(1600, 896, 320, 136), MiniTabPlacement.Resolve(null, null, 320, 136, Both, Primary));
+
+        // 오른쪽·아래 경계 밖으로 밀린 직사각형 클램핑
+        Assert.Equal(new R(1712, 500, 208, 64), MiniTabPlacement.Resolve(1850, 500, 208, 64, Both, Primary));
+        Assert.Equal(new R(1600, 896, 320, 136), MiniTabPlacement.Resolve(1800, 990, 320, 136, Both, Primary));
+    }
+
+    [Fact]
+    public void ExpandingFromLegacySquare_StaysOnSameMonitor_WhenMonitorSelectSizeGiven()
+    {
+        // 왼쪽 모니터 오른쪽 끝(-64, 300)에 있던 64×64 미니 탭이 208×64로 커져도 기본 모니터로 튀지 않고 왼쪽 모니터 안에 남는다(검토 #7)
+        var resolved = MiniTabPlacement.Resolve(-64, 300, 208, 64, Both, Primary, monitorSelectWidth: 64, monitorSelectHeight: 64);
+        Assert.Equal(new R(-208, 300, 208, 64), resolved);
+    }
 }

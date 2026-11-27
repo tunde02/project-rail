@@ -76,6 +76,28 @@ public sealed class UiSettingsSnapshotTests
     }
 
     [Fact]
+    public void MediumViewPosition_RoundTrips_SanitizesHalfPair_AndDefaultsNullInLegacyJson()
+    {
+        var s = new UiSettingsSnapshot(CollapsedTabX: 100, CollapsedTabY: 200, MediumViewX: -900, MediumViewY: 420);
+        var back = SnapshotJson.DeserializeUiSettings(SnapshotJson.SerializeUiSettings(s));
+        Assert.NotNull(back);
+        Assert.Equal(-900, back!.MediumViewX);
+        Assert.Equal(420, back.MediumViewY);
+
+        // 한쪽 좌표만 있으면 둘 다 null 정화
+        var half = SnapshotJson.DeserializeUiSettings("{ \"mediumViewX\": 320 }");
+        Assert.NotNull(half);
+        Assert.Null(half!.MediumViewX);
+        Assert.Null(half.MediumViewY);
+
+        // 구 세이브(mediumView 키 없음) → null 하위 호환
+        var legacy = SnapshotJson.DeserializeUiSettings("{ \"exteriorHeightPercent\": 45, \"collapsedTabX\": 10, \"collapsedTabY\": 20 }");
+        Assert.NotNull(legacy);
+        Assert.Null(legacy!.MediumViewX);
+        Assert.Null(legacy.MediumViewY);
+    }
+
+    [Fact]
     public void LegacyPassThroughKey_IsIgnored()
     {
         const string legacyUi = "{ \"exteriorHeightPercent\": 50, \"alwaysOnTop\": true, \"normalBarPassThrough\": true }";

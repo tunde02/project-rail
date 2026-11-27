@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using DesktopRail.Core;
+using DesktopRail.Core.Story;
 using Godot;
 
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 최소화 뷰(접힘 미니 탭)와 UI 설정 저장(docs/VIEW_RENDER_STUDY.md 18절, 2026-11-26 오너 지시).
-/// - 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(반투명·클릭 통과 토글은 제거).
-/// - 최소화 뷰는 좌클릭 드래그로 옮긴다(4dp 문턱). 위치는 UI 설정에 저장해 다른 뷰에 갔다 와도, 다시 실행해도 유지한다.
-///   화면 구성이 바뀌어 화면 밖이 되면 가장 가까운 모니터 안으로 끌어온다.
-/// - 최소화 뷰를 짧게 좌클릭하면 일반 뷰로 간다(일반 뷰는 위치와 관계없이 기본 모니터 하단).
-/// - UI 설정은 Phase 3D 통합 세이브 전까지 user://ui_settings.json에 따로 쓴다(--no-save면 읽지도 쓰지도 않는다).
+/// 최소화 뷰(208×64dp) 및 중간 뷰(320×136dp) 공용 위치 해석·드래그·클릭 처리(docs/V1_V2_TECH.md, docs/VIEW_RENDER_STUDY.md 18절).
+/// - 창 위 휠클릭 = 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반). 드래그 중 휠클릭은 무시한다.
+/// - 최소화·중간 뷰 모두 좌클릭 드래그(4dp 문턱)로 옮기고 각자 독립 좌표(CollapsedTabX/Y, MediumViewX/Y)를 저장한다.
+/// - 최소화 뷰 짧게 좌클릭 = 일반 뷰 복귀.
+/// - 중간 뷰 말풍선 알림 클릭 = 컷신은 바로 열어 종료 후 중간 뷰 복귀, 스토리 대화는 일반 뷰로 펼쳐 열기.
+///   중간 뷰 배경 짧게 좌클릭 = 일반 뷰 복귀(2026-11-28 오너 결정 D-V1-1 A).
 /// </summary>
 public partial class Main
 {
@@ -20,9 +20,13 @@ public partial class Main
     private bool _miniTabDragging;
     private Vector2I _miniTabPressMouse;
     private Vector2I _miniTabPressWindow;
+    private Vector2 _miniTabPressLocal;
 
-    /// <summary>최소화 뷰를 둘 화면 사각형. 저장 위치가 화면 밖이면 보이는 곳으로 끌어온다.</summary>
-    private Rect2I ResolveMiniTabRect(int size, Rect2I primaryUsable, int? x, int? y)
+    private bool IsCompactDraggableState => _state is DockState.Collapsed or DockState.Medium;
+
+    /// <summary>최소화·중간 뷰의 화면 사각형 계산. 저장 위치가 화면 밖이면 보이는 모니터 안으로 끌어온다(검토 #7·#8).</summary>
+    private Rect2I ResolveCompactWindowRect(
+        Vector2I size, Rect2I primaryUsable, int? x, int? y, Vector2I? monitorSelectSize = null)
     {
         var rects = new List<MiniTabPlacement.IntRect>();
         int count = DisplayServer.GetScreenCount();
@@ -32,7 +36,7 @@ public partial class Main
             rects.Add(new MiniTabPlacement.IntRect(u.Position.X, u.Position.Y, u.Size.X, u.Size.Y));
         }
         var primary = new MiniTabPlacement.IntRect(primaryUsable.Position.X, primaryUsable.Position.Y, primaryUsable.Size.X, primaryUsable.Size.Y);
-        var r = MiniTabPlacement.Resolve(x, y, size, rects, primary);
+        var r = MiniTabPlacement.Resolve(x, y, size.X, size.Y, rects, primary, monitorSelectSize?.X, monitorSelectSize?.Y);
         return new Rect2I(r.X, r.Y, r.Width, r.Height);
     }
 
@@ -50,8 +54,22 @@ public partial class Main
         ApplyState(DockState.Collapsed);
     }
 
-    /// <summary>최소화 뷰의 입력: 우클릭은 드래그 판정 없이 메뉴 열기, 좌클릭은 드래그 이동 또는 일반 뷰 전환.</summary>
-    private void HandleMiniTabInput(InputEvent e)
+    /// <summary>휠클릭·메뉴 공통: 중간 뷰(320×136dp)로 바꾼다.</summary>
+    private void SwitchToMediumView()
+    {
+        if (_state == DockState.Medium) return;
+        if (_cutscene.IsActive)
+        {
+            _cutscene.CloseWithoutComplete();
+            _preCutsceneState = null;
+        }
+        _soundPanel?.CloseImmediate();
+        _tooltip.Hide();
+        ApplyState(DockState.Medium);
+    }
+
+    /// <summary>최소화·중간 뷰 공용 입력: 우클릭은 메뉴, 좌클릭은 드래그 이동 또는 클릭 동작.</summary>
+    private void HandleCompactWindowInput(InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
@@ -66,10 +84,11 @@ public partial class Main
                 _miniTabDragging = false;
                 _miniTabPressMouse = DisplayServer.MouseGetPosition();
                 _miniTabPressWindow = DisplayServer.WindowGetPosition();
+                _miniTabPressLocal = mb.Position;
             }
             else if (_miniTabPressed)
             {
-                FinishMiniTabPress(click: !_miniTabDragging);
+                FinishMiniTabPress(click: !_miniTabDragging, clickLocalPos: mb.Position);
             }
         }
         else if (e is InputEventMouseMotion)
@@ -85,7 +104,7 @@ public partial class Main
     private void UpdateMiniTabDrag()
     {
         if (!_miniTabPressed) return;
-        if (_state != DockState.Collapsed)
+        if (!IsCompactDraggableState)
         {
             _miniTabPressed = _miniTabDragging = false;
             return;
@@ -100,31 +119,58 @@ public partial class Main
         {
             Vector2I target = _miniTabPressWindow + delta;
             int screen = DisplayServer.GetPrimaryScreen();
-            Rect2I rect = ResolveMiniTabRect(_winSize.X, DisplayServer.ScreenGetUsableRect(screen), target.X, target.Y);
+            Rect2I rect = ResolveCompactWindowRect(_winSize, DisplayServer.ScreenGetUsableRect(screen), target.X, target.Y);
             if (rect.Position != DisplayServer.WindowGetPosition())
                 DisplayServer.WindowSetPosition(rect.Position);
         }
 
         // 떼기 이벤트를 놓친 경우(캡처 해제 등) 드래그를 끝낸다.
         if ((DisplayServer.MouseGetButtonState() & MouseButtonMask.Left) == 0 && _miniTabDragging)
-            FinishMiniTabPress(click: false);
+            FinishMiniTabPress(click: false, clickLocalPos: _miniTabPressLocal);
     }
 
-    private void FinishMiniTabPress(bool click)
+    private void FinishMiniTabPress(bool click, Vector2 clickLocalPos)
     {
         _miniTabPressed = false;
         if (_miniTabDragging)
         {
             _miniTabDragging = false;
             Vector2I p = DisplayServer.WindowGetPosition();
-            _session.UpdateUiSettings(_session.UiSettings with { CollapsedTabX = p.X, CollapsedTabY = p.Y });
+            if (_state == DockState.Collapsed)
+                _session.UpdateUiSettings(_session.UiSettings with { CollapsedTabX = p.X, CollapsedTabY = p.Y });
+            else if (_state == DockState.Medium)
+                _session.UpdateUiSettings(_session.UiSettings with { MediumViewX = p.X, MediumViewY = p.Y });
             return;
         }
 
         if (!click) return;
+
+        // 중간 뷰 말풍선 알림 클릭: 컷신은 바로 열어 종료 후 중간 뷰 복귀(검토 #6), 스토리 대화는 일반 뷰로 펼쳐 열기
+        if (_state == DockState.Medium && _mediumBubbleAlertRect.Size.X > 1f
+            && (_mediumBubbleAlertRect.HasPoint(clickLocalPos) || _mediumBubbleAlertRect.HasPoint(_miniTabPressLocal)))
+        {
+            if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
+            {
+                OpenCutscene(forced, isReplay: false);
+                QueueRedraw();
+                return;
+            }
+            if (Story.PendingStoryDialogueCount > 0)
+            {
+                SwitchToNormalBar();
+                OpenStoryDialogue();
+                return;
+            }
+            if (NextNotificationCutscene() is { } notif)
+            {
+                OpenCutscene(notif, isReplay: false);
+                QueueRedraw();
+                return;
+            }
+        }
+
+        // 최소화 뷰 또는 중간 뷰 배경 짧은 좌클릭(D-V1-1 A): 일반 뷰 복귀
         SwitchToNormalBar();
         SyncForcedCutscene();
-        // 미니 탭 좌클릭은 뷰만 바꾼다. 대기 중인 스토리 대화는 열지 않고 기본 바의 "새 대화" 알림으로 남긴다
-        // (2026-11-27 오너 실기 피드백. 이전 15.2절은 펼치면서 바로 대화를 열었다)
     }
 }

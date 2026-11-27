@@ -27,17 +27,17 @@ public partial class Main
         if (e is InputEventMouseButton { Pressed: true })
             _tooltip.Hide();
 
-        // 최소화 뷰: 좌클릭 누름·뗌·끌기(드래그로 이동, 짧게 누르면 일반 뷰로). Main.MiniTab.cs
-        if (_state == DockState.Collapsed)
+        // 휠클릭: 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반). 드래그 중이면 무시(V1_V2_TECH 3.5절, 검토 #9).
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
         {
-            HandleMiniTabInput(e);
+            CycleViewByMiddleClick();
             return;
         }
 
-        // 휠클릭: 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(컷신·말풍선보다 먼저)
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
+        // 최소화·중간 뷰: 맨 앞에서 전용 입력으로 격리해 일반/확장/외부 뷰 유령 클릭을 원천 차단한다(검토 #2·#3).
+        if (_state is DockState.Collapsed or DockState.Medium)
         {
-            CollapseToMiniTab();
+            HandleCompactWindowInput(e);
             return;
         }
 

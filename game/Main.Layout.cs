@@ -25,6 +25,8 @@ public partial class Main
         long applyStart = Stopwatch.GetTimestamp();
         Vector2I oldWinSize = _winSize;
         bool wasCollapsed = _state == DockState.Collapsed;
+        bool wasMedium = _state == DockState.Medium;
+        bool isMedium = state == DockState.Medium;
         _state = state;
         _tooltip.Hide();
         int screen = DisplayServer.GetPrimaryScreen();
@@ -34,7 +36,9 @@ public partial class Main
         if (Taskbar.IsAutoHide())
             usable = new Rect2I(usable.Position, usable.Size.X, usable.Size.Y - AutoHideGap);
 
-        int collapsed = Px(CollapsedDp);
+        var collapsedSize = new Vector2I(Px(CollapsedSizeDp.X), Px(CollapsedSizeDp.Y));
+        var legacyCollapsedSize = new Vector2I(Px(LegacyCollapsedDp), Px(LegacyCollapsedDp));
+        var mediumSize = new Vector2I(Px(MediumSizeDp.X), Px(MediumSizeDp.Y));
         // L-C: 720p·125% 등 작은 화면·고DPI에서 18% 높이가 HUD(108dp+여백)보다 작아 _hudRect.Y가 음수가 되지 않게 최소 높이 보장
         int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
         int dockedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * DockedHeightRatio), minDockedH));
@@ -57,28 +61,38 @@ public partial class Main
 
         Rect2I win = state switch
         {
-            DockState.Collapsed => ResolveMiniTabRect(collapsed, usable, _session.UiSettings.CollapsedTabX, _session.UiSettings.CollapsedTabY),
+            DockState.Collapsed => ResolveCompactWindowRect(collapsedSize, usable, _session.UiSettings.CollapsedTabX, _session.UiSettings.CollapsedTabY, legacyCollapsedSize),
+            DockState.Medium => ResolveCompactWindowRect(mediumSize, usable, _session.UiSettings.MediumViewX, _session.UiSettings.MediumViewY),
             DockState.Expanded => BottomStrip(usable, expandedH),
             _ => BottomStrip(usable, dockedH),
         };
         _winSize = win.Size;
         ApplyWindowRect(win);
 
-        // 10.3절: 접힘 중 지난 도착은 감속 연출 없이 즉시 스냅하고 대기 말풍선을 바로 표시한다
-        if (wasCollapsed && state != DockState.Collapsed)
+        // 10.3절 & V1_V2_TECH 3.2절(검토 #20): 접힘→펼침 또는 중간 뷰 진입/이탈 시 이전 창 좌표의 증기·TrainBounds를 비우고 도착 시퀀스를 스냅한다
+        if ((wasCollapsed && state != DockState.Collapsed) || wasMedium != isMedium)
+        {
+            _exterior.ClearSteamPuffs();
             _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y));
+        }
 
-        // 모든 확장/외부/보조 히트박스를 매 전환마다 명시적으로 초기화(H4 유령 클릭·M1 탭 잔류 차단)
+        // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
         _expandedRect = _expandedContentRect = _expandedCloseRect = new Rect2();
         _panelStayBtnRect = _panelExteriorBtnRect = _exteriorReturnBtnRect = new Rect2();
         _tabInteriorRect = _tabJournalRect = _tabCrewRect = _tabResourceRect = _tabCodexRect = new Rect2();
-        _devBtnRect = new Rect2();
+        _devBtnRect = _mediumRect = _mediumBubbleAlertRect = new Rect2();
 
         if (state == DockState.Collapsed)
         {
-            _hudRect = new Rect2(0, 0, collapsed, collapsed);
+            _hudRect = new Rect2(0, 0, collapsedSize.X, collapsedSize.Y);
             _handleRect = _hudRect;
             _stayBtnRect = _exteriorBtnRect = new Rect2();
+        }
+        else if (state == DockState.Medium)
+        {
+            // 검토 #2: 중간 뷰는 전용 _mediumRect를 쓰고 일반/확장/외부 HUD 히트박스를 전부 비워 유령 클릭을 원천 차단한다
+            _mediumRect = new Rect2(0, 0, win.Size.X, win.Size.Y);
+            _hudRect = _handleRect = _stayBtnRect = _exteriorBtnRect = new Rect2();
         }
         else
         {
@@ -219,7 +233,7 @@ public partial class Main
     private void UpdateBadgeLayout()
     {
         _sceneBadgeRect = _journalBadgeRect = _dialogueBadgeRect = new Rect2();
-        if (_state == DockState.Collapsed) return;
+        if (_state is DockState.Collapsed or DockState.Medium) return;
 
         bool hasHud = _hudRect.Size.X > 1f;
         bool isPanelExpanded = !hasHud && _expandedRect.Size.X > 1f && IsPanelExpandedView && !_cutscene.IsActive;
@@ -337,7 +351,7 @@ public partial class Main
     {
         DismissNonForcedCutsceneIfOpen();
         if (_bubble.Open(Story))
-            _bubble.Update(0f, _session, canDisplay: _state != DockState.Collapsed && !_cutscene.IsActive);
+            _bubble.Update(0f, _session, canDisplay: _state is not (DockState.Collapsed or DockState.Medium) && !_cutscene.IsActive);
         UpdateBadgeLayout();
         UpdateHoverAndClickThrough(0.1f, force: true);
         QueueRedraw();
@@ -365,6 +379,11 @@ public partial class Main
         DismissNonForcedCutsceneIfOpen();
         if (IsPanelExpandedView)
             _lastPanelView = _view;
+        if (expanded)
+        {
+            _lastExpandedTarget = ExpandedViewTarget.Exterior;
+            _lastExteriorHideHud = hideHud;
+        }
         _view = ActiveView.ExteriorView;
         _hideHudInExterior = hideHud;
         ApplyState(expanded ? DockState.Expanded : DockState.Docked);
@@ -375,8 +394,52 @@ public partial class Main
         DismissNonForcedCutsceneIfOpen();
         _view = panelView;
         _lastPanelView = panelView;
+        _lastExpandedTarget = ExpandedViewTarget.Panel;
         _hideHudInExterior = false;
         ApplyState(DockState.Expanded);
+    }
+
+    /// <summary>휠클릭 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, docs/V1_V2_TECH.md 2.2·3.5절).</summary>
+    private void CycleViewByMiddleClick()
+    {
+        var current = _state switch
+        {
+            DockState.Docked => ViewCycleStage.Normal,
+            DockState.Expanded => ViewCycleStage.Expanded,
+            DockState.Collapsed => ViewCycleStage.Collapsed,
+            DockState.Medium => ViewCycleStage.Medium,
+            _ => ViewCycleStage.Normal,
+        };
+        var decision = ViewCycle.ResolveMiddleClick(
+            current,
+            _lastExpandedTarget,
+            isDraggingCompact: _miniTabDragging,
+            isCompactPressed: _miniTabPressed,
+            isCutsceneActive: _cutscene.IsActive);
+
+        if (decision.Ignore) return;
+        if (decision.CancelPendingPress)
+            _miniTabPressed = false;
+
+        switch (decision.TargetStage)
+        {
+            case ViewCycleStage.Expanded:
+                if (decision.TargetExpanded == ExpandedViewTarget.Exterior)
+                    SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
+                else
+                    SwitchToLastPanelView();
+                break;
+            case ViewCycleStage.Collapsed:
+                CollapseToMiniTab();
+                break;
+            case ViewCycleStage.Medium:
+                SwitchToMediumView();
+                break;
+            case ViewCycleStage.Normal:
+                SwitchToNormalBar();
+                SyncForcedCutscene();
+                break;
+        }
     }
 
     private void SwitchToInteriorView() => SwitchToPanelView(ActiveView.InteriorView);
@@ -421,8 +484,10 @@ public partial class Main
         bool overHudRect = _hudRect.Size.X > 1f && _hudRect.HasPoint(local);
 
         _collapsedHovered = _state == DockState.Collapsed && overHudRect;
+        _mediumHovered = _state == DockState.Medium && _mediumRect.Size.X > 1f && _mediumRect.HasPoint(local);
+        _mediumBubbleHovered = _state == DockState.Medium && _mediumBubbleAlertRect.Size.X > 1f && _mediumBubbleAlertRect.HasPoint(local);
 
-        float returnTarget = (!_cutscene.IsActive && _state != DockState.Collapsed && _view == ActiveView.ExteriorView && cursorInWindow)
+        float returnTarget = (!_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium) && _view == ActiveView.ExteriorView && cursorInWindow)
             ? 1.0f : 0.0f;
         float returnBlend = force ? 1f : (1f - Mathf.Exp(-dt * 14f));
         _exteriorReturnAlpha = Mathf.Lerp(_exteriorReturnAlpha, returnTarget, returnBlend);
@@ -452,7 +517,7 @@ public partial class Main
 
     private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)
     {
-        if (!cursorInWindow || _clickThrough || _state == DockState.Collapsed || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
+        if (!cursorInWindow || _clickThrough || _state is DockState.Collapsed or DockState.Medium || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
         {
             _tooltip.Hide();
             return;

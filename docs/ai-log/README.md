@@ -118,6 +118,7 @@
 | 34 | 11-28 | [Phase 3D ④ — 3D-1b Godot 스모크 러너](2026-11-28_phase-3d-4-godot-스모크-러너.md) | Gemini(Antigravity 메인) | `ISmokeScenario` 러너(`boot`·`window`·`party`·`save-roundtrip`) + xUnit `Category=Godot` 래퍼 4종 구현, `-Tier godot` 4/4 PASS(12s), 단위 테스트 272·경고 0 |
 | 35 | 11-28 | [Phase 3D ⑤ — 3D-2 3채널 오디오와 볼륨 UI](2026-11-28_phase-3d-5-3채널-오디오와-볼륨-ui.md) | Gemini(Antigravity 메인) | `AudioLogic`·6종 오디오 이벤트·임시 WAV 7종·3채널 버스·`AudioController`·최소화 뷰 우클릭 메뉴·`SoundPanel` 슬라이더 패널 구현, 단위 테스트 272→280·Godot 스모크 4/4 PASS·경고 0 |
 | 36 | 11-28 | [Core 정리 — IStoryHost(C6)와 SectionDefinition(C4)](2026-11-28_core-cleanup-c4-c6.md) | Gemini(Antigravity 메인) + Claude 교차 검토 | `IStoryHost` 12멤버(`StoryEngine`·`EmotionTunerPanel`), `SectionDefinition` 단일 표 + `ImmutableArray<T>`, Claude 교차 검토 9건 중 8건 반영·1건 후속, 테스트 280→285·경고 0 |
+| 37 | 11-28 | [V1·V2 — 중간 뷰 + 최소화 뷰 정보 확장](2026-11-28_v1-v2-중간-뷰와-최소화-뷰-확장.md) | Gemini(Antigravity 메인) + Claude 설계 교차 검토 | 휠클릭 4단계 순환(`ViewCycle`), 중간 뷰 `320×136dp`(기관차 프레이밍·말풍선 알림), 최소화 뷰 `208×64dp` 2분할, Claude 검토 22건(21 반영·1 오너 결정 D-V1-1 A), 테스트 285→302·Godot 스모크 4/4 PASS·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

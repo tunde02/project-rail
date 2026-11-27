@@ -248,6 +248,7 @@ public partial class Main
         private Vector2I _dockedSize;
         private Vector2I _expandedSize;
         private Vector2I _collapsedSize;
+        private Vector2I _mediumSize;
 
         public string Name => "window";
         public bool SuppressForcedCutscene => true;
@@ -292,9 +293,10 @@ public partial class Main
                 case 3:
                     if (!AssertWindowState(host, "Collapsed", expectClickThrough: null, out _collapsedSize, out message))
                         return SmokeStepResult.Failed;
-                    if (_collapsedSize.X <= 0 || _collapsedSize.X != _collapsedSize.Y)
+                    var expectedCollapsed = new Vector2I(host.Px(CollapsedSizeDp.X), host.Px(CollapsedSizeDp.Y));
+                    if (_collapsedSize != expectedCollapsed)
                     {
-                        message = $"expected square Collapsed tab, got {_collapsedSize}";
+                        message = $"expected Collapsed tab {expectedCollapsed}, got {_collapsedSize}";
                         return SmokeStepResult.Failed;
                     }
 
@@ -314,12 +316,33 @@ public partial class Main
                         return SmokeStepResult.Failed;
                     }
 
-                    host.ApplyState(DockState.Docked);
+                    host.SwitchToMediumView();
                     _step = 4;
                     _nextAt = elapsedSeconds + 0.4;
                     return SmokeStepResult.Continue;
 
                 case 4:
+                    if (!AssertWindowState(host, "Medium", expectClickThrough: false, out _mediumSize, out message))
+                        return SmokeStepResult.Failed;
+                    var expectedMedium = new Vector2I(host.Px(MediumSizeDp.X), host.Px(MediumSizeDp.Y));
+                    if (_mediumSize != expectedMedium)
+                    {
+                        message = $"expected Medium view {expectedMedium}, got {_mediumSize}";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (host._hudRect.Size.X > 0f || host._stayBtnRect.Size.X > 0f || host._handleRect.Size.X > 0f
+                        || host._exteriorReturnBtnRect.Size.X > 0f || host._dialogueBadgeRect.Size.X > 0f)
+                    {
+                        message = $"Medium view leaked non-empty hitboxes (hud={host._hudRect}, stay={host._stayBtnRect}, extRet={host._exteriorReturnBtnRect})";
+                        return SmokeStepResult.Failed;
+                    }
+
+                    host.ApplyState(DockState.Docked);
+                    _step = 5;
+                    _nextAt = elapsedSeconds + 0.4;
+                    return SmokeStepResult.Continue;
+
+                case 5:
                     if (!AssertWindowState(host, "DockedRestored", expectClickThrough: false, out var restoredSize, out message))
                         return SmokeStepResult.Failed;
                     if (restoredSize != _dockedSize)
@@ -327,7 +350,7 @@ public partial class Main
                         message = $"restored Docked size {restoredSize} != initial {_dockedSize}";
                         return SmokeStepResult.Failed;
                     }
-                    message = $"docked={_dockedSize} expanded={_expandedSize} collapsed={_collapsedSize} clickThroughRoundtrip=ok";
+                    message = $"docked={_dockedSize} expanded={_expandedSize} collapsed={_collapsedSize} medium={_mediumSize} clickThroughRoundtrip=ok";
                     return SmokeStepResult.Passed;
 
                 default:

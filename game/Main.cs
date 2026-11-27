@@ -16,15 +16,16 @@ namespace DesktopRail.Game;
 /// <summary>
 /// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12·14절).
 /// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드. 스토리 대화는 알림만 띄우고 정차를 늘리지 않는다(PHASE3E_TECH 3.1절).
-/// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(Main.MiniTab.cs).
+/// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 창 위 휠클릭 = 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, V1_V2_TECH).
 /// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
 /// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김. 패널 밖 여백도 클릭을 받는다(2026-11-27, 클릭 투과는 최소화 뷰 미니 탭 바깥에만).
-/// - 최소화 뷰(접힘 미니 탭, 64×64dp): 드래그로 이동(위치 저장), 좌클릭으로 일반 뷰. 대화/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
+/// - 최소화 뷰(접힘 미니 탭, 208×64dp): 좌측 4구역 스펙트럼 + 우측 다음 역 진행 막대·자원 현황. 드래그 이동(위치 저장), 좌클릭 일반 뷰, 휠클릭 중간 뷰.
+/// - 중간 뷰(Medium, 320×136dp): 기관차 앞부분 중심 + 기차 앞쪽 여백 말풍선 사연 알림. 드래그 이동(위치 저장), 좌클릭 일반 뷰(오너 결정 D-V1-1 A), 휠클릭 일반 뷰.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
 {
-    private enum DockState { Collapsed, Docked, Expanded }
+    private enum DockState { Collapsed, Medium, Docked, Expanded }
     private enum ActiveView { NormalBar, ExteriorView, InteriorView, JournalView, CrewView, ResourceView, CodexView }
 
     // PopupMenu.AddSeparator / AddSubmenuNodeItem 기본 자동 ID(0..20)와 충돌을 원천 차단하기 위해
@@ -55,6 +56,7 @@ public partial class Main : Node2D
         DepartNow,
         ToggleHud,
         SoundSettings,
+        ToMedium,
         Collapse,
         Quit,
         DevSubmenu,
@@ -78,6 +80,7 @@ public partial class Main : Node2D
     {
         ExpandNormal = 401,
         ExpandExterior,
+        SwitchCompactPeer,
         AudioSubmenu,
         AlwaysOnTop,
         Quit,
@@ -94,7 +97,9 @@ public partial class Main : Node2D
 
     private const float DockedHeightRatio = 0.18f;
     private const float ExpandedHeightRatio = 0.55f;
-    private const int CollapsedDp = 64;
+    private const int LegacyCollapsedDp = 64;
+    private static readonly Vector2I CollapsedSizeDp = new(208, 64);
+    private static readonly Vector2I MediumSizeDp = new(320, 136);
     private static readonly Vector2 HudDp = new(476, 114);
     private const int MarginDp = 20;
     private const int HandleDp = 22;
@@ -143,6 +148,8 @@ public partial class Main : Node2D
     private DockState _state = DockState.Docked;
     private ActiveView _view = ActiveView.NormalBar;
     private ActiveView _lastPanelView = ActiveView.InteriorView;
+    private ExpandedViewTarget _lastExpandedTarget = ExpandedViewTarget.Panel;
+    private bool _lastExteriorHideHud = true;
     private ViewSnapshot? _preCutsceneState;
     private static readonly int[] ExteriorHeightOptions = { 40, 45, 50, 55, 60 };
     private int _exteriorHeightPercent = 45; // 확장 창 높이(패널 5탭·외부 주행 뷰 공용, 기본 45%, 5% 간격)
@@ -152,9 +159,13 @@ public partial class Main : Node2D
     private Vector2I _winSize;
     private float _exteriorReturnAlpha;
     private bool _collapsedHovered;
+    private bool _mediumHovered;
+    private bool _mediumBubbleHovered;
 
     // UI 히트 영역(창 로컬 좌표)
     private Rect2 _hudRect;
+    private Rect2 _mediumRect;
+    private Rect2 _mediumBubbleAlertRect;
     private Rect2 _handleRect;
     private Rect2 _stayBtnRect;
     private Rect2 _exteriorBtnRect;
@@ -294,8 +305,8 @@ public partial class Main : Node2D
         _cutscene.Update(visualDt);
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
 
-        // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·컷신 중에는 숨기되 열림 상태는 유지한다.
-        bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive;
+        // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·중간 뷰·컷신 중에는 숨기되 열림 상태는 유지한다(검토 #3).
+        bool canShowBubble = _state is not (DockState.Collapsed or DockState.Medium) && !_cutscene.IsActive;
         _bubble.Update(visualDt, _session, canShowBubble);
 
         UpdateBadgeLayout();
@@ -343,7 +354,8 @@ public partial class Main : Node2D
     private void SyncForcedCutscene()
     {
         // 측정용 뷰 순환·스모크 시나리오 중에는 강제 컷신(55% 고정)이 순환·단언을 막지 않게 억제한다.
-        if (_devWindowCycle || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state == DockState.Collapsed) return;
+        // 최소화·중간 뷰는 작업 방해를 막기 위해 자동 확장을 억제하고 펼칠 때 연다(V1_V2_TECH 3.4절).
+        if (_devWindowCycle || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);

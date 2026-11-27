@@ -255,7 +255,14 @@ public sealed class ExteriorView
         _lastTotalStops = sim.TotalStops;
     }
 
-    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale)
+    /// <summary>창 폭이 크게 바뀔 때(중간 뷰 진입·이탈 등) 이전 창 좌표의 증기 파티클과 TrainBounds를 비운다(V1_V2_TECH 3.2절, 검토 #20).</summary>
+    public void ClearSteamPuffs()
+    {
+        _puffs.Clear();
+        TrainBounds = new Rect2();
+    }
+
+    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false)
     {
         BackgroundCommandCount = 0;
         float w = viewport.Size.X;
@@ -282,8 +289,8 @@ public sealed class ExteriorView
         // 6. 증기 파티클
         DrawSteamPuffs(canvas, railY);
 
-        // 7. 화면 정중앙을 달리는 실제 편성 열차
-        DrawTrain(canvas, viewport, railY, sim, buffs, now, scale);
+        // 7. 편성 열차 (일반/확대: 화면 정중앙, 중간 뷰: 기관차 앞부분 중심)
+        DrawTrain(canvas, viewport, railY, sim, buffs, now, scale, focusLocomotive);
     }
 
     private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale)
@@ -516,7 +523,7 @@ public sealed class ExteriorView
         }
     }
 
-    private void DrawTrain(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale)
+    private void DrawTrain(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive)
     {
         float carW = 68f * scale;
         float engineW = 82f * scale;
@@ -531,9 +538,19 @@ public sealed class ExteriorView
         for (int i = 0; i < _orderedCarsScratch.Count; i++)
             totalW += (_orderedCarsScratch[i].Zone == ZoneType.Engine ? engineW : carW) + (i > 0 ? gap : 0f);
 
-        // 화면 정중앙 배치 (좁은 해상도에서만 우측 경계 보정)
-        float startX = viewport.Position.X + (viewport.Size.X - totalW) * 0.5f;
-        startX = Mathf.Clamp(startX, viewport.Position.X + 12f * scale, Mathf.Max(viewport.Position.X + 12f * scale, viewport.End.X - totalW - 12f * scale));
+        // 중간 뷰(focusLocomotive): 기관차 앞머리를 창 우측 72% 지점에 맞춰 앞부분+주변을 보여 주고 뒤 칸은 왼쪽으로 클리핑
+        float startX;
+        if (focusLocomotive)
+        {
+            float frontAnchorX = viewport.Position.X + viewport.Size.X * 0.72f;
+            startX = frontAnchorX - totalW;
+        }
+        else
+        {
+            // 화면 정중앙 배치 (좁은 해상도에서만 우측 경계 보정)
+            startX = viewport.Position.X + (viewport.Size.X - totalW) * 0.5f;
+            startX = Mathf.Clamp(startX, viewport.Position.X + 12f * scale, Mathf.Max(viewport.Position.X + 12f * scale, viewport.End.X - totalW - 12f * scale));
+        }
 
         float bob = _speedFactor > 0.05f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f;
         float baseY = railY - wheelR * 1.4f - carH + bob;

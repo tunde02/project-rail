@@ -262,7 +262,7 @@ public partial class Main
 
     private void ToggleSoundPanel()
     {
-        if (_soundPanel is null || _session is null || _cutscene.IsActive || _state == DockState.Collapsed) return;
+        if (_soundPanel is null || _session is null || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
         if (_soundPanel.IsOpen)
             _soundPanel.Close();
         else
@@ -304,7 +304,7 @@ public partial class Main
     {
         if (_controlLayer is null || _session is null) return;
 
-        bool canShowLayer = !_cutscene.IsActive && _state != DockState.Collapsed;
+        bool canShowLayer = !_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium);
         _controlLayer.Visible = canShowLayer;
 
         if (!canShowLayer)

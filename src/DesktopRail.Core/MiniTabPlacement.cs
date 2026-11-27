@@ -25,28 +25,43 @@ public static class MiniTabPlacement
     /// <summary>드래그로 볼 최소 이동 거리(dp). 이보다 덜 움직이고 떼면 클릭(일반 뷰로 펼치기).</summary>
     public const double DragThresholdDp = 4.0;
 
-    /// <summary>기본 위치: 기본 모니터 사용 영역의 오른쪽 아래 모서리.</summary>
+    /// <summary>기본 위치: 기본 모니터 사용 영역의 오른쪽 아래 모서리(직사각형).</summary>
+    public static IntRect DefaultRect(IntRect primaryUsable, int width, int height)
+    {
+        int w = Math.Max(1, width);
+        int h = Math.Max(1, height);
+        return new(primaryUsable.Right - w, primaryUsable.Bottom - h, w, h);
+    }
+
+    /// <summary>기본 위치(정사각형 호환 오버로드).</summary>
     public static IntRect DefaultRect(IntRect primaryUsable, int size) =>
-        new(primaryUsable.Right - size, primaryUsable.Bottom - size, size, size);
+        DefaultRect(primaryUsable, size, size);
 
     /// <summary>
-    /// 저장된 위치를 실제로 쓸 위치로 바꾼다. 위치가 없으면 기본 위치.
-    /// 어느 모니터와든 겹치면 가장 많이 겹치는 모니터 안으로 완전히 들어오게 밀어 넣고,
-    /// 어느 모니터와도 겹치지 않으면(모니터를 뺐거나 해상도가 줄었음) 가장 가까운 모니터 안으로 끌어온다.
+    /// 저장된 위치를 실제로 쓸 직사각형 위치로 바꾼다. 위치가 없으면 기본 위치.
+    /// monitorSelectWidth/Height를 지정하면(예: 64×64 저장 좌표를 208×64로 확장할 때)
+    /// 모니터 선택은 기준 사각형으로 수행하고 클램핑만 새 (width, height)로 적용해 인접 모니터 튐을 막는다(V1_V2_TECH 2.1절, 검토 #7).
     /// </summary>
-    public static IntRect Resolve(int? savedX, int? savedY, int size, IReadOnlyList<IntRect> usableRects, IntRect primaryUsable)
+    public static IntRect Resolve(
+        int? savedX, int? savedY, int width, int height,
+        IReadOnlyList<IntRect> usableRects, IntRect primaryUsable,
+        int? monitorSelectWidth = null, int? monitorSelectHeight = null)
     {
+        int w = Math.Max(1, width);
+        int h = Math.Max(1, height);
         if (savedX is not { } x || savedY is not { } y || usableRects.Count == 0)
-            return DefaultRect(primaryUsable, size);
+            return DefaultRect(primaryUsable, w, h);
 
-        var tab = new IntRect(x, y, size, size);
+        var tab = new IntRect(x, y, w, h);
+        var probe = new IntRect(x, y, Math.Max(1, monitorSelectWidth ?? w), Math.Max(1, monitorSelectHeight ?? h));
+
         IntRect best = usableRects[0];
         long bestOverlap = -1;
         double bestDist = double.MaxValue;
         foreach (var r in usableRects)
         {
-            long overlap = tab.OverlapArea(r);
-            double dist = DistanceSquared(tab, r);
+            long overlap = probe.OverlapArea(r);
+            double dist = DistanceSquared(probe, r);
             if (overlap > bestOverlap || (overlap == bestOverlap && dist < bestDist))
             {
                 best = r;
@@ -56,6 +71,10 @@ public static class MiniTabPlacement
         }
         return ClampInside(tab, best);
     }
+
+    /// <summary>저장된 위치 해석(정사각형 호환 오버로드).</summary>
+    public static IntRect Resolve(int? savedX, int? savedY, int size, IReadOnlyList<IntRect> usableRects, IntRect primaryUsable) =>
+        Resolve(savedX, savedY, size, size, usableRects, primaryUsable);
 
     /// <summary>탭이 사각형 안에 완전히 들어오게 민다(사각형이 탭보다 작으면 왼쪽 위 기준).</summary>
     public static IntRect ClampInside(IntRect tab, IntRect area)

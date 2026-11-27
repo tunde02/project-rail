@@ -59,14 +59,15 @@ public partial class Main
         AddChild(_tray);
         _tray.Menu = _tray.GetPathTo(_trayMenu);
 
-        // Phase 3D-2: 최소화 뷰 우클릭 메뉴(D3, docs/PHASE3D_TECH.md 6.4절)
+        // Phase 3D-2 & V1: 최소화·중간 뷰 공용 우클릭 메뉴(D3, docs/PHASE3D_TECH.md 6.4절, docs/V1_V2_TECH.md 3.4절)
         _miniMenu = new PopupMenu { Name = "MiniTabMenu" };
         AddChild(_miniMenu);
         var miniAudio = BuildAudioSubmenu("MiniAudio");
         _miniMenu.AddChild(miniAudio.Root);
 
-        _miniMenu.AddItem("펼치기", (int)MiniMenuId.ExpandNormal);
-        _miniMenu.AddItem("외부 주행 뷰로 펼치기", (int)MiniMenuId.ExpandExterior);
+        _miniMenu.AddItem("일반 뷰로", (int)MiniMenuId.ExpandNormal);
+        _miniMenu.AddItem("확대 뷰로 (외부 주행)", (int)MiniMenuId.ExpandExterior);
+        _miniMenu.AddItem("중간 뷰로", (int)MiniMenuId.SwitchCompactPeer);
         _miniMenu.AddSubmenuNodeItem("소리", miniAudio.Root, (int)MiniMenuId.AudioSubmenu);
         _miniMenu.AddCheckItem("항상 위", (int)MiniMenuId.AlwaysOnTop);
         _miniMenu.AddSeparator();
@@ -95,7 +96,8 @@ public partial class Main
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
-        _viewMenu.AddItem("최소화 (휠클릭)", (int)ViewMenuId.Collapse);
+        _viewMenu.AddItem("중간 뷰", (int)ViewMenuId.ToMedium);
+        _viewMenu.AddItem("최소화", (int)ViewMenuId.Collapse);
         _viewMenu.AddItem("게임 종료", (int)ViewMenuId.Quit);
         if (_devStoryMode)
         {
@@ -280,6 +282,12 @@ public partial class Main
             case MiniMenuId.ExpandExterior:
                 SwitchToExteriorView(expanded: true, hideHud: true);
                 break;
+            case MiniMenuId.SwitchCompactPeer:
+                if (_state == DockState.Medium)
+                    CollapseToMiniTab();
+                else
+                    SwitchToMediumView();
+                break;
             case MiniMenuId.AlwaysOnTop:
                 _alwaysOnTop = !_alwaysOnTop;
                 _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
@@ -374,6 +382,9 @@ public partial class Main
         }
         if (_miniMenu != null)
         {
+            int peerIdx = _miniMenu.GetItemIndex((int)MiniMenuId.SwitchCompactPeer);
+            if (peerIdx >= 0)
+                _miniMenu.SetItemText(peerIdx, _state == DockState.Medium ? "최소화 뷰로" : "중간 뷰로");
             _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.AlwaysOnTop), _alwaysOnTop);
         }
         if (_session != null)
@@ -432,19 +443,14 @@ public partial class Main
         switch ((TrayMenuId)id)
         {
             case TrayMenuId.ToggleOpen:
-                if (_state == DockState.Collapsed)
+                if (_state is DockState.Collapsed or DockState.Medium)
                 {
                     SwitchToNormalBar();
                     SyncForcedCutscene();
                 }
                 else
                 {
-                    if (_cutscene.IsActive)
-                    {
-                        _cutscene.CloseWithoutComplete();
-                        _preCutsceneState = null;
-                    }
-                    ApplyState(DockState.Collapsed);
+                    CollapseToMiniTab();
                 }
                 break;
             case TrayMenuId.ExteriorMode:
@@ -516,7 +522,12 @@ public partial class Main
             case ViewMenuId.ToggleHud:
                 // M1: HUD 표시 토글 후 ApplyState를 반드시 재실행해 HUD/배지/클릭 영역을 즉시 재계산
                 _hideHudInExterior = !_hideHudInExterior;
+                if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
+                    _lastExteriorHideHud = _hideHudInExterior;
                 ApplyState(_state);
+                break;
+            case ViewMenuId.ToMedium:
+                SwitchToMediumView();
                 break;
             case ViewMenuId.SoundSettings:
                 ToggleSoundPanel();
