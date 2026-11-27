@@ -7,6 +7,7 @@ public sealed partial class StoryEngine
     /// 정류장 도착 시 핵심 대화(승무원 합류·전조·컷신·그 밖의 정류장 이벤트·사연 단계)를 우선순위대로 하나만 띄우고,
     /// 일상 대화 등급 이벤트와 일반 정차 앰비언트를 평가한다(PHASE3E_TECH 3.4절, A5).
     /// 고르지 못한 핵심 대화는 발동 조건이 그대로 남아 다음 도착에서 다시 평가된다. 정차는 늘리지 않는다(3.1절).
+    /// D7: 앞서 띄운 핵심 대화를 아직 읽지 않았으면 이 도착에서는 새 핵심 대화를 띄우지 않는다(일반 정차로 본다).
     /// </summary>
     public StationArrivalNarrativeResult OnStationArrived(TrainSimulation sim, StationArrivalEventArgs arrival)
     {
@@ -17,10 +18,12 @@ public sealed partial class StoryEngine
             return StationArrivalNarrativeResult.Empty;
         }
 
+        var prog = GetOrCreateProgress(chapter.ChapterId);
+        bool corePending = IsCoreDialoguePending(prog);
         var arrivalEvents = chapter.Events
             .Where(e => e.Trigger.Type == StoryTriggerType.OnStationArrival && CanFireEvent(e, sim))
             .ToList();
-        var coreEvent = arrivalEvents
+        var coreEvent = corePending ? null : arrivalEvents
             .Where(e => CoreDialogueRank(e) is not null)
             .OrderBy(e => CoreDialogueRank(e))
             .ThenByDescending(e => e.Priority)
@@ -42,8 +45,9 @@ public sealed partial class StoryEngine
         if (FindDeliverableStoryStep(chapter, arrival) is { } next)
         {
             bool isStoryTier = ResolveStoryPresentation(next.Story) == DialoguePresentation.Story;
-            // ④ 사연 단계는 다른 핵심 대화가 없는 도착에서만 전달한다. 일상 대화 등급 사연은 대화를 띄우지 않으므로 겹쳐도 된다.
-            if (!isStoryTier || coreEntryId is null)
+            // ④ 사연 단계는 다른 핵심 대화가 없는(D7: 안 읽은 핵심 대화도 없는) 도착에서만 전달한다.
+            // 일상 대화 등급 사연은 대화를 띄우지 않으므로 겹쳐도 된다.
+            if (!isStoryTier || (coreEntryId is null && !corePending))
             {
                 string entryId = DeliverStoryStep(chapter, next.Story, next.Step, sim);
                 storyDelivered = true;
@@ -55,8 +59,12 @@ public sealed partial class StoryEngine
         foreach (var ev in ambientTierEvents)
             FireEvent(chapter, ev, sim);
 
-        // 사연·정차 이벤트가 하나도 없는 일반 정차에만 앰비언트 대사 출력 (M8: 해당 구간 장에서만)
-        if (!storyDelivered && arrivalEvents.Count == 0)
+        if (coreEntryId is not null)
+            prog.PendingCoreEntryId = coreEntryId;
+
+        // 사연·정차 이벤트가 하나도 뜨지 않은 일반 정차에만 앰비언트 대사 출력 (M8: 해당 구간 장에서만)
+        // D7로 핵심 대화를 미룬 도착도 일반 정차다.
+        if (!storyDelivered && coreEntryId is null && ambientTierEvents.Count == 0)
             EmitAmbientLine(chapter, sim, arrival.StationIndex);
 
         var result = coreEntryId is null
@@ -64,6 +72,20 @@ public sealed partial class StoryEngine
             : new StationArrivalNarrativeResult(coreEntryId);
         LastStationArrivalResult = result;
         return result;
+    }
+
+    /// <summary>
+    /// D7(PHASE3E_TECH 3.4절): 이 장에서 마지막으로 띄운 핵심 대화를 아직 읽지 않았는지.
+    /// 판정은 그 항목의 일지 읽음 상태 하나로 한다. 말풍선 넘김·일지 읽음·모두 읽음·컷신 완료가 모두 일지를 읽음으로 바꾸므로
+    /// 어느 경로로 확인해도 풀린다. 일지 항목이 이미 읽음이거나 없으면(복원·손상) 확인된 것으로 보고 기록을 비운다(교착 방지).
+    /// </summary>
+    private bool IsCoreDialoguePending(MutableChapterProgress prog)
+    {
+        if (prog.PendingCoreEntryId is not { } id) return false;
+        var entry = _journal.FirstOrDefault(j => string.Equals(j.EntryId, id, StringComparison.Ordinal));
+        if (entry is not null && !entry.IsRead) return true;
+        prog.PendingCoreEntryId = null;
+        return false;
     }
 
     /// <summary>

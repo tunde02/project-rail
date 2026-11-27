@@ -266,6 +266,11 @@ public class StoryEngineTests
 
         session.Advance(36_000.0, NoBuff);
         Assert.Empty(session.Simulation.Crew);
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_1#step1")); // D7: 이것을 읽기 전엔 만남도 없다
+
+        session.MarkAllJournalRead();
+        session.Advance(36_000.0, NoBuff);
+        Assert.Empty(session.Simulation.Crew);
         Assert.True(session.Story.IsPendingStoryDialogue("ch0_luka_meet"));
 
         Assert.True(session.MarkJournalRead("ch0_luka_meet"));

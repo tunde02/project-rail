@@ -14,6 +14,7 @@ public sealed partial class StoryEngine
                 AmbientCursor = prog.AmbientCursor,
                 StoryConfirmedAtStop = new Dictionary<string, int>(prog.StoryConfirmedAtStop, StringComparer.Ordinal),
                 EventConfirmedAtStop = new Dictionary<string, int>(prog.EventConfirmedAtStop, StringComparer.Ordinal),
+                PendingCoreEntryId = prog.PendingCoreEntryId,
             };
         }
 
@@ -86,6 +87,7 @@ public sealed partial class StoryEngine
             prog.AmbientCursor = 0;
             prog.StoryConfirmedAtStop.Clear();
             prog.EventConfirmedAtStop.Clear();
+            prog.PendingCoreEntryId = null;
         }
 
         foreach (var (chapterId, savedProg) in snapshot.ChapterProgress ?? new())
@@ -98,6 +100,8 @@ public sealed partial class StoryEngine
                 if (!string.IsNullOrWhiteSpace(storyId) && _storiesById.ContainsKey(storyId))
                     prog.StoryConfirmedAtStop[storyId] = Math.Max(0, stop);
             }
+            // D7: 판정은 일지 읽음 상태로 하므로 ID만 되살린다(읽음·없는 항목이면 다음 도착 때 비워진다)
+            prog.PendingCoreEntryId = string.IsNullOrWhiteSpace(savedProg.PendingCoreEntryId) ? null : savedProg.PendingCoreEntryId;
             foreach (var (eventId, stop) in savedProg.EventConfirmedAtStop ?? new())
             {
                 if (!string.IsNullOrWhiteSpace(eventId) && _eventsById.ContainsKey(eventId))

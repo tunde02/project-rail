@@ -50,23 +50,26 @@ public sealed class DebugShortcutTests
         var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
-        // 대화를 읽지 않고 4정차까지: 1 사연 1 step 1, 2 루카 만남, 3·4는 사연이 멈춰 일반 정차(만남을 안 읽어 합류도 없음)
+        // 대화를 읽지 않고 4정차까지: 1 사연 1 step 1, 2·3·4는 안 읽은 핵심 대화가 있어 일반 정차(D7)
         for (int i = 0; i < 4; i++)
             Assert.True(DevJumps.JumpToNextStation(session));
         Assert.Equal(4, session.Simulation.SectionStops);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1), session.Story.GetActiveStory(0));
 
-        // 점프는 쌓인 대화(사연 1 step 1, 루카 만남)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 루카 합류)에 선다
+        // 점프는 쌓인 대화(사연 1 step 1)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 루카 만남)에 선다
         Assert.True(DevJumps.JumpToNextStoryStop(session));
         Assert.Equal(5, session.Simulation.SectionStops);
-        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
-        Assert.Equal("ch0_first_crew", bubble!.EntryId);
+        Assert.Equal("ch0_luka_meet", bubble!.EntryId);
 
-        // 다음 점프는 사연 1 step 2(6정차)
+        // 다음 점프는 루카 합류(6정차), 그다음은 사연 1 step 2(7정차)
         Assert.True(DevJumps.JumpToNextStoryStop(session));
         Assert.Equal(6, session.Simulation.SectionStops);
+        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.True(DevJumps.JumpToNextStoryStop(session));
+        Assert.Equal(7, session.Simulation.SectionStops);
         Assert.Equal("ch0_story_1#step2", session.Story.LastStationArrivalResult?.CoreEntryId);
     }
 
@@ -80,8 +83,9 @@ public sealed class DebugShortcutTests
         DevJumps.AdvanceElapsed(session, 3600.0);
 
         Assert.Equal(elapsedBefore + 3600.0, session.Simulation.ElapsedSeconds, precision: 6);
-        // 루카 만남(2정차)은 지났지만, 만남 대화를 읽지 않았으므로 합류는 아직이다
-        Assert.Contains("ch0_luka_meet", session.Story.FiredEventIds);
+        // 사연 1 단계 1을 읽지 않았으므로(D7) 루카 만남도, 합류도 아직이다
+        Assert.Equal(1, session.Story.PendingStoryDialogueCount);
+        Assert.DoesNotContain("ch0_luka_meet", session.Story.FiredEventIds);
         Assert.DoesNotContain("ch0_first_crew", session.Story.FiredEventIds);
         Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
     }

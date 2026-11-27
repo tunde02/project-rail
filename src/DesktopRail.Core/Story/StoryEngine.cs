@@ -18,6 +18,8 @@ public sealed partial class StoryEngine
         public readonly Dictionary<string, int> StoryConfirmedAtStop = new(StringComparer.Ordinal);
         /// <summary>이벤트 ID → 그 이벤트의 스토리 대화를 확인한 구간 정차 번호(afterEventConfirmed 트리거용).</summary>
         public readonly Dictionary<string, int> EventConfirmedAtStop = new(StringComparer.Ordinal);
+        /// <summary>D7: 마지막으로 띄운 핵심 대화 항목 ID. 그 일지 항목을 읽기 전에는 새 핵심 대화를 띄우지 않는다.</summary>
+        public string? PendingCoreEntryId;
     }
 
     private readonly Dictionary<int, StoryChapterData> _chaptersBySection = new();

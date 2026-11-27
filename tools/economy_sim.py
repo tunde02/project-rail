@@ -18,7 +18,8 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
   평균·적극 사용자와 가상 입력 패턴은 화면을 보고 있어 도착한 정차에서 바로 확인한다고 본다.
 - 사연 k(k >= 2)는 (사연 k-1 마지막 단계를 확인한 정차 + 사연 길이 + 1) 이후, 정준 시작(2L(k-1) + 1) 이후 첫 도착에서
   시작한다(3.2절). 전조 1은 사연 1 확인 + L정차, 구간 중간 승무원 합류는 사연 ceil(n/2) 확인 다음 정류장(3.3절).
-  한 도착에 핵심 대화는 하나(승무원 합류 > 전조 > 사연 단계)이고 나머지는 다음 도착으로 미룬다(3.4절).
+  한 도착에 핵심 대화는 하나(승무원 합류 > 전조 > 그 밖의 정류장 이벤트 > 사연 단계)이고 나머지는 다음 도착으로 미룬다(3.4절).
+  앞서 띄운 핵심 대화를 확인하기 전에는 새 핵심 대화를 띄우지 않는다(D7). 그래서 핵심 대화는 확인 지연만큼 직렬로 진행된다.
 - 구간 끝(조율 가능)은 마지막 사연의 마지막 단계를 확인한 때다.
 - 구매 습관 두 가지: "최저가"(원하는 것 중 가장 싼 것을 살 때까지 모은다),
   "효율"(연료실은 소비를 못 따라갈 때만, 나머지는 기관실·여관·공방 중 가장 싼 것).
@@ -74,6 +75,7 @@ class StoryProgress:
         self.confirm_at = 0
         self.confirmed_stop = []  # 사연별 마지막 단계를 확인한 정차 번호
         self.event_confirm = {}  # 이벤트 이름 -> [확인 시각, 확인 정차 번호(아직이면 None)]
+        self.core_confirm_at = 0  # D7: 마지막으로 띄운 핵심 대화를 확인하는 시각. 그 전 도착에는 새 핵심 대화를 띄우지 않는다
         # 정류장 핵심 대화 이벤트: [등급(작을수록 먼저), 준비 조건, 승무원 합류 여부, 이름]
         mid = math.ceil(count / 2) - 1
         self.events = []
@@ -108,12 +110,16 @@ class StoryProgress:
                 self.confirmed_stop.append(stops)
 
     def arrive(self, online, stops, confirm_min):
-        """도착 처리. 핵심 대화 하나만 띄우고, 승무원 합류면 True를 돌려준다."""
+        """도착 처리. 핵심 대화 하나만 띄우고, 승무원 합류면 True를 돌려준다.
+        D7: 앞서 띄운 핵심 대화(사연 단계·정류장 이벤트)를 아직 확인하지 않았으면 이 도착은 일반 정차다."""
+        if online < self.core_confirm_at:
+            return False
         ready = [e for e in self.events if e[1](stops)]
         if ready:
             ev = min(ready, key=lambda e: e[0])
             self.events.remove(ev)
             self.event_confirm[ev[3]] = [online + confirm_min, None]
+            self.core_confirm_at = online + confirm_min
             self.tick(online, stops)
             return ev[2]
         if self.step:
@@ -132,6 +138,7 @@ class StoryProgress:
             return False
         self.confirmed = False
         self.confirm_at = online + confirm_min
+        self.core_confirm_at = self.confirm_at
         self.tick(online, stops)
         return False
 

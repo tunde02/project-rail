@@ -67,6 +67,8 @@ public sealed record ChapterProgressSnapshot
     public Dictionary<string, int> StoryConfirmedAtStop { get; init; } = new();
     /// <summary>이벤트 ID → 그 이벤트의 스토리 대화를 확인한 구간 정차 번호. afterEventConfirmed 트리거가 쓴다.</summary>
     public Dictionary<string, int> EventConfirmedAtStop { get; init; } = new();
+    /// <summary>D7: 마지막으로 띄운 핵심 대화 항목 ID(아직 읽지 않았으면 다음 핵심 대화를 기다린다). 없으면 null.</summary>
+    public string? PendingCoreEntryId { get; init; }
 }
 
 /// <summary>놓친 대사 일지 항목.</summary>
@@ -319,6 +321,7 @@ public static class SnapshotJson
                     StoryConfirmedAtStop = (prog.StoryConfirmedAtStop ?? new())
                         .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
                         .ToDictionary(kv => kv.Key, kv => Math.Max(0, kv.Value), StringComparer.Ordinal),
+                    PendingCoreEntryId = string.IsNullOrWhiteSpace(prog.PendingCoreEntryId) ? null : prog.PendingCoreEntryId.Trim(),
                     EventConfirmedAtStop = (prog.EventConfirmedAtStop ?? new())
                         .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
                         .ToDictionary(kv => kv.Key, kv => Math.Max(0, kv.Value), StringComparer.Ordinal),

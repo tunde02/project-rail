@@ -106,9 +106,8 @@ public sealed class DialoguePresentationTests
         session.Start();
 
         AdvanceUntilNextStop(session); // 1정차 = 사연 1 step 1(읽지 않음)
-        AdvanceUntilNextStop(session); // 2정차 = 루카 합류
-        AdvanceUntilNextStop(session); // 3정차 = 사연이 멈춰 있어 일반 앰비언트
-        Assert.Equal(3, session.Simulation.SectionStops);
+        AdvanceUntilNextStop(session); // 2정차 = 안 읽은 핵심 대화가 있어 루카 만남을 미룬 일반 앰비언트(D7)
+        Assert.Equal(2, session.Simulation.SectionStops);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.False(session.Story.LastStationArrivalResult!.HasCoreDialogue);
 
