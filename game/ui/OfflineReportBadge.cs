@@ -17,6 +17,10 @@ public partial class OfflineReportBadge : PanelContainer
     private Label? _summaryLabel;
     private Button? _claimButton;
     private float _appliedScale = -1f;
+    private double _lastSeconds = -1.0;
+    private double _lastFuel = -1.0;
+    private double _lastGears = -1.0;
+    private double _lastCoins = -1.0;
 
     public override void _Ready()
     {
@@ -45,6 +49,18 @@ public partial class OfflineReportBadge : PanelContainer
 
     public void ShowReport(double appliedSeconds, double fuelProduced, double gearsProduced, double coinsProduced = 0.0)
     {
+        bool unchanged = Visible
+            && Math.Abs(appliedSeconds - _lastSeconds) < 0.5
+            && Math.Abs(fuelProduced - _lastFuel) < 0.05
+            && Math.Abs(gearsProduced - _lastGears) < 0.05
+            && Math.Abs(coinsProduced - _lastCoins) < 0.5;
+        if (unchanged) return;
+
+        _lastSeconds = appliedSeconds;
+        _lastFuel = fuelProduced;
+        _lastGears = gearsProduced;
+        _lastCoins = coinsProduced;
+
         if (_titleLabel is not null)
             _titleLabel.Text = $"🌙 밤사이 정산 ({UiStyle.FormatElapsed(appliedSeconds)})";
         if (_summaryLabel is not null)

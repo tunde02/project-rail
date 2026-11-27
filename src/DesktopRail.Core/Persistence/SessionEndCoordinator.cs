@@ -20,10 +20,16 @@ public sealed class SessionEndCoordinator
     private string? _lastSavedJson;
     private bool _roundActive;
     private bool _savedInCurrentRound;
+    private int _generation;
 
     public string? LastSavedJson
     {
         get { lock (_gate) return _lastSavedJson; }
+    }
+
+    public int CurrentGeneration
+    {
+        get { lock (_gate) return _generation; }
     }
 
     /// <summary>메인 스레드가 정상 저장을 마칠 때마다 호출해 폴백용 JSON을 갱신한다.</summary>
@@ -36,22 +42,25 @@ public sealed class SessionEndCoordinator
         }
     }
 
-    /// <summary>메인 스레드가 SessionEnding에 응답해 차고 진입 + 즉시 저장을 마쳤을 때 호출한다.</summary>
-    public void NotifyMainThreadSaved(string? json)
+    /// <summary>메인 스레드가 SessionEnding에 응답해 차고 진입 + 즉시 저장을 마쳤을 때 호출한다(회차 번호 지정 가능, 교차 검토 #6).</summary>
+    public void NotifyMainThreadSaved(string? json, int? generation = null)
     {
         lock (_gate)
         {
             if (!string.IsNullOrWhiteSpace(json))
                 _lastSavedJson = json;
-            _savedInCurrentRound = true;
+            if (generation is null || generation.Value == _generation)
+                _savedInCurrentRound = true;
         }
     }
 
-    /// <summary>다른 앱이 OS 종료를 취소했을 때(SessionEndingCancelled) 현재 회차를 닫는다.</summary>
-    public void NotifyCancelled()
+    /// <summary>다른 앱이 OS 종료를 취소했을 때(SessionEndingCancelled) 현재 회차를 닫는다. 이전 회차의 늦은 취소는 무시한다(교차 검토 #6).</summary>
+    public void NotifyCancelled(int? generation = null)
     {
         lock (_gate)
         {
+            if (generation is not null && generation.Value != _generation)
+                return;
             _roundActive = false;
             _savedInCurrentRound = false;
         }
@@ -73,31 +82,28 @@ public sealed class SessionEndCoordinator
         ArgumentNullException.ThrowIfNull(waitForMainThreadSave);
         ArgumentNullException.ThrowIfNull(writeFallback);
 
+        int myGen;
         lock (_gate)
         {
             if (isFinal && _roundActive && _savedInCurrentRound)
                 return SessionEndOutcome.AlreadySavedInRound;
 
-            if (!isFinal)
+            if (!isFinal || !_roundActive)
             {
+                _generation++;
                 _roundActive = true;
                 _savedInCurrentRound = false;
                 resetMainSaveSignal();
             }
-            else if (!_roundActive)
-            {
-                // WM_QUERYENDSESSION 없이 WM_ENDSESSION이 바로 온 경우
-                _roundActive = true;
-                _savedInCurrentRound = false;
-                resetMainSaveSignal();
-            }
+            myGen = _generation;
         }
 
         if (waitForMainThreadSave(timeout ?? DefaultWaitTimeout))
         {
             lock (_gate)
             {
-                _savedInCurrentRound = true;
+                if (_generation == myGen)
+                    _savedInCurrentRound = true;
             }
             return SessionEndOutcome.SavedByMainThread;
         }
@@ -105,7 +111,7 @@ public sealed class SessionEndCoordinator
         string? fallbackJson;
         lock (_gate)
         {
-            if (_savedInCurrentRound)
+            if (_generation != myGen || _savedInCurrentRound)
                 return SessionEndOutcome.SavedByMainThread;
             fallbackJson = _lastSavedJson;
         }
@@ -116,7 +122,8 @@ public sealed class SessionEndCoordinator
         writeFallback(fallbackJson);
         lock (_gate)
         {
-            _savedInCurrentRound = true;
+            if (_generation == myGen)
+                _savedInCurrentRound = true;
         }
         return SessionEndOutcome.SavedByFallback;
     }

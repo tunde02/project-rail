@@ -232,6 +232,7 @@ AI가 정한 것(되돌리기 쉬움, 교차 검토·오너 확인 시 바꿈. �
 | 연료 부족 정지 (일반 6시나리오) | 0회 | 0회 | **0회** |
 
 - **확정 수치(`EconomyRules.cs`·`economy_sim.py`)**: `BaseStopMinutes = 12`, `GearsPerMin = 0.28`, `StoreHours = 3`, `TunerHoursOfGears = 0.5`, 효율 기본 비용 금화(연료 12·기관 30·여관 15·공방 12) / 톱니(3·6·4·0), 효율 증가율 1.22(기관실 1.42), 선실 기본 금화 = 효율 기본 × 2 / 기본 톱니 24 / 증가율 1.32, 구간 상한 기관실 `7 + 3k`·나머지 효율 `15 + 3k`·선실 `5 + 5k`.
+  - **D9·D10 이후 변경(11-27~28)**: 효율 업그레이드 톱니 `0`(금화 전용), 선실 기본 톱니 `34`, 정류장 톱니 판매(`2.0G × 역 시세`) 및 창고 초과분 자동 판매, 승무원 배치 전면 무료(`0G`), 재출발 기준 `10분`, 오프라인 금화 `50%`(D5 B안). 0구간 조율 톱니 `140`.
 - **0구간 대본·도감(D8 C-1)**: `story_ch0.json` 핵심 사연 2개(`ch0_story_1` 클라라, `ch0_story_2` 마르타), `codex_ch0.json` 5종, 클라라 합류(`ch0_foreshadow_2`, 7정차, `observing`) → 전조 1(`ch0_foreshadow_1`, 10정차, `stirring`) 단조 상태 진행. 제거한 베르너·미노 사연은 git 히스토리에 보관해 1구간 「호기심」에 재활용 가능.
 - 결과는 GDD 4.4.5·4.4.6·4.4.7·4.4.9·4.4.11에 반영하고 기준 출력(`tools/economy_sim.expected.txt`)을 갱신했다. 체감은 ③·④ 통합 플레이 테스트(`owner-check`)로 확인한다.
 
@@ -287,3 +288,23 @@ AI가 정한 것(되돌리기 쉬움, 교차 검토·오너 확인 시 바꿈. �
 | 7 | 낮음 | 경계 테스트 4개 누락(일상 등급 사연, 컷신 채널 D7, `stopsAfterConfirm ≥ 2`, 확인 정차 없는 완료 사연 복원) | 반영 | Gemini 주 에이전트가 `StoryConfirmProgressTests`에 4개 + #5 방어 테스트 1개 추가(238 → 243개) |
 
 - 검토자 환경에서 `KeyProbe --selftest`가 FAIL(그룹 0,0,0,0)이었다. 메인 환경에서는 같은 커밋에서 PASS라, 비대화형 세션의 키 후킹 제약으로 본다(이 브랜치는 입력 계층을 바꾸지 않음).
+
+## 12. Phase 3E ③·④ + Phase 3D ②·③ + D5·D9·D10 구현 교차 검토 반영 (Claude, 2026-11-28)
+
+검토자 Claude(Opus 5.5, 읽기 전용), 보고서 `docs/ai-log/assets/phase-3e/claude_cross_review_3e34_3d23.md`. 대상은 `9dfc4a8..34d772a` 커밋 7개. 지적 13건(높음 0·중간 5·낮음 8), 메인이 전부 코드로 확인했고 틀린 지적은 없었다. 13건 전량 반영(AI끼리 갈린 지점 없음).
+
+| # | 심각도 | 지적 요지 | 처리 | 이유·위치 |
+|---|---|---|---|---|
+| 1 | 중간 | 정차 중 선실 증설 예약 취소 불가 및 자동 증설 결과 알림 부재 | 반영 | `TrainSimulation.CancelCabinQueue`·`CabinQueueProcessed` 이벤트, `InteriorView` 정차 중 보류 예약 취소 버튼, `Main.Persistence` 토스트 |
+| 2 | 중간 | 초과 톱니 자동 판매 단가가 시뮬레이터에서 `% SECTION_STATIONS[k]` 없이 6배율 전체를 돔 | 반영 | `tools/economy_sim.py:572`에 `% SECTION_STATIONS[k]` 추가 후 `economy_sim.expected.txt` 갱신 |
+| 3 | 중간 | 저장 실패 시 `AutosavePolicy`에 백오프가 없어 매 프레임 재시도 | 반영 | `AutosavePolicy.MarkFailed`(5s→10s→20s→40s→60s 지수 백오프) 및 `Main.Persistence` 연속 실패 토스트 |
+| 4 | 중간 | GDD 4.4.11 표·요약이 D10 이전 수치, `:352` "30분분" 잔존 | 반영 | `docs/GDD.md` 4.4.9·4.4.11을 최신 `economy_sim.expected.txt`와 10분 기준으로 전면 갱신 |
+| 5 | 중간 | GDD 4.4.5 운임식이 예전 칸 단위 식 | 반영 | `docs/GDD.md` 4.4.5를 구역 단위 공통식과 연속 분모 D 기준으로 정정 |
+| 6 | 낮음 | `SessionEndCoordinator`와 리스너 큐 순서 경합 및 늦은 취소 회차 간섭 | 반영 | `SessionEndCoordinator`에 회차 번호(`_generation`) 도입, 이전 회차 늦은 취소 무시 |
+| 7 | 낮음 | `Snapshots.Sanitize`에서 `StationArrivalSummary.GearSoldCoins` 등 누락, `ResourceView` 내역 누락 | 반영 | `Snapshots.cs`에 `SurplusGears`·`PendingOfflineCoins`·`QueuedCabinZones`·`GearSoldCoins` 정화 추가, `ResourceView.cs`에 `+ 톱니` 추가 |
+| 8 | 낮음 | 스냅샷 왕복·복수 예약 순서·선호 구역 폴백·저장 백오프·늦은 취소 테스트 누락, `HashSet` 비결정적 순서 | 반영 | `ArriveAtStation` 예약 실행을 `DefaultCrewZoneOrder` 고정 순서로 변경, xUnit 테스트 4개 추가(268→272개) |
+| 9 | 낮음 | `PHASE3D_TECH.md` 4.4~4.6절이 Phase 3E ① 변경 이후 코드와 차이 | 반영 | `docs/PHASE3D_TECH.md` 0·4.4~4.6절을 현재 구현에 맞게 정정 |
+| 10 | 낮음 | `PHASE3E_TECH.md` 6절 "확정 수치"에 D9·D10 변경 미반영 | 반영 | 6절 아래에 D9·D10 변경 줄 추가 |
+| 11 | 낮음 | 구 주석("임시값", "톱니 10", "30분", "160G")·테스트명·GDD 시간 서술 정리 | 반영 | `EconomyRules`·`TrainSimulation`·`CrewRoster`·`economy_sim.py`·`TrainSimulationTests`·`GDD` 일괄 정리 |
+| 12 | 낮음 | 톱니 1개 미만 비활성 판매 버튼 클릭 시 가드 없음 | 반영 | `InteriorView.cs` 클릭 분기에 `sim.IsDockedAtStation && sim.Gears >= 1.0` 가드 추가 |
+| 13 | 낮음 | `OfflineReportBadge.ShowReport`가 매 프레임 `Text`/`ResetSize` 호출 | 반영 | `OfflineReportBadge.cs`에 마지막 표시값 캐시 추가(값 변경 시에만 갱신) |

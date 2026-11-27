@@ -19,7 +19,7 @@
 | 오디오 | 설정 스냅샷, `NarrativePresentation.PlayAlertSound`(`StoryModels.cs:204`, 쿨다운·부재 반영 결과, 말풍선과 컷신 채널 모두) | 버스·플레이어·음원 전부. `PlayAlertSound`를 읽는 곳 없음 |
 | 이벤트 | `TrainSimulation`의 `StepElapsed`·`StationArrived`·`FuelStalled`·`SectionAdvanced`·`StateMutated`(`TrainSimulation.cs:137-141`) | `GameSession` 바깥용 이벤트(공개 event 없음) |
 | 메뉴 | 트레이 메뉴, 일반·확장·외부 뷰 우클릭 메뉴(`Main.Input.cs:288-296`) | 최소화 뷰 우클릭(지금은 무시, `Main.MiniTab.cs:88-108`) |
-| 클릭 투과 | 일반 바는 항상 불투과(`clickThrough = false`), 투과 판정은 최소화 뷰·컷신·확장 5탭에서만(`Main.Layout.cs:446-463`), 확장 5탭은 `_interior.IsDragging` 동안 예외 | Control 노드 영역·드래그 반영 |
+| 클릭 투과 | 최소화 뷰(`Collapsed`)만 탭 영역 밖 클릭 투과, 일반 바·확장 뷰·컷신은 불투과(`Main.Layout.cs:436-445`) | Control 노드 드래그 예외(⑤ 사운드 패널) |
 | UI 방식 | 모든 화면이 `Main._Draw` 즉시 모드, 배율은 `_scale = DPI / 96`으로 수동 계산(`Main.Layout.cs:33`). Control은 `PopupMenu`·`StatusIndicator`뿐 | Control 장면 UI |
 
 ## 1. 오너 결정
@@ -135,15 +135,14 @@ _Ready
     Loaded / RecoveredFromBackup →
         (session, settlement) = GameSession.LoadAndSettle(snapshot, chapters, utcNow,
                                     autoClaimIfBelowReportThreshold: true,
-                                    codex: codex,
-                                    autoHoldOnEventStation: true)
+                                    codex: codex)
         settlement를 정산 배지에 직접 넘김. AppliedSeconds > 0이면 즉시 저장
     Fresh / Corrupt            → GameSession.CreateNew (Corrupt·Recovered는 토스트로 알림)
     FutureSchema               → CreateNew + _saveReadOnlyReason 설정(읽기 전용 + 영구 경고 배너)
   UI 설정 적용, 이벤트 구독, session.Start()
 ```
 
-- `codex`와 `autoHoldOnEventStation: true`를 **반드시** 넘긴다. 기본값(`null`, `false`)으로 부르면 도감이 비고, 재수화가 일어나지 않아 `LoadAndSettle`이 대기 역 정보를 지운다(`GameSession.cs:123-125`). 나중에 `AutoHoldOnEventStation`을 켜도 이미 반환된 정산 결과에는 대기 역이 없다.
+- `codex`를 **반드시** 넘긴다(Phase 3E ①에서 `autoHoldOnEventStation`은 제거됨).
 - 시작 정산은 반환값으로만 배지에 전달한다. `LoadAndSettle`은 static이라 반환 전에는 구독자가 없다.
 - `--dev-story`·`--dev-rich`의 자원 지급은 **새 게임에서만** 한다. `run.cmd story`는 `--no-save`라 지금과 같다.
 - 새 개발 인자 `--save-dir=<경로>`: 저장 폴더를 바꾼다. 스모크 러너가 오너의 실제 세이브를 건드리지 않기 위해 필요하다.
@@ -151,15 +150,15 @@ _Ready
 ### 4.5 정산 이벤트 (C2 중 3D-1a 몫)
 
 - `GameSession.OfflineSettled(OfflineSettlement)`: **런타임 `SettleOffline` 전용**(검토 H2). 앱 시작 정산은 4.4절대로 반환값으로 처리한다.
-- 정산 배지와 기존 L-B 토스트(이전 정산 자동 수령 안내, `Main.cs:254-258`)는 이 이벤트를 구독한다. `hadReportableOffline`/`prevPendingOfflineSec` 프레임 비교 코드는 지운다.
+- 정산 배지는 이 이벤트를 구독해 레이아웃을 갱신한다. 기존 L-B 토스트(이전 미수령 밤사이 정산이 새 짧은 정산에 의해 자동 수령된 안내)는 `Main.cs` 프레임 비교로 유지한다.
 - 오디오용 이벤트(`StationArrived`, `TrainDeparted`, `FuelStalled`, `SectionAdvanced`, `EmotionUnlocked`, `NarrativeAlert`)는 ⑤로 옮겼다(검토 M5).
 - 구독자는 `_ExitTree`에서 구독을 푼다.
 
 ### 4.6 정산 배지 (`OfflineReportBadge`, 첫 Control 장면)
 
 - **4.3절과 다름**: 4.3절의 `OfflineReportOverlay.cs` 대신 `game/ui/OfflineReportBadge.tscn` + `.cs`.
-- 4.3절 오너 결정 4 그대로: `AppliedSeconds >= 300`이면 비모달 배지, 미만이거나 배지를 닫으면 자동 수령.
-- 내용: "밤사이 정산 {시간}" / 연료 +N, 톱니 +N / (있으면) "{역 이름}에서 대화를 기다리는 중". [받기] 버튼 하나. 닫기 = 받기.
+- 4.3절 오너 결정 4 그대로: `AppliedSeconds >= 300`이면 비모달 배지, 미만이면 자동 수령.
+- 내용: "🌙 밤사이 정산 ({시간})" / "금화 +NG · 연료 +N · 톱니 +N" (D5 B안). `[받기]` 버튼 하나(Phase 3E ①에서 스토리 정차 대기가 제거되어 대기 역 문구는 제외).
 - **기존 즉시 모드 배지를 대체한다**(검토 M1): `_offlineBadgeRect`와 그 그리기·입력·배치 코드(`Main.Draw.cs:435-441`, `Main.Input.cs:218-226`, `Main.Layout.cs:295-297`)를 지운다. 최소화 뷰 정적 알림 점은 그대로 둔다.
 - 표시 위치: 일반·확장 뷰는 바 오른쪽 위. 외부 주행 뷰는 지금처럼 HUD를 숨기므로 배지도 숨기고(`Main.Layout.cs:227-236`), 일반·확장 뷰로 돌아오면 보인다. 최소화 뷰는 배지 없이 알림 점만.
 

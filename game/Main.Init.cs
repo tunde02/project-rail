@@ -112,6 +112,7 @@ public partial class Main
         _session = LoadOrCreateSession(userArgs, chapters, codex, utcNow, out bool isFreshGame, out string? startupToast);
         _session.Story.StateMutated += OnStoryStateMutated;
         _session.OfflineSettled += OnRuntimeOfflineSettled;
+        _session.Simulation.CabinQueueProcessed += OnCabinQueueProcessed;
         _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
         _unreadCacheDirty = true;
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);

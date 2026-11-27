@@ -16,7 +16,7 @@ internal sealed class CrewRoster
     /// <summary>배치 정산 완료된 사연 승무원 수(무료 첫 승무원 포함, M2).</summary>
     public int SettledStoryCrewCount => _members.Count(c => c.Kind == CrewKind.Story && c.IsPlacementSettled);
 
-    /// <summary>다음 사연 승무원 최초 배치 비용(첫 승무원 0G, 2번째 160G, 3번째 256G).</summary>
+    /// <summary>다음 사연 승무원 최초 배치 비용(2026-11-28 오너 결정으로 전면 무료 0G).</summary>
     public double NextStoryCrewPlacementCost => EconomyRules.CrewPlacementCost(SettledStoryCrewCount);
 
     /// <summary>스냅샷 복원용: 검증 없이 승무원을 목록에 넣는다.</summary>

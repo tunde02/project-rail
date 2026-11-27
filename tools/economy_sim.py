@@ -43,7 +43,7 @@ EMOTIONS = ["기쁨", "호기심", "즐거움", "슬픔", "분노", "두려움",
 # ---- 하루 사용 패턴 (GDD 4.4.8, 4.4.9) ----
 ONLINE_HOURS = 6
 OFFLINE_HOURS = 18
-OFFLINE_RATE = 0.5  # 연료실·공방만, 버프 없는 생산량의 50%
+OFFLINE_RATE = 0.5  # 연료실·공방·여관(금화) 모두 버프 없는 기본 수입의 50% (D5 B안)
 OFFLINE_MAX_HOURS = 12
 
 # ---- 노선과 사연 (GDD 4.4.7) ----
@@ -550,7 +550,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             v = t.speed()
             need = t.burn(v)
             if t.stalled and t.tank + prod >= need * RESTART_MIN:
-                t.stalled = False  # 30분 달릴 연료가 찼다: 다시 출발
+                t.stalled = False  # 10분 달릴 연료가 찼다: 다시 출발
             if not t.stalled and t.tank + prod < need:
                 t.stalled = True  # 연료가 바닥났다: 선로 위에 멈춰 풍경 감상
                 t.stall_count += 1
@@ -569,7 +569,8 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             stops += 1
             dwell = DWELL_MIN
             fuel_income = t.surplus * FUEL_PRICE
-            gear_price = GEAR_SELL_BASE_PRICE * STATION_PRICE[(stops - 1) % len(STATION_PRICE)]
+            station_idx = (stops - 1) % SECTION_STATIONS[k]
+            gear_price = GEAR_SELL_BASE_PRICE * STATION_PRICE[station_idx % len(STATION_PRICE)]
             gear_income = t.surplus_gears * gear_price
             earned = t.fare(d, stops - 1) + fuel_income + gear_income
             t.inn_acc = t.inn_n = 0.0

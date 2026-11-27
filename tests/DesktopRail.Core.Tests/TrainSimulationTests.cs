@@ -64,7 +64,7 @@ public class TrainSimulationTests
     }
 
     [Fact]
-    public void OutOfFuel_StallsAndRestartsAtThirtyMinutesReserve()
+    public void OutOfFuel_StallsAndRestartsAtTenMinutesReserve()
     {
         var sim = new TrainSimulation();
         // 기관실을 5레벨(속도 1.2)로 올려 소비(1.2/분) > 생산(1.0/분) 상황을 만든다
@@ -318,5 +318,37 @@ public class TrainSimulationTests
         Assert.Equal(ZoneType.Inn, sim.Crew[1].AssignedZone);
         Assert.Equal(ZoneType.Workshop, sim.Crew[2].AssignedZone);
         Assert.All(sim.Crew, c => Assert.True(c.IsPlacementSettled));
+
+        // 교차 검토 #8: 선호 구역(Engine, 1칸=2자리)이 가득 차면 추천 구역(Fuel 등 빈 구역)으로 폴백
+        Assert.True(sim.AddCrew("c4", "기관2", preferredZone: ZoneType.Engine));
+        Assert.Equal(ZoneType.Engine, sim.Crew[3].AssignedZone);
+        Assert.True(sim.AddCrew("c5", "기관3", preferredZone: ZoneType.Engine));
+        Assert.NotEqual(ZoneType.Engine, sim.Crew[4].AssignedZone);
+        Assert.NotNull(sim.Crew[4].AssignedZone);
+    }
+
+    [Fact]
+    public void CabinQueue_DeterministicOrder_AndCancelWhileDockedWhenInsufficientResources()
+    {
+        var sim = new TrainSimulation();
+        // 여관(30G, 34톱니) 1회분만 지급하고 공방·여관 둘 다 예약 → 고정 순서(Inn > Workshop)대로 여관만 증설되고 공방은 보류
+        sim.GrantResources(35, 40);
+        Assert.True(sim.ToggleCabinQueue(ZoneType.Workshop));
+        Assert.True(sim.ToggleCabinQueue(ZoneType.Inn));
+
+        var results = new List<(ZoneType Zone, bool Ok)>();
+        sim.CabinQueueProcessed += (z, ok) => results.Add((z, ok));
+
+        sim.Tick(483.0, NoBuff);
+        Assert.True(sim.IsDockedAtStation);
+        Assert.Equal(2, sim.ZoneOf(ZoneType.Inn).Cabins);
+        Assert.Equal(1, sim.ZoneOf(ZoneType.Workshop).Cabins);
+        Assert.False(sim.IsCabinQueued(ZoneType.Inn));
+        Assert.True(sim.IsCabinQueued(ZoneType.Workshop));
+        Assert.Equal(new[] { (ZoneType.Inn, true), (ZoneType.Workshop, false) }, results);
+
+        // 정차 중 남은 예약 취소 가능(교차 검토 #1)
+        Assert.True(sim.CancelCabinQueue(ZoneType.Workshop));
+        Assert.False(sim.IsCabinQueued(ZoneType.Workshop));
     }
 }

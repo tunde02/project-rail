@@ -67,6 +67,7 @@ public sealed partial class TrainSimulation
     public event Action<StationArrivalEventArgs>? StationArrived;
     public event Action<int>? FuelStalled;
     public event Action<int>? SectionAdvanced;
+    public event Action<ZoneType, bool>? CabinQueueProcessed;
     public event Action? StateMutated;
 
     public ZoneState ZoneOf(ZoneType zone) => _zones[zone];
@@ -78,7 +79,7 @@ public sealed partial class TrainSimulation
     /// <summary>배치 정산 완료된 사연 승무원 수(무료 첫 승무원 포함, M2).</summary>
     public int SettledStoryCrewCount => _roster.SettledStoryCrewCount;
 
-    /// <summary>다음 사연 승무원 최초 배치 비용(첫 승무원 0G, 2번째 160G, 3번째 256G).</summary>
+    /// <summary>다음 사연 승무원 최초 배치 비용(2026-11-28 오너 결정으로 전면 무료 0G).</summary>
     public double NextStoryCrewPlacementCost => EconomyRules.CrewPlacementCost(SettledStoryCrewCount);
 
     public int RequiredStopsForCurrentSection => EconomyRules.RequiredSectionStops(Section);
@@ -319,13 +320,14 @@ public sealed partial class TrainSimulation
             DwellRemainingSeconds = EconomyRules.DwellSeconds;
         }
 
-        // 2026-11-28 오너 결정: 주행 중 예약해 둔 선실 증설을 정류장 도착 직후 자동 실행
+        // 2026-11-28 오너 결정 + 교차 검토 #1·#8: 고정 순서(DefaultCrewZoneOrder)로 예약 선실 증설을 실행하고 결과를 이벤트로 알린다
         if (_queuedCabinZones.Count > 0)
         {
-            foreach (var qz in _queuedCabinZones.ToArray())
+            foreach (var qz in EconomyRules.DefaultCrewZoneOrder)
             {
-                if (TryAddCabin(qz))
-                    _queuedCabinZones.Remove(qz);
+                if (!_queuedCabinZones.Contains(qz)) continue;
+                bool ok = TryAddCabin(qz);
+                CabinQueueProcessed?.Invoke(qz, ok);
             }
         }
 
@@ -458,6 +460,14 @@ public sealed partial class TrainSimulation
 
         if (!_queuedCabinZones.Remove(zone))
             _queuedCabinZones.Add(zone);
+        StateMutated?.Invoke();
+        return true;
+    }
+
+    /// <summary>정차 중이든 주행 중이든 남아 있는 선실 증설 예약을 명시적으로 취소한다(교차 검토 #1).</summary>
+    public bool CancelCabinQueue(ZoneType zone)
+    {
+        if (!_queuedCabinZones.Remove(zone)) return false;
         StateMutated?.Invoke();
         return true;
     }

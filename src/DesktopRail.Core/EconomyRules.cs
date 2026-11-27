@@ -54,7 +54,7 @@ public static class EconomyRules
 
     public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
     public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
-    public const double LoadPerExtraCabin = 0.04;   // 기본 3선실(연료·여관·공방 각 1) 초과 선실당 소비 +4% (임시값, ④에서 확정, PHASE3E_TECH 5.1절)
+    public const double LoadPerExtraCabin = 0.04;   // 기본 3선실(연료·여관·공방 각 1) 초과 선실당 소비 +4% (확정, PHASE3E_TECH 5.1절)
     public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
     public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
     public const double GearSellBasePrice = 2.0;    // 역 톱니 기준 판매가 (역 시세 배율 적용, 2026-11-27 오너 피드백)
@@ -160,7 +160,7 @@ public static class EconomyRules
         return (UpgradeBaseCoin(zone) * factor, UpgradeBaseGear(zone) * factor);
     }
 
-    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 업그레이드 기본의 2배, 톱니는 10(임시값).</summary>
+    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 기본의 2배, 기본 톱니는 CabinBaseGear(34).</summary>
     public static (double Coins, double Gears) AddCabinCost(ZoneType zone, int currentCabins)
     {
         if (zone == ZoneType.Engine) throw new ArgumentOutOfRangeException(nameof(zone), "Engine does not support cabins.");
@@ -219,7 +219,7 @@ public static class EconomyRules
 
     /// <summary>
     /// 구간의 마지막 핵심 사연이 끝나는 정차 수(오너 결정: 마지막 사연 뒤 일반 정차 대기 없음).
-    /// 공식: (핵심 사연 수 × 2 − 1) × 사연 길이. 0구간(4×4) = 28정차.
+    /// 공식: (핵심 사연 수 × 2 − 1) × 사연 길이. 0구간(D8 C-1, 2×4) = 정준 12정차.
     /// </summary>
     public static int RequiredSectionStops(int section)
     {

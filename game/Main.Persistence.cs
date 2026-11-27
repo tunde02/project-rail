@@ -134,7 +134,10 @@ public partial class Main
         }
         catch (Exception e)
         {
-            GD.PushError($"세이브 저장 실패({reason}): {e.Message}");
+            _autosavePolicy.MarkFailed(utcNow);
+            GD.PushError($"세이브 저장 실패({reason}, 연속 {_autosavePolicy.ConsecutiveFailures}회): {e.Message}");
+            if (_autosavePolicy.ConsecutiveFailures == 1 || _autosavePolicy.ConsecutiveFailures == 3)
+                ShowStatusToast($"⚠ 자동 저장 실패(재시도 대기 중): {e.Message}", _clock.Elapsed.TotalSeconds, 6.0);
             return null;
         }
     }
@@ -272,11 +275,27 @@ public partial class Main
         _offlineBadge.Position = new Vector2(x, y);
     }
 
+    private void OnCabinQueueProcessed(ZoneType zone, bool succeeded)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        string zoneName = TrainSkin.Active[zone].Name;
+        if (succeeded)
+        {
+            int cabins = Sim.ZoneOf(zone).Cabins;
+            ShowStatusToast($"★ {zoneName} 예약 선실 증설 완료 (선실 {cabins}개)", now, 5.0);
+        }
+        else
+        {
+            ShowStatusToast($"⚠ {zoneName} 예약 선실 증설 보류(자원 부족 — 정차 중 취소 가능)", now, 5.0);
+        }
+    }
+
     public override void _ExitTree()
     {
         if (_session is not null)
         {
             _session.OfflineSettled -= OnRuntimeOfflineSettled;
+            _session.Simulation.CabinQueueProcessed -= OnCabinQueueProcessed;
             _session.Story.StateMutated -= OnStoryStateMutated;
         }
         if (_offlineBadge is not null)

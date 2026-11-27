@@ -368,4 +368,75 @@ public sealed class PersistenceTests
         Assert.Equal(expectedCoins, claim.CoinsClaimed, 1e-6);
         Assert.Equal(coinsBefore + expectedCoins, session.Simulation.Coins, 1e-6);
     }
+
+    [Fact]
+    public void AutosavePolicy_BacksOffOnFailure_AndResetsOnSuccess()
+    {
+        var policy = new AutosavePolicy(BaseUtc);
+
+        // 1차 실패 → 5초 백오프
+        policy.MarkFailed(BaseUtc);
+        Assert.Equal(1, policy.ConsecutiveFailures);
+        Assert.False(policy.ShouldSave(true, isDirty: true, forceImmediate: true, BaseUtc.AddSeconds(4.9)));
+        Assert.True(policy.ShouldSave(true, isDirty: true, forceImmediate: false, BaseUtc.AddSeconds(5.0)));
+
+        // 2차 실패 → 10초 백오프
+        policy.MarkFailed(BaseUtc.AddSeconds(5.0));
+        Assert.Equal(2, policy.ConsecutiveFailures);
+        Assert.False(policy.ShouldSave(true, isDirty: true, forceImmediate: true, BaseUtc.AddSeconds(14.9)));
+        Assert.True(policy.ShouldSave(true, isDirty: true, forceImmediate: false, BaseUtc.AddSeconds(15.0)));
+
+        // 성공 시 백오프 초기화
+        policy.MarkSaved(BaseUtc.AddSeconds(15.0));
+        Assert.Equal(0, policy.ConsecutiveFailures);
+    }
+
+    [Fact]
+    public void SessionEndCoordinator_StaleCancelDoesNotCloseNewRound()
+    {
+        var coord = new SessionEndCoordinator();
+        coord.RecordLastSavedJson("{\"v\":1}");
+
+        // 1회차 시작·성공
+        coord.HandleSessionEndingSync(false, () => { }, _ => true, _ => { });
+        int gen1 = coord.CurrentGeneration;
+        coord.NotifyCancelled(gen1);
+
+        // 2회차 시작·성공
+        coord.HandleSessionEndingSync(false, () => { }, _ => true, _ => { });
+        Assert.True(coord.CurrentGeneration > gen1);
+
+        // 1회차의 늦은 취소는 2회차에 영향을 주지 않는다
+        coord.NotifyCancelled(gen1);
+        var rFinal = coord.HandleSessionEndingSync(true, () => { }, _ => false, _ => { });
+        Assert.Equal(SessionEndOutcome.AlreadySavedInRound, rFinal);
+    }
+
+    [Fact]
+    public void SnapshotJson_RoundTrip_PreservesSurplusGearsQueuedCabinsOfflineCoinsAndGearSoldCoins()
+    {
+        var session = GameSession.CreateNew(Array.Empty<StoryChapterData>());
+        var sim = session.Simulation;
+        sim.GrantResources(100, sim.GearStorageCapacity);
+        sim.ToggleCabinQueue(ZoneType.Workshop);
+        sim.Tick(483.0, NoBuff); // 첫 역 도착(초과 톱니 자동 판매 → LastArrival.GearSoldCoins > 0)
+        sim.GrantResources(0, sim.GearStorageCapacity); // 창고를 다시 채운 뒤 초과 톱니 발생 유도
+        sim.Tick(70.0, NoBuff);  // 정차 중 추가 초과 톱니 + 출발(Running) → SurplusGears > 0
+        sim.ToggleCabinQueue(ZoneType.Inn); // 주행 중 예약 유지 상태 확인
+        sim.ApplyOffline(600.0); // 오프라인 10분 → PendingOfflineCoins > 0
+
+        var snap = session.CaptureSnapshot(BaseUtc);
+        string json = SnapshotJson.Serialize(snap);
+        var restoredSnap = SnapshotJson.Deserialize(json);
+        var restored = GameSession.FromSnapshot(restoredSnap, Array.Empty<StoryChapterData>());
+
+        Assert.True(restored.Simulation.SurplusGears > 0.0);
+        Assert.Equal(sim.SurplusGears, restored.Simulation.SurplusGears, 1e-6);
+        Assert.Equal(sim.PendingOfflineCoins, restored.Simulation.PendingOfflineCoins, 1e-6);
+        Assert.True(restored.Simulation.PendingOfflineCoins > 0.0);
+        Assert.NotNull(restored.Simulation.LastArrival);
+        Assert.Equal(sim.LastArrival!.GearSoldCoins, restored.Simulation.LastArrival!.GearSoldCoins, 1e-6);
+        Assert.True(restored.Simulation.LastArrival.GearSoldCoins > 0.0);
+        Assert.True(restored.Simulation.IsCabinQueued(ZoneType.Inn));
+    }
 }

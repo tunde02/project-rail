@@ -274,6 +274,7 @@ public static class SnapshotJson
             Gears = SanitizeNonNegative(t.Gears),
             FuelTank = SanitizeNonNegative(t.FuelTank),
             SurplusFuel = SanitizeNonNegative(t.SurplusFuel),
+            SurplusGears = SanitizeNonNegative(t.SurplusGears),
             DistanceProgress = SanitizeNonNegative(t.DistanceProgress),
             DwellRemainingSeconds = SanitizeNonNegative(t.DwellRemainingSeconds),
             ElapsedSeconds = SanitizeNonNegative(t.ElapsedSeconds),
@@ -281,8 +282,10 @@ public static class SnapshotJson
             InnBuffWeightedSeconds = SanitizeNonNegative(t.InnBuffWeightedSeconds),
             PendingOfflineFuel = SanitizeNonNegative(t.PendingOfflineFuel),
             PendingOfflineGears = SanitizeNonNegative(t.PendingOfflineGears),
+            PendingOfflineCoins = SanitizeNonNegative(t.PendingOfflineCoins),
             PendingOfflineSeconds = SanitizeNonNegative(t.PendingOfflineSeconds),
             Zones = cleanZones,
+            QueuedCabinZones = (t.QueuedCabinZones ?? new()).Where(z => Enum.IsDefined(z) && z != ZoneType.Engine).Distinct().ToList(),
             Crew = cleanCrew,
             LastArrival = t.LastArrival is null
                 ? null
@@ -291,7 +294,8 @@ public static class SnapshotJson
                     SanitizeNonNegative(t.LastArrival.FareEarned),
                     SanitizeNonNegative(t.LastArrival.FuelSoldCoins),
                     SanitizeNonNegative(t.LastArrival.OccupancyRate),
-                    SanitizeNonNegative(t.LastArrival.AverageInnBuff, 1.0)),
+                    SanitizeNonNegative(t.LastArrival.AverageInnBuff, 1.0),
+                    SanitizeNonNegative(t.LastArrival.GearSoldCoins)),
         };
 
         var cleanJournal = (st.Journal ?? new())

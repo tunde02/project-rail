@@ -106,6 +106,11 @@ public sealed partial class InteriorView
                                 string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
                                 ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
                             }
+                            else if (sim.IsCabinQueued(_selectedZone) && sim.CancelCabinQueue(_selectedZone))
+                            {
+                                // 교차 검토 #1: 정차 중 자원 부족으로 남은 예약은 클릭으로 취소 가능
+                                ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 증설 예약을 취소했습니다.", now);
+                            }
                             else
                             {
                                 ShowFeedback("금화·톱니가 부족하거나 구간 최대 선실 수입니다.", now);
@@ -133,6 +138,11 @@ public sealed partial class InteriorView
                     }
                     if (_sellGearBtnRect.Size.X > 1f && _sellGearBtnRect.HasPoint(mb.Position))
                     {
+                        if (!sim.IsDockedAtStation || sim.Gears < 1.0)
+                        {
+                            ShowFeedback("정류장 정차 중이고 톱니 1개 이상 보유 시 판매할 수 있습니다.", now);
+                            return true;
+                        }
                         double reqAmount = mb.CtrlPressed ? sim.Gears : (mb.ShiftPressed ? 5.0 : 1.0);
                         var (sold, earned) = sim.TrySellGears(reqAmount);
                         ShowFeedback(sold > 0.01
@@ -504,16 +514,27 @@ public sealed partial class InteriorView
             }
             else
             {
-                string visualBonus = addPreview.NextVisualCars > addPreview.CurrentVisualCars ? " ★칸+1" : "";
-                addLine1 = $"선실 증설 {addPreview.CurrentCabins}→{addPreview.NextCabins}{visualBonus} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
-                string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                    ? $" · 하중 ×{loadSec.Before:0.00}→×{loadSec.After:0.00}"
-                    : "";
-                addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
-                addSubCol = addPreview.CanAfford
-                    ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
-                    : UiStyle.TextSecondary;
-                DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
+                bool queuedAndShort = sim.IsCabinQueued(_selectedZone) && !addPreview.CanAfford;
+                if (queuedAndShort)
+                {
+                    addLine1 = $"★ 증설 예약 보류 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+                    addLine2 = "자원 부족 · 클릭하면 예약을 취소합니다";
+                    addSubCol = UiStyle.AlertAmber;
+                    DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, enabled: true, addSubCol, brass, font, scale);
+                }
+                else
+                {
+                    string visualBonus = addPreview.NextVisualCars > addPreview.CurrentVisualCars ? " ★칸+1" : "";
+                    addLine1 = $"선실 증설 {addPreview.CurrentCabins}→{addPreview.NextCabins}{visualBonus} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+                    string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                        ? $" · 하중 ×{loadSec.Before:0.00}→×{loadSec.After:0.00}"
+                        : "";
+                    addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
+                    addSubCol = addPreview.CanAfford
+                        ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
+                        : UiStyle.TextSecondary;
+                    DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
+                }
             }
         }
         else

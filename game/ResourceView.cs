@@ -374,7 +374,7 @@ public sealed class ResourceView
                 1 => $"현재 속도 ×{sim.SpeedMultiplier(engBuff):0.00} · 하중 ×{sim.LoadMultiplier:0.0} · 소비 {fuelBurn:0.00}/분",
                 2 => $"진행 {sim.DistanceProgress:0.0}/{sim.CurrentLegDistance:0.0} ({sim.LegProgressRatio * 100:0}%) · 다음 역: {sim.NextStationName}",
                 3 => sim.LastArrival is { } arr
-                    ? $"보유 {sim.Coins:N0}G · 직전 역 +{arr.TotalCoins:0}G (운임 {arr.FareEarned:0} + 연료 {arr.FuelSoldCoins:0})"
+                    ? $"보유 {sim.Coins:N0}G · 직전 역 +{arr.TotalCoins:0}G (운임 {arr.FareEarned:0} + 연료 {arr.FuelSoldCoins:0} + 톱니 {arr.GearSoldCoins:0})"
                     : $"보유 {sim.Coins:N0}G · 첫 역 도착 정산 대기 중",
                 4 => $"보유 {sim.Gears:0}/{sim.GearStorageCapacity:0} · 현재 생산 {sim.GearProductionPerMin(workBuff):0.00}/분",
                 5 => $"보유 {story.MemoryFragments}개 · 완료 사연 {story.CompletedStoryIds.Count}건",
