@@ -99,7 +99,7 @@ public partial class Main
         menu.AddItem("다음 역 직전으로 이동 (92%)", (int)DevMenuId.Leg92);
         menu.AddItem("다음 역 즉시 도착", (int)DevMenuId.NextStation);
         menu.AddItem("다음 사연/이벤트 정류장으로 점프", (int)DevMenuId.NextStoryStop);
-        menu.AddItem("+1시간 경과 (첫 승무원 등)", (int)DevMenuId.Plus1Hour);
+        menu.AddItem("+1시간 경과", (int)DevMenuId.Plus1Hour);
         menu.AddItem("자원 지급 (+5,000G / +500톱니)", (int)DevMenuId.GrantResources);
         menu.AddItem("연료 부족 정지 유발", (int)DevMenuId.TriggerFuelStall);
         menu.AddItem("0구간 사연 4 완료 직전 점프 (28정차)", (int)DevMenuId.SectionClimaxReady);

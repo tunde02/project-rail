@@ -336,13 +336,6 @@ public partial class Main
     /// <summary>확인 대기 스토리 대화가 있고 말풍선을 아직 열지 않았으면 대화 알림을 띄운다.</summary>
     private bool ShouldShowDialogueBadge => Story.PendingStoryDialogueCount > 0 && !_bubble.IsOpen;
 
-    private bool IsOverNotificationBadge(Vector2 local) =>
-        (_dialogueBadgeRect.Size.X > 1f && _dialogueBadgeRect.HasPoint(local))
-        || (_bubble.IsVisible && _bubble.HitRect.HasPoint(local))
-        || (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(local))
-        || (_journalBadgeRect.Size.X > 1f && _journalBadgeRect.HasPoint(local))
-        || (_offlineBadgeRect.Size.X > 1f && _offlineBadgeRect.HasPoint(local));
-
     /// <summary>대기 중인 스토리 대화 말풍선을 연다(대화 알림 클릭). 비강제 컷신이 열려 있으면 먼저 닫는다.</summary>
     private void OpenStoryDialogue()
     {
@@ -421,9 +414,8 @@ public partial class Main
     /// <summary>
     /// 창 상태 × 뷰 모드 × 클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2절, 2026-11-26 반투명 제거). 창은 늘 불투명이다.
     /// - 최소화 뷰(Collapsed): 64×64 미니 탭 위만 클릭 수신(드래그 중에는 계속 수신).
-    /// - 컷신 재생 중: 컷신 카드·HUD·배지·[DEV] 영역만 클릭 수신하고 바깥은 투과.
-    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView): 창 전체 클릭 수신(외부 뷰는 커서 진입 시 우상단 [◀ 패널] 페이드인).
-    /// - 확장 5탭(40~60% 공용): 패널·배지·[DEV] 영역만 클릭 수신하고 바깥 여백은 투과(HUD 숨김).
+    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView)·확장 5탭·컷신 재생 중: 창 전체 클릭 수신(외부 뷰는 커서 진입 시 우상단 [◀ 패널] 페이드인).
+    ///   패널·컷신 카드 바깥 여백도 불투명한 풍경이 그려지므로 투과하지 않는다(2026-11-27 오너 버그 보고, 반투명 시절 규칙의 잔재).
     /// </summary>
     private void UpdateHoverAndClickThrough(float dt, bool force = false)
     {
@@ -431,8 +423,6 @@ public partial class Main
         var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
         bool cursorInWindow = windowRect.HasPoint(local);
         bool overHudRect = _hudRect.Size.X > 1f && _hudRect.HasPoint(local);
-        bool overBadge = IsOverNotificationBadge(local);
-        bool overDevBtn = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.HasPoint(local);
 
         _collapsedHovered = _state == DockState.Collapsed && overHudRect;
 
@@ -448,14 +438,6 @@ public partial class Main
         if (_state == DockState.Collapsed)
         {
             clickThrough = !overHudRect && !_miniTabPressed;
-        }
-        else if (_cutscene.IsActive)
-        {
-            clickThrough = !(_cutscene.PanelRect.HasPoint(local) || _cutscene.IsOverStage(local) || overHudRect || overBadge || overDevBtn);
-        }
-        else if (IsPanelExpandedView && _state == DockState.Expanded)
-        {
-            clickThrough = !_interior.IsDragging && !(overHudRect || _expandedRect.HasPoint(local) || overBadge || overDevBtn);
         }
         else
         {

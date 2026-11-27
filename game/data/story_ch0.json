@@ -97,8 +97,9 @@
       "once": true,
       "bypassAlertCooldown": true,
       "trigger": {
-        "type": "onElapsedSeconds",
-        "minElapsedSeconds": 3600,
+        "type": "onStationArrival",
+        "section": 0,
+        "minSectionStops": 2,
         "requiredFlags": [
           "opening_done"
         ]

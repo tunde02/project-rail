@@ -7,7 +7,7 @@
 ## 문서 지도
 - `docs/HANDOFF.md`: 진행 상태, 다음 할 일, 새 환경 준비(설치·확인 순서). 세션을 시작하면 먼저 읽는다.
 - `docs/GDD.md`: 기준 문서(Single Source of Truth). 설계 결정과 근거는 여기에 쓴다. 경제는 4.4절(공식 4.4.5, 열린 질문 4.4.10, 시뮬레이션 결과 4.4.11), 로드맵은 7장.
-- `docs/PHASE*_TECH.md`: 단계별 기술 설계·검증·교차 검토 기록(1 오버레이, 2 경제·운행·뷰, 3 서사 수직 슬라이스, 3B2 확장 뷰 개편). 진단 실행 옵션은 `PHASE1_TECH.md` 9절.
+- `docs/PHASE*_TECH.md`: 단계별 기술 설계·검증·교차 검토 기록(1 오버레이, 2 경제·운행·뷰, 3 서사 수직 슬라이스, 3B2 확장 뷰 개편, 3D 저장·오디오, 3E 코어 루프 개편). 진단 실행 옵션은 `PHASE1_TECH.md` 9절.
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.

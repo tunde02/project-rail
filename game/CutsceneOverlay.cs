@@ -8,7 +8,7 @@ namespace DesktopRail.Game;
 /// Phase 3B 컷신·튜토리얼 오버레이(docs/PHASE3_TECH.md 3.2·4.1절).
 /// - Forced(오프닝·첫 연료 부족 튜토리얼): 기본 바(18%)에서도 비포커스(NOACTIVATE) 55% 자동 확장 후 재생.
 /// - Notification(클라이맥스 등): 사용자가 우체통 배지 또는 일지에서 열 때만 재생.
-/// - 패널(PanelRect) 밖은 클릭 투과를 유지해 오너의 PC 작업을 방해하지 않는다(해금 클라이맥스 양옆 무대는 예외, 교차 검토 L5).
+/// - 재생 중에는 창 전체가 클릭을 받는다(2026-11-27 오너 지시, 이전에는 패널 밖 투과). 해금 클라이맥스 양옆 무대 위 클릭은 아무 동작 없이 소비한다(교차 검토 L5).
 /// </summary>
 public sealed class CutsceneOverlay
 {
@@ -36,8 +36,8 @@ public sealed class CutsceneOverlay
     public Rect2 PanelRect => _panelRect;
 
     /// <summary>
-    /// 해금 클라이맥스의 양옆 무대 위인지. 불투명 무대가 그려질 때만 그 위 클릭을 뒤 앱으로 통과시키지 않는다
-    /// (오너 결정, 교차 검토 L5). 무대가 없거나 좁은 창이면 false라 기존처럼 카드 밖은 클릭 투과다.
+    /// 해금 클라이맥스의 양옆 무대 위인지. 무대 위 클릭을 아무 동작 없이 소비하는 데 쓴다(오너 결정, 교차 검토 L5).
+    /// 클릭 투과는 2026-11-27부터 컷신 중에 쓰지 않는다.
     /// </summary>
     public bool IsOverStage(Vector2 pos) =>
         _current is not null && _panelRect.Size.X > 1f && _stage.Applies(_current)

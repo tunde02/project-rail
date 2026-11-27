@@ -18,7 +18,7 @@ namespace DesktopRail.Game;
 /// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드 + 이벤트 정류장 정차 연장 연동.
 /// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(Main.MiniTab.cs).
 /// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
-/// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김 + 패널 밖 클릭 투과.
+/// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김. 패널 밖 여백도 클릭을 받는다(2026-11-27, 클릭 투과는 최소화 뷰 미니 탭 바깥에만).
 /// - 최소화 뷰(접힘 미니 탭, 64×64dp): 드래그로 이동(위치 저장), 좌클릭으로 일반 뷰. 이벤트 대기/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -158,7 +158,7 @@ public partial class Main : Node2D
     private Rect2 _tabResourceRect;
     private Rect2 _tabCodexRect;
     private Rect2 _sceneBadgeRect;
-    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통, 패널 밖 클릭 투과 중에도 클릭 수신).</summary>
+    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
     private Rect2 _dialogueBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _offlineBadgeRect;
