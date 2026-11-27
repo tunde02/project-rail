@@ -360,5 +360,12 @@ public sealed class PersistenceTests
         Assert.False(exact.AutoClaimedOffline);
         Assert.True(session.Simulation.HasPendingOfflineRewards);
         Assert.Equal(300.0, exact.Settlement.AppliedSeconds, 1e-6);
+        // B안: 오프라인 50% 금화 정산 포함 및 수령 검증
+        double expectedCoins = session.Simulation.BaseCoinIncomePerMin() * 5.0 * EconomyRules.OfflineProductionRate;
+        Assert.Equal(expectedCoins, exact.Settlement.CoinsProduced, 1e-6);
+        double coinsBefore = session.Simulation.Coins;
+        var claim = session.ClaimOfflineRewards();
+        Assert.Equal(expectedCoins, claim.CoinsClaimed, 1e-6);
+        Assert.Equal(coinsBefore + expectedCoins, session.Simulation.Coins, 1e-6);
     }
 }

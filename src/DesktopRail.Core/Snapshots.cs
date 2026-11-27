@@ -44,6 +44,7 @@ public sealed record TrainStateSnapshot
     // 밤사이 정산 미수령분 보존
     public double PendingOfflineFuel { get; init; }
     public double PendingOfflineGears { get; init; }
+    public double PendingOfflineCoins { get; init; }
     public double PendingOfflineSeconds { get; init; }
 
     public List<ZoneSnapshot> Zones { get; init; } = new();

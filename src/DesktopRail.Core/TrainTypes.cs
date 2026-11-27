@@ -71,7 +71,8 @@ public readonly record struct OfflineSettlement(
     double AppliedSeconds,
     double FuelProduced,
     double GearsProduced,
-    bool WasCapped);
+    bool WasCapped,
+    double CoinsProduced = 0.0);
 
 /// <summary>밤사이 정산 수령함 수령 결과.</summary>
 public readonly record struct OfflineClaimResult(
@@ -79,4 +80,5 @@ public readonly record struct OfflineClaimResult(
     double FuelToTank,
     double FuelToSurplus,
     double GearsClaimed,
-    bool RestartedFromStall);
+    bool RestartedFromStall,
+    double CoinsClaimed = 0.0);

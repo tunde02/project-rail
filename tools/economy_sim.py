@@ -521,6 +521,12 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             room = max(0.0, t.tank_cap() - t.tank)
             t.tank += min(got, room)
             t.surplus += max(0.0, got - room)
+            # 오너 결정(2026-11-27 B안): 오프라인 정산에도 버프 제외 기본 시간당 금화 수입의 50%를 지급
+            dist = SECTION_DIST[k]
+            base_speed = (1 + ENGINE_STEP * (t.level["engine"] - 1)) * t.crew_mult("engine")
+            base_fare = SEATS * t.zone_sum("inn", mult) * OCCUPANCY * dist * FARE + STOP_BONUS * dist * (2 ** k)
+            base_cycle = (dist * BASE_STOP_MIN) / base_speed + DWELL_MIN
+            t.coins += (base_fare / base_cycle) * h
             minute += OFFLINE_HOURS * 60 - 1
             continue
         online += 1

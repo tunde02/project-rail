@@ -30,6 +30,7 @@
 | D2 | 11-26 | 음원 | **임시 합성음 + 자리만**. Python으로 간단한 wav를 만들어 뼈대를 확인하고, BGM은 빈 자리. 나중에 파일만 바꿔 끼우게 이름·경로를 정해 둔다 |
 | D3 | 11-26 | 볼륨 UI | 오너 원문: "지금 축소 뷰에서는 우클릭을 해도 메뉴가 안보이는데, 여기에 메뉴를 추가하자. 들어갈 기능 중에 게임 종료, 사운드 채널별 볼륨 설정 등이 있고. 일반 뷰와 확대 뷰에서의 사운드 설정은 슬라이드 패널로 구현해." → 최소화 뷰 우클릭 메뉴 신설(종료, 채널별 볼륨·음소거 등), 일반·확장 뷰는 슬라이더 패널(Control 장면) |
 | D4 | 11-27 | 교차 검토 M5(3D-1 과적)를 받아 단계를 다시 나눌지 | **5단위로 세분**: ① `TrainSimulation` 분해 → ② `ZonePresentation` → ③ 3D-1a 저장·복구·정산 배지 → ④ 3D-1b 스모크 러너 → ⑤ 3D-2 오디오. 단위마다 검증·병합 |
+| D5 | 11-27 | 밤사이(오프라인) 정산에 금화 포함 여부 | **B안(50% 정산, 최대 12시간)**. 오너 원문: "B안. 업그레이드나 이런 자원은 쉽게쉽게 하는 게 맞아. 자원관리 게임이 아닌데 플레이어가 답답함을 느끼면 안돼." |
 | 이전 | 11-26 | 3D 구조 변경(코드 구조 분석 기록) | 저장 분리(C1), 이벤트 구독 클래스(C2), `ZonePresentation`(C3), `TrainSimulation` 분해(C5), 3D 새 UI는 Control 장면 |
 | 이전 | 11-26 | 스모크 러너 | 테스트 보고서 2부 추천안을 3D와 함께 |
 
@@ -181,7 +182,8 @@ _Ready
 - **결과(11-27, 구현 완료 — 실기 실측 대기)**:
   - Core(`src/DesktopRail.Core/Persistence/`): `ISaveStore`, `SaveRepository`(L11 복구·격리·미래 스키마 보호·`ui_settings.json` 1회 이전), `AutosavePolicy`(5초 dirty 디바운스·60초 주기·즉시 저장), `SessionEndCoordinator`(WM_QUERYENDSESSION/WM_ENDSESSION/취소·2초 타임아웃 폴백). `GameSession`(`UpdateUiSettings`/`UpdateAudioSettings`, 런타임 전용 `OfflineSettled`), `SessionFrameGuard`(`EnteredGarage`).
   - 게임: `UserDirSaveStore`(lock 직렬화·`Flush(true)`·`File.Replace`/`File.Move`·`--save-dir`), `Main.Persistence.cs`, 첫 Control 장면 `game/ui/OfflineReportBadge.tscn`+`.cs`(`FocusMode=None`, 동적 `_scale` 테마, 기존 즉시 모드 `_offlineBadgeRect` 제거), `Quit(exitCode, save)`.
-  - 테스트: `PersistenceTests` 16개 추가(총 265개 PASS, 빌드 경고 0). 실기 확인 항목: 포커스 없는 창에서 `OfflineReportBadge`의 `[받기]` 버튼 클릭·비포커스 유지(4.6절 6번) 및 로그오프 1회 실측(4.3절).
+  - 테스트: `PersistenceTests` 16개 추가(총 265개 PASS, 빌드 경고 0).
+  - **실기 확인 결과(11-27 오너)**: #1 종료→재실행 복원 **OK**, #2 포커스 없는(`NOACTIVATE`) 창에서 `OfflineReportBadge`의 `[받기]` 버튼 클릭 & 비포커스 유지 **OK**(4.6절 6번 통과 → 3D-2 사운드 슬라이더 패널도 같은 Control 구조로 확정). 이어서 오너 결정 D5(오프라인 금화 50% 정산) 반영 완료. 로그오프 1회 실측은 추후 확인.
 
 ## 5. 단위 ④ — 3D-1b Godot 스모크 러너
 

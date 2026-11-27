@@ -43,12 +43,14 @@ public partial class OfflineReportBadge : PanelContainer
             _claimButton.Pressed -= OnClaimPressed;
     }
 
-    public void ShowReport(double appliedSeconds, double fuelProduced, double gearsProduced)
+    public void ShowReport(double appliedSeconds, double fuelProduced, double gearsProduced, double coinsProduced = 0.0)
     {
         if (_titleLabel is not null)
             _titleLabel.Text = $"🌙 밤사이 정산 ({UiStyle.FormatElapsed(appliedSeconds)})";
         if (_summaryLabel is not null)
-            _summaryLabel.Text = $"연료 +{fuelProduced:0.0}  ·  톱니 +{gearsProduced:0.0}";
+            _summaryLabel.Text = coinsProduced > 0.5
+                ? $"금화 +{coinsProduced:N0}G  ·  연료 +{fuelProduced:0.0}  ·  톱니 +{gearsProduced:0.0}"
+                : $"연료 +{fuelProduced:0.0}  ·  톱니 +{gearsProduced:0.0}";
         Visible = true;
         ResetSize();
     }

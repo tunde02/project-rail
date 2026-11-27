@@ -50,11 +50,12 @@ public sealed partial class TrainSimulation
     public StationArrivalSummary? LastArrival { get; private set; }
     public double ElapsedSeconds { get; private set; }
 
-    // 오프라인(차고 정차) 별도 수령함 (GDD 4.4.8)
+    // 오프라인(차고 정차) 별도 수령함 (GDD 4.4.8, 2026-11-27 B안: 연료·톱니·금화 모두 50% 정산)
     public double PendingOfflineFuel { get; private set; }
     public double PendingOfflineGears { get; private set; }
+    public double PendingOfflineCoins { get; private set; }
     public double PendingOfflineSeconds { get; private set; }
-    public bool HasPendingOfflineRewards => PendingOfflineFuel > 1e-9 || PendingOfflineGears > 1e-9;
+    public bool HasPendingOfflineRewards => PendingOfflineFuel > 1e-9 || PendingOfflineGears > 1e-9 || PendingOfflineCoins > 1e-9;
 
     // 도메인 이벤트 (GameSession / StoryEngine 구독용)
     public event Action<double>? StepElapsed;
@@ -131,6 +132,16 @@ public sealed partial class TrainSimulation
 
     public double GearProductionPerMin(double workshopBuff = 1.0) =>
         EconomyRules.GearsPerMin * SumZone(ZoneType.Workshop) * workshopBuff;
+
+    /// <summary>버프 없는 현재 구간 기본 분당 금화 수입(평균 탑승률 75% + 정차 보너스, 오프라인 50% 정산 기준).</summary>
+    public double BaseCoinIncomePerMin()
+    {
+        double dist = EconomyRules.SectionDistances[Section];
+        double baseFare = EconomyRules.BaseSeats * SumZone(ZoneType.Inn) * EconomyRules.BaseOccupancy * dist * EconomyRules.UnitFare;
+        double stopBonus = EconomyRules.StopBonusBase * dist * Math.Pow(2.0, Section);
+        double cycleMins = (dist * EconomyRules.BaseStopMinutes) / SpeedMultiplier(1.0) + (EconomyRules.DwellSeconds / 60.0);
+        return cycleMins > 1e-9 ? (baseFare + stopBonus) / cycleMins : 0.0;
+    }
 
     public double GearStorageCapacity => GearProductionPerMin(1.0) * 60.0 * EconomyRules.StoreHours;
 

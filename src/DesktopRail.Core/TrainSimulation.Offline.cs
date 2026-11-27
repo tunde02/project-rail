@@ -18,9 +18,11 @@ public sealed partial class TrainSimulation
         double mins = applied / 60.0;
         double fuel = FuelProductionPerMin(1.0) * mins * EconomyRules.OfflineProductionRate;
         double gears = GearProductionPerMin(1.0) * mins * EconomyRules.OfflineProductionRate;
+        double coins = BaseCoinIncomePerMin() * mins * EconomyRules.OfflineProductionRate;
 
         PendingOfflineFuel += fuel;
         PendingOfflineGears += gears;
+        PendingOfflineCoins += coins;
         PendingOfflineSeconds += applied;
 
         if (autoClaim)
@@ -28,23 +30,25 @@ public sealed partial class TrainSimulation
         else if (applied > 0.0)
             StateMutated?.Invoke();
 
-        return new OfflineSettlement(elapsedSeconds, applied, fuel, gears, wasCapped);
+        return new OfflineSettlement(elapsedSeconds, applied, fuel, gears, wasCapped, coins);
     }
 
     /// <summary>
     /// 수령함에 쌓인 오프라인 보상을 반영하고 수령함(PendingOfflineSeconds 포함)을 0으로 초기화한다(L4).
-    /// 톱니는 창고 상한을 무시하고 지급되며, 연료는 탱크 우선 → 초과분 SurplusFuel 적립.
+    /// 톱니는 창고 상한을 무시하고 지급되며, 연료는 탱크 우선 → 초과분 SurplusFuel 적립, 금화는 즉시 지급된다(2026-11-27 오너 결정 B안).
     /// </summary>
     public OfflineClaimResult ClaimOfflineRewards()
     {
         if (!HasPendingOfflineRewards && PendingOfflineSeconds <= 0.0)
-            return new OfflineClaimResult(0.0, 0.0, 0.0, 0.0, false);
+            return new OfflineClaimResult(0.0, 0.0, 0.0, 0.0, false, 0.0);
 
         double secs = PendingOfflineSeconds;
         double fuel = PendingOfflineFuel;
         double gears = PendingOfflineGears;
+        double coins = PendingOfflineCoins;
 
         Gears += gears;
+        Coins += coins;
         double room = Math.Max(0.0, TankCapacity - FuelTank);
         double toTank = Math.Min(fuel, room);
         double toSurplus = Math.Max(0.0, fuel - toTank);
@@ -53,6 +57,7 @@ public sealed partial class TrainSimulation
 
         PendingOfflineFuel = 0.0;
         PendingOfflineGears = 0.0;
+        PendingOfflineCoins = 0.0;
         PendingOfflineSeconds = 0.0;
 
         bool restarted = false;
@@ -64,6 +69,6 @@ public sealed partial class TrainSimulation
         }
 
         StateMutated?.Invoke();
-        return new OfflineClaimResult(secs, toTank, toSurplus, gears, restarted);
+        return new OfflineClaimResult(secs, toTank, toSurplus, gears, restarted, coins);
     }
 }

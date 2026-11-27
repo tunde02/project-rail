@@ -240,7 +240,7 @@ public partial class Main
         double now = _clock.Elapsed.TotalSeconds;
         var claim = _session.ClaimOfflineRewards();
         double totalFuel = claim.FuelToTank + claim.FuelToSurplus;
-        ShowStatusToast($"밤사이 정산 수령 완료 (+연료 {totalFuel:0.0}, +톱니 {claim.GearsClaimed:0.0})", now);
+        ShowStatusToast($"밤사이 정산 수령 완료 (+금화 {claim.CoinsClaimed:N0}G, +연료 {totalFuel:0.0}, +톱니 {claim.GearsClaimed:0.0})", now);
         SaveNow(DateTimeOffset.UtcNow, "offline_claim");
         UpdateControlUiLayout();
         QueueRedraw();
@@ -264,7 +264,7 @@ public partial class Main
         }
 
         _offlineBadge.ApplyScale(_scale);
-        _offlineBadge.ShowReport(Sim.PendingOfflineSeconds, Sim.PendingOfflineFuel, Sim.PendingOfflineGears);
+        _offlineBadge.ShowReport(Sim.PendingOfflineSeconds, Sim.PendingOfflineFuel, Sim.PendingOfflineGears, Sim.PendingOfflineCoins);
 
         Vector2 size = _offlineBadge.GetCombinedMinimumSize();
         float x = MathF.Max(Px(8), _winSize.X - size.X - Px(10));

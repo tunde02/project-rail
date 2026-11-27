@@ -38,6 +38,7 @@ public sealed partial class TrainSimulation
             InnBuffWeightedSeconds = SnapshotJson.SanitizeNonNegative(_innBuffWeightedSeconds),
             PendingOfflineFuel = SnapshotJson.SanitizeNonNegative(PendingOfflineFuel),
             PendingOfflineGears = SnapshotJson.SanitizeNonNegative(PendingOfflineGears),
+            PendingOfflineCoins = SnapshotJson.SanitizeNonNegative(PendingOfflineCoins),
             PendingOfflineSeconds = SnapshotJson.SanitizeNonNegative(PendingOfflineSeconds),
             Zones = zones,
             Crew = crew,
@@ -73,6 +74,7 @@ public sealed partial class TrainSimulation
             _innBuffWeightedSeconds = SnapshotJson.SanitizeNonNegative(snapshot.InnBuffWeightedSeconds),
             PendingOfflineFuel = SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineFuel),
             PendingOfflineGears = SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineGears),
+            PendingOfflineCoins = SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineCoins),
             PendingOfflineSeconds = Math.Min(EconomyRules.OfflineMaxSeconds, SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineSeconds)),
             LastArrival = snapshot.LastArrival,
         };
