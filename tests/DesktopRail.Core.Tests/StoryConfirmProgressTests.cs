@@ -77,10 +77,10 @@ public sealed class StoryConfirmProgressTests
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
         Assert.Equal(1, session.Story.PendingStoryDialogueCount);
 
-        // 잠금(부재) 중 도착한 대화 역(2정차 루카 합류)도 똑같이 기본 정차 뒤 출발한다
+        // 잠금(부재) 중 도착한 대화 역(2정차 루카 만남)도 똑같이 기본 정차 뒤 출발한다
         session.SetAway(true);
         AdvanceUntilNextStop(session);
-        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
         session.Advance(EconomyRules.DwellSeconds + 1.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
         Assert.True(session.Simulation.LegProgressRatio > 0.0);
@@ -133,7 +133,7 @@ public sealed class StoryConfirmProgressTests
     {
         var session = StartCh0();
         AdvanceReadingUntilDelivered(session, "ch0_story_2#step4");
-        Assert.Equal(13, session.Simulation.SectionStops);
+        Assert.Equal(14, session.Simulation.SectionStops);
 
         // 20정차까지 읽지 않는다: 클라라는 아직 합류하지 않는다
         AdvanceToSectionStopWithoutReading(session, 20);
@@ -198,16 +198,83 @@ public sealed class StoryConfirmProgressTests
         AdvanceUntilNextStop(session); // 1정차: 사연 1 단계 1
         ConfirmAll(session);
 
-        AdvanceUntilNextStop(session); // 2정차: 루카 합류와 사연 1 단계 2가 겹친다
+        AdvanceUntilNextStop(session); // 2정차: 루카 만남(그 밖의 정류장 이벤트)과 사연 1 단계 2가 겹친다 → 만남만
+        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), session.Story.GetActiveStory(0));
+        ConfirmAll(session);
+
+        AdvanceUntilNextStop(session); // 3정차: 루카 합류(승무원 합류 등급)와 사연 1 단계 2가 겹친다 → 합류만
         Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), session.Story.GetActiveStory(0));
         Assert.Equal(1, session.Story.PendingStoryDialogueCount);
 
         ConfirmAll(session);
-        AdvanceUntilNextStop(session); // 3정차: 사연 1 단계 2
+        AdvanceUntilNextStop(session); // 4정차: 사연 1 단계 2
         Assert.Equal("ch0_story_1#step2", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 2, false), session.Story.GetActiveStory(0));
+    }
+
+    [Fact]
+    public void LukaMeetUnread_NoJoinAcrossArrivals_JoinsOnFirstArrivalAfterReading()
+    {
+        // 2026-11-27 오너 실기 피드백: 만난 다음, 그 만남을 읽은 다음 정류장에서 승무원으로 탑승
+        var session = StartCh0();
+        AdvanceUntilNextStop(session); // 1정차
+        AdvanceUntilNextStop(session); // 2정차: 만남
+        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
+
+        AdvanceToSectionStopWithoutReading(session, 5);
+        Assert.DoesNotContain("ch0_first_crew", session.Story.FiredEventIds);
+        Assert.Empty(session.Simulation.Crew);
+
+        Assert.True(session.MarkJournalRead("ch0_luka_meet")); // 5정차에서 읽음
+        AdvanceUntilNextStop(session); // 6정차
+        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
+        var luka = Assert.Single(session.Simulation.Crew);
+        Assert.Equal("crew_ch0_first", luka.Id);
+        Assert.True(luka.IsAssigned);
+    }
+
+    [Fact]
+    public void LukaMeetUnread_SaveRestore_StillWaitsForReading_ThenJoinsNextStop()
+    {
+        var session = StartCh0();
+        AdvanceToSectionStopWithoutReading(session, 3);
+        Assert.Contains("ch0_luka_meet", session.Story.FiredEventIds);
+
+        var restored = GameSession.FromSnapshot(
+            SnapshotJson.Deserialize(SnapshotJson.Serialize(session.CaptureSnapshot(DateTimeOffset.UtcNow))),
+            new[] { LoadStoryCh0() });
+        Assert.True(restored.Story.IsPendingStoryDialogue("ch0_luka_meet"));
+        AdvanceUntilNextStop(restored); // 4정차: 아직 읽지 않아 합류 없음
+        Assert.Empty(restored.Simulation.Crew);
+
+        Assert.True(restored.Story.TryPeekBubble(out var head));
+        Assert.Equal("ch0_story_1#step1", head!.EntryId);
+        ConfirmAll(restored); // 4정차에서 사연 1 단계 1과 만남을 읽음
+        Assert.Equal(4, restored.Story.CaptureSnapshot().ChapterProgress["ch0"].EventConfirmedAtStop["ch0_luka_meet"]);
+
+        // 확인 정차도 저장·복원된다
+        var restored2 = GameSession.FromSnapshot(
+            SnapshotJson.Deserialize(SnapshotJson.Serialize(restored.CaptureSnapshot(DateTimeOffset.UtcNow))),
+            new[] { LoadStoryCh0() });
+        Assert.Equal(4, restored2.Story.CaptureSnapshot().ChapterProgress["ch0"].EventConfirmedAtStop["ch0_luka_meet"]);
+        AdvanceUntilNextStop(restored2); // 5정차: 합류
+        Assert.Equal("ch0_first_crew", restored2.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Contains(restored2.Simulation.Crew, c => c.Id == "crew_ch0_first");
+    }
+
+    [Fact]
+    public void LukaMeetFires_CrewCountUnchanged()
+    {
+        var session = StartCh0();
+        AdvanceUntilNextStop(session); // 1정차
+        int crewBefore = session.Simulation.Crew.Count;
+        AdvanceUntilNextStop(session); // 2정차: 만남 발동
+        Assert.Contains("ch0_luka_meet", session.Story.FiredEventIds);
+        Assert.Equal(crewBefore, session.Simulation.Crew.Count);
+        Assert.Equal(0, crewBefore);
     }
 
     [Fact]
@@ -223,7 +290,7 @@ public sealed class StoryConfirmProgressTests
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, false), session.Story.GetActiveStory(0));
         Assert.Equal(new[] { "ch0_story_1#step1" },
             session.Story.Journal.Where(j => j.Kind == NarrativeKind.PassengerStory).Select(j => j.EntryId).ToArray());
-        // 대기 중인 대화는 사연 1 단계 1과 루카 합류뿐
+        // 대기 중인 대화는 사연 1 단계 1과 루카 만남뿐(만남을 안 읽어 합류는 없음)
         Assert.Equal(2, session.Story.PendingStoryDialogueCount);
     }
 

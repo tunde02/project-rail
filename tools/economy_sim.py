@@ -52,7 +52,7 @@ SECTION_DIST = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5]  # 본편 7구간(k = 0~6)
 STORY_LEN = [4, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
 TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 28정차)
-LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차(2정차 루카 합류에 1정차 밀려 제때 읽으면 29정차)
+LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차(2·3정차 루카 만남·합류에 2정차 밀려 제때 읽으면 30정차)
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
 # 방치 사용자가 사연 단계가 전달된 뒤 그 대화를 확인하기까지의 실행 시간(분). 0이면 도착한 정차에서 바로 확인한다.
@@ -73,21 +73,33 @@ class StoryProgress:
         self.confirmed = True
         self.confirm_at = 0
         self.confirmed_stop = []  # 사연별 마지막 단계를 확인한 정차 번호
-        # 정류장 핵심 대화 이벤트: [등급(작을수록 먼저), 준비 조건, 승무원 합류 여부]
+        self.event_confirm = {}  # 이벤트 이름 -> [확인 시각, 확인 정차 번호(아직이면 None)]
+        # 정류장 핵심 대화 이벤트: [등급(작을수록 먼저), 준비 조건, 승무원 합류 여부, 이름]
         mid = math.ceil(count / 2) - 1
         self.events = []
         if first_crew:
-            self.events.append([0, lambda st: st >= FIRST_CREW_STOP, True])
-        self.events.append([0, lambda st: len(self.confirmed_stop) > mid and st >= self.confirmed_stop[mid] + 1, True])
+            # 0구간 첫 승무원: FIRST_CREW_MEET_STOP에서 만나고(등급 2, 그 밖의 정류장 이벤트),
+            # 만남 대화를 확인한 다음 정류장에서 합류(등급 0, afterEventConfirmed)
+            self.events.append([2, lambda st: st >= FIRST_CREW_MEET_STOP, False, "luka_meet"])
+            self.events.append([0, lambda st: self.event_stop("luka_meet") is not None
+                                and st >= self.event_stop("luka_meet") + 1, True, "luka_join"])
+        self.events.append([0, lambda st: len(self.confirmed_stop) > mid and st >= self.confirmed_stop[mid] + 1, True, "crew_mid"])
         if count >= 2:
-            self.events.append([1, lambda st: len(self.confirmed_stop) > 0 and st >= self.confirmed_stop[0] + self.L, False])
+            self.events.append([1, lambda st: len(self.confirmed_stop) > 0 and st >= self.confirmed_stop[0] + self.L, False, "foreshadow_1"])
+
+    def event_stop(self, name):
+        rec = self.event_confirm.get(name)
+        return rec[1] if rec else None
 
     @property
     def complete(self):
         return self.done >= self.n
 
     def tick(self, online, stops):
-        """확인 지연이 지났으면 지금 단계를 확인한다. 확인 정차 번호는 마지막으로 도착한 정차."""
+        """확인 지연이 지났으면 지금 단계·이벤트 대화를 확인한다. 확인 정차 번호는 마지막으로 도착한 정차."""
+        for rec in self.event_confirm.values():
+            if rec[1] is None and online >= rec[0]:
+                rec[1] = stops
         if self.step and not self.confirmed and online >= self.confirm_at:
             self.confirmed = True
             if self.step >= self.L:
@@ -101,6 +113,8 @@ class StoryProgress:
         if ready:
             ev = min(ready, key=lambda e: e[0])
             self.events.remove(ev)
+            self.event_confirm[ev[3]] = [online + confirm_min, None]
+            self.tick(online, stops)
             return ev[2]
         if self.step:
             if self.confirmed:
@@ -145,7 +159,8 @@ CREW_PER_CAR = 2
 CREW_COST = 100  # n번째 승무원 = 100 x 1.6^(n-1) (첫 승무원은 FIRST_CREW_FREE로 0G, 순번은 1로 카운트)
 CREW_COST_GROWTH = 1.6
 FIRST_CREW_FREE = True  # 오너 결정(2026-11-25): 첫 승무원만 무료(0G) 즉시 배치
-FIRST_CREW_STOP = 2  # 오너 결정(2026-11-27): 첫 승무원은 0구간 2번째 정류장 도착 때 합류(이전: 누적 실행 1시간)
+FIRST_CREW_STOP = 3  # 보정 모드(사연 없음)의 첫 승무원 합류 정차: 제때 읽으면 2정차 만남 → 3정차 합류
+FIRST_CREW_MEET_STOP = 2  # 오너 결정(2026-11-27): 루카는 0구간 2번째 정류장에서 만나고, 만남을 읽은 다음 정류장에서 합류
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 
 # ---- 비용 (GDD 4.4.6) ----

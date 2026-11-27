@@ -50,19 +50,24 @@ public sealed class DebugShortcutTests
         var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
 
-        // 대화를 읽지 않고 4정차까지: 1 사연 1 step 1, 2 루카 합류, 3·4는 사연이 멈춰 일반 정차
+        // 대화를 읽지 않고 4정차까지: 1 사연 1 step 1, 2 루카 만남, 3·4는 사연이 멈춰 일반 정차(만남을 안 읽어 합류도 없음)
         for (int i = 0; i < 4; i++)
             Assert.True(DevJumps.JumpToNextStation(session));
         Assert.Equal(4, session.Simulation.SectionStops);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1), session.Story.GetActiveStory(0));
 
-        // 점프는 쌓인 대화를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 사연 1 step 2)에 선다
+        // 점프는 쌓인 대화(사연 1 step 1, 루카 만남)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 루카 합류)에 선다
         Assert.True(DevJumps.JumpToNextStoryStop(session));
         Assert.Equal(5, session.Simulation.SectionStops);
-        Assert.Equal("ch0_story_1#step2", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
-        Assert.Equal("ch0_story_1#step2", bubble!.EntryId);
+        Assert.Equal("ch0_first_crew", bubble!.EntryId);
+
+        // 다음 점프는 사연 1 step 2(6정차)
+        Assert.True(DevJumps.JumpToNextStoryStop(session));
+        Assert.Equal(6, session.Simulation.SectionStops);
+        Assert.Equal("ch0_story_1#step2", session.Story.LastStationArrivalResult?.CoreEntryId);
     }
 
     [Fact]
@@ -75,8 +80,10 @@ public sealed class DebugShortcutTests
         DevJumps.AdvanceElapsed(session, 3600.0);
 
         Assert.Equal(elapsedBefore + 3600.0, session.Simulation.ElapsedSeconds, precision: 6);
-        Assert.Contains("ch0_first_crew", session.Story.FiredEventIds);
-        Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
+        // 루카 만남(2정차)은 지났지만, 만남 대화를 읽지 않았으므로 합류는 아직이다
+        Assert.Contains("ch0_luka_meet", session.Story.FiredEventIds);
+        Assert.DoesNotContain("ch0_first_crew", session.Story.FiredEventIds);
+        Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
     }
 
     [Fact]
@@ -94,15 +101,15 @@ public sealed class DebugShortcutTests
     }
 
     [Fact]
-    public void DevJumps_JumpToSectionClimaxReady_CompletesAllStoriesAt29WithMaterialsAndCodex()
+    public void DevJumps_JumpToSectionClimaxReady_CompletesAllStoriesAt30WithMaterialsAndCodex()
     {
         var catalog = LoadCodexCh0();
         var session = GameSession.CreateNew(LoadStoryCh0(), catalog);
         session.Start();
 
-        // PHASE3E_TECH 3.4절: 점프 중 뜬 대화는 자동 확인하고, 필수 사연이 모두 완료될 때까지(제때 읽으면 29정차) 간다
+        // PHASE3E_TECH 3.4절: 점프 중 뜬 대화는 자동 확인하고, 필수 사연이 모두 완료될 때까지(제때 읽으면 30정차) 간다
         Assert.True(DevJumps.JumpToSectionClimaxReady(session));
-        Assert.Equal(29, session.Simulation.SectionStops);
+        Assert.Equal(30, session.Simulation.SectionStops);
         Assert.Equal(4, session.Story.CompletedStoryIds.Count);
         Assert.Equal(4, session.Story.CollectedMaterials.Count);
         Assert.Equal(9, catalog.CountUnlocked(session.Story));

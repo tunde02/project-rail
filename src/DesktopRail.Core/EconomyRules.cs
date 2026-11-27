@@ -32,17 +32,17 @@ public static class EconomyRules
     public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
 
     // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
-    public static readonly int[] SectionCoreStoryCounts = { 4, 7, 8, 9, 8, 9, 7 }; // 총 52개 (0구간 4×4=28정차 확정)
+    public static readonly int[] SectionCoreStoryCounts = { 4, 6, 9, 8, 9, 9, 7 }; // 총 52개 (0구간 4×4=정준 28정차 확정, 루카 만남·합류에 밀려 제때 읽으면 30정차)
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 130.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 };
+    public static readonly double[] EmotionTunerGears = { 140.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 }; // economy_sim.py 보정 결과(GDD 4.4.11)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
     public const double CrewBaseCoinCost = 100.0;
     public const double CrewCostGrowth = 1.6;
-    public const int FirstCrewSectionStop = 2; // 0구간 2번째 정류장 도착 때 합류(GDD 4.4.6, 2026-11-27 오너 결정. 이전: 누적 실행 1시간)
+    public const int FirstCrewSectionStop = 3; // 0구간 2번째 정류장에서 만나고, 만남 대화를 읽은 다음 정류장(제때 읽으면 3번째)에서 합류(GDD 4.4.6, 2026-11-27 오너 실기 피드백. 이전: 2번째 정류장 도착 즉시)
     public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
 
     public const double OfflineProductionRate = 0.5;          // 버프 제외 생산량의 50%

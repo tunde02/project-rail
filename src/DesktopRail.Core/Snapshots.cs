@@ -65,6 +65,8 @@ public sealed record ChapterProgressSnapshot
     public int AmbientCursor { get; init; }
     /// <summary>사연 ID → 그 사연의 마지막 단계를 확인한 구간 정차 번호(SectionStops). 다음 사연 시작·사연에 묶인 이벤트가 쓴다(3.2·3.3절).</summary>
     public Dictionary<string, int> StoryConfirmedAtStop { get; init; } = new();
+    /// <summary>이벤트 ID → 그 이벤트의 스토리 대화를 확인한 구간 정차 번호. afterEventConfirmed 트리거가 쓴다.</summary>
+    public Dictionary<string, int> EventConfirmedAtStop { get; init; } = new();
 }
 
 /// <summary>놓친 대사 일지 항목.</summary>
@@ -315,6 +317,9 @@ public static class SnapshotJson
                 {
                     AmbientCursor = Math.Max(0, prog.AmbientCursor),
                     StoryConfirmedAtStop = (prog.StoryConfirmedAtStop ?? new())
+                        .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
+                        .ToDictionary(kv => kv.Key, kv => Math.Max(0, kv.Value), StringComparer.Ordinal),
+                    EventConfirmedAtStop = (prog.EventConfirmedAtStop ?? new())
                         .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
                         .ToDictionary(kv => kv.Key, kv => Math.Max(0, kv.Value), StringComparer.Ordinal),
                 };

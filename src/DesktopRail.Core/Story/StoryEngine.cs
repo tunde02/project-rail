@@ -16,6 +16,8 @@ public sealed partial class StoryEngine
         public int AmbientCursor;
         /// <summary>사연 ID → 마지막 단계를 확인한 구간 정차 번호(PHASE3E_TECH 3.1a절).</summary>
         public readonly Dictionary<string, int> StoryConfirmedAtStop = new(StringComparer.Ordinal);
+        /// <summary>이벤트 ID → 그 이벤트의 스토리 대화를 확인한 구간 정차 번호(afterEventConfirmed 트리거용).</summary>
+        public readonly Dictionary<string, int> EventConfirmedAtStop = new(StringComparer.Ordinal);
     }
 
     private readonly Dictionary<int, StoryChapterData> _chaptersBySection = new();
@@ -343,14 +345,43 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>
-    /// 일지 항목을 읽음 처리한다. 처음 읽은 항목이면 true. 사연 단계면 확인 처리(효과·완료)한다(PHASE3E_TECH 3.1a절).
+    /// 일지 항목을 읽음 처리한다. 처음 읽은 항목이면 true. 사연 단계면 확인 처리(효과·완료)하고,
+    /// 이벤트면 확인 정차를 기록한다(PHASE3E_TECH 3.1a절).
     /// </summary>
     public bool MarkJournalRead(string entryId, TrainSimulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         bool newlyRead = SetJournalRead(entryId);
         ConfirmStoryEntry(entryId, sim);
+        RecordEventConfirmed(entryId, sim);
         return newlyRead;
+    }
+
+    /// <summary>
+    /// 이벤트의 스토리 대화를 확인한 정차를 처음 한 번만 기록한다. 컷신처럼 일지 읽음이 먼저 처리된 경우도 여기서 기록된다.
+    /// </summary>
+    private void RecordEventConfirmed(string entryId, TrainSimulation sim)
+    {
+        if (string.IsNullOrWhiteSpace(entryId) || !_eventsById.TryGetValue(entryId, out var pair)) return;
+        if (!_journal.Any(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal) && j.IsRead)) return;
+        var prog = GetOrCreateProgress(pair.Chapter.ChapterId);
+        if (prog.EventConfirmedAtStop.TryAdd(entryId, Math.Max(0, sim.SectionStops)))
+            StateMutated?.Invoke();
+    }
+
+    /// <summary>
+    /// 이벤트 대화를 확인한 정차 번호. 기록이 없어도 일지 항목이 읽음이면 0으로 보아(복원·구 데이터)
+    /// 이벤트에 묶인 다음 이벤트가 영원히 막히지 않게 한다.
+    /// </summary>
+    private bool TryGetEventConfirmedStop(string eventId, out int stop)
+    {
+        stop = 0;
+        if (!_eventsById.TryGetValue(eventId, out var pair)) return false;
+        if (_chapterProgress.TryGetValue(pair.Chapter.ChapterId, out var prog)
+            && prog.EventConfirmedAtStop.TryGetValue(eventId, out stop))
+            return true;
+        stop = 0;
+        return _journal.Any(j => string.Equals(j.EntryId, eventId, StringComparison.Ordinal) && j.IsRead);
     }
 
     private bool SetJournalRead(string entryId)
@@ -402,6 +433,9 @@ public sealed partial class StoryEngine
             if (prog.ActiveStory is { IsCurrentStepConfirmed: false } active)
                 ConfirmStoryEntry(StoryStepEntryId(active.StoryId, active.CurrentStep), sim);
         }
+
+        foreach (var entry in _journal.ToList())
+            RecordEventConfirmed(entry.EntryId, sim);
     }
 
     /// <summary>현재 구간의 공방 감정 조율 장치 상태를 조회한다.</summary>
@@ -523,6 +557,13 @@ public sealed partial class StoryEngine
             if (!TryGetStoryConfirmedStop(tr.AfterStoryConfirmed, out int confirmedAt)) return false;
             if (sim.SectionStops < confirmedAt + Math.Max(1, tr.StopsAfterConfirm)) return false;
         }
+
+        // 이벤트 확인 기준 트리거(예: 루카 만남을 읽은 다음 정류장에서 합류)
+        if (!string.IsNullOrWhiteSpace(tr.AfterEventConfirmed))
+        {
+            if (!TryGetEventConfirmedStop(tr.AfterEventConfirmed, out int confirmedAt)) return false;
+            if (sim.SectionStops < confirmedAt + Math.Max(1, tr.StopsAfterConfirm)) return false;
+        }
         return true;
     }
 
@@ -538,6 +579,9 @@ public sealed partial class StoryEngine
         var tier = isCutsceneChannel ? DialoguePresentation.Story : ResolvePresentation(ev);
         bool isAmbientTier = tier == DialoguePresentation.Ambient;
         RecordJournal(ev.Id, ev.Id, ev.Kind, ev.Title, ev.Lines, sim.ElapsedSeconds, isRead: isAmbientTier);
+        // 일상 대화 등급 이벤트는 기록 순간 읽음이므로 그때 확인으로 본다
+        if (isAmbientTier)
+            RecordEventConfirmed(ev.Id, sim);
 
         // L-7: 부재 모드(IsAway=true)에서는 컷신·튜토리얼도 알림 쿨다운을 소비하지 않고 무음으로만 대기 등록
         // 15.1절: 일상 대화는 알림을 주지 않으므로 쿨다운도 소비하지 않는다

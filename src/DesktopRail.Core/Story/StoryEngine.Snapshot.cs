@@ -13,6 +13,7 @@ public sealed partial class StoryEngine
                 ActiveStory = prog.ActiveStory,
                 AmbientCursor = prog.AmbientCursor,
                 StoryConfirmedAtStop = new Dictionary<string, int>(prog.StoryConfirmedAtStop, StringComparer.Ordinal),
+                EventConfirmedAtStop = new Dictionary<string, int>(prog.EventConfirmedAtStop, StringComparer.Ordinal),
             };
         }
 
@@ -84,6 +85,7 @@ public sealed partial class StoryEngine
             prog.ActiveStory = null;
             prog.AmbientCursor = 0;
             prog.StoryConfirmedAtStop.Clear();
+            prog.EventConfirmedAtStop.Clear();
         }
 
         foreach (var (chapterId, savedProg) in snapshot.ChapterProgress ?? new())
@@ -95,6 +97,11 @@ public sealed partial class StoryEngine
             {
                 if (!string.IsNullOrWhiteSpace(storyId) && _storiesById.ContainsKey(storyId))
                     prog.StoryConfirmedAtStop[storyId] = Math.Max(0, stop);
+            }
+            foreach (var (eventId, stop) in savedProg.EventConfirmedAtStop ?? new())
+            {
+                if (!string.IsNullOrWhiteSpace(eventId) && _eventsById.ContainsKey(eventId))
+                    prog.EventConfirmedAtStop[eventId] = Math.Max(0, stop);
             }
 
             if (savedProg.ActiveStory is { } active)
