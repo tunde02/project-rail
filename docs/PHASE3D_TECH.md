@@ -50,6 +50,7 @@ AI가 정한 것(되돌리기 쉬움, 오너 확인 시 바꿈):
 - `MotionState =` 대입 14곳(272, 284, 292, 359, 364, 393, 430, 437, 456, 462, 479, 940, 개발용 1110·1116)을 `private void TransitionTo(TrainMotionState next)`로 모은다. ⑤에서 출발 기적을 붙일 자리다. 이 단위에서는 이벤트를 추가하지 않는다.
 - **완료 기준**: 테스트 파일을 고치지 않고 `run_checks.ps1` 전부 PASS(234개), 경제 시뮬레이터 기준 출력 불변. `TrainSimulation.cs` 600줄 이하.
 - 커밋: 이동 커밋과 공식 통합 커밋을 나눈다.
+- **결과(11-27, Phase 3E ⓪로 진행, `cd58238`)**: 공식 통합은 Phase 3E 결정대로 하지 않았다. 표의 세 파일만으로는 734줄이라 `TrainTypes.cs`(`TrainCar`·결과 record·enum)와 `TrainSimulation.Offline.cs`(`partial`, `ApplyOffline`·`ClaimOfflineRewards`)를 더 떼어 592줄. 매퍼·계산기가 쓰는 상태 setter·`_cars`·여관 버프 누적 필드·`SumZone`은 `private` → `internal`(Core 안만). `TransitionTo` 14곳. 테스트 234개 무수정 PASS, 경제 기준 출력 동일.
 
 ## 3. 단위 ② — `ZonePresentation` (C3, 동작 변경 없음)
 
