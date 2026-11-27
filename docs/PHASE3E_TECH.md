@@ -278,8 +278,8 @@ AI가 정한 것(되돌리기 쉬움, 교차 검토·오너 확인 시 바꿈. �
 | 2 | 중간 | 개발 점프가 컷신 채널 핵심 대화를 완료하지 않아 D7 대기가 안 풀림 | 반영(범위 조정) | `DevJumps.ConfirmAllBubbles`가 D7 대기를 거는 핵심 대화가 컷신이면 그것만 완료(`StoryEngine.GetPendingCoreEntryId`). 대기열의 컷신을 전부 완료하면 남겨 둬야 할 오프닝까지 끝나 `EmotionTunerPanelTests`가 깨졌다 |
 | 3 | 중간 | GDD 4.4.11 "보정 결과는 바뀌지 않았다"가 바로 위 서술과 모순 | 반영 | 문장 수정 |
 | 4 | 중간 | 다른 구간 장의 항목을 일지에서 읽으면 현재 구간 정차 번호가 그 장의 확인 정차로 기록됨 | 반영 | `ConfirmedStopFor`: 구간이 다르면 0 |
-| 5 | 낮음 | 복원 방어 3건(`PendingCoreEntryId` 대기열 복구, `sim` 없는 복원의 교착 방지, 대본 축소 완료 때 확인 정차 기록) | 넘김 | 표준 경로(`GameSession.FromSnapshot`)에서는 문제없음. 다음 주 에이전트 작업(HANDOFF 5절) |
+| 5 | 낮음 | 복원 방어 3건(`PendingCoreEntryId` 대기열 복구, `sim` 없는 복원의 교착 방지, 대본 축소 완료 때 확인 정차 기록) | 반영 | Gemini 주 에이전트가 `StoryEngine.Snapshot.cs`·`StoryEngine.cs`·`StoryEngine.Progress.cs`에 3건 모두 반영 + 회귀 테스트 추가 |
 | 6 | 낮음 | 3.3~3.7 일정과 주석 2곳이 옛 값 | 반영 | 3.3절 머리에 구현 결과 일정 주석, `economy_sim.py`·`Main.Input.cs` 주석 |
-| 7 | 낮음 | 경계 테스트 4개 누락(일상 등급 사연, 컷신 채널 D7, `stopsAfterConfirm ≥ 2`, 확인 정차 없는 완료 사연 복원) | 넘김 | #1·#2의 회귀 테스트를 겸한다. 다음 주 에이전트 작업(HANDOFF 5절) |
+| 7 | 낮음 | 경계 테스트 4개 누락(일상 등급 사연, 컷신 채널 D7, `stopsAfterConfirm ≥ 2`, 확인 정차 없는 완료 사연 복원) | 반영 | Gemini 주 에이전트가 `StoryConfirmProgressTests`에 4개 + #5 방어 테스트 1개 추가(238 → 243개) |
 
 - 검토자 환경에서 `KeyProbe --selftest`가 FAIL(그룹 0,0,0,0)이었다. 메인 환경에서는 같은 커밋에서 PASS라, 비대화형 세션의 키 후킹 제약으로 본다(이 브랜치는 입력 계층을 바꾸지 않음).

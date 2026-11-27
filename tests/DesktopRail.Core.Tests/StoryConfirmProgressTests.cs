@@ -442,4 +442,268 @@ public sealed class StoryConfirmProgressTests
         Assert.True(session.Story.HasReachedStoryStep("ch0_story_1", 2));
         Assert.True(catalog.IsUnlocked("codex_art_pocket_watch", session.Story));
     }
+
+    [Fact]
+    public void AmbientTierPassengerStory_ConfirmsAndRewardsOnArrival_WithoutBlockingD7()
+    {
+        var chapter = new StoryChapterData
+        {
+            ChapterId = "ch_amb",
+            Section = 0,
+            Title = "테스트 장",
+            Events = new List<StoryEventDef>
+            {
+                new()
+                {
+                    Id = "ev_core_1",
+                    Kind = NarrativeKind.Bubble,
+                    Title = "핵심 대화",
+                    Priority = 80,
+                    Trigger = new StoryTriggerDef { Type = StoryTriggerType.OnStationArrival, Section = 0, MinSectionStops = 1 },
+                    Lines = new List<DialogueLine> { new() { Speaker = "narrator", Text = "핵심" } },
+                },
+            },
+            PassengerStories = new List<PassengerStoryDef>
+            {
+                new()
+                {
+                    Id = "st_amb",
+                    Title = "일상 사연",
+                    PassengerName = "행인",
+                    StartAtSectionStop = 1,
+                    Presentation = DialoguePresentation.Ambient,
+                    Steps = new List<PassengerStoryStepDef>
+                    {
+                        new()
+                        {
+                            StepIndex = 1,
+                            Lines = new List<DialogueLine> { new() { Speaker = "passenger", Text = "1단계" } },
+                        },
+                        new()
+                        {
+                            StepIndex = 2,
+                            IsFarewell = true,
+                            Lines = new List<DialogueLine> { new() { Speaker = "passenger", Text = "2단계" } },
+                            Effects = new List<StoryEffectDef>
+                            {
+                                new() { Type = StoryEffectType.GrantMemoryFragments, Amount = 2 },
+                                new() { Type = StoryEffectType.GrantMaterial, TargetId = "mat_amb" },
+                            },
+                        },
+                    },
+                },
+            },
+        };
+
+        var session = GameSession.CreateNew(chapter);
+        session.Start();
+
+        // 1정차: 핵심 대화(ev_core_1)와 일상 등급 사연 1단계가 함께 처리된다. 사연 1단계는 도착 즉시 읽음·확인.
+        AdvanceUntilNextStop(session);
+        Assert.Equal("ev_core_1", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal(1, session.Story.PendingStoryDialogueCount);
+        Assert.Equal(new ActiveStoryProgress("st_amb", 1, true), session.Story.GetActiveStory(0));
+        Assert.True(session.Story.Journal.Single(j => j.EntryId == "st_amb#step1").IsRead);
+
+        // ev_core_1을 읽지 않아 D7 대기 중이어도 일상 등급 사연 2단계는 막히지 않고 도착 즉시 완료·보상 지급
+        AdvanceUntilNextStop(session);
+        Assert.False(session.Story.LastStationArrivalResult!.HasCoreDialogue);
+        Assert.Contains("st_amb", session.Story.CompletedStoryIds);
+        Assert.Equal(2, session.Story.MemoryFragments);
+        Assert.Contains("mat_amb", session.Story.CollectedMaterials);
+        Assert.Equal(2, session.Story.CaptureSnapshot().ChapterProgress["ch_amb"].StoryConfirmedAtStop["st_amb"]);
+    }
+
+    [Fact]
+    public void CutsceneArrivalEvent_BlocksNextCoreDialogueUntilCompleted_AndDevJumpClearsIt()
+    {
+        static StoryChapterData MakeChapter() => new()
+        {
+            ChapterId = "ch_cut",
+            Section = 0,
+            Title = "컷신 D7 테스트",
+            Events = new List<StoryEventDef>
+            {
+                new()
+                {
+                    Id = "ev_cut",
+                    Kind = NarrativeKind.Cutscene,
+                    DisplayMode = CutsceneDisplayMode.Notification,
+                    Title = "도착 컷신",
+                    Priority = 90,
+                    Trigger = new StoryTriggerDef { Type = StoryTriggerType.OnStationArrival, Section = 0, MinSectionStops = 1 },
+                    Lines = new List<DialogueLine> { new() { Speaker = "narrator", Text = "컷신" } },
+                },
+                new()
+                {
+                    Id = "ev_next",
+                    Kind = NarrativeKind.Bubble,
+                    Title = "다음 핵심 대화",
+                    Priority = 80,
+                    Trigger = new StoryTriggerDef { Type = StoryTriggerType.OnStationArrival, Section = 0, MinSectionStops = 2 },
+                    Lines = new List<DialogueLine> { new() { Speaker = "narrator", Text = "다음" } },
+                },
+            },
+        };
+
+        var session = GameSession.CreateNew(MakeChapter());
+        session.Start();
+
+        AdvanceUntilNextStop(session); // 1정차: 컷신 발동 + D7 대기 설정
+        Assert.Equal("ev_cut", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Contains("ev_cut", session.Story.PendingCutsceneIds);
+
+        AdvanceUntilNextStop(session); // 2정차: 컷신 미완료라 D7 대기 → ev_next 미발동
+        Assert.False(session.Story.LastStationArrivalResult!.HasCoreDialogue);
+        Assert.DoesNotContain("ev_next", session.Story.FiredEventIds);
+
+        Assert.True(session.CompleteCutscene("ev_cut"));
+        AdvanceUntilNextStop(session); // 3정차: 컷신 완료 뒤 ev_next 발동
+        Assert.Equal("ev_next", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Contains("ev_next", session.Story.FiredEventIds);
+
+        // #2 회귀: 개발 점프도 컷신 채널 D7 대기를 풀고 다음 핵심 대화까지 도달한다
+        var jumpSession = GameSession.CreateNew(MakeChapter());
+        jumpSession.Start();
+        AdvanceUntilNextStop(jumpSession); // 1정차: ev_cut 대기
+        Assert.True(Dev.DevJumps.JumpToNextStoryStop(jumpSession));
+        Assert.Equal("ev_next", jumpSession.Story.LastStationArrivalResult?.CoreEntryId);
+    }
+
+    [Fact]
+    public void AfterEventConfirmed_WithStopsAfterConfirmAtLeastTwo_WaitsExactGapViaCompleteCutscene()
+    {
+        var chapter = new StoryChapterData
+        {
+            ChapterId = "ch_gap",
+            Section = 0,
+            Title = "간격 테스트",
+            Events = new List<StoryEventDef>
+            {
+                new()
+                {
+                    Id = "ev_cut",
+                    Kind = NarrativeKind.Cutscene,
+                    DisplayMode = CutsceneDisplayMode.Notification,
+                    Title = "선행 컷신",
+                    Priority = 90,
+                    Trigger = new StoryTriggerDef { Type = StoryTriggerType.OnStationArrival, Section = 0, MinSectionStops = 1 },
+                    Lines = new List<DialogueLine> { new() { Speaker = "narrator", Text = "선행" } },
+                },
+                new()
+                {
+                    Id = "ev_follow",
+                    Kind = NarrativeKind.Bubble,
+                    Title = "후속 이벤트",
+                    Priority = 80,
+                    Trigger = new StoryTriggerDef
+                    {
+                        Type = StoryTriggerType.OnStationArrival,
+                        Section = 0,
+                        AfterEventConfirmed = "ev_cut",
+                        StopsAfterConfirm = 3,
+                    },
+                    Lines = new List<DialogueLine> { new() { Speaker = "narrator", Text = "후속" } },
+                },
+            },
+        };
+
+        var session = GameSession.CreateNew(chapter);
+        session.Start();
+
+        AdvanceUntilNextStop(session); // 1정차: ev_cut 발동
+        Assert.Equal("ev_cut", session.Story.LastStationArrivalResult?.CoreEntryId);
+        AdvanceUntilNextStop(session); // 2정차: 아직 안 읽음
+        Assert.Equal(2, session.Simulation.SectionStops);
+        Assert.True(session.CompleteCutscene("ev_cut")); // 2정차에서 완료 → EventConfirmedAtStop["ev_cut"] = 2
+        Assert.Equal(2, session.Story.CaptureSnapshot().ChapterProgress["ch_gap"].EventConfirmedAtStop["ev_cut"]);
+
+        // 3·4정차는 2 + 3 = 5 미만이라 발동하지 않는다
+        AdvanceUntilNextStop(session);
+        Assert.DoesNotContain("ev_follow", session.Story.FiredEventIds);
+        AdvanceUntilNextStop(session);
+        Assert.DoesNotContain("ev_follow", session.Story.FiredEventIds);
+
+        // 5정차에서 정확히 발동
+        AdvanceUntilNextStop(session);
+        Assert.Equal(5, session.Simulation.SectionStops);
+        Assert.Equal("ev_follow", session.Story.LastStationArrivalResult?.CoreEntryId);
+    }
+
+    [Fact]
+    public void CompletedStoryWithoutConfirmedAtStop_RestoresWithZeroFallback_AndUnblocksNextEvents()
+    {
+        var session = StartCh0();
+        AdvanceReadingUntilDelivered(session, "ch0_story_1#step4");
+        ConfirmAll(session);
+        Assert.Contains("ch0_story_1", session.Story.CompletedStoryIds);
+
+        // StoryConfirmedAtStop이 비어 있는 구 스냅샷·축소 복원 상태를 시뮬레이션
+        var snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
+        var ch0Prog = snap.Story.ChapterProgress["ch0"];
+        var clearedSnap = snap with
+        {
+            Story = snap.Story with
+            {
+                ChapterProgress = new Dictionary<string, ChapterProgressSnapshot>(snap.Story.ChapterProgress)
+                {
+                    ["ch0"] = ch0Prog with { StoryConfirmedAtStop = new Dictionary<string, int>() },
+                },
+            },
+        };
+
+        var restored = GameSession.FromSnapshot(clearedSnap, new[] { LoadStoryCh0() });
+        // 확인 정차 기록이 없어도 0 폴백으로 ch0_foreshadow_1(0 + 4 <= 6)이 바로 다음 도착에서 막히지 않고 발동
+        AdvanceUntilNextStop(restored);
+        Assert.Equal("ch0_foreshadow_1", restored.Story.LastStationArrivalResult?.CoreEntryId);
+        ConfirmAll(restored);
+
+        // 이어서 사연 2(0 + 4 + 1 <= 현재 정차, 단 startAtSectionStop 9 이후)도 막히지 않고 시작
+        while (restored.Simulation.SectionStops < 9)
+        {
+            ConfirmAll(restored);
+            AdvanceUntilNextStop(restored);
+        }
+        Assert.Equal(new ActiveStoryProgress("ch0_story_2", 1, false), restored.Story.GetActiveStory(0));
+    }
+
+    [Fact]
+    public void RestoreSnapshot_Defenses_RecoversMissingPendingCoreBubble_UnblocksNullSim_AndRecordsShrunkStop()
+    {
+        // (1) PendingCoreEntryId가 미읽음 일반 대화인데 PendingStoryDialogueIds에서 빠진 스냅샷 → 큐 자동 복구
+        var session = StartCh0();
+        AdvanceUntilNextStop(session); // 1정차: ch0_story_1#step1
+        var snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
+        var missingQueueSnap = snap with
+        {
+            Story = snap.Story with { PendingStoryDialogueIds = new List<string>() },
+        };
+        var restored = GameSession.FromSnapshot(missingQueueSnap, new[] { LoadStoryCh0() });
+        Assert.Equal(1, restored.Story.PendingStoryDialogueCount);
+        Assert.True(restored.Story.IsPendingStoryDialogue("ch0_story_1#step1"));
+
+        // (2) sim == null 단독 RestoreSnapshot에서도 일지가 이미 읽음인 미확인 ActiveStory 교착 방지 동작
+        var readJournalStorySnap = snap.Story with
+        {
+            Journal = snap.Story.Journal.Select(j => j with { IsRead = true }).ToList(),
+        };
+        var standalone = new StoryEngine(new[] { LoadStoryCh0() });
+        standalone.RestoreSnapshot(readJournalStorySnap);
+        Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1, true), standalone.GetActiveStory(0));
+
+        // (3) 대본 축소(단계 수 4 → 2)로 복원 중 완료될 때 sim이 있으면 StoryConfirmedAtStop에 현재 정차 기록
+        var ch0 = LoadStoryCh0();
+        AdvanceReadingUntilDelivered(session, "ch0_story_1#step3");
+        int stopAtStep3 = session.Simulation.SectionStops;
+        var step3Snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
+        var shrunkStory1 = ch0.PassengerStories[0] with { Steps = ch0.PassengerStories[0].Steps.Take(2).ToList() };
+        var shrunkChapter = ch0 with
+        {
+            PassengerStories = new List<PassengerStoryDef> { shrunkStory1 }
+                .Concat(ch0.PassengerStories.Skip(1)).ToList(),
+        };
+        var shrunkRestored = GameSession.FromSnapshot(step3Snap, new[] { shrunkChapter });
+        Assert.Contains("ch0_story_1", shrunkRestored.Story.CompletedStoryIds);
+        Assert.Equal(stopAtStep3, shrunkRestored.Story.CaptureSnapshot().ChapterProgress["ch0"].StoryConfirmedAtStop["ch0_story_1"]);
+    }
 }

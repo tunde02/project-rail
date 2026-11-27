@@ -130,6 +130,8 @@ public sealed partial class StoryEngine
                     // 스텝 축소로 저장 위치가 사라진 사연만 완료 처리 + 보상 재료 보전
                     _completedStoryIds.Add(active.StoryId);
                     EnsureStoryMaterialsPreserved(pair.Story);
+                    if (sim is not null)
+                        prog.StoryConfirmedAtStop.TryAdd(active.StoryId, ConfirmedStopFor(pair.Chapter, sim));
                     prog.ActiveStory = null;
                 }
                 else
@@ -188,17 +190,21 @@ public sealed partial class StoryEngine
             EnqueueBubbleFromJournal(rawId.Trim());
         }
 
-        // 3.1a절 교착 방지: 확인 대기 중인 사연 단계의 일지 항목이 이미 읽음이거나 없으면 다시 읽을 길이 없으므로 확인 처리한다.
-        if (sim is not null)
+        // #5 복원 방어: 수동·손상 스냅샷에서 PendingCoreEntryId가 미읽음 일반 대화인데 큐에 빠져 있으면 복구해 D7 교착을 막는다.
+        foreach (var prog in _chapterProgress.Values)
         {
-            foreach (var prog in _chapterProgress.Values.ToList())
-            {
-                if (prog.ActiveStory is not { IsCurrentStepConfirmed: false } active) continue;
-                string entryId = StoryStepEntryId(active.StoryId, active.CurrentStep);
-                var entry = _journal.FirstOrDefault(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal));
-                if (entry is null || entry.IsRead)
-                    ConfirmStoryEntry(entryId, sim);
-            }
+            if (prog.PendingCoreEntryId is { } pendingId)
+                EnqueueBubbleFromJournal(pendingId);
+        }
+
+        // 3.1a절 교착 방지: 확인 대기 중인 사연 단계의 일지 항목이 이미 읽음이거나 없으면 다시 읽을 길이 없으므로 확인 처리한다(sim이 없어도 동작).
+        foreach (var prog in _chapterProgress.Values.ToList())
+        {
+            if (prog.ActiveStory is not { IsCurrentStepConfirmed: false } active) continue;
+            string entryId = StoryStepEntryId(active.StoryId, active.CurrentStep);
+            var entry = _journal.FirstOrDefault(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal));
+            if (entry is null || entry.IsRead)
+                ConfirmStoryEntry(entryId, sim);
         }
     }
 

@@ -9,9 +9,9 @@
 - 교차 검토 상대는 이제 Claude다(`AGENTS.md` 표의 Claude 열). Claude 사용량이 빠듯하므로 높음 요구치(Phase 3E ③ 선실 개수 구현, ④ 경제 재보정 결과)만 오너에게 Claude 검토를 요청하고, 작은 변경은 `AGENTS.md` 60% 규칙대로 검토를 생략한다.
 - 마지막 Claude 세션의 작업: Phase 3E ⓪ `TrainSimulation` 분리, ① 사연 분리(실기 피드백 3건·오너 결정 D7·Gemini 구현 검토 7건 반영). 기록은 `docs/ai-log/2026-11-27_phase-3e-0-…`, `…phase-3e-1-…`.
 - **바로 할 일(순서대로)**:
-  1. ① 구현 검토에서 넘긴 두 건(`docs/PHASE3E_TECH.md` 11절 #5·#7): 복원 방어 보강 3건, 경계 테스트 4개(`StoryConfirmProgressTests`). 작은 단위라 교차 검토 생략 가능.
-  2. 루카 합류 대사 다시 쓰기: `game/data/story_ch0.json`의 `ch0_first_crew`는 `[초안]` 자리표시 1줄이다(대사는 Gemini 담당). 만남(`ch0_luka_meet`) 다음 정류장에 탑승하는 흐름에 맞게. 데이터만 바뀌면 `run_checks.ps1 -Tier data`.
-  3. 오너 실기 확인 대기(아래 5절 0번).
+  1. ~~① 구현 검토에서 넘긴 두 건(`docs/PHASE3E_TECH.md` 11절 #5·#7): 복원 방어 보강 3건, 경계 테스트 4개(`StoryConfirmProgressTests`).~~ **완료**(11-27, Gemini 주 에이전트, 테스트 238 → 243)
+  2. ~~루카 합류 대사 다시 쓰기: `game/data/story_ch0.json`의 `ch0_first_crew`~~ **완료**(11-27, Gemini 주 에이전트, 3줄 대사로 교체)
+  3. **오너 실기 확인 대기(아래 5절 0번)** — 루카 합류 대사 톤 포함.
   4. Phase 3E ② 무작위 버프(`docs/PHASE3E_TECH.md` 4절) → ③ → ④.
 
 ## 1. 새 환경 준비
@@ -23,7 +23,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS
-- ① 데이터 9개 + ② 시뮬레이션 229개 = 238개 통과(Phase 3E ① 뒤. 이전 234개에서 홀드 테스트 13개 삭제, 사연·루카·D7 테스트 17개 추가)
+- ① 데이터 9개 + ② 시뮬레이션 234개 = 243개 통과(Phase 3E ① 뒤. 238개에서 구현 검토 #5·#7 테스트 5개 추가)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
@@ -75,7 +75,7 @@
 | **Phase 3C** | **완료 — Gemini 구현 교차 검토 13건 반영 후 `main` 병합**(`b24bc2e`) | 공방 감정 조율 장치 카드(`EmotionTunerPanel`, 28정차 대화 확인 뒤 조율), 「기쁨」 해금 파티 무대(양옆 무대 클릭 차단) (`docs/PHASE3_TECH.md` 4.2절, `docs/ai-log/2026-11-26_phase-3c-감정-조율-장치와-기쁨-해금.md`) |
 | **코드 구조 분석·테스트 정리** | **완료 — `main` 병합**(`6ccac15`, `5462dfd`, `1ace131`) | OOP·SOLID 분석 보고서(`docs/ai-log/assets/oop-analysis/oop_solid_analysis.md`), 테스트 검토 보고서 1부 적용으로 241 → 234개. 2부(Godot 스모크 러너)는 3D와 함께 |
 | **Phase 3E ⓪** | **완료**(`cd58238`) | `TrainSimulation` 파일 분리 1143 → 584줄(미리보기·승무원은 별도 클래스, 스냅샷·오프라인 정산은 partial, 타입 선언 분리), `TransitionTo`. 테스트 234개 무수정 (`docs/PHASE3D_TECH.md` 2절) |
-| **Phase 3E ①** | **완료** | 사연 분리: 스토리 정차 연장 제거, 사연은 읽어야 다음 단계·효과는 읽는 순간, 루카 만남(2정차)→읽은 다음 정류장 합류, 클라라는 사연 2를 읽은 다음 정류장, 안 읽은 핵심 대화가 있으면 다음 핵심 대화 대기(D7), 최소화 뷰 좌클릭은 뷰만 전환. 제때 읽기 0구간 30정차, 조율 톱니 140, 평균 「기쁨」 6.0h. 테스트 238 (`docs/PHASE3E_TECH.md` 3·11절) |
+| **Phase 3E ①** | **완료** | 사연 분리: 스토리 정차 연장 제거, 사연은 읽어야 다음 단계·효과는 읽는 순간, 루카 만남(2정차)→읽은 다음 정류장 합류(합류 대사 작성 완료), 클라라는 사연 2를 읽은 다음 정류장, 안 읽은 핵심 대화가 있으면 다음 핵심 대화 대기(D7), 최소화 뷰 좌클릭은 뷰만 전환. 제때 읽기 0구간 30정차, 조율 톱니 140, 평균 「기쁨」 6.0h. 테스트 243 (`docs/PHASE3E_TECH.md` 3·11절) |
 | **Phase 3D** | **설계 v0.2(교차 검토 반영), 구현 대기**(단위 ①은 3E ⓪로 완료) | `user://save.json` 원자적 저장·오프라인 정산 배지·3채널 오디오, 5단위 진행 (`docs/PHASE3D_TECH.md`) |
 
 ## 5. 다음에 할 일 (우선순위 순)

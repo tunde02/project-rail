@@ -379,8 +379,8 @@ public sealed partial class StoryEngine
     /// <summary>
     /// 확인 정차로 기록할 값. 다른 구간의 장 항목을 일지에서 읽었으면 현재 구간의 정차 번호가 그 장을 오염시키지 않게 0으로 둔다.
     /// </summary>
-    private static int ConfirmedStopFor(StoryChapterData chapter, TrainSimulation sim) =>
-        chapter.Section == sim.Section ? Math.Max(0, sim.SectionStops) : 0;
+    private static int ConfirmedStopFor(StoryChapterData chapter, TrainSimulation? sim) =>
+        sim is not null && chapter.Section == sim.Section ? Math.Max(0, sim.SectionStops) : 0;
 
     /// <summary>
     /// 이벤트 대화를 확인한 정차 번호. 기록이 없어도 일지 항목이 읽음이면 0으로 보아(복원·구 데이터)
@@ -638,7 +638,7 @@ public sealed partial class StoryEngine
         _bubbleQueue.Enqueue(item);
     }
 
-    private void ApplyEffects(List<StoryEffectDef> effects, TrainSimulation sim)
+    private void ApplyEffects(List<StoryEffectDef> effects, TrainSimulation? sim)
     {
         foreach (var eff in effects)
         {
@@ -648,7 +648,7 @@ public sealed partial class StoryEngine
                     _flags.Add(eff.TargetId);
                     break;
                 case StoryEffectType.AddCrew when !string.IsNullOrWhiteSpace(eff.TargetId):
-                    if (_crewDefsById.TryGetValue(eff.TargetId, out var crew))
+                    if (sim is not null && _crewDefsById.TryGetValue(eff.TargetId, out var crew))
                         sim.AddCrew(crew.Id, crew.Name);
                     break;
                 case StoryEffectType.GrantMemoryFragments when eff.Amount > 0:

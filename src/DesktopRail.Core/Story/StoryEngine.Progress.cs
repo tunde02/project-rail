@@ -201,7 +201,7 @@ public sealed partial class StoryEngine
     /// 확인을 기다리는 지금 단계면 효과를 적용하고 확인 표시하며, 마지막 단계면 사연을 완료하고 확인 정차를 기록한다.
     /// 사연 단계가 아니거나 이미 확인한 항목이면 아무것도 하지 않는다.
     /// </summary>
-    private bool ConfirmStoryEntry(string entryId, TrainSimulation sim)
+    private bool ConfirmStoryEntry(string entryId, TrainSimulation? sim)
     {
         if (string.IsNullOrWhiteSpace(entryId)) return false;
         foreach (var prog in _chapterProgress.Values)
