@@ -12,7 +12,7 @@ namespace DesktopRail.Game;
 /// - 최소화·중간 뷰 모두 좌클릭 드래그(4dp 문턱)로 옮기고 각자 독립 좌표(CollapsedTabX/Y, MediumViewX/Y)를 저장한다.
 /// - 최소화 뷰 짧게 좌클릭 = 일반 뷰 복귀.
 /// - 중간 뷰 말풍선 알림 클릭 = 컷신은 바로 열어 종료 후 중간 뷰 복귀, 스토리 대화는 일반 뷰로 펼쳐 열기.
-///   중간 뷰 배경 짧게 좌클릭 = 일반 뷰 복귀(2026-11-28 오너 결정 D-V1-1 A).
+///   중간 뷰 배경 짧게 좌클릭 = 무시(드래그·휠클릭·우클릭만 허용, 2026-11-28 오너 결정 D-V1-1 B).
 /// </summary>
 public partial class Main
 {
@@ -145,31 +145,35 @@ public partial class Main
 
         if (!click) return;
 
-        // 중간 뷰 말풍선 알림 클릭: 컷신은 바로 열어 종료 후 중간 뷰 복귀(검토 #6), 스토리 대화는 일반 뷰로 펼쳐 열기
-        if (_state == DockState.Medium && _mediumBubbleAlertRect.Size.X > 1f
-            && (_mediumBubbleAlertRect.HasPoint(clickLocalPos) || _mediumBubbleAlertRect.HasPoint(_miniTabPressLocal)))
+        // 중간 뷰: 말풍선 알림 클릭만 처리하고, 배경 짧은 좌클릭은 무시한다(2026-11-28 오너 결정 D-V1-1 B)
+        if (_state == DockState.Medium)
         {
-            if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
+            if (_mediumBubbleAlertRect.Size.X > 1f
+                && (_mediumBubbleAlertRect.HasPoint(clickLocalPos) || _mediumBubbleAlertRect.HasPoint(_miniTabPressLocal)))
             {
-                OpenCutscene(forced, isReplay: false);
-                QueueRedraw();
-                return;
+                if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
+                {
+                    OpenCutscene(forced, isReplay: false);
+                    QueueRedraw();
+                    return;
+                }
+                if (Story.PendingStoryDialogueCount > 0)
+                {
+                    SwitchToNormalBar();
+                    OpenStoryDialogue();
+                    return;
+                }
+                if (NextNotificationCutscene() is { } notif)
+                {
+                    OpenCutscene(notif, isReplay: false);
+                    QueueRedraw();
+                    return;
+                }
             }
-            if (Story.PendingStoryDialogueCount > 0)
-            {
-                SwitchToNormalBar();
-                OpenStoryDialogue();
-                return;
-            }
-            if (NextNotificationCutscene() is { } notif)
-            {
-                OpenCutscene(notif, isReplay: false);
-                QueueRedraw();
-                return;
-            }
+            return;
         }
 
-        // 최소화 뷰 또는 중간 뷰 배경 짧은 좌클릭(D-V1-1 A): 일반 뷰 복귀
+        // 최소화 뷰 짧은 좌클릭: 일반 뷰 복귀
         SwitchToNormalBar();
         SyncForcedCutscene();
     }
