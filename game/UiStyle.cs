@@ -39,23 +39,11 @@ public static class UiStyle
     public static readonly Color UnreadDot = new(0.98f, 0.58f, 0.24f);
     public static readonly Color SuccessMint = new(0.56f, 0.88f, 0.68f);
 
-    public static Color ZoneAccent(ZoneType zone) => zone switch
-    {
-        ZoneType.Fuel => new Color(0.85f, 0.45f, 0.20f),
-        ZoneType.Engine => new Color(0.85f, 0.70f, 0.30f),
-        ZoneType.Inn => new Color(0.55f, 0.75f, 0.85f),
-        ZoneType.Workshop => new Color(0.70f, 0.55f, 0.85f),
-        _ => Brass,
-    };
+    public static Color ZoneAccent(ZoneType zone) =>
+        (uint)zone < 4u ? TrainSkin.Active[zone].Accent : Brass;
 
-    public static string ZoneName(ZoneType zone) => zone switch
-    {
-        ZoneType.Fuel => "연료실",
-        ZoneType.Engine => "기관실",
-        ZoneType.Inn => "여관/객차",
-        ZoneType.Workshop => "공방",
-        _ => zone.ToString(),
-    };
+    public static string ZoneName(ZoneType zone) =>
+        (uint)zone < 4u ? TrainSkin.Active[zone].Name : zone.ToString();
 
     public static string FormatSpeakerName(DialogueLine line)
     {

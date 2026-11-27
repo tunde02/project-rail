@@ -504,9 +504,10 @@ public partial class Main
         for (int g = 0; g < 4; g++)
         {
             var group = (KeyGroup)(g + 1);
+            var look = TrainSkin.Active[g];
             float colX = area.Position.X + g * (colW + groupGap);
             float barW = (colW - barGap * (barCount - 1)) / barCount;
-            Color baseCol = GroupColors[g];
+            Color baseCol = look.Accent;
             Color brightCol = baseCol.Lightened(0.45f);
             Color dimCol = new(baseCol.R, baseCol.G, baseCol.B, 0.12f);
             Color peakCol = new(1f, 0.96f, 0.85f, 0.95f);
@@ -545,7 +546,7 @@ public partial class Main
             if (!compact)
             {
                 float textY = area.Position.Y + specH + labelH - Px(2);
-                string label = $"{GroupNames[g]} ×{_buffs[group].Multiplier(now):0.00}";
+                string label = $"{look.ShortName} ×{_buffs[group].Multiplier(now):0.00}";
                 DrawString(font, new Vector2(colX, textY), label, HorizontalAlignment.Left, colW + Px(4), fontSize, Colors.White);
             }
         }

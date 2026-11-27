@@ -565,12 +565,10 @@ public sealed class ExteriorView
     private void DrawCarriage(CanvasItem canvas, float x, float y, float w, float h, float wheelR,
         ZoneType zone, int level, float buffLevel, float scale, Color brass, Color darkIron)
     {
-        (Color body, Color roof, Color winLit) = zone switch
-        {
-            ZoneType.Workshop => (new Color(0.18f, 0.42f, 0.42f), new Color(0.13f, 0.25f, 0.28f), new Color(0.45f, 0.90f, 0.88f)),
-            ZoneType.Inn => (new Color(0.49f, 0.27f, 0.20f), new Color(0.28f, 0.17f, 0.16f), new Color(0.98f, 0.78f, 0.40f)),
-            _ => (new Color(0.35f, 0.20f, 0.17f), new Color(0.20f, 0.14f, 0.15f), new Color(0.96f, 0.44f, 0.20f)),
-        };
+        var look = TrainSkin.Active[zone];
+        Color body = look.Body;
+        Color roof = look.Roof;
+        Color winLit = look.WindowLit;
 
         canvas.DrawRect(new Rect2(x - 2f * scale, y - 4f * scale, w + 4f * scale, 6f * scale), roof);
         canvas.DrawRect(new Rect2(x, y + 2f * scale, w, h - 2f * scale), body);

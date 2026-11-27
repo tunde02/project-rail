@@ -38,7 +38,7 @@ public sealed partial class InteriorView
                 _tooltipSb.Append($"현재 구간의 최대 레벨(Lv.{basePrev.MaxLevel})에 도달했습니다. 감정을 해금해 다음 구간을 열면 레벨 상한이 확장됩니다.");
                 content = new TooltipContent(
                     $"up_{_selectedZone}_max",
-                    $"{ZoneTitles[(int)_selectedZone]} 효율 업그레이드",
+                    $"{TrainSkin.Active[_selectedZone].Name} 효율 업그레이드",
                     "상한 도달",
                     _tooltipSb.ToString());
                 return true;
@@ -67,7 +67,7 @@ public sealed partial class InteriorView
 
             content = new TooltipContent(
                 $"up_{_selectedZone}_{basePrev.CurrentLevel}",
-                $"{ZoneTitles[(int)_selectedZone]} 효율 Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
+                $"{TrainSkin.Active[_selectedZone].Name} 효율 Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
                 basePrev.IsMilestoneLevel ? "★ 마일스톤" : "효율 업그레이드",
                 body,
                 costMeta,
@@ -115,7 +115,7 @@ public sealed partial class InteriorView
 
             content = new TooltipContent(
                 $"add_{_selectedZone}_{basePrev.CurrentCabins}_{basePrev.IsDocked}",
-                $"{ZoneTitles[(int)_selectedZone]} 선실 증설 ({basePrev.CurrentCabins} → {basePrev.NextCabins})",
+                $"{TrainSkin.Active[_selectedZone].Name} 선실 증설 ({basePrev.CurrentCabins} → {basePrev.NextCabins})",
                 basePrev.IsDocked ? "선실 증설" : "정차 중 가능",
                 body,
                 meta,
@@ -155,13 +155,7 @@ public sealed partial class InteriorView
     private static TooltipContent BuildZoneGlossaryTooltip(ZoneType zone, TrainSimulation sim, BuffSet buffs, UiGlossary glossary, double now)
     {
         double buff = buffs[EconomyRules.ToKeyGroup(zone)].Multiplier(now);
-        string key = zone switch
-        {
-            ZoneType.Fuel => "zone_fuel",
-            ZoneType.Engine => "zone_engine",
-            ZoneType.Inn => "zone_inn",
-            _ => "zone_workshop",
-        };
+        var look = TrainSkin.Active[zone];
         string live = zone switch
         {
             ZoneType.Fuel => $"현재 구역 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}",
@@ -169,7 +163,7 @@ public sealed partial class InteriorView
             ZoneType.Inn => $"선실 {sim.ZoneOf(ZoneType.Inn).Cabins}개 ({sim.ZoneOf(ZoneType.Inn).VisualCarCount}칸) · 현재 버프 ×{buff:0.00} · 역 정차 시 운임 정산",
             _ => $"현재 톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 창고 {sim.Gears:0}/{sim.GearStorageCapacity:0}",
         };
-        return glossary.GetTooltip(key, live, ZoneTitles[(int)zone]);
+        return glossary.GetTooltip(look.GlossaryKey, live, look.Name);
     }
 
     private static bool TryFindSecondary(IReadOnlyList<MetricDelta> list, MetricId id, out MetricDelta found)

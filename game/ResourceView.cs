@@ -14,11 +14,6 @@ public sealed class ResourceView
     private const int BarsPerGroup = 5;
     private const int SegmentCount = 10;
 
-    private static readonly string[] GroupTitles =
-    {
-        "연료실", "기관실", "여관 / 객차", "공방",
-    };
-
     private static readonly string[] GroupSubtitles =
     {
         "무작위 · 연료 생산", "무작위 · 주행 속도", "무작위 · 역 운임", "무작위 · 톱니 제작",
@@ -35,13 +30,9 @@ public sealed class ResourceView
         "res_gears", "res_memory", "res_material",
     };
 
-    private static readonly Color[] GroupColors =
-    {
-        new(0.85f, 0.45f, 0.20f),
-        new(0.85f, 0.70f, 0.30f),
-        new(0.55f, 0.75f, 0.85f),
-        new(0.70f, 0.55f, 0.85f),
-    };
+    // 이름 표기 통일은 오너 확인 항목(docs/PHASE3D_TECH.md 3절). 확인 전까지 기존 공백 표기("여관 / 객차")를 유지한다.
+    private static string CardTitle(int zoneIndex) =>
+        zoneIndex == (int)ZoneType.Inn ? "여관 / 객차" : TrainSkin.Active[zoneIndex].Name;
 
     private readonly Rect2[] _keyCardRects = new Rect2[4];
     private readonly Rect2[] _resourceCardRects = new Rect2[8];
@@ -105,7 +96,7 @@ public sealed class ResourceView
             var group = (KeyGroup)(g + 1);
             double level = buffs[group].Level(now);
             double mult = buffs[group].Multiplier(now);
-            Color accent = GroupColors[g];
+            Color accent = TrainSkin.Active[g].Accent;
 
             canvas.DrawRect(rect, UiStyle.CardBg);
             Color border = level > 0.05
@@ -120,7 +111,7 @@ public sealed class ResourceView
 
             // 1행: 구역명(좌) + 배율(우)
             canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
-                GroupTitles[g], HorizontalAlignment.Left, textW, titleSize, accent.Lightened(0.25f));
+                CardTitle(g), HorizontalAlignment.Left, textW, titleSize, accent.Lightened(0.25f));
             canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
                 $"×{mult:0.00}", HorizontalAlignment.Right, textW, titleSize,
                 level > 0.01 ? UiStyle.BrassBright : UiStyle.TextSecondary);
@@ -244,14 +235,14 @@ public sealed class ResourceView
         DrawResourceCard(canvas, CardRect(0), "연료 (석탄)",
             $"{sim.FuelTank:0}/{sim.TankCapacity:0} ({sim.TankRatio * 100:0}%)",
             $"수지 {(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분 · 초과 {sim.SurplusFuel:0}",
-            sim.MotionState == TrainMotionState.StalledOutOfFuel ? UiStyle.AlertAmber : GroupColors[0],
+            sim.MotionState == TrainMotionState.StalledOutOfFuel ? UiStyle.AlertAmber : TrainSkin.Active[ZoneType.Fuel].Accent,
             font, scale);
 
         // 1: 증기압
         DrawResourceCard(canvas, CardRect(1), "증기압",
             $"속도 ×{speed:0.00}",
             $"하중 ×{sim.LoadMultiplier:0.0} · 소비 {fuelBurn:0.00}/분",
-            GroupColors[1], font, scale);
+            TrainSkin.Active[ZoneType.Engine].Accent, font, scale);
 
         // 2: 주행 거리
         DrawResourceCard(canvas, CardRect(2), "주행 거리",
@@ -272,7 +263,7 @@ public sealed class ResourceView
         DrawResourceCard(canvas, CardRect(4), "톱니",
             $"{sim.Gears:0}/{sim.GearStorageCapacity:0}",
             $"생산 {gearProd:0.00}/분",
-            GroupColors[3], font, scale);
+            TrainSkin.Active[ZoneType.Workshop].Accent, font, scale);
 
         // 5: 기억 조각
         DrawResourceCard(canvas, CardRect(5), "기억 조각",
@@ -367,7 +358,7 @@ public sealed class ResourceView
                 2 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 역 도착 운임 반영",
                 _ => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 톱니 {sim.GearProductionPerMin(mult):0.00}/분",
             };
-            content = glossary.GetTooltip(GroupGlossaryKeys[g], live, GroupTitles[g]);
+            content = glossary.GetTooltip(GroupGlossaryKeys[g], live, CardTitle(g));
             return true;
         }
 

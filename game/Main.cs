@@ -99,12 +99,6 @@ public partial class Main : Node2D
     private readonly Random _rng = new();
     private bool _visualizerActive;
 
-    private static readonly string[] GroupNames = { "연료실", "기관실", "여관", "공방" };
-    private static readonly Color[] GroupColors =
-    {
-        new(0.85f, 0.45f, 0.20f), new(0.85f, 0.70f, 0.30f), new(0.55f, 0.75f, 0.85f), new(0.70f, 0.55f, 0.85f),
-    };
-
     private readonly StrokeCounter _counter = new();
     private readonly BuffSet _buffs = new();
     private readonly ExteriorView _exterior = new();

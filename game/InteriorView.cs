@@ -68,12 +68,6 @@ public sealed partial class InteriorView
     private AddCabinPreviewCacheKey _addCabinCacheKey;
     private AddCabinPreview? _cachedAddCabinPreview;
 
-    private static readonly string[] ZoneTitles = { "연료실", "기관실", "여관/객차", "공방" };
-    private static readonly Color[] ZoneAccents =
-    {
-        new(0.85f, 0.45f, 0.20f), new(0.85f, 0.70f, 0.30f), new(0.55f, 0.75f, 0.85f), new(0.70f, 0.55f, 0.85f),
-    };
-
     public bool HandleInput(InputEvent e, Rect2 panelRect, TrainSimulation sim, double now, float scale)
     {
         if (e is InputEventMouseButton mb)
@@ -95,7 +89,7 @@ public sealed partial class InteriorView
                     if (_upgradeBtnRect.HasPoint(mb.Position))
                     {
                         if (sim.TryUpgrade(_selectedZone))
-                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} 효율 Lv.{sim.ZoneOf(_selectedZone).Level} 업그레이드!", now);
+                            ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 효율 Lv.{sim.ZoneOf(_selectedZone).Level} 업그레이드!", now);
                         else
                             ShowFeedback("금화·톱니가 부족하거나 구간 최대 레벨입니다.", now);
                         return true;
@@ -107,7 +101,7 @@ public sealed partial class InteriorView
                         {
                             var zs = sim.ZoneOf(_selectedZone);
                             string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
-                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
+                            ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
                         }
                         else if (_selectedZone == ZoneType.Engine)
                         {
@@ -267,13 +261,10 @@ public sealed partial class InteriorView
         if (r.Size.X < 10f || r.Size.Y < 10f) return;
 
         float zs = scale * zoom;
-        (Color wall, Color lightTint, Color exteriorShell) = zone switch
-        {
-            ZoneType.Workshop => (new Color(0.10f, 0.22f, 0.24f, 0.96f), new Color(0.35f, 0.90f, 0.88f, 0.20f + buffLvl * 0.15f), new Color(0.20f, 0.45f, 0.45f)),
-            ZoneType.Inn => (new Color(0.24f, 0.15f, 0.12f, 0.96f), new Color(0.98f, 0.76f, 0.36f, 0.20f + buffLvl * 0.15f), new Color(0.52f, 0.29f, 0.21f)),
-            ZoneType.Fuel => (new Color(0.22f, 0.11f, 0.10f, 0.96f), new Color(0.98f, 0.42f, 0.18f, 0.22f + buffLvl * 0.18f), new Color(0.38f, 0.22f, 0.18f)),
-            _ => (new Color(0.15f, 0.14f, 0.18f, 0.96f), new Color(0.88f, 0.62f, 0.30f, 0.20f + buffLvl * 0.15f), new Color(0.25f, 0.27f, 0.33f)),
-        };
+        var look = TrainSkin.Active[zone];
+        Color wall = look.InteriorWall;
+        Color lightTint = look.InteriorLightWithBuff(buffLvl);
+        Color exteriorShell = look.Shell;
 
         // 외벽 단면 두께(인형의 집 프레임)
         canvas.DrawRect(r, wall);
@@ -347,10 +338,10 @@ public sealed partial class InteriorView
             float titleMaxW = showInfoBadge ? r.Size.X - badgeSize - 18f * scale : r.Size.X - 16f * scale;
 
             string title = zone == ZoneType.Engine
-                ? $"{ZoneTitles[(int)zone]}  Lv.{zoneState.Level}"
+                ? $"{look.Name}  Lv.{zoneState.Level}"
                 : zoneState.VisualCarCount > 1
-                    ? $"{ZoneTitles[(int)zone]} ({idx + 1}/{zoneState.VisualCarCount})  Lv.{zoneState.Level}·선실{zoneState.Cabins}"
-                    : $"{ZoneTitles[(int)zone]}  Lv.{zoneState.Level} · 선실 {zoneState.Cabins}";
+                    ? $"{look.Name} ({idx + 1}/{zoneState.VisualCarCount})  Lv.{zoneState.Level}·선실{zoneState.Cabins}"
+                    : $"{look.Name}  Lv.{zoneState.Level} · 선실 {zoneState.Cabins}";
             canvas.DrawString(font, r.Position + new Vector2(8f * scale, 21f * scale), title,
                 HorizontalAlignment.Left, MathF.Max(10f, titleMaxW), UiStyle.FontPx(10.8f, scale), Colors.White);
 
@@ -419,11 +410,12 @@ public sealed partial class InteriorView
             ? $"  |  승무원: {crewNamesJoined} (×{zs.CrewMultiplier:0.00})"
             : "";
 
+        var selectedLook = TrainSkin.Active[_selectedZone];
         string cabinPart = _selectedZone == ZoneType.Engine ? "" : $" · 선실 {zs.Cabins}/{maxCabins}";
-        string headerPrefix = $"{ZoneTitles[(int)_selectedZone]}  Lv.{zs.Level}/{maxLv}{cabinPart} [?]";
+        string headerPrefix = $"{selectedLook.Name}  Lv.{zs.Level}/{maxLv}{cabinPart} [?]";
         canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 21f * scale),
             $"{headerPrefix}   —   {stat}{crewSuffix}",
-            HorizontalAlignment.Left, footer.Size.X - 20f * scale, UiStyle.FontPx(10.5f, scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
+            HorizontalAlignment.Left, footer.Size.X - 20f * scale, UiStyle.FontPx(10.5f, scale), selectedLook.Accent.Lightened(0.3f));
 
         // 4.3절: 푸터 좌측 선택 구역 헤더 호버 트리거
         float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 240f * scale);
