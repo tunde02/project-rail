@@ -30,10 +30,6 @@ public sealed class ResourceView
         "res_gears", "res_memory", "res_material",
     };
 
-    // 이름 표기 통일은 오너 확인 항목(docs/PHASE3D_TECH.md 3절). 확인 전까지 기존 공백 표기("여관 / 객차")를 유지한다.
-    private static string CardTitle(int zoneIndex) =>
-        zoneIndex == (int)ZoneType.Inn ? "여관 / 객차" : TrainSkin.Active[zoneIndex].Name;
-
     private readonly Rect2[] _keyCardRects = new Rect2[4];
     private readonly Rect2[] _resourceCardRects = new Rect2[8];
     private Rect2 _lastContentRect;
@@ -111,7 +107,7 @@ public sealed class ResourceView
 
             // 1행: 구역명(좌) + 배율(우)
             canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
-                CardTitle(g), HorizontalAlignment.Left, textW, titleSize, accent.Lightened(0.25f));
+                TrainSkin.Active[g].Name, HorizontalAlignment.Left, textW, titleSize, accent.Lightened(0.25f));
             canvas.DrawString(font, new Vector2(rect.Position.X + padX, rect.Position.Y + 17f * scale),
                 $"×{mult:0.00}", HorizontalAlignment.Right, textW, titleSize,
                 level > 0.01 ? UiStyle.BrassBright : UiStyle.TextSecondary);
@@ -358,7 +354,7 @@ public sealed class ResourceView
                 2 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 역 도착 운임 반영",
                 _ => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 톱니 {sim.GearProductionPerMin(mult):0.00}/분",
             };
-            content = glossary.GetTooltip(GroupGlossaryKeys[g], live, CardTitle(g));
+            content = glossary.GetTooltip(GroupGlossaryKeys[g], live, TrainSkin.Active[g].Name);
             return true;
         }
 

@@ -212,4 +212,54 @@ public class TrainSimulationTests
         Assert.Equal(simSingle.Coins, simLarge.Coins, 1e-3);
         Assert.Equal(simSingle.Gears, simLarge.Gears, 1e-3);
     }
+
+    [Fact]
+    public void EfficiencyUpgrade_UsesCoinsOnly_WhileAddCabinUsesCoinsAndGears()
+    {
+        foreach (ZoneType zone in new[] { ZoneType.Fuel, ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop })
+        {
+            var (coin, gear) = EconomyRules.UpgradeCost(zone, 1);
+            Assert.True(coin > 0);
+            Assert.Equal(0.0, gear);
+        }
+
+        foreach (ZoneType zone in new[] { ZoneType.Fuel, ZoneType.Inn, ZoneType.Workshop })
+        {
+            var (coin, gear) = EconomyRules.AddCabinCost(zone, 1);
+            Assert.True(coin > 0);
+            Assert.True(gear > 0);
+        }
+    }
+
+    [Fact]
+    public void TrySellGears_OnlySucceedsWhileDocked_AndConvertsToCoinsAtStationPrice()
+    {
+        var sim = new TrainSimulation();
+        sim.GrantResources(0, 30);
+
+        // 주행 중에는 판매 불가
+        var running = sim.TrySellGears(10);
+        Assert.Equal(0.0, running.GearsSold);
+        Assert.Equal(0.0, running.CoinsEarned);
+
+        // 첫 역 도착(정차 중)
+        sim.Tick(483.0, NoBuff);
+        Assert.True(sim.IsDockedAtStation);
+
+        double coinsBefore = sim.Coins;
+        double gearsBefore = sim.Gears;
+        double price = sim.CurrentGearSellPrice;
+
+        var docked = sim.TrySellGears(20);
+        Assert.Equal(20.0, docked.GearsSold, 1e-6);
+        Assert.Equal(20.0 * price, docked.CoinsEarned, 1e-6);
+        Assert.Equal(gearsBefore - 20.0, sim.Gears, 1e-6);
+        Assert.Equal(coinsBefore + 20.0 * price, sim.Coins, 1e-6);
+
+        // 보유량보다 많이 요청하면 남은 양만 판매
+        double remaining = sim.Gears;
+        var rest = sim.TrySellGears(100);
+        Assert.Equal(remaining, rest.GearsSold, 1e-6);
+        Assert.Equal(0.0, sim.Gears, 1e-6);
+    }
 }

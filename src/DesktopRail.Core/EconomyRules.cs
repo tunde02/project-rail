@@ -36,7 +36,7 @@ public static class EconomyRules
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 140.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py ④ 재보정 결과(GDD 4.4.11)
+    public static readonly double[] EmotionTunerGears = { 70.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py 재보정(효율 금화 전용·선실 톱니 34)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
@@ -57,6 +57,7 @@ public static class EconomyRules
     public const double LoadPerExtraCabin = 0.04;   // 기본 3선실(연료·여관·공방 각 1) 초과 선실당 소비 +4% (임시값, ④에서 확정, PHASE3E_TECH 5.1절)
     public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
     public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
+    public const double GearSellBasePrice = 2.0;    // 역 톱니 기준 판매가 (역 시세 배율 적용, 2026-11-27 오너 피드백)
     public const double TankHours = 8.0;            // 연료 탱크 용량: 1레벨 소비의 8시간분 × 하중
     public const double RestartMinutes = 30.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 30분분)
 
@@ -76,7 +77,7 @@ public static class EconomyRules
     public const double UpgradeGrowth = 1.22;
     public const double EngineUpgradeGrowth = 1.42;
     public const double CabinGrowth = 1.32;         // 선실 증설 비용 증가율 (④ 재보정 확정)
-    public const double CabinBaseGear = 24.0;       // 선실 증설 톱니 기본값 (세 구역 동일, 톱니 병목 10~30% 목표)
+    public const double CabinBaseGear = 34.0;       // 선실 증설 전용 톱니 기본값 (효율 업그레이드 톱니 0 전환 반영)
     public const int CabinsPerVisualCar = 5;        // 선실 5개마다 그림 칸 +1 (최대 +3 → 총 4칸, A4)
     public const int MaxExtraVisualCars = 3;
 
@@ -93,12 +94,10 @@ public static class EconomyRules
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
 
+    /// <summary>효율 업그레이드는 금화만 소비한다(2026-11-27 오너 결정: 톱니는 선실 증설·감정 조율 전용).</summary>
     public static double UpgradeBaseGear(ZoneType zone) => zone switch
     {
-        ZoneType.Fuel => 3.0,
-        ZoneType.Engine => 6.0,
-        ZoneType.Inn => 4.0,
-        ZoneType.Workshop => 0.0,
+        ZoneType.Fuel or ZoneType.Engine or ZoneType.Inn or ZoneType.Workshop => 0.0,
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
 
@@ -191,6 +190,13 @@ public static class EconomyRules
     {
         int idx = ((stationIndex % StationPriceMultipliers.Length) + StationPriceMultipliers.Length) % StationPriceMultipliers.Length;
         return FuelBuyBasePrice * StationPriceMultipliers[idx];
+    }
+
+    /// <summary>역별 톱니 판매 단가(금화/톱니 1). 정류장 정차 중 톱니를 판매해 금화로 바꿀 때 적용한다.</summary>
+    public static double GearSellPrice(int stationIndex)
+    {
+        int idx = ((stationIndex % StationPriceMultipliers.Length) + StationPriceMultipliers.Length) % StationPriceMultipliers.Length;
+        return GearSellBasePrice * StationPriceMultipliers[idx];
     }
 
     /// <summary>구간·역 인덱스별 표시 이름(0구간 황혼의 구름 고가선 외 확장 가능).</summary>

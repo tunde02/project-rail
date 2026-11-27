@@ -23,6 +23,7 @@ public sealed partial class InteriorView
     private Rect2 _upgradeBtnRect;
     private Rect2 _addCabinBtnRect;
     private Rect2 _buyFuelBtnRect;
+    private Rect2 _sellGearBtnRect;
     private Rect2 _resetViewBtnRect;
 
     private float _panX;
@@ -91,10 +92,10 @@ public sealed partial class InteriorView
                         if (sim.TryUpgrade(_selectedZone))
                             ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 효율 Lv.{sim.ZoneOf(_selectedZone).Level} 업그레이드!", now);
                         else
-                            ShowFeedback("금화·톱니가 부족하거나 구간 최대 레벨입니다.", now);
+                            ShowFeedback("금화가 부족하거나 구간 최대 레벨입니다.", now);
                         return true;
                     }
-                    if (_addCabinBtnRect.HasPoint(mb.Position))
+                    if (_addCabinBtnRect.Size.X > 1f && _addCabinBtnRect.HasPoint(mb.Position))
                     {
                         int prevVisual = sim.ZoneOf(_selectedZone).VisualCarCount;
                         if (sim.TryAddCabin(_selectedZone))
@@ -102,10 +103,6 @@ public sealed partial class InteriorView
                             var zs = sim.ZoneOf(_selectedZone);
                             string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
                             ShowFeedback($"{TrainSkin.Active[_selectedZone].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
-                        }
-                        else if (_selectedZone == ZoneType.Engine)
-                        {
-                            ShowFeedback("기관실은 1칸 고정입니다.", now);
                         }
                         else if (!sim.IsDockedAtStation)
                         {
@@ -123,6 +120,14 @@ public sealed partial class InteriorView
                         ShowFeedback(bought > 0.01
                             ? $"연료 {bought:0.0} 구매 완료 (단가 {sim.CurrentFuelBuyPrice:0.0}G)"
                             : "정류장 정차 중이고 탱크 여유·금화가 있어야 구매할 수 있습니다.", now);
+                        return true;
+                    }
+                    if (_sellGearBtnRect.Size.X > 1f && _sellGearBtnRect.HasPoint(mb.Position))
+                    {
+                        var (sold, earned) = sim.TrySellGears(20.0);
+                        ShowFeedback(sold > 0.01
+                            ? $"톱니 {sold:0.0}개 판매 완료 (+{earned:0}G, 단가 {sim.CurrentGearSellPrice:0.0}G)"
+                            : "정류장 정차 중이고 보유 톱니가 있어야 판매할 수 있습니다.", now);
                         return true;
                     }
                     if (_resetViewBtnRect.HasPoint(mb.Position))
@@ -421,14 +426,18 @@ public sealed partial class InteriorView
         float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 240f * scale);
         _footerZoneHeaderRect = new Rect2(footer.Position.X + 8f * scale, footer.Position.Y + 4f * scale, headerHoverW, 24f * scale);
 
-        // 5.1절 & M6: 액션 버튼 3개 (높이 46dp, 2줄 레이아웃)
+        // 5.1절 & M6: 액션 버튼 (기관실은 선실 증설 버튼 숨김 → 3개, 나머지 구역은 4개)
+        bool showAddCabin = _selectedZone != ZoneType.Engine;
+        int btnCount = showAddCabin ? 4 : 3;
         float btnY = footer.Position.Y + 32f * scale;
         float btnH = MathF.Min(46f * scale, MathF.Max(34f * scale, footer.Size.Y - 36f * scale));
         float btnGap = 8f * scale;
-        float btnW = (footer.Size.X - 20f * scale - btnGap * 2f) / 3f;
+        float btnW = (footer.Size.X - 20f * scale - btnGap * (btnCount - 1)) / btnCount;
+        float cursorBtnX = footer.Position.X + 10f * scale;
 
-        // 1) 효율 업그레이드 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
-        _upgradeBtnRect = new Rect2(footer.Position.X + 10f * scale, btnY, btnW, btnH);
+        // 1) 효율 업그레이드 버튼 (금화 전용, L-6 캐시 재사용)
+        _upgradeBtnRect = new Rect2(cursorBtnX, btnY, btnW, btnH);
+        cursorBtnX += btnW + btnGap;
         var upPreview = GetCachedUpgradePreview(sim, _selectedZone);
         string upLine1;
         string upLine2;
@@ -455,49 +464,52 @@ public sealed partial class InteriorView
         }
         DrawTwoLineActionButton(canvas, _upgradeBtnRect, upLine1, upLine2, upPreview.CanAfford, upSubCol, brass, font, scale);
 
-        // 2) 선실 증설 버튼 (정차 중에만 가능, PHASE3E_TECH 5.2절)
-        _addCabinBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
-        var addPreview = GetCachedAddCabinPreview(sim, _selectedZone);
-        string addLine1;
-        string addLine2;
-        Color addSubCol;
-        if (addPreview.IsEngineFixed)
+        // 2) 선실 증설 버튼 (기관실 선택 시 아예 숨김, 2026-11-27 오너 피드백)
+        if (showAddCabin)
         {
-            addLine1 = "기관실 1칸 고정";
-            addLine2 = "효율 업그레이드로 속도 강화";
-            addSubCol = UiStyle.TextMuted;
-        }
-        else if (addPreview.IsAtMaxCabins)
-        {
-            addLine1 = $"선실 상한 ({addPreview.MaxCabins}개)";
-            addLine2 = "다음 감정 해금 시 증설 상한 확장";
-            addSubCol = UiStyle.TextMuted;
-        }
-        else if (!addPreview.IsDocked)
-        {
-            addLine1 = $"다음 역에서 증설 가능 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
-            string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                ? $" · 하중 +{loadSec.Delta:0.00}"
-                : "";
-            addLine2 = $"선실 {addPreview.CurrentCabins}→{addPreview.NextCabins} · {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadText}";
-            addSubCol = UiStyle.TextMuted;
+            _addCabinBtnRect = new Rect2(cursorBtnX, btnY, btnW, btnH);
+            cursorBtnX += btnW + btnGap;
+            var addPreview = GetCachedAddCabinPreview(sim, _selectedZone);
+            string addLine1;
+            string addLine2;
+            Color addSubCol;
+            if (addPreview.IsAtMaxCabins)
+            {
+                addLine1 = $"선실 상한 ({addPreview.MaxCabins}개)";
+                addLine2 = "다음 감정 해금 시 증설 상한 확장";
+                addSubCol = UiStyle.TextMuted;
+            }
+            else if (!addPreview.IsDocked)
+            {
+                addLine1 = $"다음 역에서 증설 가능 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+                string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                    ? $" · 하중 +{loadSec.Delta:0.00}"
+                    : "";
+                addLine2 = $"선실 {addPreview.CurrentCabins}→{addPreview.NextCabins} · {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadText}";
+                addSubCol = UiStyle.TextMuted;
+            }
+            else
+            {
+                string visualBonus = addPreview.NextVisualCars > addPreview.CurrentVisualCars ? " ★칸+1" : "";
+                addLine1 = $"선실 증설 {addPreview.CurrentCabins}→{addPreview.NextCabins}{visualBonus} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+                string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                    ? $" · 하중 ×{loadSec.Before:0.00}→×{loadSec.After:0.00}"
+                    : "";
+                addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
+                addSubCol = addPreview.CanAfford
+                    ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
+                    : UiStyle.TextSecondary;
+            }
+            DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
         }
         else
         {
-            string visualBonus = addPreview.NextVisualCars > addPreview.CurrentVisualCars ? " ★칸+1" : "";
-            addLine1 = $"선실 증설 {addPreview.CurrentCabins}→{addPreview.NextCabins}{visualBonus} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
-            string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                ? $" · 하중 ×{loadSec.Before:0.00}→×{loadSec.After:0.00}"
-                : "";
-            addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
-            addSubCol = addPreview.CanAfford
-                ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
-                : UiStyle.TextSecondary;
+            _addCabinBtnRect = default;
         }
-        DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
 
         // 3) 역 연료 구매 버튼 (2줄 레이아웃 통일)
-        _buyFuelBtnRect = new Rect2(_addCabinBtnRect.End.X + btnGap, btnY, btnW, btnH);
+        _buyFuelBtnRect = new Rect2(cursorBtnX, btnY, btnW, btnH);
+        cursorBtnX += btnW + btnGap;
         bool atStation = sim.IsDockedAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
         string fuelLine1 = atStation
@@ -506,6 +518,19 @@ public sealed partial class InteriorView
         string fuelLine2 = $"단가 {sim.CurrentFuelBuyPrice:0.0}G/연료 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}";
         DrawTwoLineActionButton(canvas, _buyFuelBtnRect, fuelLine1, fuelLine2, canBuyFuel,
             canBuyFuel ? UiStyle.SuccessMint : UiStyle.TextMuted, brass, font, scale);
+
+        // 4) 역 톱니 판매 버튼 (정차 중 보유 톱니 → 금화, 2026-11-27 오너 피드백)
+        _sellGearBtnRect = new Rect2(cursorBtnX, btnY, btnW, btnH);
+        double sellAmount = Math.Min(20.0, Math.Floor(sim.Gears));
+        bool canSellGear = atStation && sim.Gears >= 1.0;
+        string gearLine1 = !atStation
+            ? "톱니 판매 (역 정차 시)"
+            : canSellGear
+                ? $"톱니 -{sellAmount:0} 판매 (+{sellAmount * sim.CurrentGearSellPrice:0}G)"
+                : "톱니 판매 (보유 부족)";
+        string gearLine2 = $"단가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0}";
+        DrawTwoLineActionButton(canvas, _sellGearBtnRect, gearLine1, gearLine2, canSellGear,
+            canSellGear ? UiStyle.BrassBright : UiStyle.TextMuted, brass, font, scale);
 
         if (_feedbackText != null && now <= _feedbackUntil)
         {

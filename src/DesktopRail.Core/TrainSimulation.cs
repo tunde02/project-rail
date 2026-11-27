@@ -111,6 +111,8 @@ public sealed partial class TrainSimulation
 
     public double CurrentFuelBuyPrice => EconomyRules.FuelBuyPrice(CurrentStationIndex);
 
+    public double CurrentGearSellPrice => EconomyRules.GearSellPrice(CurrentStationIndex);
+
     /// <summary>하중 배율 = 1 + k_C × (기본 3선실 초과 선실 수). 선실 수에 연속 비례한다(PHASE3E_TECH 5.1절).</summary>
     public double LoadMultiplier => 1.0 + EconomyRules.LoadPerExtraCabin * Math.Max(0, TotalCabinCount - 3);
 
@@ -425,6 +427,23 @@ public sealed partial class TrainSimulation
         Coins = Math.Max(0.0, Coins - bought * price);
         StateMutated?.Invoke();
         return bought;
+    }
+
+    /// <summary>역 정차 중 톱니를 판매해 금화로 바꾼다. (실제 판매된 톱니 수, 획득 금화)를 반환한다.</summary>
+    public (double GearsSold, double CoinsEarned) TrySellGears(double requestedAmount)
+    {
+        if (requestedAmount <= 0 || double.IsNaN(requestedAmount) || double.IsInfinity(requestedAmount))
+            return (0.0, 0.0);
+        if (MotionState is not (TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation))
+            return (0.0, 0.0);
+        double sold = Math.Min(requestedAmount, Gears);
+        if (sold <= 1e-9)
+            return (0.0, 0.0);
+        double earned = sold * CurrentGearSellPrice;
+        Gears = Math.Max(0.0, Gears - sold);
+        Coins += earned;
+        StateMutated?.Invoke();
+        return (sold, earned);
     }
 
     /// <summary>톱니 소비 가능 여부 검사.</summary>

@@ -58,7 +58,7 @@ AI가 정한 것(되돌리기 쉬움, 오너 확인 시 바꿈):
 - 3D-1에서 떼어 낸 이유(검토 M5): v0.1은 "배지 문구가 구역 이름을 쓴다"를 근거로 3D-1에 넣었지만, 배지에는 자원 이름과 역 이름만 들어간다. 저장 작업과 엮일 이유가 없어 작은 단위로 따로 한다.
 - **이름 표기 통일은 오너 확인 항목**(현재 4곳에 3가지 표기). 구현 워커는 표기를 바꾸지 말고 현재 표기를 `Name`/`ShortName`으로 나눠 담는다. 통일안은 결과 보고에 표로 붙인다.
 - 검증: `--dev-shot=tuner|party` 캡처 확인, `run_checks.ps1` PASS.
-- **결과(11-27, 완료)**: `game/ZonePresentation.cs` 신설, `UiStyle.cs`·`Main.cs`·`Main.Draw.cs`·`ResourceView.cs`·`InteriorView.cs`·`InteriorView.Tooltip.cs`·`ExteriorView.cs` 7개 파일의 중복 구역 이름/색/팔레트를 `TrainSkin.Active` 단일 표로 통합(동작·색·표기 변경 없음; `ResourceView`의 `"여관 / 객차"` 공백 표기는 오너 통일 확인 전까지 임시 유지). `run_checks.ps1` 테스트 247/247·빌드 경고 0·경제 기준 일치 PASS, `--dev-shot=tuner|party` 캡처(`docs/ai-log/assets/phase-3d-2-zone-presentation/`) 정상 확인.
+- **결과(11-27, 완료)**: `game/ZonePresentation.cs` 신설, `UiStyle.cs`·`Main.cs`·`Main.Draw.cs`·`ResourceView.cs`·`InteriorView.cs`·`InteriorView.Tooltip.cs`·`ExteriorView.cs` 7개 파일의 중복 구역 이름/색/팔레트를 `TrainSkin.Active` 단일 표로 통합. 오너 확인 결과 **A안 채택**(넓은 화면 `여관/객차` `Name` 통일, 좁은 일반 바 `여관` `ShortName` 유지) → `ResourceView`의 임시 공백 표기 제거 완료. `run_checks.ps1` 테스트·빌드 경고 0·경제 기준 일치 PASS, `--dev-shot=tuner|party` 캡처(`docs/ai-log/assets/phase-3d-2-zone-presentation/`) 정상 확인.
 
 ## 4. 단위 ③ — 3D-1a 저장·복구·정산 배지
 
