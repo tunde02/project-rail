@@ -18,8 +18,8 @@
   7. ~~Phase 3D 단위 ③ (3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 배지)~~ **완료**(11-27, Gemini 주 에이전트, `ISaveStore`·`SaveRepository`·`AutosavePolicy`·`SessionEndCoordinator`·`UserDirSaveStore`·첫 Control 장면 `OfflineReportBadge`, 실기 #1·#2 OK, 오프라인 금화 50%(D5 B안) 및 자원관리 마찰 완화 5건(D10) 반영, Claude 교차 검토 13건 전량 반영(`ef58b60`), 테스트 272·빌드 경고 0)
   8. ~~Phase 3D 단위 ④ (3D-1b Godot 스모크 러너)~~ **완료**(11-28, Gemini 주 에이전트, `ISmokeScenario` 러너·`boot`/`window`/`party`/`save-roundtrip` 4종·xUnit `[Trait("Category", "Godot")]` 래퍼·`-Tier godot` 4/4 PASS(12s))
   9. ~~Phase 3D 단위 ⑤ (3D-2 3채널 오디오 + 최소화 뷰 우클릭 메뉴 + 슬라이더 패널)~~ **완료**(11-28, Gemini 주 에이전트, `AudioLogic`·6종 오디오 이벤트·`gen_placeholder_audio.py` 임시 WAV 7종·`default_bus_layout.tres`·`AudioController`·최소화 뷰 우클릭 메뉴·`SoundPanel.tscn`, 오너 실기 1·2차 피드백 5건 반영 — 2줄 배치·현재 음량 표시·밖 클릭/창 전환 닫기·하위 메뉴 지연 해소·뷰 메뉴 종료 추가, 테스트 272 → 280·Godot 스모크 4/4 PASS·경고 0). **Phase 3D 5단위 전부 완료!**
-- **다음 작업 순서(2026-11-28 오너 확정 — 새 세션에서 "다음 작업 시작" 지시 시 1번부터 즉시 착수)**:
-  1. **Core 정리 (동작 변경 없음)**: `StoryEngine`의 `IStoryHost` 도입(C6 1단계) + `EconomyRules`의 `SectionDefinition` 단일 표 통합(C4). 근거: `docs/ai-log/assets/oop-analysis/oop_solid_analysis.md` 5.2절. 기존 테스트 280개 무수정 통과·경제 기준 출력 불변이 완료 기준.
+- **다음 작업 순서(2026-11-28 오너 확정 — 새 세션에서 "다음 작업 시작" 지시 시 미완료 첫 항목부터 즉시 착수)**:
+  1. ~~**Core 정리 (동작 변경 없음)**: `StoryEngine`의 `IStoryHost` 도입(C6 1단계) + `EconomyRules`의 `SectionDefinition` 단일 표 통합(C4).~~ **완료**(11-28, Gemini 주 에이전트 구현 + Claude 교차 검토 9건 중 8건 반영·1건 후속 보류: `IStoryHost` 12멤버·`EmotionTunerPanel` 적용·`SectionDefinition` 단일 표·불변 파생 `ImmutableArray<T>`·`CoreCleanupTests` 5개 추가, 기존 280개 무수정 통과 → 총 285개·빌드 경고 0·경제 기준 출력 불변. 참고: `BiomeId`·역 이름 JSON 이동은 보류하고 `EmotionId`를 표에 포함)
   2. **V1·V2 진행 (중간 뷰 + 최소화 뷰 정보 확장)**: `docs/PLAYTEST_1127_STUDY.md` 5.1·5.2절. 휠클릭 4단계 순환(`일반 → 확대 → 최소화 → 중간 → 일반`), 중간 뷰(기관차 앞부분 중심·드래그 이동/위치 저장·우클릭 메뉴·기차 옆 말풍선 사연 알림), 최소화 뷰 가로 확장(다음 역 진행 막대·금화/톱니/연료 표시, `MiniTabPlacement` 직사각형 `(width, height)` 확장).
   3. **필요한 아트에 대한 정보 및 예상 비용 정리**: 수직 슬라이스(0구간) 및 전체 게임에 필요한 도트 에셋 목록·규격·시트 수량·예상 제작/외주 비용 문서화 + 아트 적용 시 기존 즉시 그리기 UI의 Control 장면(`.tscn`) 점진 전환 계획 연계(`docs/ai-log/2026-11-26_코드-구조-분석-solid-테스트-godot.md` 5절).
   4. **owner-check 항목 제시**: Phase 3E ③·④ 경제·선실, V1·V2, Phase 3C 720p·125%, Phase 1 트레이·중복실행·절전복귀, 로그오프 1회 저장 실측 등 밀린 사람 확인을 통합 `owner-check` 확인표로 정리해 오너에게 제시.
@@ -33,7 +33,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
-- ① 데이터 9개 + ② 시뮬레이션 271개 = 280개 통과 + ③ Godot 스모크 4개 통과(Phase 3D 완료)
+- ① 데이터 9개 + ② 시뮬레이션 276개 = 285개 통과 + ③ Godot 스모크 4개 통과(Phase 3D + Core 정리 완료)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
@@ -90,31 +90,28 @@
 | **Phase 3E ③** | **완료** | 선실 개수: `TrainCar` → `ZoneState`(효율 L + 선실 C + 승무원), 그림 칸 `V = 1 + min(3, ⌊C/5⌋)`(A4), 승무원 연속 분모 `D = 1 + (C-1)/5`(A6), 선실 증설 정차 중 제한, 연속 하중 `k_C = 0.04`, 구역 단위 스냅샷·UI(`InteriorView`·`CrewView`·`ExteriorView`·`ResourceView`)·시뮬레이터(임시 수치, 평균 「기쁨」 6.3h). 테스트 247 (`docs/PHASE3E_TECH.md` 5절) |
 | **Phase 3E ④** | **완료** | 경제 재보정 + D8 C-1: 첫 감정 「기쁨」 빠른 기준 ~2시간 목표에 맞춰 0구간 사연 2개(클라라·마르타, 베르너·미노는 git 히스토리 보관·1구간 재활용 가능)·`BaseStopMinutes=12`·`GearsPerMin=0.28`·`StoreHours=3`·`TunerHours=0.5`·업그레이드/선실/상한 확정. 적극 「기쁨」 2.0~2.2h·평균 2.8~2.9h·0구간 구매 간격 7.8분·톱니 대기 25~26%·연료 정지 0회. 테스트 247 (`docs/PHASE3E_TECH.md` 6절, `docs/GDD.md` 4.4절) |
 | **Phase 3D** | **완료 — 5단위 전부 구현 완료(11-28, 실기 확인 대기)** | `TrainSimulation` 분해·`ZonePresentation`·`user://save.json` 원자적 저장·오프라인 정산 배지·Godot 스모크 4종·3채널 오디오·최소화 뷰 우클릭 메뉴·슬라이더 패널 (`docs/PHASE3D_TECH.md`) |
+| **Core 정리 (C4·C6)** | **완료(11-28, Claude 교차 검토 9건 중 8건 반영)** | `IStoryHost` 12멤버 도입(`StoryEngine`·`EmotionTunerPanel`에서 `TrainSimulation` 의존 0건), `EconomyRules.SectionDefinition` 단일 표 + 불변 파생 `ImmutableArray<T>`(문서 예시 대비 `BiomeId`·역 이름 JSON 이동은 보류하고 `EmotionId` 추가), `CoreCleanupTests` 5개 추가(테스트 280→285, `docs/ai-log/2026-11-28_core-cleanup-c4-c6.md`) |
 
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **Core 정리 (동작 변경 없음, 다음 즉시 착수 대상)**:
-   - `StoryEngine`이 `TrainSimulation` 전체 대신 좁은 인터페이스 `IStoryHost`에 의존하도록 분리(OOP 보고서 C6 1단계).
-   - `EconomyRules`의 구간별 병렬 배열을 `SectionDefinition` 단일 표로 통합(OOP 보고서 C4).
-   - 완료 기준: 기존 테스트 280개 무수정 통과, 경제 시뮬레이터 기준 출력 불변, 게임 빌드 경고 0.
-2. **V1·V2 구현 (중간 뷰 + 최소화 뷰 정보 확장)**:
+1. **V1·V2 구현 (중간 뷰 + 최소화 뷰 정보 확장, 다음 즉시 착수 대상)**:
    - 근거: `docs/PLAYTEST_1127_STUDY.md` 5.1·5.2절, 검토 #11.
    - V1: 휠클릭 4단계 순환(`일반 → 확대 → 최소화 → 중간 → 일반`), 중간 뷰(기관차 앞부분 중심 작은 창·드래그 이동/위치 저장·기차 옆 말풍선 사연 알림·우클릭 메뉴).
    - V2: 최소화 뷰 가로 확장(예: ~200×64dp, 다음 역 진행 막대 + 금화·톱니·연료 표시), `MiniTabPlacement` 직사각형 `(width, height)` 확장 및 테스트 갱신.
-3. **필요한 아트 정보 및 예상 비용 정리**:
+2. **필요한 아트 정보 및 예상 비용 정리**:
    - 0구간 수직 슬라이스 및 확장용 도트 PNG 에셋 목록(캐릭터·열차·바이옴·UI 아이콘/프레임), 해상도·격자 규격(`3px`/`2.5px` 통일 포함), 예상 수량·비용 정리 문서 작성.
    - 실제 아트 투입 시 기존 즉시 그리기 UI(5탭·HUD)를 Godot 에디터 편집 가능한 Control 장면(`.tscn`, C#)으로 점진 전환하는 연계 계획 포함.
-4. **통합 `owner-check` 항목 제시 (밀린 사람 확인 일괄 정리)**:
+3. **통합 `owner-check` 항목 제시 (밀린 사람 확인 일괄 정리)**:
    - Phase 3E ③·④: 구역별 효율·선실 증설·그림 칸·새 경제 템포·0구간 2사연 흐름.
    - V1·V2: 중간 뷰 크기·말풍선·휠클릭 순환, 최소화 뷰 정보 시인성.
    - Phase 3C: 1280×720·125%에서 조율 카드·파티 무대 표시, L5 무대 클릭·L6 휠·L3 토스트 폴백·H2 배지 실조작.
    - Phase 1 & 3D: 4-1~4-3 트레이 메뉴, 5-1 중복 실행, 5-4 잠금·절전 복귀, 4-4 입력 기록 파일, 로그오프 1회 저장 실측.
    - 뷰 렌더링: 내장 GPU·125%·150%·다중 모니터의 섬광·접합선(`docs/VIEW_RENDER_STUDY.md` 15절).
-5. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
+4. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
    - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
    - 후속 미완료 시안: 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 연료실·기관실 확대 단면, 시설 레벨별 설비 비교.
-6. **수직 슬라이스 뒤로 미룬 것**: 대본 `[초안]` 표기 34곳 제거(Gemini 대본 확정 때), `story_ch1` 실제 대본으로 다장 H1 검증, 경제 열린 질문 2개(플레이테스트), B4·`IPanelTab`·`Main` 전체 분리·`NarrativeInbox` 분리, 도트 PNG 에셋 실제 교체.
+5. **수직 슬라이스 뒤로 미룬 것**: 대본 `[초안]` 표기 34곳 제거(Gemini 대본 확정 때), `story_ch1` 실제 대본으로 다장 H1 검증, 경제 열린 질문 2개(플레이테스트), B4·`IPanelTab`·`Main` 전체 분리·`NarrativeInbox` 분리, `EconomyRules` 호출부(`SectionDistances.Length` → `Sections.Count`) 정리, 도트 PNG 에셋 실제 교체.
 
 ## 6. 참고: 이번 세션에서 배운 것
 - Godot `WindowSetMousePassthrough`는 Windows에서 영역 밖을 그리지 않는다. `ScreenGetScale`은 Windows에서 늘 1.0이다. `StatusIndicator`에 메뉴를 붙이면 `Pressed`가 오지 않는다(모두 Godot 문서로 확인).

@@ -1,3 +1,5 @@
+using DesktopRail.Core.Story;
+
 namespace DesktopRail.Core;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace DesktopRail.Core;
 /// Phase 3A 확장: SectionStops, MaxUnlockedSection, AdvanceSection, CrewMember/AddCrew,
 /// SpendGears, 해석적 ApplyOffline/수령함, TrainStateSnapshot 직렬화 및 도메인 이벤트.
 /// </summary>
-public sealed partial class TrainSimulation
+public sealed partial class TrainSimulation : IStoryHost
 {
     private readonly Dictionary<ZoneType, ZoneState> _zones = new()
     {

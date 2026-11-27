@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace DesktopRail.Core;
 
 /// <summary>열차의 4대 핵심 구역. 키보드 그룹(1~4)과 1:1 대응한다(GDD 4.1).</summary>
@@ -19,6 +21,18 @@ public enum TrainMotionState
 }
 
 /// <summary>
+/// 구간 k(0~6)의 경제·운행·서사 정준 정의(GDD 4.4절, tools/economy_sim.py 단일 권위 표, OOP 분석 C4).
+/// </summary>
+public sealed record SectionDefinition(
+    int Index,
+    double Distance,
+    int StationCount,
+    int CoreStoryCount,
+    int StoryLength,
+    string EmotionId,
+    double TunerGears);
+
+/// <summary>
 /// GDD 4.4절 및 tools/economy_sim.py와 동일한 경제·운행 규칙 상수와 공식.
 /// 수치가 바뀌면 economy_sim.py와 GDD 4.4.11을 함께 맞춘다.
 /// </summary>
@@ -28,15 +42,35 @@ public static class EconomyRules
     public const double FirstStopDistance = 0.67;   // 오프닝 첫 역 거리(약 8분)
     public const double DwellSeconds = 60.0;        // 정류장 자동 정차 시간(1분)
 
-    public static readonly double[] SectionDistances = { 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 };
-    public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
-
-    // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
-    public static readonly int[] SectionCoreStoryCounts = { 2, 5, 8, 8, 11, 10, 10 }; // 총 54개 (0구간 C-1: 2×4=정준 12정차, 루카 만남·합류에 밀려 제때 읽으면 14정차)
-    public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
-    public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 140.0, 1890.0, 4780.0, 7300.0, 15380.0, 29910.0, 38420.0 }; // economy_sim.py 재보정(초과 톱니 자동 판매·승무원 무료 반영)
+
+    /// <summary>
+    /// 구간 0~6의 단일 권위 정의 표(tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11).
+    /// 핵심 사연 총 54개(0구간 C-1: 2×4=정준 12정차, 루카 만남·합류에 밀려 제때 읽으면 14정차).
+    /// 조율 톱니는 economy_sim.py 재보정(초과 톱니 자동 판매·승무원 무료 반영) 기준.
+    /// </summary>
+    public static readonly IReadOnlyList<SectionDefinition> Sections = Array.AsReadOnly(new SectionDefinition[]
+    {
+        new(0, 1.00, 3,  2, 4, "joy",        140.0),
+        new(1, 1.25, 4,  5, 5, "curiosity", 1890.0),
+        new(2, 1.50, 4,  8, 5, "delight",   4780.0),
+        new(3, 1.75, 5,  8, 6, "sadness",   7300.0),
+        new(4, 2.00, 5, 11, 6, "anger",    15380.0),
+        new(5, 2.25, 6, 10, 7, "fear",     29910.0),
+        new(6, 2.50, 6, 10, 8, "love",     38420.0),
+    });
+
+    /// <summary>구간 k(0~6)의 정의를 범위 보정(Clamp)해 반환한다.</summary>
+    public static SectionDefinition Section(int section) =>
+        Sections[Math.Clamp(section, 0, Sections.Count - 1)];
+
+    // 기존 호출부·테스트 호환용 불변 파생 배열(단일 출처: Sections, 외부 변조 차단)
+    public static readonly ImmutableArray<double> SectionDistances = [.. Sections.Select(s => s.Distance)];
+    public static readonly ImmutableArray<int> SectionStationCounts = [.. Sections.Select(s => s.StationCount)];
+    public static readonly ImmutableArray<int> SectionCoreStoryCounts = [.. Sections.Select(s => s.CoreStoryCount)];
+    public static readonly ImmutableArray<int> SectionStoryLengths = [.. Sections.Select(s => s.StoryLength)];
+    public static readonly ImmutableArray<string> EmotionIds = [.. Sections.Select(s => s.EmotionId)];
+    public static readonly ImmutableArray<double> EmotionTunerGears = [.. Sections.Select(s => s.TunerGears)];
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
@@ -119,7 +153,7 @@ public static class EconomyRules
     /// <summary>구간 k(0~6)에서의 구역별 최대 레벨(GDD 4.4.6).</summary>
     public static int MaxLevel(ZoneType zone, int section)
     {
-        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        int k = Section(section).Index;
         return zone == ZoneType.Engine ? 7 + 3 * k : 15 + 3 * k;
     }
 
@@ -127,7 +161,7 @@ public static class EconomyRules
     public static int MaxCabins(ZoneType zone, int section)
     {
         if (zone == ZoneType.Engine) return 1;
-        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
+        int k = Section(section).Index;
         return 5 + 5 * k;
     }
 
@@ -172,8 +206,7 @@ public static class EconomyRules
     /// <summary>역별 탑승률 배율(구간 평균 1.0 = 탑승률 75%, GDD 4.4.5).</summary>
     public static double StationOccupancyMultiplier(int section, int stationIndex)
     {
-        int k = Math.Clamp(section, 0, SectionStationCounts.Length - 1);
-        int count = SectionStationCounts[k];
+        int count = Section(section).StationCount;
         double[] pattern = count switch
         {
             3 => new[] { 1.0, 0.8, 1.2 },
@@ -202,10 +235,9 @@ public static class EconomyRules
     /// <summary>구간·역 인덱스별 표시 이름(0구간 황혼의 구름 고가선 외 확장 가능).</summary>
     public static string StationName(int section, int stationIndex)
     {
-        int k = Math.Clamp(section, 0, SectionStationCounts.Length - 1);
-        int count = SectionStationCounts[k];
-        int idx = ((stationIndex % count) + count) % count;
-        if (k == 0)
+        var def = Section(section);
+        int idx = ((stationIndex % def.StationCount) + def.StationCount) % def.StationCount;
+        if (def.Index == 0)
         {
             return idx switch
             {
@@ -214,7 +246,7 @@ public static class EconomyRules
                 _ => "황동 종탑 중앙역",
             };
         }
-        return $"{k}구간 {idx + 1}번 정류장";
+        return $"{def.Index}구간 {idx + 1}번 정류장";
     }
 
     /// <summary>
@@ -223,8 +255,8 @@ public static class EconomyRules
     /// </summary>
     public static int RequiredSectionStops(int section)
     {
-        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-        return (SectionCoreStoryCounts[k] * StoryCycleMultiplier - 1) * SectionStoryLengths[k];
+        var def = Section(section);
+        return (def.CoreStoryCount * StoryCycleMultiplier - 1) * def.StoryLength;
     }
 
     /// <summary>
@@ -237,9 +269,5 @@ public static class EconomyRules
     }
 
     /// <summary>구간 k(0~6)의 감정 조율 장치 필요 톱니(GDD 4.4.11).</summary>
-    public static double EmotionTunerCost(int section)
-    {
-        int k = Math.Clamp(section, 0, EmotionTunerGears.Length - 1);
-        return EmotionTunerGears[k];
-    }
+    public static double EmotionTunerCost(int section) => Section(section).TunerGears;
 }

@@ -39,7 +39,7 @@ public sealed partial class StoryEngine
     /// <summary>
     /// 스냅샷에서 스토리 상태를 복원한다. 대본 수정 후 복원 정합 규칙(M3, M-1, L-4)을 포함한다.
     /// </summary>
-    public void RestoreSnapshot(StoryStateSnapshot snapshot, TrainSimulation? sim = null)
+    public void RestoreSnapshot(StoryStateSnapshot snapshot, IStoryHost? sim = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 

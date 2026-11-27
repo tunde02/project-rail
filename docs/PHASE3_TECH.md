@@ -75,66 +75,42 @@ flowchart TB
 
 > Phase 2 교차 검토 #4(`AdvanceSection`, `SectionStops`, `AddCrew`, `SpendGears`, `ApplyOffline`, 스냅샷 직렬화)와 Phase 3 교차 검토(H1~H3, M1~M8, L1~L8) 및 오너 결정(28정차 즉시 조율, 첫 승무원 무료 배치)을 모두 반영한다.
 
-### 2.1 `EconomyRules` 단일 권위 출처 (M1, M-3, M-5)
+### 2.1 `EconomyRules` 단일 권위 출처 (M1, M-3, M-5, OOP 분석 C4)
 
-경제 수치의 단일 권위 출처는 `EconomyRules`다(`tools/economy_sim.py` 및 `docs/GDD.md` 4.4.11과 일치). JSON 대본에서 `tunerGearCost`를 생략하면 `EconomyRules.EmotionTunerCost(section)`를 사용하며, 명시한 경우 `StoryScriptLoader.Validate`가 일치 여부를 검사한다. `emotion.minSectionStops`는 생략 또는 `0`이면 추가 정차 대기 없이 **핵심 사연 완료 조건으로 갈음**(오너 결정 1)하며, `StoryScriptLoader.Validate`는 사연 수(`SectionCoreStoryCounts`), 사연 길이(`SectionStoryLengths`), 정차 배치(`i·2·L + 1`), 마지막 사연 종료(`RequiredSectionStops`), 중간 전조 시점(`MidSectionForeshadowStop`)까지 `EconomyRules`와 전수 교차 검증한다.
+경제 수치의 단일 권위 출처는 `EconomyRules.Sections` 표(`SectionDefinition`, 구간 0~6)다(`tools/economy_sim.py` 및 `docs/GDD.md` 4.4.11과 일치). 기존 호출부·테스트 호환을 위한 6개 배열(`SectionDistances`, `SectionStationCounts`, `SectionCoreStoryCounts`, `SectionStoryLengths`, `EmotionIds`, `EmotionTunerGears`)은 `Sections`에서 1회 파생되는 불변 `ImmutableArray<T>` 사본이다. JSON 대본에서 `tunerGearCost`를 생략하면 `EconomyRules.EmotionTunerCost(section)`를 사용하며, 명시한 경우 `StoryScriptLoader.Validate`가 일치 여부를 검사한다. `emotion.minSectionStops`는 생략 또는 `0`이면 추가 정차 대기 없이 **핵심 사연 완료 조건으로 갈음**(오너 결정 1)하며, `StoryScriptLoader.Validate`는 사연 수(`SectionCoreStoryCounts`), 사연 길이(`SectionStoryLengths`), 정차 배치, 마지막 사연 종료(`RequiredSectionStops`)까지 `EconomyRules`와 교차 검증한다.
 
 ```csharp
-// src/DesktopRail.Core/EconomyRules.cs (추가 상수·공식 — 기존 시그니처 불변)
-public static readonly int[] SectionCoreStoryCounts = { 4, 7, 8, 9, 8, 9, 7 }; // 총 52개(28정차·첫 승무원 무료 반영 재보정)
-public static readonly int[] SectionStoryLengths    = { 4, 5, 5, 6, 6, 7, 8 }; // 사연 1개당 정차 수
-public const int StoryCycleMultiplier               = 2;                        // 사연 뒤 같은 길이 일반 정차
-public static readonly string[] EmotionIds          = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-public static readonly double[] EmotionTunerGears   = { 120.0, 570.0, 1170.0, 1880.0, 3440.0, 4320.0, 7320.0 };
+// src/DesktopRail.Core/EconomyRules.cs (구간 0~6 단일 권위 표, 2026-11-28 C4 통합)
+public sealed record SectionDefinition(
+    int Index, double Distance, int StationCount,
+    int CoreStoryCount, int StoryLength, string EmotionId, double TunerGears);
 
-public const int MaxStoryCrewPerCar         = 2;
-public const int MaxGeneralCrewPerCar       = 1;
-public const double CrewBaseCoinCost        = 100.0;
-public const double CrewCostGrowth          = 1.6;
-public const double FirstCrewElapsedSeconds = 3600.0; // 누적 실행 1시간(GDD 4.4.6)
-public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
+public static readonly IReadOnlyList<SectionDefinition> Sections = Array.AsReadOnly(new SectionDefinition[]
+{
+    new(0, 1.00, 3,  2, 4, "joy",        140.0),
+    new(1, 1.25, 4,  5, 5, "curiosity", 1890.0),
+    new(2, 1.50, 4,  8, 5, "delight",   4780.0),
+    new(3, 1.75, 5,  8, 6, "sadness",   7300.0),
+    new(4, 2.00, 5, 11, 6, "anger",    15380.0),
+    new(5, 2.25, 6, 10, 7, "fear",     29910.0),
+    new(6, 2.50, 6, 10, 8, "love",     38420.0),
+});
 
-public const double OfflineProductionRate   = 0.5;     // 버프 제외 생산량의 50%
-public const double OfflineMaxHours         = 12.0;
-public const double OfflineMaxSeconds       = OfflineMaxHours * 3600.0; // 43,200초
-public const double OfflineReportMinSeconds = 300.0;   // 오프라인 정산 비모달 HUD 배지 표시 기준 5분(오너 결정 4, M-5)
-public const double LockGraceSeconds        = 3600.0;  // 잠금 60분 이하는 실행 중 간주
-public const double AlertCooldownSeconds    = 600.0;   // 일반 도착 알림 최소 간격 10분(GDD 4.4.1)
+public static SectionDefinition Section(int section) =>
+    Sections[Math.Clamp(section, 0, Sections.Count - 1)];
 
-/// <summary>
-/// 구간의 마지막 핵심 사연이 끝나는 정차 수(오너 결정: 마지막 사연 뒤 일반 정차 대기 없음).
-/// 공식: (N × 2 − 1) × L. 0구간(4×4) = 28정차, 1구간(7×5) = 65정차.
-/// </summary>
+// 호환용 불변 파생 배열(단일 출처: Sections)
+public static readonly ImmutableArray<double> SectionDistances = [.. Sections.Select(s => s.Distance)];
+// ... SectionStationCounts, SectionCoreStoryCounts, SectionStoryLengths, EmotionIds, EmotionTunerGears
+
 public static int RequiredSectionStops(int section)
 {
-    int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-    return (SectionCoreStoryCounts[k] * StoryCycleMultiplier - 1) * SectionStoryLengths[k];
+    var def = Section(section);
+    return (def.CoreStoryCount * StoryCycleMultiplier - 1) * def.StoryLength;
 }
 
-/// <summary>구간 중간 전조·승무원 합류 시점 정차 수(economy_sim.py L456 일치, 0구간 = 16정차).</summary>
-public static int MidSectionForeshadowStop(int section)
-{
-    int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-    return (int)Math.Ceiling(SectionCoreStoryCounts[k] / 2.0) * SectionStoryLengths[k] * StoryCycleMultiplier;
-}
-
-/// <summary>
-/// 사연 승무원 일회성 배치 비용(GDD 4.4.6 + 오너 결정: 첫 승무원 settledCount=0만 0G 무료).
-/// settledStoryCrewCount는 정산 완료된 사연 승무원 수(0-based)다.
-/// 0(1번째) = 0G, 1(2번째) = 160G, 2(3번째) = 256G.
-/// </summary>
-public static double CrewPlacementCost(int settledStoryCrewCount)
-{
-    if (settledStoryCrewCount < 0) throw new ArgumentOutOfRangeException(nameof(settledStoryCrewCount));
-    if (settledStoryCrewCount == 0) return 0.0;
-    return CrewBaseCoinCost * Math.Pow(CrewCostGrowth, settledStoryCrewCount);
-}
-
-public static double EmotionTunerCost(int section)
-{
-    int k = Math.Clamp(section, 0, EmotionTunerGears.Length - 1);
-    return EmotionTunerGears[k];
-}
+public static double CrewPlacementCost(int settledStoryCrewCount) => 0.0; // 2026-11-28 전면 무료 개편
+public static double EmotionTunerCost(int section) => Section(section).TunerGears;
 ```
 
 ### 2.2 `SectionStops`, `MaxUnlockedSection`, `AdvanceSection()` 및 도메인 이벤트

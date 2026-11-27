@@ -243,7 +243,7 @@ public sealed partial class StoryEngine
     /// 사용자가 스토리 대화를 끝까지 확인했을 때(마지막 줄 뒤 닫기) 큐에서 제거하고 일지를 읽음 처리하며,
     /// 사연 단계면 확인 처리(효과·완료)한다(15.2절, PHASE3E_TECH 3.1a절). UI는 자동 타이머로 이 메서드를 부르지 않는다.
     /// </summary>
-    public bool AcknowledgeBubble(string entryId, TrainSimulation sim)
+    public bool AcknowledgeBubble(string entryId, IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (_bubbleQueue.Count == 0) return false;
@@ -271,7 +271,7 @@ public sealed partial class StoryEngine
     /// 컷신 시청/스킵 완료 시 PendingCutsceneIds와 컷신 큐에서 제거하고 일지를 읽음 처리한다(M7).
     /// sim을 주면 이벤트 확인 정차도 기록한다(afterEventConfirmed가 컷신을 가리킬 때 간격이 0 폴백으로 당겨지지 않게).
     /// </summary>
-    public bool CompleteCutscene(string eventId, TrainSimulation? sim = null)
+    public bool CompleteCutscene(string eventId, IStoryHost? sim = null)
     {
         bool removedPending = _pendingCutsceneIds.Remove(eventId);
         int removedQueue = _cutsceneQueue.RemoveAll(c => string.Equals(c.SourceId, eventId, StringComparison.Ordinal));
@@ -288,7 +288,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>게임 시작 시 onGameStart 이벤트(오프닝 등)를 평가한다.</summary>
-    public void EvaluateStartup(TrainSimulation sim)
+    public void EvaluateStartup(IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (!_chaptersBySection.TryGetValue(sim.Section, out var chapter)) return;
@@ -307,7 +307,7 @@ public sealed partial class StoryEngine
     /// H-1: 이미 개통된 이전 장의 미발동 OnElapsedSeconds 이벤트도 함께 평가해
     /// 1시간 전 구간 이동(--dev-story 점프 등)으로 첫 승무원이 영구 누락되지 않게 한다.
     /// </summary>
-    public void EvaluateTick(TrainSimulation sim)
+    public void EvaluateTick(IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (_elapsedEvents.Count == 0) return;
@@ -322,7 +322,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>새 구간 개통 시(SectionAdvanced) 해당 장의 진입 이벤트(onGameStart)를 평가한다(M-6).</summary>
-    public void OnSectionAdvanced(TrainSimulation sim, int newSection)
+    public void OnSectionAdvanced(IStoryHost sim, int newSection)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (_chaptersBySection.TryGetValue(newSection, out var chapter))
@@ -338,7 +338,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>연료 부족 정지 시 튜토리얼 등 onFuelStall 이벤트를 평가한다.</summary>
-    public void OnFuelStalled(TrainSimulation sim, int stallCount)
+    public void OnFuelStalled(IStoryHost sim, int stallCount)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (!_chaptersBySection.TryGetValue(sim.Section, out var chapter)) return;
@@ -358,7 +358,7 @@ public sealed partial class StoryEngine
     /// 일지 항목을 읽음 처리한다. 처음 읽은 항목이면 true. 사연 단계면 확인 처리(효과·완료)하고,
     /// 이벤트면 확인 정차를 기록한다(PHASE3E_TECH 3.1a절).
     /// </summary>
-    public bool MarkJournalRead(string entryId, TrainSimulation sim)
+    public bool MarkJournalRead(string entryId, IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         bool newlyRead = SetJournalRead(entryId);
@@ -370,7 +370,7 @@ public sealed partial class StoryEngine
     /// <summary>
     /// 이벤트의 스토리 대화를 확인한 정차를 처음 한 번만 기록한다. 컷신처럼 일지 읽음이 먼저 처리된 경우도 여기서 기록된다.
     /// </summary>
-    private void RecordEventConfirmed(string entryId, TrainSimulation sim)
+    private void RecordEventConfirmed(string entryId, IStoryHost sim)
     {
         if (string.IsNullOrWhiteSpace(entryId) || !_eventsById.TryGetValue(entryId, out var pair)) return;
         if (!_journal.Any(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal) && j.IsRead)) return;
@@ -382,7 +382,7 @@ public sealed partial class StoryEngine
     /// <summary>
     /// 확인 정차로 기록할 값. 다른 구간의 장 항목을 일지에서 읽었으면 현재 구간의 정차 번호가 그 장을 오염시키지 않게 0으로 둔다.
     /// </summary>
-    private static int ConfirmedStopFor(StoryChapterData chapter, TrainSimulation? sim) =>
+    private static int ConfirmedStopFor(StoryChapterData chapter, IStoryHost? sim) =>
         sim is not null && chapter.Section == sim.Section ? Math.Max(0, sim.SectionStops) : 0;
 
     /// <summary>
@@ -423,7 +423,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>일지 '모두 읽음'. 대기 중인 스토리 대화를 비우고, 확인을 기다리던 사연 단계를 모두 확인 처리한다(3.1a절).</summary>
-    public void MarkAllJournalRead(TrainSimulation sim)
+    public void MarkAllJournalRead(IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         bool changed = false;
@@ -455,7 +455,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>현재 구간의 공방 감정 조율 장치 상태를 조회한다.</summary>
-    public EmotionTunerStatus? GetEmotionTunerStatus(TrainSimulation sim)
+    public EmotionTunerStatus? GetEmotionTunerStatus(IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (!_chaptersBySection.TryGetValue(sim.Section, out var chapter) || chapter.Emotion is not { } emo)
@@ -496,7 +496,7 @@ public sealed partial class StoryEngine
     /// L-3: 6구간(「사랑」)처럼 CanAdvanceSection=false인 마지막 구간은 AdvanceSection 없이 정상 해금.
     /// M-7: 클라이맥스 컷신은 컷신 큐 단일 경로로만 등록하며 반환값의 ClimaxCutscene은 정보용이다.
     /// </summary>
-    public EmotionUnlockResult TryUnlockEmotion(string emotionId, TrainSimulation sim)
+    public EmotionUnlockResult TryUnlockEmotion(string emotionId, IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (string.IsNullOrWhiteSpace(emotionId))
@@ -547,7 +547,7 @@ public sealed partial class StoryEngine
         return new EmotionUnlockResult(true, EmotionUnlockFailure.None, climax, advanced);
     }
 
-    private bool CanFireEvent(StoryEventDef ev, TrainSimulation sim)
+    private bool CanFireEvent(StoryEventDef ev, IStoryHost sim)
     {
         if (ev.Once && _firedEventIds.Contains(ev.Id)) return false;
 
@@ -583,7 +583,7 @@ public sealed partial class StoryEngine
         return true;
     }
 
-    private NarrativePresentation FireEvent(StoryChapterData chapter, StoryEventDef ev, TrainSimulation sim)
+    private NarrativePresentation FireEvent(StoryChapterData chapter, StoryEventDef ev, IStoryHost sim)
     {
         if (ev.Once) _firedEventIds.Add(ev.Id);
         if (!string.IsNullOrWhiteSpace(ev.GirlStateAfter))
@@ -643,7 +643,7 @@ public sealed partial class StoryEngine
             NarrativeAlertRaised?.Invoke(item);
     }
 
-    private void ApplyEffects(List<StoryEffectDef> effects, TrainSimulation? sim)
+    private void ApplyEffects(List<StoryEffectDef> effects, IStoryHost? sim)
     {
         foreach (var eff in effects)
         {

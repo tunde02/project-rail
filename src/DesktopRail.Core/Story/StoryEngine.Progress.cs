@@ -9,7 +9,7 @@ public sealed partial class StoryEngine
     /// 고르지 못한 핵심 대화는 발동 조건이 그대로 남아 다음 도착에서 다시 평가된다. 정차는 늘리지 않는다(3.1절).
     /// D7: 앞서 띄운 핵심 대화를 아직 읽지 않았으면 이 도착에서는 새 핵심 대화를 띄우지 않는다(일반 정차로 본다).
     /// </summary>
-    public StationArrivalNarrativeResult OnStationArrived(TrainSimulation sim, StationArrivalEventArgs arrival)
+    public StationArrivalNarrativeResult OnStationArrived(IStoryHost sim, StationArrivalEventArgs arrival)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (!_chaptersBySection.TryGetValue(arrival.Section, out var chapter))
@@ -160,7 +160,7 @@ public sealed partial class StoryEngine
     }
 
     /// <summary>사연 단계를 전달한다(일지 기록 + 스토리 대화 대기열). 효과·완료는 확인 순간에 처리한다(3.1절).</summary>
-    private string DeliverStoryStep(StoryChapterData chapter, PassengerStoryDef story, PassengerStoryStepDef step, TrainSimulation sim)
+    private string DeliverStoryStep(StoryChapterData chapter, PassengerStoryDef story, PassengerStoryStepDef step, IStoryHost sim)
     {
         var prog = GetOrCreateProgress(chapter.ChapterId);
         prog.ActiveStory = new ActiveStoryProgress(story.Id, step.StepIndex, IsCurrentStepConfirmed: false);
@@ -201,7 +201,7 @@ public sealed partial class StoryEngine
     /// 확인을 기다리는 지금 단계면 효과를 적용하고 확인 표시하며, 마지막 단계면 사연을 완료하고 확인 정차를 기록한다.
     /// 사연 단계가 아니거나 이미 확인한 항목이면 아무것도 하지 않는다.
     /// </summary>
-    private bool ConfirmStoryEntry(string entryId, TrainSimulation? sim)
+    private bool ConfirmStoryEntry(string entryId, IStoryHost? sim)
     {
         if (string.IsNullOrWhiteSpace(entryId)) return false;
         foreach (var prog in _chapterProgress.Values)
@@ -251,7 +251,7 @@ public sealed partial class StoryEngine
     /// 일반 정차 앰비언트 대사를 고른다(15.1절). 기본 등급(Ambient)은 알림·말풍선 없이 일지에 읽음 상태로만 남긴다.
     /// 풀에 presentation: story가 지정된 경우에만 스토리 대화로 대기열에 넣고 그 ID를 반환한다.
     /// </summary>
-    private string? EmitAmbientLine(StoryChapterData chapter, TrainSimulation sim, int stationIndex)
+    private string? EmitAmbientLine(StoryChapterData chapter, IStoryHost sim, int stationIndex)
     {
         if (IsAway || chapter.AmbientPools.Count == 0) return null;
 

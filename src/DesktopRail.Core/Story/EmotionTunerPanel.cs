@@ -35,7 +35,7 @@ public sealed record EmotionTunerPanelState(
 /// </summary>
 public static class EmotionTunerPanel
 {
-    public static EmotionTunerPanelState Evaluate(StoryEngine story, TrainSimulation sim)
+    public static EmotionTunerPanelState Evaluate(StoryEngine story, IStoryHost sim)
     {
         ArgumentNullException.ThrowIfNull(story);
         ArgumentNullException.ThrowIfNull(sim);
@@ -139,7 +139,7 @@ public static class EmotionTunerPanel
 
     /// <summary>해금한 감정 기준 상태. 마지막 구간(6구간)처럼 다음 구간이 열리지 않았으면 OpenedNextSection=false(교차 검토 L4).</summary>
     private static EmotionTunerPanelState UnlockedState(
-        EmotionTunerPhase phase, StoryChapterData chapter, EmotionTunerStatus? status, TrainSimulation sim)
+        EmotionTunerPhase phase, StoryChapterData chapter, EmotionTunerStatus? status, IStoryHost sim)
     {
         var emo = chapter.Emotion!;
         return new EmotionTunerPanelState(
