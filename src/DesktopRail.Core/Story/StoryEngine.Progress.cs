@@ -79,6 +79,14 @@ public sealed partial class StoryEngine
     /// 판정은 그 항목의 일지 읽음 상태 하나로 한다. 말풍선 넘김·일지 읽음·모두 읽음·컷신 완료가 모두 일지를 읽음으로 바꾸므로
     /// 어느 경로로 확인해도 풀린다. 일지 항목이 이미 읽음이거나 없으면(복원·손상) 확인된 것으로 보고 기록을 비운다(교착 방지).
     /// </summary>
+    /// <summary>개발 점프용: 해당 구간 장에서 D7 대기를 걸고 있는 핵심 대화 항목 ID(없거나 이미 읽었으면 null).</summary>
+    internal string? GetPendingCoreEntryId(int section) =>
+        _chaptersBySection.TryGetValue(section, out var chapter)
+        && _chapterProgress.TryGetValue(chapter.ChapterId, out var prog)
+        && IsCoreDialoguePending(prog)
+            ? prog.PendingCoreEntryId
+            : null;
+
     private bool IsCoreDialoguePending(MutableChapterProgress prog)
     {
         if (prog.PendingCoreEntryId is not { } id) return false;
@@ -207,7 +215,7 @@ public sealed partial class StoryEngine
                 ApplyEffects(step.Effects, sim);
 
             if (step is null || step.IsFarewell || active.CurrentStep >= pair.Story.Steps.Count)
-                CompleteStory(prog, pair.Story, sim.SectionStops);
+                CompleteStory(prog, pair.Story, ConfirmedStopFor(pair.Chapter, sim));
             else
                 prog.ActiveStory = active with { IsCurrentStepConfirmed = true };
 

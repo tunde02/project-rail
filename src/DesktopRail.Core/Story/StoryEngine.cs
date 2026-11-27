@@ -264,12 +264,17 @@ public sealed partial class StoryEngine
         return true;
     }
 
-    /// <summary>컷신 시청/스킵 완료 시 PendingCutsceneIds와 컷신 큐에서 제거하고 일지를 읽음 처리한다(M7).</summary>
-    public bool CompleteCutscene(string eventId)
+    /// <summary>
+    /// 컷신 시청/스킵 완료 시 PendingCutsceneIds와 컷신 큐에서 제거하고 일지를 읽음 처리한다(M7).
+    /// sim을 주면 이벤트 확인 정차도 기록한다(afterEventConfirmed가 컷신을 가리킬 때 간격이 0 폴백으로 당겨지지 않게).
+    /// </summary>
+    public bool CompleteCutscene(string eventId, TrainSimulation? sim = null)
     {
         bool removedPending = _pendingCutsceneIds.Remove(eventId);
         int removedQueue = _cutsceneQueue.RemoveAll(c => string.Equals(c.SourceId, eventId, StringComparison.Ordinal));
         SetJournalRead(eventId);
+        if (sim is not null)
+            RecordEventConfirmed(eventId, sim);
 
         if (removedPending || removedQueue > 0)
         {
@@ -367,9 +372,15 @@ public sealed partial class StoryEngine
         if (string.IsNullOrWhiteSpace(entryId) || !_eventsById.TryGetValue(entryId, out var pair)) return;
         if (!_journal.Any(j => string.Equals(j.EntryId, entryId, StringComparison.Ordinal) && j.IsRead)) return;
         var prog = GetOrCreateProgress(pair.Chapter.ChapterId);
-        if (prog.EventConfirmedAtStop.TryAdd(entryId, Math.Max(0, sim.SectionStops)))
+        if (prog.EventConfirmedAtStop.TryAdd(entryId, ConfirmedStopFor(pair.Chapter, sim)))
             StateMutated?.Invoke();
     }
+
+    /// <summary>
+    /// 확인 정차로 기록할 값. 다른 구간의 장 항목을 일지에서 읽었으면 현재 구간의 정차 번호가 그 장을 오염시키지 않게 0으로 둔다.
+    /// </summary>
+    private static int ConfirmedStopFor(StoryChapterData chapter, TrainSimulation sim) =>
+        chapter.Section == sim.Section ? Math.Max(0, sim.SectionStops) : 0;
 
     /// <summary>
     /// 이벤트 대화를 확인한 정차 번호. 기록이 없어도 일지 항목이 읽음이면 0으로 보아(복원·구 데이터)

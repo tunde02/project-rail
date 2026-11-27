@@ -142,6 +142,9 @@ public sealed class GameSession
     /// <summary>일지 '모두 읽음'. 대기 중인 스토리 대화를 모두 확인 처리한다(3.1a절).</summary>
     public void MarkAllJournalRead() => Story.MarkAllJournalRead(Simulation);
 
+    /// <summary>컷신 시청/스킵 완료. 이벤트 확인 정차까지 기록한다(afterEventConfirmed).</summary>
+    public bool CompleteCutscene(string eventId) => Story.CompleteCutscene(eventId, Simulation);
+
     /// <summary>
     /// 실시간 시뮬레이션 및 시간 기반 스토리 트리거를 진행한다. 차고 정차 중에는 건너뛴다.
     /// H-1: Simulation.StepElapsed가 1초 스텝마다 Story.EvaluateTick을 정차 판정 전에 호출하므로

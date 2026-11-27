@@ -136,8 +136,15 @@ public static class DevJumps
     private static bool AllRequiredStoriesCompleted(GameSession session, EmotionDef emo) =>
         emo.RequiredStoryIds.All(id => session.Story.CompletedStoryIds.Contains(id));
 
+    /// <summary>
+    /// 점프 중 뜬 대화를 모두 확인한다. 컷신 채널로 뜬 핵심 정류장 이벤트가 D7 대기를 걸고 있으면 그 컷신도 완료한다
+    /// (오프닝 같은 다른 강제 컷신은 건드리지 않는다).
+    /// </summary>
     private static void ConfirmAllBubbles(GameSession session)
     {
+        if (session.Story.GetPendingCoreEntryId(session.Simulation.Section) is { } coreId
+            && session.Story.PendingCutsceneIds.Contains(coreId))
+            session.CompleteCutscene(coreId);
         while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
             session.AcknowledgeBubble(bubble.EntryId);
     }

@@ -562,7 +562,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             sec["last"] = online
             if story is not None:
                 if story.arrive(online, stops, confirm_min):
-                    t.crew_pending += 1  # 0구간 2정차 첫 승무원, 구간 중간 사연 확인 다음 정류장 승무원
+                    t.crew_pending += 1  # 0구간 루카 만남 확인 다음 정류장 첫 승무원, 구간 중간 사연 확인 다음 정류장 승무원
             elif k == 0 and stops == FIRST_CREW_STOP:
                 t.crew_pending += 1  # 보정 모드(사연 없음)의 첫 승무원
         sec["minutes"] += 1

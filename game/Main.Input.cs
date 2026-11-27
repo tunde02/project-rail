@@ -59,7 +59,7 @@ public partial class Main
                 {
                     if (!wasReplay)
                     {
-                        Story.CompleteCutscene(completedCut.SourceId);
+                        _session.CompleteCutscene(completedCut.SourceId);
                         _session.MarkJournalRead(completedCut.EntryId);
                     }
                     FinishCutsceneSession();
@@ -73,7 +73,7 @@ public partial class Main
             }
         }
 
-        // 1B. 15.2절: 열린 스토리 대화 말풍선 클릭 = 다음 줄 / 마지막 줄 뒤 닫기(확인 완료 → 정차 조건 충족 시 자동 출발)
+        // 1B. 15.2절: 열린 스토리 대화 말풍선 클릭 = 다음 줄 / 마지막 줄 뒤 닫기(마지막 줄을 넘기면 확인 처리)
         if (!_cutscene.IsActive && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } bubbleMb
             && _bubble.HandleClick(_session, bubbleMb.Position))
         {

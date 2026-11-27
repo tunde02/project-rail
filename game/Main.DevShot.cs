@@ -47,7 +47,7 @@ public partial class Main
                 _preCutsceneState = null;
                 DevJumps.JumpToSectionClimaxReady(_session);
                 while (Story.TryPeekCutscene(out var cut) && cut is not null)
-                    Story.CompleteCutscene(cut.SourceId);
+                    _session.CompleteCutscene(cut.SourceId);
                 while (Story.TryPeekBubble(out var bubble) && bubble is not null)
                     _session.AcknowledgeBubble(bubble.EntryId);
                 if (_devShot == "party")
