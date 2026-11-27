@@ -119,6 +119,7 @@
 | 35 | 11-28 | [Phase 3D ⑤ — 3D-2 3채널 오디오와 볼륨 UI](2026-11-28_phase-3d-5-3채널-오디오와-볼륨-ui.md) | Gemini(Antigravity 메인) | `AudioLogic`·6종 오디오 이벤트·임시 WAV 7종·3채널 버스·`AudioController`·최소화 뷰 우클릭 메뉴·`SoundPanel` 슬라이더 패널 구현, 단위 테스트 272→280·Godot 스모크 4/4 PASS·경고 0 |
 | 36 | 11-28 | [Core 정리 — IStoryHost(C6)와 SectionDefinition(C4)](2026-11-28_core-cleanup-c4-c6.md) | Gemini(Antigravity 메인) + Claude 교차 검토 | `IStoryHost` 12멤버(`StoryEngine`·`EmotionTunerPanel`), `SectionDefinition` 단일 표 + `ImmutableArray<T>`, Claude 교차 검토 9건 중 8건 반영·1건 후속, 테스트 280→285·경고 0 |
 | 37 | 11-28 | [V1·V2 — 중간 뷰 + 최소화 뷰 정보 확장](2026-11-28_v1-v2-중간-뷰와-최소화-뷰-확장.md) | Gemini(Antigravity 메인) + Claude 설계 교차 검토 | 휠클릭 4단계 순환(`ViewCycle`), 중간 뷰 `320×136dp`(기관차 프레이밍·말풍선 알림), 최소화 뷰 `208×64dp` 2분할, Claude 검토 22건 전량 반영(D-V1-1 배경 좌클릭 무시), 테스트 285→302·Godot 스모크 4/4 PASS·경고 0 |
+| 38 | 11-28 | [아트 에셋 명세·예상 비용 및 Control UI 전환 체크리스트](2026-11-28_아트-비용-정리와-control-ui-체크리스트.md) | Gemini(Antigravity 메인) | 0구간·본편 도트 에셋 명세·3방식 비용표 + 즉시 그리기 UI 13항목(`UI-01~UI-13`) Control 장면(`.tscn`) 전환 전수 체크리스트 및 `AGENTS.md` 규칙 등록 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

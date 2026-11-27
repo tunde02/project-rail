@@ -10,6 +10,7 @@
 - `docs/PHASE*_TECH.md`: 단계별 기술 설계·검증·교차 검토 기록(1 오버레이, 2 경제·운행·뷰, 3 서사 수직 슬라이스, 3B2 확장 뷰 개편, 3D 저장·오디오, 3E 코어 루프 개편). 진단 실행 옵션은 `PHASE1_TECH.md` 9절.
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
+- `docs/ART_AND_CONTROL_UI_PLAN.md`: 수직 슬라이스·본편 도트 아트 명세·예상 비용 및 즉시 그리기(`_Draw`) UI의 Control 장면(`game/ui/*.tscn`) 전환 전수 체크리스트(UI-01~UI-13). 앞으로 추가되는 신규 UI는 처음부터 Control 장면으로 작성한다.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
 - `docs/procedures/`: 반복 업무 절차. 언제 쓰는지는 아래 "시점별 절차".
 - `tools/economy_sim.py`: 경제 시뮬레이터. `tools/run_checks.ps1`: 검증 일괄 실행.

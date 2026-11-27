@@ -21,7 +21,7 @@
 - **다음 작업 순서(2026-11-28 오너 확정 — 새 세션에서 "다음 작업 시작" 지시 시 미완료 첫 항목부터 즉시 착수)**:
   1. ~~**Core 정리 (동작 변경 없음)**: `StoryEngine`의 `IStoryHost` 도입(C6 1단계) + `EconomyRules`의 `SectionDefinition` 단일 표 통합(C4).~~ **완료**(11-28, Gemini 주 에이전트 구현 + Claude 교차 검토 9건 중 8건 반영·1건 후속 보류: `IStoryHost` 12멤버·`EmotionTunerPanel` 적용·`SectionDefinition` 단일 표·불변 파생 `ImmutableArray<T>`·`CoreCleanupTests` 5개 추가, 기존 280개 무수정 통과 → 총 285개·빌드 경고 0·경제 기준 출력 불변. 참고: `BiomeId`·역 이름 JSON 이동은 보류하고 `EmotionId`를 표에 포함)
   2. ~~**V1·V2 진행 (중간 뷰 + 최소화 뷰 정보 확장)**: `docs/V1_V2_TECH.md`.~~ **완료**(11-28, Gemini 주 에이전트 설계·구현 + Claude 설계 교차 검토 22건 반영 + 오너 결정 D-V1-1 B(배경 좌클릭 무시): 휠클릭 4단계 순환 `ViewCycle`·중간 뷰 `320×136dp` 기관차 앞부분 프레이밍·기차 앞쪽 여백 말풍선 알림·드래그/위치 저장 `MediumViewX/Y`·최소화 뷰 `208×64dp` 2분할 진행 막대/자원 현황·`MiniTabPlacement` 직사각형/모니터 튐 방지·`WindowSmokeScenario` 갱신, 단위 테스트 285 → 302·Godot 스모크 4/4 PASS·빌드 경고 0)
-  3. **필요한 아트에 대한 정보 및 예상 비용 정리**: 수직 슬라이스(0구간) 및 전체 게임에 필요한 도트 에셋 목록·규격·시트 수량·예상 제작/외주 비용 문서화 + 아트 적용 시 기존 즉시 그리기 UI의 Control 장면(`.tscn`) 점진 전환 계획 연계(`docs/ai-log/2026-11-26_코드-구조-분석-solid-테스트-godot.md` 5절).
+  3. ~~**필요한 아트에 대한 정보 및 예상 비용 정리**: 수직 슬라이스(0구간) 및 전체 게임에 필요한 도트 에셋 목록·규격·시트 수량·예상 제작/외주 비용 문서화 + 아트 적용 시 기존 즉시 그리기 UI의 Control 장면(`.tscn`) 점진 전환 계획 연계.~~ **완료**(11-28, `docs/ART_AND_CONTROL_UI_PLAN.md`: 0구간·본편 도트 에셋 명세·규격·3방식 비용표 + 즉시 그리기 UI 13항목 `UI-01~UI-13` Control 장면 전환 전수 체크리스트 및 `AGENTS.md` 신규 UI Control 필수 규칙 등록)
   4. **owner-check 항목 제시**: Phase 3E ③·④ 경제·선실, V1·V2, Phase 3C 720p·125%, Phase 1 트레이·중복실행·절전복귀, 로그오프 1회 저장 실측 등 밀린 사람 확인을 통합 `owner-check` 확인표로 정리해 오너에게 제시.
 
 ## 1. 새 환경 준비
@@ -92,22 +92,22 @@
 | **Phase 3D** | **완료 — 5단위 전부 구현 완료(11-28, 실기 확인 대기)** | `TrainSimulation` 분해·`ZonePresentation`·`user://save.json` 원자적 저장·오프라인 정산 배지·Godot 스모크 4종·3채널 오디오·최소화 뷰 우클릭 메뉴·슬라이더 패널 (`docs/PHASE3D_TECH.md`) |
 | **Core 정리 (C4·C6)** | **완료(11-28, Claude 교차 검토 9건 중 8건 반영)** | `IStoryHost` 12멤버 도입(`StoryEngine`·`EmotionTunerPanel`에서 `TrainSimulation` 의존 0건), `EconomyRules.SectionDefinition` 단일 표 + 불변 파생 `ImmutableArray<T>`(문서 예시 대비 `BiomeId`·역 이름 JSON 이동은 보류하고 `EmotionId` 추가), `CoreCleanupTests` 5개 추가(테스트 280→285, `docs/ai-log/2026-11-28_core-cleanup-c4-c6.md`) |
 | **V1·V2 (중간 뷰 + 최소화 뷰 확장)** | **완료(11-28, Claude 설계 교차 검토 22건 반영·실기 확인 대기)** | 휠클릭 4단계 순환(`ViewCycle`), 중간 뷰 `320×136dp`(기관차 앞부분 `0.72w` 프레이밍·기차 앞쪽 여백 말풍선 알림·컷신 종료 후 중간 뷰 복귀·드래그/위치 저장 `MediumViewX/Y`·배경 짧은 좌클릭 무시 D-V1-1 B), 최소화 뷰 `208×64dp` 2분할(진행 막대 + 금화/톱니/연료 압축 표기), `MiniTabPlacement` 직사각형·보조 모니터 튐 방지, `WindowSmokeScenario` 갱신, 단위 테스트 285→302·Godot 스모크 4/4 PASS (`docs/V1_V2_TECH.md`) |
+| **아트·비용 및 Control UI 체크리스트** | **완료(11-28)** | 0구간·본편 도트 에셋 명세·규격·3방식 예상 비용 + 남아 있는 즉시 그리기 UI 13항목(`UI-01~UI-13`) Control 장면(`.tscn`) 전환 전수 체크리스트 (`docs/ART_AND_CONTROL_UI_PLAN.md`) |
 
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **필요한 아트 정보 및 예상 비용 정리 (다음 즉시 착수 대상)**:
-   - 0구간 수직 슬라이스 및 확장용 도트 PNG 에셋 목록(캐릭터·열차·바이옴·UI 아이콘/프레임), 해상도·격자 규격(`3px`/`2.5px` 통일 포함), 예상 수량·비용 정리 문서 작성.
-   - 실제 아트 투입 시 기존 즉시 그리기 UI(5탭·HUD)를 Godot 에디터 편집 가능한 Control 장면(`.tscn`, C#)으로 점진 전환하는 연계 계획 포함.
-2. **통합 `owner-check` 항목 제시 (밀린 사람 확인 일괄 정리)**:
+1. **통합 `owner-check` 항목 제시 (밀린 사람 확인 일괄 정리, 다음 즉시 착수 대상)**:
    - Phase 3E ③·④: 구역별 효율·선실 증설·그림 칸·새 경제 템포·0구간 2사연 흐름.
    - V1·V2: 휠클릭 4단계 순환, 중간 뷰 크기·기관차 구도·말풍선 클릭(컷신 복귀)·드래그 저장·보조 모니터 DPI, 최소화 뷰 208×64 고액 자원 잘림 없음, `--dev-perf` 중간 뷰 CPU 비교.
    - Phase 3C: 1280×720·125%에서 조율 카드·파티 무대 표시, L5 무대 클릭·L6 휠·L3 토스트 폴백·H2 배지 실조작.
    - Phase 1 & 3D: 4-1~4-3 트레이 메뉴, 5-1 중복 실행, 5-4 잠금·절전 복귀, 4-4 입력 기록 파일, 로그오프 1회 저장 실측.
    - 뷰 렌더링: 내장 GPU·125%·150%·다중 모니터의 섬광·접합선(`docs/VIEW_RENDER_STUDY.md` 15절).
-3. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
+2. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
    - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
    - 후속 미완료 시안: 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 연료실·기관실 확대 단면, 시설 레벨별 설비 비교.
+3. **아트 투입 & Control UI 전수 전환 (`docs/ART_AND_CONTROL_UI_PLAN.md` 4절 `UI-01~UI-13`)**:
+   - 현재 남아 있는 즉시 그리기 UI 13항목(V2 최소화 뷰·V1 중간 뷰 알림·컴팩트 HUD·배지·말풍선·컷신·툴팁·확장 5탭 크롬·5탭 본문)을 4단계 점진 순서대로 `game/ui/*.tscn`으로 전환하며 체크리스트를 완수한다.
 4. **수직 슬라이스 뒤로 미룬 것**: 대본 `[초안]` 표기 34곳 제거(Gemini 대본 확정 때), `story_ch1` 실제 대본으로 다장 H1 검증, 경제 열린 질문 2개(플레이테스트), B4·`IPanelTab`·`Main` 전체 분리·`NarrativeInbox` 분리, `EconomyRules` 호출부(`SectionDistances.Length` → `Sections.Count`) 정리, 도트 PNG 에셋 실제 교체.
 
 ## 6. 참고: 이번 세션에서 배운 것
