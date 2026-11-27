@@ -51,68 +51,42 @@ public static class DevJumps
     }
 
     /// <summary>
-    /// 일반 앰비언트 역을 건너뛰어 다음 핵심 사연·전조 정류장까지 순차 진행한다.
-    /// 목표 이벤트 역 도착 시에는 원래 AutoHoldOnEventStation 설정대로 정차 연장이 발동된다(L2).
+    /// 일반 역을 건너뛰어 다음 핵심 대화(사연 단계·전조·승무원 합류)가 뜨는 정류장까지 순차 진행한다(PHASE3E_TECH 3.4절).
+    /// 사연은 앞 단계를 확인해야 진행하므로, 점프 전에 쌓여 있던 대화와 건너뛴 역의 대화는 확인 처리한다.
+    /// 목표 역의 대화는 확인하지 않고 남겨 바로 읽을 수 있게 한다.
     /// </summary>
     public static bool JumpToNextStoryStop(GameSession session, int maxStopsToSearch = 40)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.IsInGarage || maxStopsToSearch <= 0) return false;
 
-        bool savedAutoHold = session.AutoHoldOnEventStation;
-        try
+        for (int i = 0; i < maxStopsToSearch; i++)
         {
-            for (int i = 0; i < maxStopsToSearch; i++)
-            {
-                DrainAmbientBubbles(session);
-                session.AutoHoldOnEventStation = savedAutoHold;
+            ConfirmAllBubbles(session);
 
-                if (!JumpToNextStation(session))
-                    return false;
+            if (!JumpToNextStation(session))
+                return false;
 
-                if (session.Story.LastStationArrivalResult?.HasBlockingDialogue == true)
-                    return true;
-
-                // 건너뛴 일반 앰비언트 역의 말풍선은 비워 목표 역 대화가 선두에 오게 한다
-                DrainAmbientBubbles(session);
-            }
-
-            return false;
+            if (session.Story.LastStationArrivalResult?.HasCoreDialogue == true)
+                return true;
         }
-        finally
-        {
-            session.AutoHoldOnEventStation = savedAutoHold;
-        }
+
+        return false;
     }
 
-    /// <summary>
-    /// 누적 경과 시간을 지정 초만큼 정식으로 전진시킨다(예: 3600초 첫 승무원 검증).
-    /// L2: 루프 도중 중간 이벤트 역 홀드에 걸려 멈추지 않도록 AutoHoldOnEventStation을 일시 우회한 뒤 finally에서 복원한다.
-    /// </summary>
+    /// <summary>누적 경과 시간을 지정 초만큼 정식으로 전진시킨다(예: 1시간 경과 확인).</summary>
     public static void AdvanceElapsed(GameSession session, double seconds)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.IsInGarage || double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds <= 0.0)
             return;
 
-        bool savedAutoHold = session.AutoHoldOnEventStation;
-        try
+        double remaining = seconds;
+        while (remaining > 0.0)
         {
-            session.AutoHoldOnEventStation = false;
-            session.Story.ClearStationHoldEntries();
-            session.Simulation.ReleaseEventHold();
-
-            double remaining = seconds;
-            while (remaining > 0.0)
-            {
-                double step = Math.Min(remaining, 60.0);
-                session.Advance(step, NoBuff);
-                remaining -= step;
-            }
-        }
-        finally
-        {
-            session.AutoHoldOnEventStation = savedAutoHold;
+            double step = Math.Min(remaining, 60.0);
+            session.Advance(step, NoBuff);
+            remaining -= step;
         }
     }
 
@@ -135,48 +109,36 @@ public static class DevJumps
     }
 
     /// <summary>
-    /// 현재 구간의 마지막 핵심 사연 완료 정차(0구간 28정차)까지 순차 진행해 감정 조율 직전 상태를 만든다.
-    /// 마지막 목표 정차 도착 직전에만 원래 AutoHoldOnEventStation을 복원해 목표 역 대화를 바로 확인할 수 있게 한다(L2).
+    /// 현재 구간의 필수 사연이 모두 완료될 때까지 순차 진행해 감정 조율 직전 상태를 만든다(PHASE3E_TECH 3.4절).
+    /// 사연 완료는 마지막 단계를 확인한 순간이므로 점프 중 뜬 대화는 모두 자동 확인한다.
+    /// 확인 시점에 따라 구간 정차 수가 달라지므로 고정 정차 수 대신 완료 여부로 멈추고, 안전 상한을 둔다.
     /// </summary>
     public static bool JumpToSectionClimaxReady(GameSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.IsInGarage) return false;
+        if (session.Story.GetChapterForSection(session.Simulation.Section)?.Emotion is not { } emo)
+            return false;
 
-        int targetStops = session.Simulation.RequiredStopsForCurrentSection;
-        bool savedAutoHold = session.AutoHoldOnEventStation;
-        try
+        int maxStops = session.Simulation.RequiredStopsForCurrentSection * 2 + 10;
+        int guard = 0;
+        ConfirmAllBubbles(session);
+        while (!AllRequiredStoriesCompleted(session, emo) && guard++ < maxStops)
         {
-            int guard = 0;
-            while (session.Simulation.SectionStops < targetStops && guard++ < targetStops + 5)
-            {
-                bool isFinalTarget = session.Simulation.SectionStops + 1 >= targetStops;
-                session.AutoHoldOnEventStation = isFinalTarget && savedAutoHold;
-
-                if (!JumpToNextStation(session))
-                    break;
-
-                if (!isFinalTarget)
-                    DrainAllBubbles(session);
-            }
-
-            return session.Simulation.SectionStops >= targetStops;
+            if (!JumpToNextStation(session))
+                break;
+            ConfirmAllBubbles(session);
         }
-        finally
-        {
-            session.AutoHoldOnEventStation = savedAutoHold;
-        }
+
+        return AllRequiredStoriesCompleted(session, emo);
     }
 
-    private static void DrainAmbientBubbles(GameSession session)
-    {
-        while (session.Story.TryPeekBubble(out var bubble) && bubble is { Kind: NarrativeKind.Ambient })
-            session.Story.AcknowledgeBubble(bubble.EntryId);
-    }
+    private static bool AllRequiredStoriesCompleted(GameSession session, EmotionDef emo) =>
+        emo.RequiredStoryIds.All(id => session.Story.CompletedStoryIds.Contains(id));
 
-    private static void DrainAllBubbles(GameSession session)
+    private static void ConfirmAllBubbles(GameSession session)
     {
         while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
-            session.Story.AcknowledgeBubble(bubble.EntryId);
+            session.AcknowledgeBubble(bubble.EntryId);
     }
 }

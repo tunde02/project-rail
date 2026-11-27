@@ -341,7 +341,7 @@ public partial class Main
     {
         DismissNonForcedCutsceneIfOpen();
         if (_bubble.Open(Story))
-            _bubble.Update(0f, Story, canDisplay: _state != DockState.Collapsed && !_cutscene.IsActive);
+            _bubble.Update(0f, _session, canDisplay: _state != DockState.Collapsed && !_cutscene.IsActive);
         UpdateBadgeLayout();
         UpdateHoverAndClickThrough(0.1f, force: true);
         QueueRedraw();
@@ -462,20 +462,20 @@ public partial class Main
             return;
         }
 
-        // 11.3절: 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 시 이벤트 대화 자동 정차 안내
+        // 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
         bool overStayBtn = (_state == DockState.Expanded && IsPanelExpandedView && _panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(localMouse))
             || (_hudRect.Size.X > 1f && _stayBtnRect.Size.X > 1f && _stayBtnRect.HasPoint(localMouse));
         if (overStayBtn)
         {
-            string live = Sim.IsEventHoldActive
-                ? (Sim.StayOnNextStation ? "현재 상태: 대화 확인 대기 중 · 확인 후 역 머무름 예약됨" : "현재 상태: 대화 확인 대기 중 · 대화를 끝까지 확인하면 자동 출발")
-                : (Sim.MotionState == TrainMotionState.StayingAtStation ? "현재 상태: 역에 머무르는 중 · 클릭하면 즉시 출발" : (Sim.StayOnNextStation ? "현재 상태: 다음 역 머무름 예약됨" : "현재 상태: 역에서 기본 정차 후 자동 출발"));
+            string live = Sim.MotionState == TrainMotionState.StayingAtStation
+                ? "현재 상태: 역에 머무르는 중 · 클릭하면 즉시 출발"
+                : (Sim.StayOnNextStation ? "현재 상태: 다음 역 머무름 예약됨" : "현재 상태: 역에서 기본 정차 후 자동 출발");
             var stayContent = new TooltipContent(
                 "btn_stay_station",
                 "역 머무르기",
                 "운행 제어",
-                "스토리 대화가 도착하면 대화 알림을 눌러 끝까지 확인할 때까지 역에 머무릅니다. 클릭하면 확인 후에도 계속 머무를지 예약할 수 있습니다.",
-                "우클릭 메뉴의 '즉시 출발'로 대화 중에도 바로 출발할 수 있습니다.",
+                "정류장에 머물며 연료 구매·풍경 감상. 정차 중이면 그 역에 계속 머물고, 달리는 중이면 다음 역 머무름을 예약합니다.",
+                "스토리 대화는 열차를 세우지 않습니다. 대화 알림은 언제든 눌러 읽을 수 있고, 사연은 읽어야 다음 단계로 이어집니다.",
                 live);
             _tooltip.Update(dt, localMouse, hasTarget: true, stayContent);
             return;

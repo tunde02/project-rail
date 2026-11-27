@@ -22,8 +22,8 @@ public enum CutsceneDisplayMode
 
 /// <summary>
 /// 대화 등급(PHASE3B2_TECH 15.1절, 오너 실기 피드백 2차).
-/// Story: 스토리 진행용 대화. 알림을 띄우고 사용자가 직접 확인할 때까지 기다리며, 정류장에서는 확인 전까지 출발하지 않는다.
-/// Ambient: 스토리에 영향이 없는 일상 대화. 알림·말풍선 없이 일지(대화 로그)에만 읽음 상태로 기록하고 정차를 늘리지 않는다.
+/// Story: 스토리 진행용 대화. 알림을 띄우고 사용자가 직접 확인할 때까지 기다린다. 열차는 기다리지 않고, 사연 단계는 확인해야 다음으로 넘어간다(PHASE3E_TECH 3.1절).
+/// Ambient: 스토리에 영향이 없는 일상 대화. 알림·말풍선 없이 일지(대화 로그)에만 읽음 상태로 기록한다.
 /// JSON에서 생략하면 종류(kind)로 기본값을 정한다(<see cref="DialoguePresentationRules"/>).
 /// </summary>
 public enum DialoguePresentation
@@ -96,7 +96,11 @@ public sealed record EmotionDef
     public string GirlStateAfter { get; init; } = "";
 }
 
-/// <summary>이벤트 트리거 조건(JSON). MaxSectionStops·SkipRetroactiveOnRestore로 복원 소급 발동 방지(M3).</summary>
+/// <summary>
+/// 이벤트 트리거 조건(JSON). MaxSectionStops·SkipRetroactiveOnRestore로 복원 소급 발동 방지(M3).
+/// AfterStoryConfirmed·StopsAfterConfirm: 그 사연의 마지막 단계를 확인한 정차 번호 + StopsAfterConfirm 이후 첫 도착에서 발동한다
+/// (PHASE3E_TECH 3.3절, 1 = 바로 다음 정류장). 사연에 묶인 이벤트는 정차 상한·소급 방지를 쓰지 않는다.
+/// </summary>
 public sealed record StoryTriggerDef
 {
     public StoryTriggerType Type { get; init; } = StoryTriggerType.ManualOnly;
@@ -108,6 +112,8 @@ public sealed record StoryTriggerDef
     public List<string> RequiredFlags { get; init; } = new();
     public List<string> RequiredCompletedStories { get; init; } = new();
     public bool SkipRetroactiveOnRestore { get; init; }
+    public string? AfterStoryConfirmed { get; init; }
+    public int StopsAfterConfirm { get; init; } = 1;
 }
 
 /// <summary>이벤트/사연 단계 효과(JSON).</summary>
@@ -230,8 +236,6 @@ public enum EmotionUnlockFailure
     WrongSection,
     AlreadyUnlocked,
     StoriesIncomplete,
-    /// <summary>필수 사연은 끝났지만 그 대화를 아직 확인하지 않았다(교차 검토 M1).</summary>
-    StoryDialoguePending,
     MaterialsMissing,
     InsufficientSectionStops,
     InsufficientGears,
@@ -246,10 +250,13 @@ public readonly record struct EmotionUnlockResult(
     NarrativePresentation? ClimaxCutscene,
     bool SectionAdvanced);
 
-/// <summary>정류장 도착 서사 평가 결과(이벤트 정차 연장 추적용, 11.1~11.2절).</summary>
-public sealed record StationArrivalNarrativeResult(
-    bool HasBlockingDialogue,
-    IReadOnlyList<string> BlockingEntryIds)
+/// <summary>
+/// 정류장 도착 서사 평가 결과(PHASE3E_TECH 3.4절). CoreEntryId는 이번 도착에 띄운 핵심 대화(승무원 합류·전조·컷신·
+/// 그 밖의 정류장 이벤트·사연 단계 중 하나)의 항목 ID다. 한 도착에 핵심 대화는 하나뿐이다.
+/// </summary>
+public sealed record StationArrivalNarrativeResult(string? CoreEntryId)
 {
-    public static readonly StationArrivalNarrativeResult Empty = new(false, Array.Empty<string>());
+    public static readonly StationArrivalNarrativeResult Empty = new((string?)null);
+
+    public bool HasCoreDialogue => CoreEntryId is not null;
 }

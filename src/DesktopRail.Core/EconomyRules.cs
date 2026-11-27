@@ -201,13 +201,6 @@ public static class EconomyRules
         return (SectionCoreStoryCounts[k] * StoryCycleMultiplier - 1) * SectionStoryLengths[k];
     }
 
-    /// <summary>구간 중간 전조·승무원 합류 시점 정차 수(economy_sim.py L456 일치, 0구간 = 16정차).</summary>
-    public static int MidSectionForeshadowStop(int section)
-    {
-        int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-        return (int)Math.Ceiling(SectionCoreStoryCounts[k] / 2.0) * SectionStoryLengths[k] * StoryCycleMultiplier;
-    }
-
     /// <summary>
     /// 사연 승무원 일회성 배치 비용(GDD 4.4.6 + 오너 결정: 첫 승무원 settledCount=0만 0G 무료).
     /// 0(1번째) = 0G, 1(2번째) = 160G, 2(3번째) = 256G.

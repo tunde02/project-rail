@@ -8,14 +8,18 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
     python tools/economy_sim.py --verbose  # 구간별 세부 지표도 출력
     python tools/economy_sim.py --autobuy  # 연료 자동 구매를 켠 경우
     python tools/economy_sim.py --stress   # 연료실을 미루는 구매 습관도 검증(연료 부족 정지 확인)
-    python tools/economy_sim.py --idle-confirm=60  # 방치 사용자가 스토리 대화를 확인하기까지 걸리는 시간(분)을 바꿔 본다
+    python tools/economy_sim.py --idle-confirm=60  # 방치 사용자가 사연 대화를 확인하기까지 걸리는 시간(분)을 바꿔 본다
 
 가정:
 - 하루 ONLINE_HOURS 실행 후 나머지는 꺼 둔다(4.4.8 오프라인 정산 포함). 시간은 모두 "누적 실행 시간".
-- 역에 도착하면 DWELL_MIN 동안 서 있다(생산은 계속).
-- 스토리 대화 역(사연 단계 역 + 구간당 전조 2역)에서는 사용자가 대화를 직접 확인할 때까지 서 있다(PHASE3B2_TECH 15.3절,
-  오너 지적으로 수정). 방치 사용자는 도착 뒤 IDLE_CONFIRM_MIN분(실행 시간 기준)이 지나서 확인한다고 가정한다.
-  평균·적극 사용자와 가상 입력 패턴은 화면을 보고 있어 기본 정차(1분) 안에 확인한다고 본다.
+- 역에 도착하면 DWELL_MIN 동안 서 있다(생산은 계속). 스토리 대화가 있어도 정차를 늘리지 않는다(PHASE3E_TECH 3.1절).
+- 사연은 단계를 확인(읽음)해야 다음 단계로 간다. 단계가 전달되면 confirm_min분(실행 시간) 뒤 확인하고,
+  확인한 뒤 첫 도착에서 다음 단계가 온다. 그 전 도착은 경제 정산만 한다(3.6절). 방치 사용자는 IDLE_CONFIRM_MIN분,
+  평균·적극 사용자와 가상 입력 패턴은 화면을 보고 있어 도착한 정차에서 바로 확인한다고 본다.
+- 사연 k(k >= 2)는 (사연 k-1 마지막 단계를 확인한 정차 + 사연 길이 + 1) 이후, 정준 시작(2L(k-1) + 1) 이후 첫 도착에서
+  시작한다(3.2절). 전조 1은 사연 1 확인 + L정차, 구간 중간 승무원 합류는 사연 ceil(n/2) 확인 다음 정류장(3.3절).
+  한 도착에 핵심 대화는 하나(승무원 합류 > 전조 > 사연 단계)이고 나머지는 다음 도착으로 미룬다(3.4절).
+- 구간 끝(조율 가능)은 마지막 사연의 마지막 단계를 확인한 때다.
 - 구매 습관 두 가지: "최저가"(원하는 것 중 가장 싼 것을 살 때까지 모은다),
   "효율"(연료실은 소비를 못 따라갈 때만, 나머지는 기관실·여관·공방 중 가장 싼 것).
 - 장식품은 살 업그레이드가 하나도 없을 때만 남는 금화로 가장 싼 것부터 산다.
@@ -47,25 +51,75 @@ FIRST_STOP_DIST = 0.67  # 오프닝 첫 역만 짧게(약 10분)
 SECTION_DIST = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5]  # 본편 7구간(k = 0~6)
 STORY_LEN = [4, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
-TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 28정차)
-LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차 = 28정차
+TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 28정차)
+LOCKED_STORIES = {0: 4}  # 0구간 수직 슬라이스 확정: 핵심 사연 4개 × 4정차(2정차 루카 합류에 1정차 밀려 제때 읽으면 29정차)
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
-# 방치 사용자가 스토리 대화 역 도착 뒤 대화를 확인하기까지의 실행 시간(분). 0이면 확인 대기를 끈다(기존 결과와 동일).
-# 꺼 둔 시간(오프라인)에는 열차가 원래 움직이지 않으므로 대기도 실행 시간으로만 센다.
+# 방치 사용자가 사연 단계가 전달된 뒤 그 대화를 확인하기까지의 실행 시간(분). 0이면 도착한 정차에서 바로 확인한다.
+# 꺼 둔 시간(오프라인)에는 열차가 원래 움직이지 않으므로 지연도 실행 시간으로만 센다.
 IDLE_CONFIRM_MIN = 30
 for _arg in sys.argv:
     if _arg.startswith("--idle-confirm="):
         IDLE_CONFIRM_MIN = int(_arg.split("=", 1)[1])
-FORESHADOW_PER_SECTION = 2  # 구간마다 사연 사이 일반 정차 구간 끝에 오는 전조 역 수(0구간: 8·16번째 정차)
 
 
-def is_story_stop(stop, story_len):
-    """구간 안 stop번째(1부터) 정차가 스토리 대화 역인지. 사연 구간(1~L, 2L+1~3L, ...)과 전조 역(2L, 4L, ...)."""
-    seg = (stop - 1) // story_len
-    if seg % 2 == 0:
-        return True
-    return stop % (2 * story_len) == 0 and stop // (2 * story_len) <= FORESHADOW_PER_SECTION
+class StoryProgress:
+    """한 구간의 사연 진행(PHASE3E_TECH 3.1~3.4절). 정차 수와 따로 세고, 확인 시점을 기준으로 다음 단계·사연·이벤트를 정한다."""
+
+    def __init__(self, count, length, first_crew):
+        self.n, self.L = count, length
+        self.done = 0  # 완료(마지막 단계 확인)한 사연 수
+        self.step = 0  # 진행 중인 사연의 전달된 단계(0이면 진행 중인 사연 없음)
+        self.confirmed = True
+        self.confirm_at = 0
+        self.confirmed_stop = []  # 사연별 마지막 단계를 확인한 정차 번호
+        # 정류장 핵심 대화 이벤트: [등급(작을수록 먼저), 준비 조건, 승무원 합류 여부]
+        mid = math.ceil(count / 2) - 1
+        self.events = []
+        if first_crew:
+            self.events.append([0, lambda st: st >= FIRST_CREW_STOP, True])
+        self.events.append([0, lambda st: len(self.confirmed_stop) > mid and st >= self.confirmed_stop[mid] + 1, True])
+        if count >= 2:
+            self.events.append([1, lambda st: len(self.confirmed_stop) > 0 and st >= self.confirmed_stop[0] + self.L, False])
+
+    @property
+    def complete(self):
+        return self.done >= self.n
+
+    def tick(self, online, stops):
+        """확인 지연이 지났으면 지금 단계를 확인한다. 확인 정차 번호는 마지막으로 도착한 정차."""
+        if self.step and not self.confirmed and online >= self.confirm_at:
+            self.confirmed = True
+            if self.step >= self.L:
+                self.done += 1
+                self.step = 0
+                self.confirmed_stop.append(stops)
+
+    def arrive(self, online, stops, confirm_min):
+        """도착 처리. 핵심 대화 하나만 띄우고, 승무원 합류면 True를 돌려준다."""
+        ready = [e for e in self.events if e[1](stops)]
+        if ready:
+            ev = min(ready, key=lambda e: e[0])
+            self.events.remove(ev)
+            return ev[2]
+        if self.step:
+            if self.confirmed:
+                self.step += 1
+            else:
+                return False
+        elif not self.complete:
+            j = self.done
+            if stops < j * self.L * STORY_CYCLE + 1:
+                return False
+            if j > 0 and stops < self.confirmed_stop[j - 1] + self.L + 1:
+                return False
+            self.step = 1
+        else:
+            return False
+        self.confirmed = False
+        self.confirm_at = online + confirm_min
+        self.tick(online, stops)
+        return False
 
 
 def section_stops_needed(story_count, story_len):
@@ -415,17 +469,18 @@ class Train:
 
 def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
     """stories가 없으면 목표 시간에 강제로 해금하며 기록만 한다(보정 모드).
-    confirm_min > 0이면 스토리 대화 역에서 도착 뒤 confirm_min분이 지나야 출발한다(기본 정차보다 짧으면 기본 정차)."""
+    confirm_min은 사연 단계가 전달된 뒤 확인까지의 실행 시간(분). 열차는 기다리지 않고 사연 진행만 늦어진다."""
     t = Train(buffs, policy)
     k = stops = minute = online = dwell = 0
     first = True
     rec = []
+    story = StoryProgress(stories[0], STORY_LEN[0], first_crew=True) if stories is not None else None
 
     def new_sec():
         return {"purchases": 0, "income": 0.0, "fuel_income": 0.0, "minutes": 0, "intervals": [],
                 "last": online, "start": online, "engine_capped": None, "capped": 0,
                 "decor": sum(t.decor), "decor_coins": t.decor_coins, "fuel_bought": t.fuel_bought,
-                "stalled": 0, "stall_count": t.stall_count, "story_wait": 0}
+                "stalled": 0, "stall_count": t.stall_count}
 
     sec = new_sec()
     while k < len(TARGET_HOURS) and online < 400 * 60:
@@ -440,6 +495,8 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             minute += OFFLINE_HOURS * 60 - 1
             continue
         online += 1
+        if story is not None:
+            story.tick(online, stops)
         if callable(buffs):
             t.b = dict(zip(ZONES, buffs(online)))
         t.inn_acc += t.b["inn"]
@@ -471,9 +528,6 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             first = False
             stops += 1
             dwell = DWELL_MIN
-            if confirm_min > 0 and stories is not None and is_story_stop(stops, STORY_LEN[k]):
-                dwell = max(DWELL_MIN, confirm_min)  # 스토리 대화를 확인할 때까지 그 역에서 대기
-                sec["story_wait"] += dwell - DWELL_MIN
             fuel_income = t.surplus * FUEL_PRICE
             earned = t.fare(d, stops - 1) + fuel_income
             t.inn_acc = t.inn_n = 0.0
@@ -484,16 +538,17 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             sec["fuel_income"] += fuel_income
             sec["intervals"].append(online - sec["last"])
             sec["last"] = online
-            if k == 0 and stops == FIRST_CREW_STOP:
-                t.crew_pending += 1  # 첫 승무원
-            if stories is not None and stops == math.ceil(stories[k] / 2) * STORY_LEN[k] * STORY_CYCLE:
-                t.crew_pending += 1  # 감정 사이 전조 시점에 사연 승무원 합류
+            if story is not None:
+                if story.arrive(online, stops, confirm_min):
+                    t.crew_pending += 1  # 0구간 2정차 첫 승무원, 구간 중간 사연 확인 다음 정류장 승무원
+            elif k == 0 and stops == FIRST_CREW_STOP:
+                t.crew_pending += 1  # 보정 모드(사연 없음)의 첫 승무원
         sec["minutes"] += 1
         before = t.purchases
         if stories is None:
             reserve, ready = False, online >= TARGET_HOURS[k] * 60
         else:
-            reserve = stops >= section_stops_needed(stories[k], STORY_LEN[k])
+            reserve = story.complete  # 마지막 사연의 마지막 단계를 확인함
             ready = reserve and t.gears >= tuner[k]
         t.shop(reserve)
         sec["purchases"] += t.purchases - before
@@ -523,7 +578,6 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
                 "fuel_bought": t.fuel_bought - sec["fuel_bought"],
                 "stalled": sec["stalled"] / span,
                 "stalls": t.stall_count - sec["stall_count"],
-                "story_wait": sec["story_wait"] / span,
             })
             if tuner is not None:
                 t.gears -= tuner[k]
@@ -532,6 +586,8 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             stops = 0
             t.dist = 0.0
             t.crew_pending += 1  # 감정 해금 때 사연 승무원 합류
+            if stories is not None and k < len(stories):
+                story = StoryProgress(stories[k], STORY_LEN[k], first_crew=False)
             sec = new_sec()
     return rec
 
@@ -593,8 +649,7 @@ def table(rec, verbose):
                        f"연료 판매 비중 {r['fuel_share'] * 100:.1f}%, 기관실 상한 도달 {ec}, 조율 장치 {r['tuner_h']:.2f}시간분, {lv}")
             out.append(f"    금화 수입 {r['income_h']:,.0f}/시간, 살 업그레이드 없음 {r['capped'] * 100:.0f}%, "
                        f"장식품 {r['decor']}개(수입의 {r['decor_share'] * 100:.0f}%), 연료 구매 {r['fuel_bought']:,.0f}, "
-                       f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명, "
-                       f"스토리 대화 확인 대기 구간 시간의 {r['story_wait'] * 100:.1f}%")
+                       f"연료 부족 정지 {r['stalls']}회(구간 시간의 {r['stalled'] * 100:.1f}%), 일반 승무원 누적 {r['gen_crew']}명")
     return "\n".join(out)
 
 
@@ -611,18 +666,18 @@ def main():
         for name, buffs in SCENARIOS.items():
             confirm = IDLE_CONFIRM_MIN if name == "방치" else 0
             rec = run(buffs, policy, stories, tuner, confirm)
-            note = f" (스토리 역 확인 {confirm}분 뒤)" if confirm else ""
+            note = f" (사연 확인 {confirm}분 지연)" if confirm else ""
             print(f"\n## 검증: {name} 사용자, {policy} 구매{note}\n")
             print(table(rec, verbose))
             if len(rec) < len(EMOTIONS):
                 print(f"\n※ 400시간 안에 {EMOTIONS[len(rec)]}에 도달하지 못함")
 
-    print("\n## 검증: 방치 사용자 스토리 대화 확인 지연별 도달 시간 (최저가 구매)\n")
+    print("\n## 검증: 방치 사용자 사연 확인 지연별 도달 시간·구간 정차 수 (최저가 구매)\n")
     print("| 확인 지연 | " + " | ".join(EMOTIONS) + " |")
     print("|---|" + "---|" * len(EMOTIONS))
     for delay in (0, 10, 30, 60, 120):
         rec = run(SCENARIOS["방치"], "최저가", stories, tuner, delay)
-        cells = [f"{r['hour']:.1f}h" for r in rec] + ["-"] * (len(EMOTIONS) - len(rec))
+        cells = [f"{r['hour']:.1f}h ({r['stops']})" for r in rec] + ["-"] * (len(EMOTIONS) - len(rec))
         print(f"| {delay}분 | " + " | ".join(cells) + " |")
 
     print("\n## 검증: 가상 입력 패턴 (최저가 구매)\n")

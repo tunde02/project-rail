@@ -1,4 +1,5 @@
 using System;
+using DesktopRail.Core;
 using DesktopRail.Core.Story;
 using Godot;
 
@@ -44,8 +45,9 @@ public sealed class DialogueBubble
     /// 열린 말풍선의 표시 상태를 갱신한다. 시간이 지나도 줄을 넘기지 않는다(페이드인만 진행).
     /// canDisplay=false(접기·컷신 재생 중)면 숨기되 열림 상태와 현재 줄은 유지한다.
     /// </summary>
-    public void Update(float dt, StoryEngine story, bool canDisplay)
+    public void Update(float dt, GameSession session, bool canDisplay)
     {
+        var story = session.Story;
         if (!_open)
         {
             Hide();
@@ -61,7 +63,7 @@ public sealed class DialogueBubble
 
         if (bubble.Lines.Count == 0)
         {
-            story.AcknowledgeBubble(bubble.EntryId);
+            session.AcknowledgeBubble(bubble.EntryId);
             return;
         }
 
@@ -82,8 +84,9 @@ public sealed class DialogueBubble
     /// 말풍선 클릭: 다음 줄로 넘기거나, 마지막 줄이면 확인 완료(AcknowledgeBubble) 후 다음 대기 대화를 연다.
     /// 처리했으면 true.
     /// </summary>
-    public bool HandleClick(StoryEngine story, Vector2 position)
+    public bool HandleClick(GameSession session, Vector2 position)
     {
+        var story = session.Story;
         if (_current is null || HitRect.Size.X <= 1f || !HitRect.HasPoint(position))
             return false;
 
@@ -94,7 +97,8 @@ public sealed class DialogueBubble
             return true;
         }
 
-        story.AcknowledgeBubble(_current.EntryId);
+        // 사연 단계 확인(효과·완료)은 GameSession 경로로만 한다(PHASE3E_TECH 3.1a절).
+        session.AcknowledgeBubble(_current.EntryId);
         if (story.TryPeekBubble(out var next) && next is not null)
             BeginEntry(next);
         else

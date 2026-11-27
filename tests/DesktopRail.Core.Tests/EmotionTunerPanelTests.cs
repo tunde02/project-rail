@@ -15,24 +15,24 @@ public sealed class EmotionTunerPanelTests
 
     private static readonly double[] NoBuff = { 1.0, 1.0, 1.0, 1.0 };
 
-    /// <summary>28정차까지 진행하고 배웅 대화까지 확인해 조율 조건을 모두 갖춘 세션(M1: 대화 확인 전에는 조율 불가).</summary>
+    /// <summary>필수 사연을 모두 확인(완료)해 조율 조건을 모두 갖춘 세션(M1·PHASE3E_TECH 3.1절: 사연 완료 = 배웅 대화 확인).</summary>
     private static GameSession ClimaxReadySession(out StoryChapterData ch0) =>
         ClimaxReadySession(out ch0, Array.Empty<StoryChapterData>());
 
     private static GameSession ClimaxReadySession(out StoryChapterData ch0, IReadOnlyList<StoryChapterData> extraChapters)
     {
         ch0 = LoadStoryCh0();
-        var session = GameSession.CreateNew(new[] { ch0 }.Concat(extraChapters).ToList(), autoHoldOnEventStation: true);
+        var session = GameSession.CreateNew(new[] { ch0 }.Concat(extraChapters).ToList());
         session.Start();
         Assert.True(DevJumps.JumpToSectionClimaxReady(session));
-        AcknowledgeAllBubbles(session.Story);
+        AcknowledgeAllBubbles(session);
         return session;
     }
 
-    private static void AcknowledgeAllBubbles(StoryEngine story)
+    private static void AcknowledgeAllBubbles(GameSession session)
     {
-        while (story.TryPeekBubble(out var bubble) && bubble is not null)
-            story.AcknowledgeBubble(bubble.EntryId);
+        while (session.Story.TryPeekBubble(out var bubble) && bubble is not null)
+            session.AcknowledgeBubble(bubble.EntryId);
     }
 
     /// <summary>테스트용 최소 장: 1정차에 시작하는 사연 하나(배웅 단계에서 재료 지급)와 수동 클라이맥스 컷신.</summary>
@@ -275,7 +275,7 @@ public sealed class EmotionTunerPanelTests
         // 테스트 3 + L4: 6구간(마지막)은 구간을 열지 않으므로 OpenedNextSection=false.
         var session = SectionSession(SyntheticChapter(6, "love", "사랑"));
         AdvanceUntilStops(session, 1);
-        AcknowledgeAllBubbles(session.Story);
+        AcknowledgeAllBubbles(session);
         Assert.Equal(EmotionTunerPhase.Ready, EmotionTunerPanel.Evaluate(session.Story, session.Simulation).Phase);
 
         var unlock = session.TryUnlockCurrentEmotion();
@@ -300,7 +300,7 @@ public sealed class EmotionTunerPanelTests
         // 테스트 4: 사연·재료·톱니가 갖춰져도 정차 수가 모자라면 Gathering.
         var session = SectionSession(SyntheticChapter(6, "love", "사랑", minSectionStops: 2));
         AdvanceUntilStops(session, 1);
-        AcknowledgeAllBubbles(session.Story);
+        AcknowledgeAllBubbles(session);
 
         var gathering = EmotionTunerPanel.Evaluate(session.Story, session.Simulation);
         Assert.Equal(EmotionTunerPhase.Gathering, gathering.Phase);
@@ -314,27 +314,32 @@ public sealed class EmotionTunerPanelTests
     }
 
     [Fact]
-    public void FinalStoryDialogueUnread_BlocksTuning_EvenWhenArrivedWhileAway()
+    public void FinalStoryDialogueUnread_StoryIncomplete_BlocksTuning_EvenWhenArrivedWhileAway()
     {
-        // 테스트 5 + M1(오너 결정): 잠금 중 28정차에 도착해도, 복귀 뒤 마르타 배웅 대화를 확인하기 전에는 조율할 수 없다.
-        var session = GameSession.CreateNew(LoadStoryCh0(), autoHoldOnEventStation: true);
+        // 테스트 5 + M1(오너 결정)·PHASE3E_TECH 3.1절: 잠금 중 마지막 배웅 단계가 도착해도, 그 대화를 읽기 전에는
+        // 사연이 완료되지 않아(보상 재료도 없음) 조율할 수 없다.
+        var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
         session.SetAway(true);
-        Assert.True(DevJumps.JumpToSectionClimaxReady(session));
+        for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_4#step4"); guard++)
+        {
+            AcknowledgeAllBubbles(session);
+            Assert.True(DevJumps.JumpToNextStation(session));
+        }
         session.SetAway(false);
 
-        Assert.True(session.Story.PendingStoryDialogueCount > 0);
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_4#step4"));
         var blocked = EmotionTunerPanel.Evaluate(session.Story, session.Simulation);
         Assert.Equal(EmotionTunerPhase.Gathering, blocked.Phase);
-        Assert.Equal(4, blocked.Status!.CompletedStories);
-        Assert.Equal(4, blocked.Status.CollectedMaterials);
-        Assert.Equal("마지막 사연 대화를 먼저 확인하세요", blocked.Status.BlockReason);
+        Assert.Equal(3, blocked.Status!.CompletedStories);
+        Assert.Equal(3, blocked.Status.CollectedMaterials);
+        Assert.Equal("핵심 사연 진행 중 (3/4)", blocked.Status.BlockReason);
         double gears = session.Simulation.Gears;
-        Assert.Equal(EmotionUnlockFailure.StoryDialoguePending, session.TryUnlockCurrentEmotion().Failure);
+        Assert.Equal(EmotionUnlockFailure.StoriesIncomplete, session.TryUnlockCurrentEmotion().Failure);
         Assert.Equal(gears, session.Simulation.Gears);
         Assert.Equal(0, session.Simulation.Section);
 
-        AcknowledgeAllBubbles(session.Story);
+        AcknowledgeAllBubbles(session);
         Assert.Equal(EmotionTunerPhase.Ready, EmotionTunerPanel.Evaluate(session.Story, session.Simulation).Phase);
         Assert.True(session.TryUnlockCurrentEmotion().Succeeded);
     }

@@ -170,12 +170,8 @@
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "minSectionStops": 8,
-        "maxSectionStops": 15,
-        "requiredCompletedStories": [
-          "ch0_story_1"
-        ],
-        "skipRetroactiveOnRestore": true
+        "afterStoryConfirmed": "ch0_story_1",
+        "stopsAfterConfirm": 4
       },
       "girlStateAfter": "observing",
       "lines": [
@@ -208,11 +204,8 @@
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "minSectionStops": 16,
-        "maxSectionStops": 24,
-        "requiredCompletedStories": [
-          "ch0_story_2"
-        ]
+        "afterStoryConfirmed": "ch0_story_2",
+        "stopsAfterConfirm": 1
       },
       "girlStateAfter": "stirring",
       "lines": [

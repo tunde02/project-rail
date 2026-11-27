@@ -15,11 +15,11 @@ namespace DesktopRail.Game;
 
 /// <summary>
 /// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12·14절).
-/// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드 + 이벤트 정류장 정차 연장 연동.
+/// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드. 스토리 대화는 알림만 띄우고 정차를 늘리지 않는다(PHASE3E_TECH 3.1절).
 /// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 최소화 뷰를 뺀 모든 상태에서 창 위 휠클릭 = 최소화 뷰로(Main.MiniTab.cs).
 /// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
 /// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김. 패널 밖 여백도 클릭을 받는다(2026-11-27, 클릭 투과는 최소화 뷰 미니 탭 바깥에만).
-/// - 최소화 뷰(접힘 미니 탭, 64×64dp): 드래그로 이동(위치 저장), 좌클릭으로 일반 뷰. 이벤트 대기/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
+/// - 최소화 뷰(접힘 미니 탭, 64×64dp): 드래그로 이동(위치 저장), 좌클릭으로 일반 뷰. 대화/컷신 대기 맥동 알림 UI(12Hz) + 강제 컷신 비포커스 자동 확장.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
@@ -247,8 +247,7 @@ public partial class Main : Node2D
             if (_devDiag)
             {
                 GD.Print($"offline settled: applied={frameOutcome.Settlement.AppliedSeconds:0}s fuel={frameOutcome.Settlement.FuelProduced:0.0} " +
-                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline} " +
-                         $"storyHold={frameOutcome.Settlement.StoryHoldStationName ?? "-"}");
+                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline}");
             }
 
             // L-B: 이전 미수령 밤사이 정산(5분 이상)이 새 짧은 정산에 의해 자동 수령된 경우 토스트 안내
@@ -277,7 +276,7 @@ public partial class Main : Node2D
 
         // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·컷신 중에는 숨기되 열림 상태는 유지한다.
         bool canShowBubble = _state != DockState.Collapsed && !_cutscene.IsActive;
-        _bubble.Update(visualDt, Story, canShowBubble);
+        _bubble.Update(visualDt, _session, canShowBubble);
 
         UpdateBadgeLayout();
 
@@ -309,8 +308,8 @@ public partial class Main : Node2D
         }
         else
         {
-            // 3.5절: 접힘 중 평상시 2Hz(0.5s) 절전, 이벤트/컷신 맥동 알림 활성 시에만 12Hz(0.08s)
-            double redrawInterval = (Sim.IsEventHoldActive || Story.PendingCutsceneCount > 0 || Story.PendingStoryDialogueCount > 0) ? 0.08 : 0.5;
+            // 3.5절: 접힘 중 평상시 2Hz(0.5s) 절전, 대화/컷신 맥동 알림 활성 시에만 12Hz(0.08s)
+            double redrawInterval = (Story.PendingCutsceneCount > 0 || Story.PendingStoryDialogueCount > 0) ? 0.08 : 0.5;
             if ((_redrawTimer += delta) >= redrawInterval)
             {
                 _redrawTimer = 0;

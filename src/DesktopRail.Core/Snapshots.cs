@@ -52,14 +52,19 @@ public sealed record TrainStateSnapshot
     public StationArrivalSummary? LastArrival { get; init; }
 }
 
-/// <summary>진행 중인 핵심 사연 위치.</summary>
-public sealed record ActiveStoryProgress(string StoryId, int CurrentStep);
+/// <summary>
+/// 진행 중인 핵심 사연 위치. IsCurrentStepConfirmed: 지금 단계를 사용자가 확인(읽음)했는지.
+/// 도착으로 단계가 전달되면 false, 확인하면 true이고, true일 때만 다음 도착에서 다음 단계로 간다(PHASE3E_TECH 3.1a절).
+/// </summary>
+public sealed record ActiveStoryProgress(string StoryId, int CurrentStep, bool IsCurrentStepConfirmed = false);
 
 /// <summary>장별 스토리 진행 상태(M8 다장 확장 대비).</summary>
 public sealed record ChapterProgressSnapshot
 {
     public ActiveStoryProgress? ActiveStory { get; init; }
     public int AmbientCursor { get; init; }
+    /// <summary>사연 ID → 그 사연의 마지막 단계를 확인한 구간 정차 번호(SectionStops). 다음 사연 시작·사연에 묶인 이벤트가 쓴다(3.2·3.3절).</summary>
+    public Dictionary<string, int> StoryConfirmedAtStop { get; init; } = new();
 }
 
 /// <summary>놓친 대사 일지 항목.</summary>
@@ -86,7 +91,6 @@ public sealed record StoryStateSnapshot
     public List<string> Flags { get; init; } = new();
     public List<string> PendingCutsceneIds { get; init; } = new();
     public List<string> ViewedCodexIds { get; init; } = new();
-    public List<string> PendingStationHoldEntryIds { get; init; } = new();
     /// <summary>확인 대기 중인 스토리 대화 ID(큐 순서 유지, 15.4절). 구 세이브는 빈 리스트로 하위 호환.</summary>
     public List<string> PendingStoryDialogueIds { get; init; } = new();
     public List<JournalEntry> Journal { get; init; } = new();
@@ -310,6 +314,9 @@ public static class SnapshotJson
                 cleanChapterProgress[chId] = prog with
                 {
                     AmbientCursor = Math.Max(0, prog.AmbientCursor),
+                    StoryConfirmedAtStop = (prog.StoryConfirmedAtStop ?? new())
+                        .Where(kv => !string.IsNullOrWhiteSpace(kv.Key))
+                        .ToDictionary(kv => kv.Key, kv => Math.Max(0, kv.Value), StringComparer.Ordinal),
                 };
             }
         }
@@ -325,12 +332,6 @@ public static class SnapshotJson
             Flags = (st.Flags ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             PendingCutsceneIds = (st.PendingCutsceneIds ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList(),
             ViewedCodexIds = (st.ViewedCodexIds ?? new())
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Select(x => x.Trim())
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(x => x, StringComparer.Ordinal)
-                .ToList(),
-            PendingStationHoldEntryIds = (st.PendingStationHoldEntryIds ?? new())
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Select(x => x.Trim())
                 .Distinct(StringComparer.Ordinal)
