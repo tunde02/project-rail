@@ -22,9 +22,10 @@ public class SaveSnapshotTests
         session.Start();
 
         session.Simulation.GrantResources(50_000, 5_000);
-        for (int i = 0; i < 9; i++) Assert.True(session.Simulation.TryUpgrade(ZoneType.Inn, 0));
-        Assert.True(session.Simulation.TryAddCar(ZoneType.Inn));
-        session.Advance(700.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착 + 부분 주행 + 그룹3 버프 누적
+        for (int i = 0; i < 9; i++) Assert.True(session.Simulation.TryUpgrade(ZoneType.Inn));
+        session.Advance(604.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
+        Assert.True(session.Simulation.TryAddCabin(ZoneType.Inn)); // 정차 중 선실 증설
+        session.Advance(96.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 출발 + 부분 주행 + 여관 버프 누적
         Assert.True(session.Simulation.AddCrew("crew_ch0_first", "루카"));
         session.Simulation.ApplyOffline(1800.0); // 미수령 오프라인 보상 보존
 
@@ -51,10 +52,12 @@ public class SaveSnapshotTests
         Assert.Equal(session.Simulation.DistanceProgress, restored.Simulation.DistanceProgress, Tol);
         Assert.Equal(session.Simulation.SectionStops, restored.Simulation.SectionStops);
         Assert.Equal(session.Simulation.MotionState, restored.Simulation.MotionState);
-        Assert.Equal(session.Simulation.TotalCarCount, restored.Simulation.TotalCarCount);
+        Assert.Equal(session.Simulation.TotalVisualCarCount, restored.Simulation.TotalVisualCarCount);
+        Assert.Equal(session.Simulation.TotalCabinCount, restored.Simulation.TotalCabinCount);
+        Assert.Equal(session.Simulation.ZoneOf(ZoneType.Inn).Level, restored.Simulation.ZoneOf(ZoneType.Inn).Level);
+        Assert.Equal(session.Simulation.ZoneOf(ZoneType.Inn).Cabins, restored.Simulation.ZoneOf(ZoneType.Inn).Cabins);
         Assert.Equal(session.Simulation.Crew.Count, restored.Simulation.Crew.Count);
         Assert.Equal(session.Simulation.Crew[0].AssignedZone, restored.Simulation.Crew[0].AssignedZone);
-        Assert.Equal(session.Simulation.Crew[0].AssignedCarIndex, restored.Simulation.Crew[0].AssignedCarIndex);
         Assert.Equal(session.Simulation.PendingOfflineFuel, restored.Simulation.PendingOfflineFuel, Tol);
 
         Assert.Equal(session.Story.Journal.Count, restored.Story.Journal.Count);
@@ -119,13 +122,13 @@ public class SaveSnapshotTests
         string nullSubObjects = """{ "schemaVersion": 1, "train": null, "story": null, "audio": null, "ui": null }""";
         var s1 = SnapshotJson.Deserialize(nullSubObjects);
         var g1 = GameSession.FromSnapshot(s1, new[] { ch0 });
-        Assert.Equal(4, g1.Simulation.TotalCarCount);
+        Assert.Equal(4, g1.Simulation.TotalVisualCarCount);
         Assert.False(g1.IsInGarage);
 
         string nullItems = """
         {
           "schemaVersion": 1,
-          "train": { "cars": [null], "crew": [null] },
+          "train": { "zones": [null], "crew": [null] },
           "story": {
             "firedEventIds": [null, ""],
             "journal": [null],
@@ -137,7 +140,7 @@ public class SaveSnapshotTests
         """;
         var s2 = SnapshotJson.Deserialize(nullItems);
         var g2 = GameSession.FromSnapshot(s2, new[] { ch0 });
-        Assert.Equal(4, g2.Simulation.TotalCarCount);
+        Assert.Equal(4, g2.Simulation.TotalVisualCarCount);
         Assert.Empty(g2.Simulation.Crew);
         Assert.Empty(g2.Story.Journal);
         Assert.Equal(1f, s2.Audio.AsmrVolume);
@@ -226,10 +229,10 @@ public class SaveSnapshotTests
             MaxUnlockedSection = -5,
             Coins = -100,
             FuelTank = 999_999,
-            Cars = new(), // 빈 칸 목록
+            Zones = new(), // 빈 구역 목록
             Crew = new()
             {
-                new CrewMemberSnapshot("c1", "루카", CrewKind.Story, true, ZoneType.Inn, 99), // 없는 칸 인덱스
+                new CrewMemberSnapshot("c1", "루카", CrewKind.Story, true, (ZoneType)99), // 잘못된 구역
             },
         };
 
@@ -238,7 +241,8 @@ public class SaveSnapshotTests
         Assert.Equal(6, sim.Section);
         Assert.Equal(0.0, sim.Coins, Tol);
         Assert.Equal(sim.TankCapacity, sim.FuelTank, Tol);
-        Assert.Equal(4, sim.TotalCarCount); // 4구역 최소 1칸 보장
-        Assert.False(sim.Crew[0].IsAssigned); // 잘못된 칸 배치는 미배치로 안전 강등
+        Assert.Equal(4, sim.TotalVisualCarCount); // 4구역 최소 1칸 보장
+        Assert.Equal(3, sim.TotalCabinCount); // 3구역 최소 1선실 보장
+        Assert.False(sim.Crew[0].IsAssigned); // 잘못된 구역 배치는 미배치로 안전 강등
     }
 }

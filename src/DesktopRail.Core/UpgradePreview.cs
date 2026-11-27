@@ -1,14 +1,13 @@
 namespace DesktopRail.Core;
 
-/// <summary>업그레이드·칸 증설 프리뷰에서 노출하는 수치 지표 식별자(L1: Core에 UI 문자열 미포함).</summary>
+/// <summary>효율 업그레이드·선실 증설 프리뷰에서 노출하는 수치 지표 식별자(L1: Core에 UI 문자열 미포함).</summary>
 public enum MetricId
 {
     FuelProductionPerMin,
-    CarProductionMultiplier,
+    ZoneProductionMultiplier,
     TrainSpeedMultiplier,
     FuelBurnPerMin,
     RestartFuelThreshold,
-    CarSeats,
     TotalSeats,
     GearProductionPerMin,
     GearStorageCapacity,
@@ -25,10 +24,9 @@ public readonly record struct MetricDelta(
     public double Delta => After - Before;
 }
 
-/// <summary>시설 업그레이드 1회 실행 시 비용 및 전후 수치 프리뷰(읽기 전용).</summary>
+/// <summary>구역 효율 업그레이드 1회 실행 시 비용 및 전후 수치 프리뷰(읽기 전용).</summary>
 public sealed record UpgradePreview(
     ZoneType Zone,
-    int CarIndex,
     int CurrentLevel,
     int NextLevel,
     int MaxLevel,
@@ -40,15 +38,18 @@ public sealed record UpgradePreview(
     MetricDelta Primary,
     IReadOnlyList<MetricDelta> SecondaryEffects);
 
-/// <summary>칸 증설 1회 실행 시 비용 및 전후 수치 프리뷰(읽기 전용).</summary>
-public sealed record AddCarPreview(
+/// <summary>선실 증설 1회 실행 시 비용 및 전후 수치 프리뷰(읽기 전용, PHASE3E_TECH 5.2절).</summary>
+public sealed record AddCabinPreview(
     ZoneType Zone,
-    int CurrentCarCount,
-    int NextCarCount,
-    int MaxCars,
+    int CurrentCabins,
+    int NextCabins,
+    int MaxCabins,
+    int CurrentVisualCars,
+    int NextVisualCars,
     bool IsEngineFixed,
-    bool IsAtMaxCars,
-    bool IsLevelUnlocked,
+    bool IsAtMaxCabins,
+    bool IsDocked,
+    bool HasEnoughResources,
     bool CanAfford,
     double CoinCost,
     double GearCost,

@@ -11,11 +11,10 @@ public static class MetricFormatter
     public static string FormatLabel(MetricId id) => id switch
     {
         MetricId.FuelProductionPerMin => "연료 생산",
-        MetricId.CarProductionMultiplier => "이 칸 배율",
+        MetricId.ZoneProductionMultiplier => "구역 배율",
         MetricId.TrainSpeedMultiplier => "주행 속도",
         MetricId.FuelBurnPerMin => "연료 소비",
         MetricId.RestartFuelThreshold => "재출발 연료",
-        MetricId.CarSeats => "이 칸 좌석",
         MetricId.TotalSeats => "총 좌석",
         MetricId.GearProductionPerMin => "톱니 생산",
         MetricId.GearStorageCapacity => "공방 창고",
@@ -27,12 +26,11 @@ public static class MetricFormatter
     public static string FormatShortLabel(MetricId id) => id switch
     {
         MetricId.FuelProductionPerMin => "연료",
-        MetricId.CarProductionMultiplier => "배율",
+        MetricId.ZoneProductionMultiplier => "배율",
         MetricId.TrainSpeedMultiplier => "속도",
         MetricId.FuelBurnPerMin => "소비",
         MetricId.RestartFuelThreshold => "재출발",
-        MetricId.CarSeats => "좌석",
-        MetricId.TotalSeats => "총 좌석",
+        MetricId.TotalSeats => "좌석",
         MetricId.GearProductionPerMin => "톱니",
         MetricId.GearStorageCapacity => "창고",
         MetricId.LoadMultiplier => "하중",
@@ -43,15 +41,14 @@ public static class MetricFormatter
     public static string FormatValue(MetricId id, double value) => id switch
     {
         MetricId.FuelProductionPerMin => $"{value:0.00}/분",
-        MetricId.CarProductionMultiplier => $"×{value:0.00}",
+        MetricId.ZoneProductionMultiplier => $"×{value:0.00}",
         MetricId.TrainSpeedMultiplier => $"×{value:0.00}",
         MetricId.FuelBurnPerMin => $"{value:0.00}/분",
         MetricId.RestartFuelThreshold => $"{value:0.0}",
-        MetricId.CarSeats => $"{value:0.0}석",
         MetricId.TotalSeats => $"{value:0.0}석",
         MetricId.GearProductionPerMin => $"{value:0.00}/분",
         MetricId.GearStorageCapacity => $"{value:0}",
-        MetricId.LoadMultiplier => $"×{value:0.0}",
+        MetricId.LoadMultiplier => $"×{value:0.00}",
         MetricId.FuelTankCapacity => $"{value:0}",
         _ => $"{value:0.##}",
     };
@@ -63,15 +60,14 @@ public static class MetricFormatter
         return id switch
         {
             MetricId.FuelProductionPerMin => $"{sign}{abs:0.00}/분",
-            MetricId.CarProductionMultiplier => $"{sign}{abs:0.00}",
+            MetricId.ZoneProductionMultiplier => $"{sign}{abs:0.00}",
             MetricId.TrainSpeedMultiplier => $"{sign}{abs:0.00}",
             MetricId.FuelBurnPerMin => $"{sign}{abs:0.00}/분",
             MetricId.RestartFuelThreshold => $"{sign}{abs:0.0}",
-            MetricId.CarSeats => $"{sign}{abs:0.0}",
             MetricId.TotalSeats => $"{sign}{abs:0.0}",
             MetricId.GearProductionPerMin => $"{sign}{abs:0.00}/분",
             MetricId.GearStorageCapacity => $"{sign}{abs:0}",
-            MetricId.LoadMultiplier => $"{sign}{abs:0.0}",
+            MetricId.LoadMultiplier => $"{sign}{abs:0.00}",
             MetricId.FuelTankCapacity => $"{sign}{abs:0}",
             _ => $"{sign}{abs:0.##}",
         };
@@ -89,9 +85,9 @@ public static class MetricFormatter
         return delta.Id switch
         {
             MetricId.FuelProductionPerMin => $"{sign}{abs:0.00}/분",
-            MetricId.TotalSeats or MetricId.CarSeats => $"{sign}{abs:0.0}석",
+            MetricId.TotalSeats => $"{sign}{abs:0.0}석",
             MetricId.GearProductionPerMin => $"{sign}{abs:0.00}/분",
-            MetricId.LoadMultiplier => $"{sign}{abs:0.0}",
+            MetricId.LoadMultiplier => $"{sign}{abs:0.00}",
             _ => FormatDeltaSigned(delta.Id, delta.Delta),
         };
     }
@@ -103,15 +99,14 @@ public static class MetricFormatter
     private static string FormatValueBare(MetricId id, double value) => id switch
     {
         MetricId.FuelProductionPerMin => $"{value:0.00}",
-        MetricId.CarProductionMultiplier => $"×{value:0.00}",
+        MetricId.ZoneProductionMultiplier => $"×{value:0.00}",
         MetricId.TrainSpeedMultiplier => $"×{value:0.00}",
         MetricId.FuelBurnPerMin => $"{value:0.00}",
         MetricId.RestartFuelThreshold => $"{value:0.0}",
-        MetricId.CarSeats => $"{value:0.0}",
         MetricId.TotalSeats => $"{value:0.0}",
         MetricId.GearProductionPerMin => $"{value:0.00}",
         MetricId.GearStorageCapacity => $"{value:0}",
-        MetricId.LoadMultiplier => $"×{value:0.0}",
+        MetricId.LoadMultiplier => $"×{value:0.00}",
         MetricId.FuelTankCapacity => $"{value:0}",
         _ => $"{value:0.##}",
     };

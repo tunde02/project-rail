@@ -111,6 +111,7 @@
 | 27 | 11-27 | [Phase 3E ⓪ — TrainSimulation 파일 분리](2026-11-27_phase-3e-0-trainsimulation-파일-분리.md) | Claude(데스크탑 앱 메인) + Sonnet 서브에이전트 | 동작 변경 없는 분리 1143→584줄, 서브에이전트 734줄 보고 뒤 메인이 더 옮김, 오너가 목적을 되묻자 캡슐화를 깬 스냅샷 매퍼를 partial로 보정, 테스트 234개 무수정 PASS, 교차 검토 생략(기계적 확인) |
 | 28 | 11-27 | [Phase 3E ① — 사연 분리, 실기 피드백, D7, Gemini 구현 검토](2026-11-27_phase-3e-1-사연-분리.md) | Claude(데스크탑 앱 메인) + Opus 서브에이전트, Gemini 검토(오너가 구글 앱에서 실행) | 정차 연장 제거·읽어야 진행, 실기 3건(루카 만남·합류 분리, 최소화 뷰는 뷰만), 오너 질문에서 D7(대화 쌓임 방지), Gemini 7건 전부 반영(5 Claude + 2 Gemini), 루카 합류 대사 작성, 테스트 234→243, 주 에이전트를 Gemini로 전환 |
 | 29 | 11-27 | [Phase 3E ② — K1 무작위 버프](2026-11-27_phase-3e-2-무작위-버프.md) | Gemini(Antigravity 메인) | 세는 키마다 4게이지 무작위 1/4 분배·게이지당 40타·공용 5초 유지, 시각화·UI 문구·시뮬레이터(평균 ×1.13, 0구간 조율 톱니 150) 갱신, 테스트 243→246, 교차 검토 생략(작은 단위) |
+| 30 | 11-27 | [Phase 3E ③ — R4 선실 개수](2026-11-27_phase-3e-3-선실-개수.md) | Gemini(Antigravity 메인) | `TrainCar`→`ZoneState`(효율 L+선실 C+승무원), 그림 칸 V·연속 승무원 분모 D·연속 하중·정차 중 선실 증설, UI·시뮬레이터·스냅샷 개편, 테스트 246→247 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

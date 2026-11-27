@@ -4,17 +4,16 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core;
 
-/// <summary>열차 칸 직렬화 스냅샷.</summary>
-public sealed record TrainCarSnapshot(ZoneType Zone, int Level);
+/// <summary>열차 구역 직렬화 스냅샷(PHASE3E_TECH 5.3절).</summary>
+public sealed record ZoneSnapshot(ZoneType Zone, int Level, int Cabins);
 
-/// <summary>승무원 직렬화 스냅샷.</summary>
+/// <summary>승무원 직렬화 스냅샷(구역 단위 배치).</summary>
 public sealed record CrewMemberSnapshot(
     string Id,
     string Name,
     CrewKind Kind,
     bool IsPlacementSettled,
-    ZoneType? AssignedZone,
-    int? AssignedCarIndex);
+    ZoneType? AssignedZone);
 
 /// <summary>TrainSimulation 직렬화 스냅샷(버전은 최상위 SaveGameSnapshot에서 단일 관리, M5).</summary>
 public sealed record TrainStateSnapshot
@@ -47,7 +46,7 @@ public sealed record TrainStateSnapshot
     public double PendingOfflineGears { get; init; }
     public double PendingOfflineSeconds { get; init; }
 
-    public List<TrainCarSnapshot> Cars { get; init; } = new();
+    public List<ZoneSnapshot> Zones { get; init; } = new();
     public List<CrewMemberSnapshot> Crew { get; init; } = new();
     public StationArrivalSummary? LastArrival { get; init; }
 }
@@ -259,8 +258,8 @@ public static class SnapshotJson
         var a = s.Audio ?? new AudioSettingsSnapshot();
         var u = s.Ui ?? new UiSettingsSnapshot();
 
-        var cleanCars = (t.Cars ?? new())
-            .Where(c => c is not null)
+        var cleanZones = (t.Zones ?? new())
+            .Where(z => z is not null)
             .ToList();
         var cleanCrew = (t.Crew ?? new())
             .Where(c => c is not null)
@@ -280,7 +279,7 @@ public static class SnapshotJson
             PendingOfflineFuel = SanitizeNonNegative(t.PendingOfflineFuel),
             PendingOfflineGears = SanitizeNonNegative(t.PendingOfflineGears),
             PendingOfflineSeconds = SanitizeNonNegative(t.PendingOfflineSeconds),
-            Cars = cleanCars,
+            Zones = cleanZones,
             Crew = cleanCrew,
             LastArrival = t.LastArrival is null
                 ? null

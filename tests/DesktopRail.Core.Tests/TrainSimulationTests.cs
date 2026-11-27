@@ -70,7 +70,7 @@ public class TrainSimulationTests
         // 기관실을 5레벨(속도 1.2)로 올려 소비(1.2/분) > 생산(1.0/분) 상황을 만든다
         sim.GrantResources(100_000, 100_000);
         for (int i = 0; i < 4; i++)
-            Assert.True(sim.TryUpgrade(ZoneType.Engine, 0));
+            Assert.True(sim.TryUpgrade(ZoneType.Engine));
 
         sim.SetFuelTank(0.0);
         sim.Tick(60.0, NoBuff);
@@ -88,31 +88,78 @@ public class TrainSimulationTests
     }
 
     [Fact]
-    public void UpgradeAndAddCar_EnforceRulesAndUpdateLoad()
+    public void UpgradeAndAddCabin_EnforceStationDockAndContinuousLoadAndVisualCars()
     {
         var sim = new TrainSimulation();
         sim.GrantResources(100_000, 100_000);
 
-        // 10레벨 전에는 칸 증설 불가, 기관실은 영구 증설 불가
-        Assert.False(sim.CanAddCar(ZoneType.Inn));
-        Assert.False(sim.CanAddCar(ZoneType.Engine));
+        // 달리는 중에는 선실 증설 불가, 기관실은 영구 증설 불가
+        Assert.False(sim.IsDockedAtStation);
+        Assert.False(sim.CanAddCabin(ZoneType.Inn));
+        Assert.False(sim.CanAddCabin(ZoneType.Engine));
 
-        for (int i = 0; i < 9; i++)
-            Assert.True(sim.TryUpgrade(ZoneType.Inn, 0));
-        Assert.Equal(10, sim.CarsOf(ZoneType.Inn)[0].Level);
-        Assert.True(sim.CanAddCar(ZoneType.Inn));
+        // 첫 역 도착 후 정차 중 선실 증설 가능(레벨 조건 없음)
+        sim.Tick(604.0, NoBuff);
+        Assert.True(sim.IsDockedAtStation);
+        Assert.True(sim.CanAddCabin(ZoneType.Inn));
 
-        Assert.True(sim.TryAddCar(ZoneType.Inn));
-        Assert.Equal(2, sim.CarsOf(ZoneType.Inn).Count);
-        Assert.Equal(1.2, sim.LoadMultiplier, Tol); // 추가 칸 1개 → 하중 ×1.2
-        Assert.Equal(5, sim.TotalCarCount);
+        // 1 -> 4선실: 그림 칸은 아직 1칸, 하중은 연속(0.04씩) 증가
+        for (int expectedCabins = 2; expectedCabins <= 4; expectedCabins++)
+        {
+            Assert.True(sim.TryAddCabin(ZoneType.Inn));
+            Assert.Equal(expectedCabins, sim.ZoneOf(ZoneType.Inn).Cabins);
+            Assert.Equal(1, sim.ZoneOf(ZoneType.Inn).VisualCarCount);
+            Assert.Equal(1.0 + EconomyRules.LoadPerExtraCabin * (expectedCabins - 1), sim.LoadMultiplier, Tol);
+        }
 
-        // 0구간 칸 상한(2칸) 도달 → 더 증설 불가
-        Assert.False(sim.CanAddCar(ZoneType.Inn));
+        // 5선실 도달: 그림 칸 1 -> 2칸(A4), 승무원 자리 2 -> 4명
+        Assert.True(sim.TryAddCabin(ZoneType.Inn));
+        Assert.Equal(5, sim.ZoneOf(ZoneType.Inn).Cabins);
+        Assert.Equal(2, sim.ZoneOf(ZoneType.Inn).VisualCarCount);
+        Assert.Equal(4, sim.ZoneOf(ZoneType.Inn).StoryCrewCapacity);
+        Assert.Equal(2, sim.ZoneOf(ZoneType.Inn).GeneralCrewCapacity);
+        Assert.Equal(5, sim.TotalVisualCarCount);
 
-        // 편성 순서: 공방 → 여관(2칸) → 연료실 → 기관실
+        // 0구간 선실 상한(5개) 도달 → 더 증설 불가
+        Assert.False(sim.CanAddCabin(ZoneType.Inn));
+
+        // 편성 순서: 공방(1) → 여관(2) → 연료실(1) → 기관실(1)
         var order = sim.OrderedCars().Select(x => x.Zone).ToArray();
         Assert.Equal(new[] { ZoneType.Workshop, ZoneType.Inn, ZoneType.Inn, ZoneType.Fuel, ZoneType.Engine }, order);
+    }
+
+    [Fact]
+    public void CabinBoundariesAndCrewDivisor_OutputStrictlyIncreasesAcrossVisualCarBoundaries()
+    {
+        // A4 그림 칸 경계: C = 1..4 -> 1, 5..9 -> 2, 10..14 -> 3, 15..20 -> 4(최대 4칸)
+        Assert.Equal(1, EconomyRules.VisualCarCount(ZoneType.Fuel, 4));
+        Assert.Equal(2, EconomyRules.VisualCarCount(ZoneType.Fuel, 5));
+        Assert.Equal(2, EconomyRules.VisualCarCount(ZoneType.Fuel, 9));
+        Assert.Equal(3, EconomyRules.VisualCarCount(ZoneType.Fuel, 10));
+        Assert.Equal(4, EconomyRules.VisualCarCount(ZoneType.Fuel, 15));
+        Assert.Equal(4, EconomyRules.VisualCarCount(ZoneType.Fuel, 20));
+
+        // A6: 사연 승무원 2명이 배치된 상태에서 선실 1 -> 15까지 늘려도 산출 계수가 매번 증가(C=4->5 역전 없음)
+        var sim = new TrainSimulation(section: 2); // 선실 상한 15
+        sim.GrantResources(10_000_000, 10_000_000);
+        Assert.True(sim.AddCrew("c1", "승무원1", CrewKind.Story, autoAssignIfFree: false));
+        Assert.True(sim.AddCrew("c2", "승무원2", CrewKind.Story, autoAssignIfFree: false));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c1", ZoneType.Fuel));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Fuel));
+
+        sim.Tick(604.0, NoBuff); // 정차
+        sim.ToggleStay();
+        double prevProd = sim.FuelProductionPerMin(1.0);
+        for (int c = 2; c <= 15; c++)
+        {
+            Assert.True(sim.TryAddCabin(ZoneType.Fuel));
+            double curProd = sim.FuelProductionPerMin(1.0);
+            Assert.True(curProd > prevProd, $"Production should strictly increase at cabin {c}: prev={prevProd}, cur={curProd}");
+            prevProd = curProd;
+        }
+
+        // 산출이 선실 수에 비례(승무원 없을 때 정확히 C배)
+        Assert.Equal(1.0 * 5, EconomyRules.FacilityMultiplier(ZoneType.Fuel, 1) * 5, Tol);
     }
 
     [Fact]

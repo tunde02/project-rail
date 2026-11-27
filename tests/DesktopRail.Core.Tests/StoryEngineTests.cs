@@ -197,7 +197,7 @@ public class StoryEngineTests
 
         // 첫 연료 부족 정지 튜토리얼도 Forced 컷신
         restored.Simulation.GrantResources(100_000, 100_000);
-        for (int i = 0; i < 4; i++) Assert.True(restored.Simulation.TryUpgrade(ZoneType.Engine, 0));
+        for (int i = 0; i < 4; i++) Assert.True(restored.Simulation.TryUpgrade(ZoneType.Engine));
         restored.Simulation.SetFuelTank(0);
         restored.Advance(60.0, NoBuff);
         Assert.True(restored.Story.TryPeekCutscene(out var stallTut));
@@ -406,6 +406,7 @@ public class StoryEngineTests
             session.Advance(60.0, NoBuff);
             ConfirmAll(session);
         }
+        session.Simulation.GrantResources(0, EconomyRules.EmotionTunerCost(0));
         Assert.True(session.TryUnlockCurrentEmotion().Succeeded);
         Assert.Equal(1, session.Story.CountPendingCutscenes(CutsceneDisplayMode.Notification));
         Assert.Equal(0, session.Story.CountPendingCutscenes(CutsceneDisplayMode.Forced));
@@ -485,7 +486,8 @@ public class StoryEngineTests
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned && c.IsPlacementSettled);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
 
-        // 3. 오너 결정 1: 30정차 사연 4 완료(배웅 확인) 즉시(0구간 톱니 충족) 조율 가능
+        // 3. 오너 결정 1: 30정차 사연 4 완료(배웅 확인) 즉시(조율 톱니 충족 시) 조율 가능
+        session.Simulation.GrantResources(0, EconomyRules.EmotionTunerGears[0]);
         var tunerStatus = session.Story.GetEmotionTunerStatus(session.Simulation)!;
         Assert.Equal("joy", tunerStatus.EmotionId);
         Assert.Equal(EconomyRules.EmotionTunerGears[0], tunerStatus.RequiredGears, 1e-6);
@@ -585,7 +587,7 @@ public class StoryEngineTests
         Assert.Equal(EmotionUnlockFailure.WrongSection, multiStory.TryUnlockEmotion("love", wrongSecSim).Failure);
 
         var sim = new TrainSimulation(section: 6);
-        sim.GrantResources(0, 10_000);
+        sim.GrantResources(0, EconomyRules.EmotionTunerCost(6));
         var story = new StoryEngine(ch6);
         var session = new GameSession(sim, story);
 

@@ -67,7 +67,7 @@ public class TrainSimulationPhase3Tests
         // 연료 부족 정지 상태에서 구간 전환 시 StalledOutOfFuel 유지
         var stalled = new TrainSimulation(section: 0);
         stalled.GrantResources(100_000, 100_000);
-        for (int i = 0; i < 4; i++) Assert.True(stalled.TryUpgrade(ZoneType.Engine, 0));
+        for (int i = 0; i < 4; i++) Assert.True(stalled.TryUpgrade(ZoneType.Engine));
         stalled.SetFuelTank(0.0);
         stalled.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.StalledOutOfFuel, stalled.MotionState);
@@ -91,15 +91,14 @@ public class TrainSimulationPhase3Tests
         Assert.True(c1.IsAssigned);
         Assert.True(c1.IsPlacementSettled);
         Assert.Equal(ZoneType.Engine, c1.AssignedZone);
-        Assert.Equal(0, c1.AssignedCarIndex);
         Assert.Equal(1, sim.SettledStoryCrewCount);
-        Assert.Equal(1, sim.CarsOf(ZoneType.Engine)[0].StoryCrew);
+        Assert.Equal(1, sim.ZoneOf(ZoneType.Engine).StoryCrew);
         Assert.Equal(1.2, sim.SpeedMultiplier(1.0), Tol);
 
         // 1번째 승무원 무료 재배치 (M2: 비용 0, 순번 유지)
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c1", ZoneType.Inn, 0));
-        Assert.Equal(0, sim.CarsOf(ZoneType.Engine)[0].StoryCrew);
-        Assert.Equal(1, sim.CarsOf(ZoneType.Inn)[0].StoryCrew);
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c1", ZoneType.Inn));
+        Assert.Equal(0, sim.ZoneOf(ZoneType.Engine).StoryCrew);
+        Assert.Equal(1, sim.ZoneOf(ZoneType.Inn).StoryCrew);
         Assert.Equal(1, sim.SettledStoryCrewCount);
 
         // 2번째 승무원: 정상 순번(n=2) = 100 * 1.6^1 = 160G
@@ -109,13 +108,13 @@ public class TrainSimulationPhase3Tests
         Assert.False(c2.IsAssigned); // 유료라 대기실 등록
 
         // 금화 부족 시 실패
-        Assert.Equal(CrewAssignResult.InsufficientCoins, sim.TryAssignCrew("c2", ZoneType.Workshop, 0));
+        Assert.Equal(CrewAssignResult.InsufficientCoins, sim.TryAssignCrew("c2", ZoneType.Workshop));
         Assert.False(c2.IsPlacementSettled);
 
         // 160G 지급 후 배치 성공 → 공방 생산·창고 용량 +20%
         double baseWorkshopCap = sim.GearStorageCapacity;
         sim.GrantResources(160.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Workshop, 0));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Workshop));
         Assert.Equal(0.0, sim.Coins, Tol);
         Assert.True(c2.IsPlacementSettled);
         Assert.Equal(baseWorkshopCap * 1.2, sim.GearStorageCapacity, Tol);
@@ -124,19 +123,19 @@ public class TrainSimulationPhase3Tests
         Assert.Equal(256.0, sim.NextStoryCrewPlacementCost, Tol);
         Assert.True(sim.AddCrew("c3", "마르타"));
         sim.GrantResources(256.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c3", ZoneType.Fuel, 0));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c3", ZoneType.Fuel));
         Assert.Equal(1.2, sim.FuelProductionPerMin(1.0), Tol);
 
-        // 칸 슬롯 상한(사연 승무원 최대 2명) 검증
+        // 구역 승무원 자리 상한(1칸 = 사연 승무원 최대 2명) 검증
         Assert.True(sim.AddCrew("c4", "테스트4"));
         sim.GrantResources(1000.0, 0.0);
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c4", ZoneType.Fuel, 0));
-        Assert.Equal(CrewAssignResult.CarSlotFull, sim.TryAssignCrew("c1", ZoneType.Fuel, 0));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c4", ZoneType.Fuel));
+        Assert.Equal(CrewAssignResult.ZoneSlotFull, sim.TryAssignCrew("c1", ZoneType.Fuel));
 
         // 배치 해제 후 재할당은 무료(IsPlacementSettled 유지)
         double coinsBefore = sim.Coins;
         Assert.True(sim.UnassignCrew("c2"));
-        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Engine, 0));
+        Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Engine));
         Assert.Equal(coinsBefore, sim.Coins, Tol);
     }
 
@@ -204,7 +203,7 @@ public class TrainSimulationPhase3Tests
         // 연료 정지 상태에서 오프라인 수령으로 30분분 이상 채워지면 즉시 Running 복구
         var stalled = new TrainSimulation();
         stalled.GrantResources(100_000, 100_000);
-        for (int i = 0; i < 4; i++) Assert.True(stalled.TryUpgrade(ZoneType.Engine, 0));
+        for (int i = 0; i < 4; i++) Assert.True(stalled.TryUpgrade(ZoneType.Engine));
         stalled.SetFuelTank(0.0);
         stalled.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.StalledOutOfFuel, stalled.MotionState);

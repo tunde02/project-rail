@@ -32,11 +32,11 @@ public static class EconomyRules
     public static readonly int[] SectionStationCounts = { 3, 4, 4, 5, 5, 6, 6 };
 
     // Phase 3: 구간별 핵심 사연·감정 조율·승무원·오프라인·알림 규칙 (tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11 단일 권위 출처)
-    public static readonly int[] SectionCoreStoryCounts = { 4, 6, 9, 8, 8, 9, 7 }; // 총 51개 (0구간 4×4=정준 28정차 확정, 루카 만남·합류에 밀려 제때 읽으면 30정차)
+    public static readonly int[] SectionCoreStoryCounts = { 4, 7, 8, 9, 10, 9, 8 }; // 총 55개 (③ 선실 개수 임시 수치 기준, ④에서 재보정)
     public static readonly int[] SectionStoryLengths = { 4, 5, 5, 6, 6, 7, 8 };
     public const int StoryCycleMultiplier = 2;
     public static readonly string[] EmotionIds = { "joy", "curiosity", "delight", "sadness", "anger", "fear", "love" };
-    public static readonly double[] EmotionTunerGears = { 150.0, 620.0, 1260.0, 2030.0, 3710.0, 4650.0, 7830.0 }; // economy_sim.py 보정 결과(GDD 4.4.11)
+    public static readonly double[] EmotionTunerGears = { 460.0, 5790.0, 9480.0, 14160.0, 29290.0, 37400.0, 71160.0 }; // economy_sim.py 보정 결과(③ 임시 수치, ④에서 재보정)
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
@@ -54,7 +54,7 @@ public static class EconomyRules
 
     public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
     public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
-    public const double LoadPerExtraCar = 0.2;      // 기본 3칸(연료·여관·공방) 초과 칸당 소비 +20%
+    public const double LoadPerExtraCabin = 0.04;   // 기본 3선실(연료·여관·공방 각 1) 초과 선실당 소비 +4% (임시값, ④에서 확정, PHASE3E_TECH 5.1절)
     public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
     public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
     public const double TankHours = 8.0;            // 연료 탱크 용량: 1레벨 소비의 8시간분 × 하중
@@ -75,10 +75,10 @@ public static class EconomyRules
 
     public const double UpgradeGrowth = 1.2;
     public const double EngineUpgradeGrowth = 1.45;
-    public const double CarBaseCoin = 2000.0;
-    public const double CarBaseGear = 300.0;
-    public const double CarCostGrowth = 3.5;
-    public const int CarUnlockLevel = 10;
+    public const double CabinGrowth = 1.25;         // 선실 증설 비용 증가율 (임시값, ④에서 확정, PHASE3E_TECH 5.2절)
+    public const double CabinBaseGear = 10.0;       // 선실 증설 톱니 기본값 (세 구역 동일, 임시값)
+    public const int CabinsPerVisualCar = 5;        // 선실 5개마다 그림 칸 +1 (최대 +3 → 총 4칸, A4)
+    public const int MaxExtraVisualCars = 3;
 
     public static readonly double[] StationPriceMultipliers = { 1.0, 0.8, 1.2, 0.9, 1.3, 1.1 };
 
@@ -124,30 +124,50 @@ public static class EconomyRules
         return zone == ZoneType.Engine ? 7 + 3 * k : 13 + 2 * k;
     }
 
-    /// <summary>구간 k(0~6)에서의 구역당 최대 칸 수(GDD 4.4.6). 기관실은 항상 1칸 고정.</summary>
-    public static int MaxCars(ZoneType zone, int section)
+    /// <summary>구간 k(0~6)에서의 구역당 최대 선실 수(PHASE3E_TECH 5.2절). 기관실은 항상 1 고정.</summary>
+    public static int MaxCabins(ZoneType zone, int section)
     {
         if (zone == ZoneType.Engine) return 1;
         int k = Math.Clamp(section, 0, SectionDistances.Length - 1);
-        return 2 + k / 2;
+        return 5 + 5 * k;
     }
 
-    /// <summary>시설 업그레이드 비용(금화, 톱니). carIndex는 0부터 시작.</summary>
-    public static (double Coins, double Gears) UpgradeCost(ZoneType zone, int carIndex, int currentLevel)
+    /// <summary>선실 수 C에 따른 그림 칸 수 V = 1 + min(3, floor(C / 5)) (PHASE3E_TECH 5.1절, A4). 기관실은 항상 1.</summary>
+    public static int VisualCarCount(ZoneType zone, int cabins)
     {
-        if (carIndex < 0) throw new ArgumentOutOfRangeException(nameof(carIndex));
+        if (zone == ZoneType.Engine) return 1;
+        int c = Math.Max(1, cabins);
+        return 1 + Math.Min(MaxExtraVisualCars, c / CabinsPerVisualCar);
+    }
+
+    /// <summary>승무원 배율의 연속 분모 D = 1 + (C - 1) / 5 (PHASE3E_TECH 5.1절, A6). 기관실은 1.</summary>
+    public static double CrewDivisor(ZoneType zone, int cabins)
+    {
+        if (zone == ZoneType.Engine) return 1.0;
+        int c = Math.Max(1, cabins);
+        return 1.0 + (c - 1) / (double)CabinsPerVisualCar;
+    }
+
+    /// <summary>구역 승무원 배율 = 1 + (0.2 × 사연 + 0.05 × 일반) / D (PHASE3E_TECH 5.1절, A6).</summary>
+    public static double CrewMultiplier(ZoneType zone, int cabins, int storyCrew, int generalCrew) =>
+        1.0 + (StoryCrewBonus * storyCrew + GeneralCrewBonus * generalCrew) / CrewDivisor(zone, cabins);
+
+    /// <summary>효율 업그레이드 비용(금화, 톱니). 구역 단일 레벨 트랙(PHASE3E_TECH 5.2절).</summary>
+    public static (double Coins, double Gears) UpgradeCost(ZoneType zone, int currentLevel)
+    {
         if (currentLevel < 1) throw new ArgumentOutOfRangeException(nameof(currentLevel));
         double growth = zone == ZoneType.Engine ? EngineUpgradeGrowth : UpgradeGrowth;
-        double factor = Math.Pow(growth, currentLevel - 1) * Math.Pow(CarCostGrowth, carIndex);
+        double factor = Math.Pow(growth, currentLevel - 1);
         return (UpgradeBaseCoin(zone) * factor, UpgradeBaseGear(zone) * factor);
     }
 
-    /// <summary>새 칸 증설 비용(금화, 톱니). currentCarCount는 현재 해당 구역 칸 수(1 이상).</summary>
-    public static (double Coins, double Gears) AddCarCost(int currentCarCount)
+    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 업그레이드 기본의 2배, 톱니는 10(임시값).</summary>
+    public static (double Coins, double Gears) AddCabinCost(ZoneType zone, int currentCabins)
     {
-        if (currentCarCount < 1) throw new ArgumentOutOfRangeException(nameof(currentCarCount));
-        double factor = Math.Pow(CarCostGrowth, currentCarCount - 1);
-        return (CarBaseCoin * factor, CarBaseGear * factor);
+        if (zone == ZoneType.Engine) throw new ArgumentOutOfRangeException(nameof(zone), "Engine does not support cabins.");
+        if (currentCabins < 1) throw new ArgumentOutOfRangeException(nameof(currentCabins));
+        double factor = Math.Pow(CabinGrowth, currentCabins - 1);
+        return (UpgradeBaseCoin(zone) * 2.0 * factor, CabinBaseGear * factor);
     }
 
     /// <summary>역별 탑승률 배율(구간 평균 1.0 = 탑승률 75%, GDD 4.4.5).</summary>

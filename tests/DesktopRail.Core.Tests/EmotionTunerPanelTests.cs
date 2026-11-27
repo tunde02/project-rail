@@ -89,7 +89,7 @@ public sealed class EmotionTunerPanelTests
     private static GameSession SectionSession(StoryChapterData chapter)
     {
         var sim = new TrainSimulation(section: chapter.Section);
-        sim.GrantResources(0, 10_000);
+        sim.GrantResources(0, EconomyRules.EmotionTunerCost(chapter.Section) + 1_000.0);
         return new GameSession(sim, new StoryEngine(chapter));
     }
 
@@ -257,9 +257,11 @@ public sealed class EmotionTunerPanelTests
         var (afterUnlock, _) = GameSession.LoadAndSettle(unlocked.CaptureSnapshot(saved), new[] { ch0 }, saved.AddMinutes(30));
         Assert.Equal(EmotionTunerPhase.AwaitingScene, EmotionTunerPanel.Evaluate(afterUnlock.Story, afterUnlock.Simulation).Phase);
 
-        // 테스트 2-2: 톱니만 모자란 채 종료했다가 오프라인 정산으로 120을 넘기면 Ready가 된다.
+        // 테스트 2-2: 톱니가 조금 모자란 채 종료했다가 오프라인 정산으로 요구치를 넘기면 Ready가 된다.
         var lacking = ClimaxReadySession(out _);
-        Assert.True(lacking.Simulation.SpendGears(lacking.Simulation.Gears).Succeeded);
+        double req = EconomyRules.EmotionTunerGears[0];
+        double keep = Math.Max(0.0, req - 50.0);
+        Assert.True(lacking.Simulation.SpendGears(lacking.Simulation.Gears - keep).Succeeded);
         Assert.Equal(EmotionTunerPhase.Gathering, EmotionTunerPanel.Evaluate(lacking.Story, lacking.Simulation).Phase);
 
         var (restored, settlement) = GameSession.LoadAndSettle(lacking.CaptureSnapshot(saved), new[] { ch0 }, saved.AddHours(12));
@@ -320,6 +322,7 @@ public sealed class EmotionTunerPanelTests
         // 사연이 완료되지 않아(보상 재료도 없음) 조율할 수 없다.
         var session = GameSession.CreateNew(LoadStoryCh0());
         session.Start();
+        session.Simulation.GrantResources(0, EconomyRules.EmotionTunerGears[0]);
         session.SetAway(true);
         for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_4#step4"); guard++)
         {

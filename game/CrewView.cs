@@ -15,7 +15,7 @@ namespace DesktopRail.Game;
 public sealed class CrewView
 {
     private readonly List<(Rect2 Rect, string CrewId)> _crewHitboxes = new();
-    private readonly List<(Rect2 Rect, ZoneType Zone, int CarIndex)> _assignHitboxes = new();
+    private readonly List<(Rect2 Rect, ZoneType Zone)> _assignHitboxes = new();
     private Rect2 _summaryBarRect;
     private Rect2 _leftAreaRect;
     private Rect2 _rightAreaRect;
@@ -124,12 +124,7 @@ public sealed class CrewView
         float rowGap = 4f * scale;
         float zoneGap = 8f * scale;
 
-        float totalZonesH = zPad * 2f;
-        for (int z = 0; z < EconomyRules.DefaultCrewZoneOrder.Length; z++)
-        {
-            int count = sim.CarsOf(EconomyRules.DefaultCrewZoneOrder[z]).Count;
-            totalZonesH += headerH + count * (carRowH + rowGap) + zoneGap;
-        }
+        float totalZonesH = zPad * 2f + EconomyRules.DefaultCrewZoneOrder.Length * (headerH + carRowH + rowGap + zoneGap);
         float maxZonesScroll = Mathf.Max(0f, totalZonesH - _zonesViewportRect.Size.Y);
         _zonesScrollY = Mathf.Clamp(_zonesScrollY, 0f, maxZonesScroll);
 
@@ -140,30 +135,26 @@ public sealed class CrewView
         for (int z = 0; z < EconomyRules.DefaultCrewZoneOrder.Length; z++)
         {
             var zone = EconomyRules.DefaultCrewZoneOrder[z];
+            var zs = sim.ZoneOf(zone);
             cy += headerH;
-            var cars = sim.CarsOf(zone);
-            for (int i = 0; i < cars.Count; i++)
+            var rowRect = new Rect2(_zonesViewportRect.Position.X + zPad, cy, rowW, carRowH);
+            cy += carRowH + rowGap + zoneGap;
+
+            if (rowRect.End.Y < _zonesViewportRect.Position.Y + 2f || rowRect.Position.Y > _zonesViewportRect.End.Y - 2f)
+                continue;
+            if (rowRect.Position.Y < _zonesViewportRect.Position.Y - 3f * scale || rowRect.End.Y > _zonesViewportRect.End.Y + 3f * scale)
+                continue;
+
+            bool alreadyHere = selected.AssignedZone == zone;
+            int maxSlots = selected.Kind == CrewKind.Story ? zs.StoryCrewCapacity : zs.GeneralCrewCapacity;
+            int othersHere = CountOtherCrewInZone(sim.Crew, selected, zone);
+            if (!alreadyHere && othersHere < maxSlots)
             {
-                var rowRect = new Rect2(_zonesViewportRect.Position.X + zPad, cy, rowW, carRowH);
-                cy += carRowH + rowGap;
-
-                if (rowRect.End.Y < _zonesViewportRect.Position.Y + 2f || rowRect.Position.Y > _zonesViewportRect.End.Y - 2f)
-                    continue;
-                if (rowRect.Position.Y < _zonesViewportRect.Position.Y - 3f * scale || rowRect.End.Y > _zonesViewportRect.End.Y + 3f * scale)
-                    continue;
-
-                bool alreadyHere = selected.AssignedZone == zone && selected.AssignedCarIndex == i;
-                int maxSlots = selected.Kind == CrewKind.Story ? EconomyRules.MaxStoryCrewPerCar : EconomyRules.MaxGeneralCrewPerCar;
-                int othersHere = CountOtherCrewInSlot(sim.Crew, selected, zone, i);
-                if (!alreadyHere && othersHere < maxSlots)
-                {
-                    float btnW = 92f * scale;
-                    float btnH = 23f * scale;
-                    var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
-                    _assignHitboxes.Add((btnRect.Intersection(_zonesViewportRect), zone, i));
-                }
+                float btnW = 92f * scale;
+                float btnH = 23f * scale;
+                var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
+                _assignHitboxes.Add((btnRect.Intersection(_zonesViewportRect), zone));
             }
-            cy += zoneGap;
         }
     }
 
@@ -220,14 +211,14 @@ public sealed class CrewView
 
                 if (_autoAssignBtnRect.Size.X > 1f && _autoAssignBtnRect.HasPoint(mb.Position))
                 {
-                    var slot = sim.SuggestCrewSlot(selected.Kind);
-                    if (slot is null)
+                    var zone = sim.SuggestCrewSlot(selected.Kind);
+                    if (zone is null)
                     {
-                        ShowFeedback("배치할 수 있는 빈 승무원 슬롯이 없습니다.", now);
+                        ShowFeedback("배치할 수 있는 빈 승무원 자리가 없습니다. (선실 5개마다 자리 +2)", now);
                     }
                     else
                     {
-                        TryAssignAndReport(sim, selected, slot.Value.Zone, slot.Value.CarIndex, now);
+                        TryAssignAndReport(sim, selected, zone.Value, now);
                     }
                     return true;
                 }
@@ -241,10 +232,10 @@ public sealed class CrewView
 
                 for (int i = 0; i < _assignHitboxes.Count; i++)
                 {
-                    var (rect, zone, carIndex) = _assignHitboxes[i];
+                    var (rect, zone) = _assignHitboxes[i];
                     if (rect.HasPoint(mb.Position))
                     {
-                        TryAssignAndReport(sim, selected, zone, carIndex, now);
+                        TryAssignAndReport(sim, selected, zone, now);
                         return true;
                     }
                 }
@@ -254,13 +245,13 @@ public sealed class CrewView
         return false;
     }
 
-    private void TryAssignAndReport(TrainSimulation sim, CrewMember member, ZoneType zone, int carIndex, double now)
+    private void TryAssignAndReport(TrainSimulation sim, CrewMember member, ZoneType zone, double now)
     {
         bool wasSettled = member.IsPlacementSettled;
         double cost = (!wasSettled && member.Kind == CrewKind.Story) ? sim.NextStoryCrewPlacementCost : 0.0;
 
-        var res = sim.TryAssignCrew(member.Id, zone, carIndex);
-        string dest = $"{UiStyle.ZoneName(zone)} #{carIndex + 1}";
+        var res = sim.TryAssignCrew(member.Id, zone);
+        string dest = UiStyle.ZoneName(zone);
 
         switch (res)
         {
@@ -275,8 +266,8 @@ public sealed class CrewView
             case CrewAssignResult.AlreadyAssignedHere:
                 ShowFeedback($"{member.Name}은(는) 이미 {dest}에 배치되어 있습니다.", now);
                 break;
-            case CrewAssignResult.CarSlotFull:
-                ShowFeedback($"{dest}의 승무원 슬롯이 가득 찼습니다(최대 {EconomyRules.MaxStoryCrewPerCar}명).", now);
+            case CrewAssignResult.ZoneSlotFull:
+                ShowFeedback($"{dest} 승무원 자리가 가득 찼습니다(선실 5개마다 자리 +2).", now);
                 break;
             case CrewAssignResult.InsufficientCoins:
                 ShowFeedback($"금화가 부족합니다(최초 배치 비용 {cost:0}G, 보유 {sim.Coins:0}G).", now);
@@ -309,7 +300,7 @@ public sealed class CrewView
         double nextCost = sim.NextStoryCrewPlacementCost;
         string costText = nextCost <= 0.0 ? "무료 (0G)" : $"{nextCost:0}G";
         string leftSummary = $"합류 {sim.Crew.Count}명 (배치 {assignedCount}명)  |  다음 최초 배치: {costText}  |  보유 {sim.Coins:0}G";
-        string rightHint = "승무원 1명당 칸 산출 +20% · 최초 정산 후 재배치 무료";
+        string rightHint = "선실 5개마다 승무원 자리 +2 · 최초 정산 후 재배치 무료";
 
         canvas.DrawString(font, new Vector2(_summaryBarRect.Position.X + 8f * scale, _summaryBarRect.Position.Y + 19f * scale),
             leftSummary, HorizontalAlignment.Left, _summaryBarRect.Size.X * 0.62f, UiStyle.FontPx(10f, scale), UiStyle.TextPrimary);
@@ -399,9 +390,10 @@ public sealed class CrewView
 
                 string badge;
                 Color badgeCol;
-                if (member.IsAssigned && member.AssignedZone is { } z && member.AssignedCarIndex is { } idx)
+                if (member.IsAssigned && member.AssignedZone is { } z)
                 {
-                    badge = $"● {UiStyle.ZoneName(z)} #{idx + 1} 배치 중 (+20%)";
+                    var zs = sim.ZoneOf(z);
+                    badge = $"● {UiStyle.ZoneName(z)} 배치 중 (×{zs.CrewMultiplier:0.00})";
                     badgeCol = UiStyle.SuccessMint;
                 }
                 else if (member.IsPlacementSettled)
@@ -463,7 +455,7 @@ public sealed class CrewView
             }
 
             if (_autoAssignBtnRect.Size.X > 1f)
-                UiStyle.DrawButton(canvas, _autoAssignBtnRect, "추천 칸 배치", enabled: true, highlighted: !selected.IsAssigned, scale, font, 9.2f);
+                UiStyle.DrawButton(canvas, _autoAssignBtnRect, "추천 구역 배치", enabled: true, highlighted: !selected.IsAssigned, scale, font, 9.2f);
             if (_unassignBtnRect.Size.X > 1f)
                 UiStyle.DrawButton(canvas, _unassignBtnRect, "배치 해제", enabled: true, highlighted: false, scale, font, 9.2f);
         }
@@ -493,6 +485,7 @@ public sealed class CrewView
         for (int z = 0; z < EconomyRules.DefaultCrewZoneOrder.Length; z++)
         {
             var zone = EconomyRules.DefaultCrewZoneOrder[z];
+            var zs = sim.ZoneOf(zone);
             string effectSummary = FormatZoneEffectSummary(sim, zone);
             if (cy + 14f * scale >= _zonesViewportRect.Position.Y && cy <= _zonesViewportRect.End.Y - 4f * scale)
             {
@@ -502,77 +495,71 @@ public sealed class CrewView
             }
             cy += headerH;
 
-            var cars = sim.CarsOf(zone);
-            for (int i = 0; i < cars.Count; i++)
+            var rowRect = new Rect2(_zonesViewportRect.Position.X + pad, cy, rowW, carRowH);
+            cy += carRowH + rowGap + zoneGap;
+
+            if (rowRect.End.Y < _zonesViewportRect.Position.Y + 2f || rowRect.Position.Y > _zonesViewportRect.End.Y - 2f)
+                continue;
+
+            var visRow = rowRect.Intersection(_zonesViewportRect);
+            if (visRow.Size.Y < 10f * scale) continue;
+
+            canvas.DrawRect(visRow, UiStyle.CardBg);
+            canvas.DrawRect(visRow, new Color(UiStyle.ZoneAccent(zone).R, UiStyle.ZoneAccent(zone).G, UiStyle.ZoneAccent(zone).B, 0.45f),
+                filled: false, width: Mathf.Max(1f, scale));
+
+            if (rowRect.Position.Y >= _zonesViewportRect.Position.Y - 3f * scale && rowRect.End.Y <= _zonesViewportRect.End.Y + 3f * scale)
             {
-                var car = cars[i];
-                var rowRect = new Rect2(_zonesViewportRect.Position.X + pad, cy, rowW, carRowH);
-                cy += carRowH + rowGap;
+                string crewNames = FormatAssignedCrewNames(sim.Crew, zone) ?? "빈 자리";
+                string cabinPart = zone == ZoneType.Engine ? "1칸" : $"선실 {zs.Cabins}({zs.VisualCarCount}칸)";
+                string zoneInfo = $"Lv.{zs.Level} {cabinPart}  |  자리 {zs.StoryCrew}/{zs.StoryCrewCapacity} (×{zs.CrewMultiplier:0.00})  |  {crewNames}";
 
-                if (rowRect.End.Y < _zonesViewportRect.Position.Y + 2f || rowRect.Position.Y > _zonesViewportRect.End.Y - 2f)
-                    continue;
+                float btnW = 92f * scale;
+                float btnH = 23f * scale;
+                var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
 
-                var visRow = rowRect.Intersection(_zonesViewportRect);
-                if (visRow.Size.Y < 10f * scale) continue;
+                canvas.DrawString(font, new Vector2(rowRect.Position.X + 8f * scale, rowRect.Position.Y + 20f * scale),
+                    zoneInfo, HorizontalAlignment.Left, Mathf.Max(40f * scale, btnRect.Position.X - rowRect.Position.X - 14f * scale),
+                    UiStyle.FontPx(9.2f, scale), UiStyle.TextPrimary);
 
-                canvas.DrawRect(visRow, UiStyle.CardBg);
-                canvas.DrawRect(visRow, new Color(UiStyle.ZoneAccent(zone).R, UiStyle.ZoneAccent(zone).G, UiStyle.ZoneAccent(zone).B, 0.45f),
-                    filled: false, width: Mathf.Max(1f, scale));
-
-                if (rowRect.Position.Y >= _zonesViewportRect.Position.Y - 3f * scale && rowRect.End.Y <= _zonesViewportRect.End.Y + 3f * scale)
+                if (selected is not null)
                 {
-                    string crewNames = FormatAssignedCrewNames(sim.Crew, zone, i) ?? "빈 슬롯";
-                    string carInfo = $"#{i + 1} Lv.{car.Level}  |  슬롯 {car.StoryCrew}/{EconomyRules.MaxStoryCrewPerCar} (×{car.CrewMultiplier:0.00})  |  {crewNames}";
+                    bool alreadyHere = selected.AssignedZone == zone;
+                    int maxSlots = selected.Kind == CrewKind.Story ? zs.StoryCrewCapacity : zs.GeneralCrewCapacity;
+                    int othersHere = CountOtherCrewInZone(sim.Crew, selected, zone);
+                    bool full = othersHere >= maxSlots;
 
-                    float btnW = 92f * scale;
-                    float btnH = 23f * scale;
-                    var btnRect = new Rect2(rowRect.End.X - btnW - 5f * scale, rowRect.Position.Y + 4f * scale, btnW, btnH);
+                    string btnLabel;
+                    bool enabled;
+                    bool highlighted = false;
 
-                    canvas.DrawString(font, new Vector2(rowRect.Position.X + 8f * scale, rowRect.Position.Y + 20f * scale),
-                        carInfo, HorizontalAlignment.Left, Mathf.Max(40f * scale, btnRect.Position.X - rowRect.Position.X - 14f * scale),
-                        UiStyle.FontPx(9.2f, scale), UiStyle.TextPrimary);
-
-                    if (selected is not null)
+                    if (alreadyHere)
                     {
-                        bool alreadyHere = selected.AssignedZone == zone && selected.AssignedCarIndex == i;
-                        int maxSlots = selected.Kind == CrewKind.Story ? EconomyRules.MaxStoryCrewPerCar : EconomyRules.MaxGeneralCrewPerCar;
-                        int othersHere = CountOtherCrewInSlot(sim.Crew, selected, zone, i);
-                        bool full = othersHere >= maxSlots;
-
-                        string btnLabel;
-                        bool enabled;
-                        bool highlighted = false;
-
-                        if (alreadyHere)
-                        {
-                            btnLabel = "배치됨 ✓";
-                            enabled = false;
-                            highlighted = true;
-                        }
-                        else if (full)
-                        {
-                            btnLabel = "만석";
-                            enabled = false;
-                        }
-                        else if (selected.IsPlacementSettled)
-                        {
-                            btnLabel = selected.IsAssigned ? "무료 이동" : "무료 배치";
-                            enabled = true;
-                        }
-                        else
-                        {
-                            double cost = sim.NextStoryCrewPlacementCost;
-                            btnLabel = cost <= 0.0 ? "무료 배치" : $"배치 ({cost:0}G)";
-                            enabled = cost <= 0.0 || sim.Coins + 1e-9 >= cost;
-                            highlighted = cost <= 0.0;
-                        }
-
-                        UiStyle.DrawButton(canvas, btnRect, btnLabel, enabled, highlighted, scale, font, 9f);
+                        btnLabel = "배치됨 ✓";
+                        enabled = false;
+                        highlighted = true;
                     }
+                    else if (full)
+                    {
+                        btnLabel = "만석";
+                        enabled = false;
+                    }
+                    else if (selected.IsPlacementSettled)
+                    {
+                        btnLabel = selected.IsAssigned ? "무료 이동" : "무료 배치";
+                        enabled = true;
+                    }
+                    else
+                    {
+                        double cost = sim.NextStoryCrewPlacementCost;
+                        btnLabel = cost <= 0.0 ? "무료 배치" : $"배치 ({cost:0}G)";
+                        enabled = cost <= 0.0 || sim.Coins + 1e-9 >= cost;
+                        highlighted = cost <= 0.0;
+                    }
+
+                    UiStyle.DrawButton(canvas, btnRect, btnLabel, enabled, highlighted, scale, font, 9f);
                 }
             }
-
-            cy += zoneGap;
         }
     }
 
@@ -592,26 +579,26 @@ public sealed class CrewView
         return _cachedSummaryLines;
     }
 
-    private static int CountOtherCrewInSlot(IReadOnlyList<CrewMember> crew, CrewMember selected, ZoneType zone, int carIndex)
+    private static int CountOtherCrewInZone(IReadOnlyList<CrewMember> crew, CrewMember selected, ZoneType zone)
     {
         int count = 0;
         for (int i = 0; i < crew.Count; i++)
         {
             var c = crew[i];
-            if (c != selected && c.Kind == selected.Kind && c.AssignedZone == zone && c.AssignedCarIndex == carIndex)
+            if (c != selected && c.Kind == selected.Kind && c.AssignedZone == zone)
                 count++;
         }
         return count;
     }
 
-    private static string? FormatAssignedCrewNames(IReadOnlyList<CrewMember> crew, ZoneType zone, int carIndex)
+    private static string? FormatAssignedCrewNames(IReadOnlyList<CrewMember> crew, ZoneType zone)
     {
         string? first = null;
         System.Text.StringBuilder? sb = null;
         for (int i = 0; i < crew.Count; i++)
         {
             var cm = crew[i];
-            if (cm.AssignedZone != zone || cm.AssignedCarIndex != carIndex) continue;
+            if (cm.AssignedZone != zone) continue;
             if (first is null)
             {
                 first = cm.Name;
@@ -647,21 +634,14 @@ public sealed class CrewView
 
     private static string FormatZoneEffectSummary(TrainSimulation sim, ZoneType zone)
     {
-        if (zone == ZoneType.Inn)
-        {
-            double seats = 0.0;
-            var innCars = sim.CarsOf(ZoneType.Inn);
-            for (int i = 0; i < innCars.Count; i++)
-                seats += EconomyRules.BaseSeats * EconomyRules.FacilityMultiplier(ZoneType.Inn, innCars[i].Level) * innCars[i].CrewMultiplier;
-            return $"운임 좌석 +20%/명 (총 {seats:0.0}석)";
-        }
-
+        var zs = sim.ZoneOf(zone);
         return zone switch
         {
-            ZoneType.Engine => $"주행 속도 +20%/명 (기본 ×{sim.SpeedMultiplier(1.0):0.00})",
-            ZoneType.Workshop => $"톱니 생산 +20%/명 (기본 {sim.GearProductionPerMin(1.0):0.00}/분)",
-            ZoneType.Fuel => $"연료 생산 +20%/명 (기본 {sim.FuelProductionPerMin(1.0):0.00}/분)",
-            _ => "+20%/명",
+            ZoneType.Inn => $"운임 좌석 총 {EconomyRules.BaseSeats * zs.OutputFactor:0.0}석 (승무원 ×{zs.CrewMultiplier:0.00})",
+            ZoneType.Engine => $"주행 속도 기본 ×{sim.SpeedMultiplier(1.0):0.00} (승무원 ×{zs.CrewMultiplier:0.00})",
+            ZoneType.Workshop => $"톱니 생산 기본 {sim.GearProductionPerMin(1.0):0.00}/분 (승무원 ×{zs.CrewMultiplier:0.00})",
+            ZoneType.Fuel => $"연료 생산 기본 {sim.FuelProductionPerMin(1.0):0.00}/분 (승무원 ×{zs.CrewMultiplier:0.00})",
+            _ => $"승무원 ×{zs.CrewMultiplier:0.00}",
         };
     }
 

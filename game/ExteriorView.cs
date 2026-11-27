@@ -26,7 +26,7 @@ public sealed class ExteriorView
 
     private readonly List<SteamPuff> _puffs = new(40);
     private readonly SkyLayerRenderer _sky = new();
-    private readonly List<(ZoneType Zone, int IndexInZone, TrainCar Car)> _orderedCarsScratch = new();
+    private readonly List<(ZoneType Zone, int VisualIndex, ZoneState State)> _orderedCarsScratch = new();
     private readonly Random _rng = new(42);
 
     private double _scroll;

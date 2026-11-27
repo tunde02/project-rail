@@ -47,7 +47,7 @@
       "title": "연료실",
       "tag": "키보드 버프 (무작위 분배)",
       "body": "분당 연료를 자동 생산해 탱크를 채웁니다. 탱크가 가득 차면 남는 연료가 쌓였다가 역 도착 시 금화로 자동 판매됩니다.",
-      "meta": "성장: 레벨당 생산 +{fuelStepPct}%  |  버프 최대 +{maxBuffPct}%  |  칸 증설 시 하중 +{loadPerExtraCarPct}%·탱크 확대"
+      "meta": "성장: 레벨당 생산 +{fuelStepPct}%  |  버프 최대 +{maxBuffPct}%  |  선실 증설(정차 중) 시 하중 +{loadPerExtraCabinPct}%·탱크 확대"
     },
     "zone_engine": {
       "title": "기관실",

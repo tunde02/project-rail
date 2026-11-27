@@ -1,21 +1,17 @@
 namespace DesktopRail.Core;
 
-/// <summary>TrainSimulation의 업그레이드·칸 증설 미리보기 계산(읽기 전용, 상태를 바꾸지 않는다).</summary>
+/// <summary>TrainSimulation의 효율 업그레이드·선실 증설 미리보기 계산(읽기 전용, 상태를 바꾸지 않는다).</summary>
 internal static class TrainPreviewCalculator
 {
-    internal static UpgradePreview GetUpgradePreview(TrainSimulation sim, ZoneType zone, int carIndex, double zoneBuff = 1.0)
+    internal static UpgradePreview GetUpgradePreview(TrainSimulation sim, ZoneType zone, double zoneBuff = 1.0)
     {
         if (!Enum.IsDefined(zone))
             throw new ArgumentOutOfRangeException(nameof(zone));
         if (double.IsNaN(zoneBuff) || double.IsInfinity(zoneBuff) || zoneBuff < 0.0)
             throw new ArgumentOutOfRangeException(nameof(zoneBuff), "zoneBuff must be a non-negative finite number.");
 
-        var list = sim.CarsOf(zone);
-        if (carIndex < 0 || carIndex >= list.Count)
-            throw new ArgumentOutOfRangeException(nameof(carIndex));
-
-        var car = list[carIndex];
-        int currentLevel = car.Level;
+        var zs = sim.ZoneOf(zone);
+        int currentLevel = zs.Level;
         int maxLevel = EconomyRules.MaxLevel(zone, sim.MaxUnlockedSection);
         bool isAtMaxLevel = currentLevel >= maxLevel;
         int nextLevel = isAtMaxLevel ? currentLevel : currentLevel + 1;
@@ -23,13 +19,13 @@ internal static class TrainPreviewCalculator
 
         var (coinCost, gearCost) = isAtMaxLevel
             ? (0.0, 0.0)
-            : EconomyRules.UpgradeCost(zone, carIndex, currentLevel);
+            : EconomyRules.UpgradeCost(zone, currentLevel);
         bool canAfford = !isAtMaxLevel && sim.Coins + 1e-9 >= coinCost && sim.Gears + 1e-9 >= gearCost;
 
-        double curCarEff = EconomyRules.FacilityMultiplier(zone, currentLevel) * car.CrewMultiplier;
-        double nextCarEff = EconomyRules.FacilityMultiplier(zone, nextLevel) * car.CrewMultiplier;
-        double curSum = sim.SumZone(zone);
-        double nextSum = curSum + (nextCarEff - curCarEff);
+        double curFac = EconomyRules.FacilityMultiplier(zone, currentLevel);
+        double nextFac = EconomyRules.FacilityMultiplier(zone, nextLevel);
+        double curSum = curFac * zs.Cabins * zs.CrewMultiplier;
+        double nextSum = nextFac * zs.Cabins * zs.CrewMultiplier;
 
         MetricDelta primary;
         MetricDelta[] secondary;
@@ -43,13 +39,13 @@ internal static class TrainPreviewCalculator
                     EconomyRules.FuelPerMin * nextSum * zoneBuff);
                 secondary = new[]
                 {
-                    new MetricDelta(MetricId.CarProductionMultiplier, curCarEff, nextCarEff),
+                    new MetricDelta(MetricId.ZoneProductionMultiplier, curSum, nextSum),
                 };
                 break;
 
             case ZoneType.Engine:
-                double beforeSpeed = curCarEff * zoneBuff;
-                double afterSpeed = nextCarEff * zoneBuff;
+                double beforeSpeed = curSum * zoneBuff;
+                double afterSpeed = nextSum * zoneBuff;
                 double load = sim.LoadMultiplier;
                 double beforeBurn = EconomyRules.FuelPerMin * beforeSpeed * load;
                 double afterBurn = EconomyRules.FuelPerMin * afterSpeed * load;
@@ -66,15 +62,12 @@ internal static class TrainPreviewCalculator
 
             case ZoneType.Inn:
                 primary = new MetricDelta(
-                    MetricId.CarSeats,
-                    EconomyRules.BaseSeats * curCarEff * zoneBuff,
-                    EconomyRules.BaseSeats * nextCarEff * zoneBuff);
+                    MetricId.TotalSeats,
+                    EconomyRules.BaseSeats * curSum * zoneBuff,
+                    EconomyRules.BaseSeats * nextSum * zoneBuff);
                 secondary = new[]
                 {
-                    new MetricDelta(
-                        MetricId.TotalSeats,
-                        EconomyRules.BaseSeats * curSum,
-                        EconomyRules.BaseSeats * nextSum),
+                    new MetricDelta(MetricId.ZoneProductionMultiplier, curSum, nextSum),
                 };
                 break;
 
@@ -98,7 +91,6 @@ internal static class TrainPreviewCalculator
 
         return new UpgradePreview(
             Zone: zone,
-            CarIndex: carIndex,
             CurrentLevel: currentLevel,
             NextLevel: nextLevel,
             MaxLevel: maxLevel,
@@ -111,7 +103,7 @@ internal static class TrainPreviewCalculator
             SecondaryEffects: secondary);
     }
 
-    internal static AddCarPreview GetAddCarPreview(TrainSimulation sim, ZoneType zone, double zoneBuff = 1.0, double engineBuff = 1.0)
+    internal static AddCabinPreview GetAddCabinPreview(TrainSimulation sim, ZoneType zone, double zoneBuff = 1.0, double engineBuff = 1.0)
     {
         if (!Enum.IsDefined(zone))
             throw new ArgumentOutOfRangeException(nameof(zone));
@@ -123,14 +115,17 @@ internal static class TrainPreviewCalculator
         if (zone == ZoneType.Engine)
         {
             double speed = sim.SpeedMultiplier(engineBuff);
-            return new AddCarPreview(
+            return new AddCabinPreview(
                 Zone: ZoneType.Engine,
-                CurrentCarCount: 1,
-                NextCarCount: 1,
-                MaxCars: 1,
+                CurrentCabins: 1,
+                NextCabins: 1,
+                MaxCabins: 1,
+                CurrentVisualCars: 1,
+                NextVisualCars: 1,
                 IsEngineFixed: true,
-                IsAtMaxCars: true,
-                IsLevelUnlocked: false,
+                IsAtMaxCabins: true,
+                IsDocked: sim.IsDockedAtStation,
+                HasEnoughResources: false,
                 CanAfford: false,
                 CoinCost: 0.0,
                 GearCost: 0.0,
@@ -138,25 +133,29 @@ internal static class TrainPreviewCalculator
                 SecondaryEffects: Array.Empty<MetricDelta>());
         }
 
-        var list = sim.CarsOf(zone);
-        int curCount = list.Count;
-        int maxCars = EconomyRules.MaxCars(zone, sim.MaxUnlockedSection);
-        bool isAtMaxCars = curCount >= maxCars;
-        bool isLevelUnlocked = list.Any(c => c.Level >= EconomyRules.CarUnlockLevel);
-        int nextCount = isAtMaxCars ? curCount : curCount + 1;
-        int deltaCars = nextCount - curCount;
+        var zs = sim.ZoneOf(zone);
+        int curCabins = zs.Cabins;
+        int maxCabins = EconomyRules.MaxCabins(zone, sim.MaxUnlockedSection);
+        bool isAtMax = curCabins >= maxCabins;
+        int nextCabins = isAtMax ? curCabins : curCabins + 1;
+        int curVisual = EconomyRules.VisualCarCount(zone, curCabins);
+        int nextVisual = EconomyRules.VisualCarCount(zone, nextCabins);
 
-        var (coinCost, gearCost) = isAtMaxCars
+        var (coinCost, gearCost) = isAtMax
             ? (0.0, 0.0)
-            : EconomyRules.AddCarCost(curCount);
-        bool canAfford = !isAtMaxCars && isLevelUnlocked && sim.Coins + 1e-9 >= coinCost && sim.Gears + 1e-9 >= gearCost;
+            : EconomyRules.AddCabinCost(zone, curCabins);
+        bool hasEnoughResources = !isAtMax && sim.Coins + 1e-9 >= coinCost && sim.Gears + 1e-9 >= gearCost;
+        bool isDocked = sim.IsDockedAtStation;
+        bool canAfford = hasEnoughResources && isDocked;
 
-        double curSum = sim.SumZone(zone);
-        double nextSum = curSum + deltaCars * EconomyRules.FacilityMultiplier(zone, 1);
+        double fac = EconomyRules.FacilityMultiplier(zone, zs.Level);
+        double curSum = fac * curCabins * zs.CrewMultiplier;
+        double nextCrewMult = EconomyRules.CrewMultiplier(zone, nextCabins, zs.StoryCrew, zs.GeneralCrew);
+        double nextSum = fac * nextCabins * nextCrewMult;
 
-        int nonEngine = sim.CarsOf(ZoneType.Fuel).Count + sim.CarsOf(ZoneType.Inn).Count + sim.CarsOf(ZoneType.Workshop).Count;
-        double curLoad = 1.0 + EconomyRules.LoadPerExtraCar * Math.Max(0, nonEngine - 3);
-        double nextLoad = 1.0 + EconomyRules.LoadPerExtraCar * Math.Max(0, nonEngine + deltaCars - 3);
+        int totalCabins = sim.TotalCabinCount;
+        double curLoad = 1.0 + EconomyRules.LoadPerExtraCabin * Math.Max(0, totalCabins - 3);
+        double nextLoad = 1.0 + EconomyRules.LoadPerExtraCabin * Math.Max(0, totalCabins + (nextCabins - curCabins) - 3);
 
         double engineSpeed = sim.SpeedMultiplier(engineBuff);
         double curBurn = EconomyRules.FuelPerMin * engineSpeed * curLoad;
@@ -196,14 +195,17 @@ internal static class TrainPreviewCalculator
                 EconomyRules.GearsPerMin * nextSum * 60.0 * EconomyRules.StoreHours));
         }
 
-        return new AddCarPreview(
+        return new AddCabinPreview(
             Zone: zone,
-            CurrentCarCount: curCount,
-            NextCarCount: nextCount,
-            MaxCars: maxCars,
+            CurrentCabins: curCabins,
+            NextCabins: nextCabins,
+            MaxCabins: maxCabins,
+            CurrentVisualCars: curVisual,
+            NextVisualCars: nextVisual,
             IsEngineFixed: false,
-            IsAtMaxCars: isAtMaxCars,
-            IsLevelUnlocked: isLevelUnlocked,
+            IsAtMaxCabins: isAtMax,
+            IsDocked: isDocked,
+            HasEnoughResources: hasEnoughResources,
             CanAfford: canAfford,
             CoinCost: coinCost,
             GearCost: gearCost,

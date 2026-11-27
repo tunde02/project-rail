@@ -151,7 +151,7 @@ def section_stops_needed(story_count, story_len):
 # ---- 생산 (GDD 4.4.5) ----
 FUEL_PER_MIN = 1.0  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비량
 FUEL_STEP = 0.15  # 연료실 배율 = 1 + 0.15(L-1)
-LOAD_PER_CAR = 0.2  # 기본 3칸(연료·여관·공방)을 넘는 칸마다 연료 소비 +20%
+LOAD_PER_CABIN = 0.04  # 기본 3선실(연료·여관·공방 각 1) 초과 선실당 연료 소비 +4% (임시값, ④에서 확정)
 FUEL_PRICE = 0.5
 TANK_HOURS = 8
 ENGINE_STEP = 0.05  # 기관실 속도 배율 = 1 + 0.05(L-1)
@@ -170,19 +170,19 @@ FIRST_CREW_STOP = 3  # 보정 모드(사연 없음)의 첫 승무원 합류 정�
 FIRST_CREW_MEET_STOP = 2  # 오너 결정(2026-11-27): 루카는 0구간 2번째 정류장에서 만나고, 만남을 읽은 다음 정류장에서 합류
 CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 
-# ---- 비용 (GDD 4.4.6) ----
+# ---- 비용 (GDD 4.4.6, PHASE3E_TECH 5.2절 임시값) ----
 COST_GROWTH = 1.2
 ENGINE_COST_GROWTH = 1.45
 UPGRADE_COIN = {"fuel": 30, "engine": 60, "inn": 40, "workshop": 30}
 UPGRADE_GEAR = {"fuel": 5, "engine": 10, "inn": 5, "workshop": 0}
-CAR_COIN = 2000
-CAR_GEAR = 300
-CAR_GROWTH = 3.5
-CAR_UNLOCK_LEVEL = 10
+CABIN_GROWTH = 1.25  # 선실 증설 증가율(임시값)
+CABIN_BASE_GEAR = 10  # 세 구역 동일 톱니 기본값(임시값)
 TUNER_HOURS_OF_GEARS = 1.0
 ENGINE_CAP = lambda k: 7 + 3 * k  # 7 → 25
 ZONE_CAP = lambda k: 13 + 2 * k  # 13 → 25
-CARS_CAP = lambda k: 2 + k // 2  # 2 → 5
+CABIN_CAP = lambda k: 5 + 5 * k  # 0구간 5 → 6구간 35
+VISUAL_CARS = lambda z, c: 1 if z == "engine" else 1 + min(3, c // 5)
+CREW_DIVISOR = lambda z, c: 1.0 if z == "engine" else 1.0 + (c - 1) / 5.0
 
 # ---- 연료 시장 (GDD 4.4.6) ----
 FUEL_BUY_PRICE = 2.0  # 연료 1당 기준 매입가. 판매가(0.5)보다 높게 두어 사고팔기 차익을 막는다
@@ -334,10 +334,11 @@ class Train:
     def __init__(self, buffs, policy):
         self.b = dict(zip(ZONES, buffs(1) if callable(buffs) else buffs))
         self.policy = policy
-        self.cars = {z: [1] for z in ZONES}
-        self.crew = {z: [0] for z in ZONES}  # 칸마다 승무원 수
-        self.gcrew = {z: [0] for z in ZONES}  # 칸마다 일반 승무원 수(0 또는 1)
-        self.inn_acc = self.inn_n = 0.0  # 이번 역 구간의 그룹 3 버프 누적(운임은 구간 평균을 쓴다)
+        self.level = {z: 1 for z in ZONES}
+        self.cabins = {z: 1 for z in ZONES}  # 기관실은 항상 1
+        self.crew = {z: 0 for z in ZONES}  # 구역당 사연 승무원 수
+        self.gcrew = {z: 0 for z in ZONES}  # 구역당 일반 승무원 수
+        self.inn_acc = self.inn_n = 0.0  # 이번 역 구간의 여관 버프 누적(운임은 구간 평균을 쓴다)
         self.crew_total = self.crew_pending = 0
         self.coins = self.gears = 0.0
         self.tank = FUEL_PER_MIN * 60 * TANK_HOURS
@@ -350,27 +351,28 @@ class Train:
         self.gen_crew = 0
         self.decor_coins = self.fuel_bought = self.fuel_spent = 0.0
 
-    def car_sum(self, z, f):
-        return sum(f(l) * (1 + CREW_BONUS * c + GEN_CREW_BONUS * g)
-                   for l, c, g in zip(self.cars[z], self.crew[z], self.gcrew[z]))
+    def crew_mult(self, z):
+        return 1.0 + (CREW_BONUS * self.crew[z] + GEN_CREW_BONUS * self.gcrew[z]) / CREW_DIVISOR(z, self.cabins[z])
+
+    def zone_sum(self, z, f):
+        return f(self.level[z]) * self.cabins[z] * self.crew_mult(z)
 
     def fuel_prod(self, buff=True):
-        return FUEL_PER_MIN * self.car_sum("fuel", fuel_mult) * (self.b["fuel"] if buff else 1)
+        return FUEL_PER_MIN * self.zone_sum("fuel", fuel_mult) * (self.b["fuel"] if buff else 1)
 
     def speed(self, level=None):
-        l = level or self.cars["engine"][0]
-        crew = 1 + CREW_BONUS * self.crew["engine"][0] + GEN_CREW_BONUS * self.gcrew["engine"][0]
-        return (1 + ENGINE_STEP * (l - 1)) * crew * self.b["engine"]
+        l = level or self.level["engine"]
+        return (1 + ENGINE_STEP * (l - 1)) * self.crew_mult("engine") * self.b["engine"]
 
     def load(self):
-        extra = sum(len(self.cars[z]) for z in ZONES if z != "engine") - 3
-        return 1 + LOAD_PER_CAR * extra
+        extra = sum(self.cabins[z] for z in ZONES if z != "engine") - 3
+        return 1 + LOAD_PER_CABIN * max(0, extra)
 
     def burn(self, v):
         return FUEL_PER_MIN * v * self.load()
 
     def gear_rate(self, buff=True):
-        return GEARS_PER_MIN * self.car_sum("workshop", mult) * (self.b["workshop"] if buff else 1)
+        return GEARS_PER_MIN * self.zone_sum("workshop", mult) * (self.b["workshop"] if buff else 1)
 
     def store_cap(self):
         return self.gear_rate(buff=False) * 60 * STORE_HOURS
@@ -379,7 +381,7 @@ class Train:
         return FUEL_PER_MIN * 60 * TANK_HOURS * self.load()
 
     def fare(self, d, station=0):
-        seats = self.car_sum("inn", lambda l: SEATS * mult(l))
+        seats = self.zone_sum("inn", lambda l: SEATS * mult(l))
         pattern = OCC_PATTERN[SECTION_STATIONS[self.section]]
         occ = OCCUPANCY * pattern[station % len(pattern)]
         inn = self.inn_acc / self.inn_n if self.inn_n else self.b["inn"]
@@ -397,18 +399,19 @@ class Train:
             if self.policy == "효율" and z == "fuel" and not need_fuel:
                 continue
             if z == "engine":
-                l = self.cars[z][0]
-                if l < ENGINE_CAP(self.section):  # 연료 조건 없음: 연료실보다 앞서 올리면 연료가 바닥나 멈출 수 있다
+                l = self.level[z]
+                if l < ENGINE_CAP(self.section):
                     f = ENGINE_COST_GROWTH ** (l - 1)
                     out.append((UPGRADE_COIN[z] * f, UPGRADE_GEAR[z] * f, z, 0))
                 continue
-            for i, l in enumerate(self.cars[z]):
-                if l < ZONE_CAP(self.section):
-                    f = COST_GROWTH ** (l - 1) * CAR_GROWTH ** i
-                    out.append((UPGRADE_COIN[z] * f, UPGRADE_GEAR[z] * f, z, i))
-            if max(self.cars[z]) >= CAR_UNLOCK_LEVEL and len(self.cars[z]) < CARS_CAP(self.section):
-                f = CAR_GROWTH ** (len(self.cars[z]) - 1)
-                out.append((CAR_COIN * f, CAR_GEAR * f, z, -1))
+            l = self.level[z]
+            if l < ZONE_CAP(self.section):
+                f = COST_GROWTH ** (l - 1)
+                out.append((UPGRADE_COIN[z] * f, UPGRADE_GEAR[z] * f, z, 0))
+            c = self.cabins[z]
+            if c < CABIN_CAP(self.section):
+                f = CABIN_GROWTH ** (c - 1)
+                out.append((UPGRADE_COIN[z] * 2.0 * f, CABIN_BASE_GEAR * f, z, -1))
         if reserve_gears:
             out = [o for o in out if o[1] == 0]
         if self.policy == "효율":
@@ -419,12 +422,11 @@ class Train:
     def place_crew(self):
         while self.crew_pending:
             cost = 0.0 if (FIRST_CREW_FREE and self.crew_total == 0) else CREW_COST * CREW_COST_GROWTH ** self.crew_total
-            open_zones = [z for z in CREW_ORDER if any(c < CREW_PER_CAR for c in self.crew[z])]
+            open_zones = [z for z in CREW_ORDER if self.crew[z] < CREW_PER_CAR * VISUAL_CARS(z, self.cabins[z])]
             if not open_zones or self.coins < cost:
                 return
-            z = min(open_zones, key=lambda y: (sum(self.crew[y]), CREW_ORDER.index(y)))  # 구역 간 고르게
-            i = min((i for i, c in enumerate(self.crew[z]) if c < CREW_PER_CAR), key=lambda i: self.crew[z][i])
-            self.crew[z][i] += 1
+            z = min(open_zones, key=lambda y: (self.crew[y], CREW_ORDER.index(y)))  # 구역 간 고르게
+            self.crew[z] += 1
             self.coins -= cost
             self.crew_total += 1
             self.crew_pending -= 1
@@ -445,11 +447,10 @@ class Train:
             self.fuel_spent += amount * price
 
     def gen_crew_slot(self):
-        """일반 승무원이 없는 칸 하나(기관실 → 여관 → 공방 → 연료실 순, 앞 칸부터)."""
+        """일반 승무원 자리가 남은 구역 하나(기관실 → 여관 → 공방 → 연료실 순)."""
         for z in CREW_ORDER:
-            for i, g in enumerate(self.gcrew[z]):
-                if g == 0:
-                    return z, i
+            if self.gcrew[z] < VISUAL_CARS(z, self.cabins[z]):
+                return z
         return None
 
     def buy_decor(self):
@@ -468,13 +469,12 @@ class Train:
             self.gears -= g
             self.decor_coins += c
             if k == -1:
-                z, i = slot
-                self.gcrew[z][i] = 1
+                self.gcrew[slot] += 1
                 self.gen_crew += 1
             else:
                 self.decor[k] += 1
 
-    def shop(self, reserve_gears):
+    def shop(self, reserve_gears, docked=False):
         self.place_crew()
         while True:
             opts = self.options(reserve_gears)
@@ -482,17 +482,17 @@ class Train:
                 if not reserve_gears:  # 감정 조율 장치에 넣을 톱니를 모으는 중에는 장식품을 사지 않는다
                     self.buy_decor()
                 return
-            c, g, z, i = opts[0]
+            c, g, z, kind = opts[0]
+            if kind == -1 and not docked:
+                return  # 5.3절: 선실 증설은 정차 중에만. 달리는 중이면 다른 것을 사지 않고 금화를 남겨 둔다
             if c > self.coins or g > self.gears:
                 return  # 가장 원하는 것을 살 때까지 모은다
             self.coins -= c
             self.gears -= g
-            if i == -1:
-                self.cars[z].append(1)
-                self.crew[z].append(0)
-                self.gcrew[z].append(0)
+            if kind == -1:
+                self.cabins[z] += 1
             else:
-                self.cars[z][i] += 1
+                self.level[z] += 1
             self.purchases += 1
 
 
@@ -579,11 +579,11 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
         else:
             reserve = story.complete  # 마지막 사연의 마지막 단계를 확인함
             ready = reserve and t.gears >= tuner[k]
-        t.shop(reserve)
+        t.shop(reserve, docked=(dwell > 0))
         sec["purchases"] += t.purchases - before
         if not t.options(False):
             sec["capped"] += 1
-        if sec["engine_capped"] is None and t.cars["engine"][0] >= ENGINE_CAP(t.section):
+        if sec["engine_capped"] is None and t.level["engine"] >= ENGINE_CAP(t.section):
             sec["engine_capped"] = online - sec["start"]
         if ready:
             iv = sec["intervals"][1:] or sec["intervals"] or [0]
@@ -597,7 +597,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
                 "fuel_share": sec["fuel_income"] / sec["income"] if sec["income"] else 0,
                 "fuel_ratio": t.fuel_prod() / t.burn(t.speed()),
                 "engine_capped": (sec["engine_capped"] / span) if sec["engine_capped"] is not None else None,
-                "levels": {z: list(t.cars[z]) for z in ZONES},
+                "levels": {z: (t.level[z], t.cabins[z]) for z in ZONES},
                 "gen_crew": t.gen_crew,
                 "tuner_h": (tuner[k] / (t.gear_rate() * 60)) if tuner else None,
                 "income_h": sec["income"] / span * 60,

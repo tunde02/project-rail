@@ -26,12 +26,10 @@ public sealed partial class InteriorView
         if (_dragging || !_lastContentRect.HasPoint(localMouse))
             return false;
 
-        EnsureValidSelection(sim);
-
-        // 1) 업그레이드 버튼 호버 (기본치 기준 Primary + SecondaryEffects, 버프 > 1.01이면 Primary 한정 병기 — L8)
+        // 1) 효율 업그레이드 버튼 호버 (기본치 기준 Primary + SecondaryEffects, 버프 > 1.01이면 Primary 한정 병기 — L8)
         if (_upgradeBtnRect.Size.X > 1f && _upgradeBtnRect.HasPoint(localMouse))
         {
-            var basePrev = GetCachedUpgradePreview(sim, _selectedZone, _selectedIndex);
+            var basePrev = GetCachedUpgradePreview(sim, _selectedZone);
             double zoneBuff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
 
             _tooltipSb.Clear();
@@ -39,8 +37,8 @@ public sealed partial class InteriorView
             {
                 _tooltipSb.Append($"현재 구간의 최대 레벨(Lv.{basePrev.MaxLevel})에 도달했습니다. 감정을 해금해 다음 구간을 열면 레벨 상한이 확장됩니다.");
                 content = new TooltipContent(
-                    $"up_{_selectedZone}_{_selectedIndex}_max",
-                    $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1} 업그레이드",
+                    $"up_{_selectedZone}_max",
+                    $"{ZoneTitles[(int)_selectedZone]} 효율 업그레이드",
                     "상한 도달",
                     _tooltipSb.ToString());
                 return true;
@@ -63,32 +61,31 @@ public sealed partial class InteriorView
             string? liveLine = null;
             if (zoneBuff > 1.01)
             {
-                // L8: 버프 반영 표시는 Primary 지표에만 한정해 SecondaryEffects와 혼동을 방지
-                var buffedPrev = sim.GetUpgradePreview(_selectedZone, _selectedIndex, zoneBuff);
+                var buffedPrev = sim.GetUpgradePreview(_selectedZone, zoneBuff);
                 liveLine = $"현재 버프(×{zoneBuff:0.00}) 반영 시(주 지표): {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.Before)} → {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.After)}";
             }
 
             content = new TooltipContent(
-                $"up_{_selectedZone}_{_selectedIndex}_{basePrev.CurrentLevel}",
-                $"{ZoneTitles[(int)_selectedZone]} Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
-                basePrev.IsMilestoneLevel ? "★ 마일스톤" : "시설 업그레이드",
+                $"up_{_selectedZone}_{basePrev.CurrentLevel}",
+                $"{ZoneTitles[(int)_selectedZone]} 효율 Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
+                basePrev.IsMilestoneLevel ? "★ 마일스톤" : "효율 업그레이드",
                 body,
                 costMeta,
                 liveLine);
             return true;
         }
 
-        // 2) 칸 증설 버튼 호버 (기본치 기준 Primary + 하중·소비·탱크·창고, 버프 > 1.01이면 Primary 한정 병기 — L8)
-        if (_addCarBtnRect.Size.X > 1f && _addCarBtnRect.HasPoint(localMouse))
+        // 2) 선실 증설 버튼 호버 (정차 중에만 가능, 선실 5개마다 그림 칸 +1 및 승무원 자리 +2)
+        if (_addCabinBtnRect.Size.X > 1f && _addCabinBtnRect.HasPoint(localMouse))
         {
-            var basePrev = GetCachedAddCarPreview(sim, _selectedZone);
+            var basePrev = GetCachedAddCabinPreview(sim, _selectedZone);
             if (basePrev.IsEngineFixed)
             {
                 content = new TooltipContent(
                     "add_engine_fixed",
-                    "기관실 칸 증설 불가",
+                    "기관실 선실 증설 불가",
                     "1칸 고정",
-                    "기관실은 열차 선두 1칸으로 고정되어 있으며 칸 증설 대신 레벨업과 승무원 배치로 속도를 높입니다.");
+                    "기관실은 열차 선두 1칸으로 고정되어 있으며 선실 증설 대신 효율 업그레이드와 승무원 배치로 속도를 높입니다.");
                 return true;
             }
 
@@ -99,27 +96,27 @@ public sealed partial class InteriorView
                 _tooltipSb.Append('\n');
                 _tooltipSb.Append(MetricFormatter.FormatDetailLine(basePrev.SecondaryEffects[i]));
             }
+            _tooltipSb.Append("\n선실 5개마다 열차 칸 +1 (승무원 자리 +2)");
             string body = _tooltipSb.ToString();
 
-            string meta = basePrev.IsAtMaxCars
-                ? $"현재 구간 칸 상한({basePrev.MaxCars}칸)에 도달했습니다."
-                : !basePrev.IsLevelUnlocked
-                    ? $"해금 조건: 같은 구역 칸 하나 이상 Lv.{EconomyRules.CarUnlockLevel} 도달  |  예상 비용 {basePrev.CoinCost:0}G, {basePrev.GearCost:0}톱니"
-                    : $"비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}  |  새 Lv.1 칸 추가 기준";
+            string meta = basePrev.IsAtMaxCabins
+                ? $"현재 구간 선실 상한({basePrev.MaxCabins}개)에 도달했습니다."
+                : !basePrev.IsDocked
+                    ? $"정차 중에만 증설 가능  |  비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}"
+                    : $"비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}  |  정차 중 즉시 증설 가능";
 
             string? liveLine = null;
             double zoneBuff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
-            if (!basePrev.IsAtMaxCars && zoneBuff > 1.01)
+            if (!basePrev.IsAtMaxCabins && zoneBuff > 1.01)
             {
-                // L8: 버프 반영 표시는 주 지표(Primary)에만 한정
-                var buffedPrev = sim.GetAddCarPreview(_selectedZone, zoneBuff, engineBuff: 1.0);
+                var buffedPrev = sim.GetAddCabinPreview(_selectedZone, zoneBuff, engineBuff: 1.0);
                 liveLine = $"현재 버프(×{zoneBuff:0.00}) 반영 시(주 지표): {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.Before)} → {MetricFormatter.FormatValue(buffedPrev.Primary.Id, buffedPrev.Primary.After)}";
             }
 
             content = new TooltipContent(
-                $"add_{_selectedZone}_{basePrev.CurrentCarCount}_{basePrev.IsLevelUnlocked}",
-                $"{ZoneTitles[(int)_selectedZone]} 칸 증설 ({basePrev.CurrentCarCount} → {basePrev.NextCarCount}칸)",
-                basePrev.IsLevelUnlocked ? "칸 증설" : $"Lv.{EconomyRules.CarUnlockLevel} 해금",
+                $"add_{_selectedZone}_{basePrev.CurrentCabins}_{basePrev.IsDocked}",
+                $"{ZoneTitles[(int)_selectedZone]} 선실 증설 ({basePrev.CurrentCabins} → {basePrev.NextCabins})",
+                basePrev.IsDocked ? "선실 증설" : "정차 중 가능",
                 body,
                 meta,
                 liveLine);
@@ -168,8 +165,8 @@ public sealed partial class InteriorView
         string live = zone switch
         {
             ZoneType.Fuel => $"현재 구역 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}",
-            ZoneType.Engine => $"현재 속도 ×{sim.SpeedMultiplier(buff):0.00} (버프 ×{buff:0.00}) · 소비 {sim.FuelBurnPerMin(buff):0.00}/분 · 하중 ×{sim.LoadMultiplier:0.0}",
-            ZoneType.Inn => $"보유 {sim.CarsOf(ZoneType.Inn).Count}칸 · 현재 버프 ×{buff:0.00} · 역 정차 시 운임 정산",
+            ZoneType.Engine => $"현재 속도 ×{sim.SpeedMultiplier(buff):0.00} (버프 ×{buff:0.00}) · 소비 {sim.FuelBurnPerMin(buff):0.00}/분 · 하중 ×{sim.LoadMultiplier:0.00}",
+            ZoneType.Inn => $"선실 {sim.ZoneOf(ZoneType.Inn).Cabins}개 ({sim.ZoneOf(ZoneType.Inn).VisualCarCount}칸) · 현재 버프 ×{buff:0.00} · 역 정차 시 운임 정산",
             _ => $"현재 톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 창고 {sim.Gears:0}/{sim.GearStorageCapacity:0}",
         };
         return glossary.GetTooltip(key, live, ZoneTitles[(int)zone]);

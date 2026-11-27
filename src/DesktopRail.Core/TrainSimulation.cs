@@ -8,12 +8,12 @@ namespace DesktopRail.Core;
 /// </summary>
 public sealed partial class TrainSimulation
 {
-    private readonly Dictionary<ZoneType, List<TrainCar>> _cars = new()
+    private readonly Dictionary<ZoneType, ZoneState> _zones = new()
     {
-        [ZoneType.Fuel] = new() { new TrainCar(ZoneType.Fuel) },
-        [ZoneType.Engine] = new() { new TrainCar(ZoneType.Engine) },
-        [ZoneType.Inn] = new() { new TrainCar(ZoneType.Inn) },
-        [ZoneType.Workshop] = new() { new TrainCar(ZoneType.Workshop) },
+        [ZoneType.Fuel] = new ZoneState(ZoneType.Fuel),
+        [ZoneType.Engine] = new ZoneState(ZoneType.Engine),
+        [ZoneType.Inn] = new ZoneState(ZoneType.Inn),
+        [ZoneType.Workshop] = new ZoneState(ZoneType.Workshop),
     };
 
     private readonly CrewRoster _roster;
@@ -23,7 +23,7 @@ public sealed partial class TrainSimulation
 
     public TrainSimulation(int section = 0)
     {
-        _roster = new CrewRoster(_cars);
+        _roster = new CrewRoster(_zones);
         Section = Math.Clamp(section, 0, EconomyRules.SectionDistances.Length - 1);
         MaxUnlockedSection = Section;
         FuelTank = TankCapacity;
@@ -63,8 +63,11 @@ public sealed partial class TrainSimulation
     public event Action<int>? SectionAdvanced;
     public event Action? StateMutated;
 
-    public IReadOnlyList<TrainCar> CarsOf(ZoneType zone) => _cars[zone];
+    public ZoneState ZoneOf(ZoneType zone) => _zones[zone];
     public IReadOnlyList<CrewMember> Crew => _roster.Members;
+
+    /// <summary>정류장에 정차(자동 정차 또는 머무르기) 중인지. 선실 증설·연료 구매 가능 조건.</summary>
+    public bool IsDockedAtStation => MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
 
     /// <summary>배치 정산 완료된 사연 승무원 수(무료 첫 승무원 포함, M2).</summary>
     public int SettledStoryCrewCount => _roster.SettledStoryCrewCount;
@@ -75,19 +78,24 @@ public sealed partial class TrainSimulation
     public int RequiredStopsForCurrentSection => EconomyRules.RequiredSectionStops(Section);
     public bool CanAdvanceSection => MaxUnlockedSection < EconomyRules.SectionDistances.Length - 1;
 
-    /// <summary>외부/내부 뷰 표시 순서(꼬리 → 선두): 공방 → 여관 → 연료실 → 기관실.</summary>
-    public IEnumerable<(ZoneType Zone, int IndexInZone, TrainCar Car)> OrderedCars()
+    /// <summary>외부/내부 뷰 표시 순서(꼬리 → 선두): 공방 → 여관 → 연료실 → 기관실. 그림 칸 수 V만큼 반환한다(A4).</summary>
+    public IEnumerable<(ZoneType Zone, int VisualIndex, ZoneState State)> OrderedCars()
     {
         ZoneType[] order = { ZoneType.Workshop, ZoneType.Inn, ZoneType.Fuel, ZoneType.Engine };
         foreach (var zone in order)
         {
-            var list = _cars[zone];
-            for (int i = 0; i < list.Count; i++)
-                yield return (zone, i, list[i]);
+            var zs = _zones[zone];
+            int visual = zs.VisualCarCount;
+            for (int i = 0; i < visual; i++)
+                yield return (zone, i, zs);
         }
     }
 
-    public int TotalCarCount => _cars.Values.Sum(l => l.Count);
+    /// <summary>화면에 그려지는 전체 그림 칸 수(기관실 1 + 3구역 각 1~4칸 = 최대 13칸).</summary>
+    public int TotalVisualCarCount => _zones.Values.Sum(z => z.VisualCarCount);
+
+    /// <summary>기관실을 제외한 3구역의 총 선실 수(초기 3).</summary>
+    public int TotalCabinCount => _zones[ZoneType.Fuel].Cabins + _zones[ZoneType.Inn].Cabins + _zones[ZoneType.Workshop].Cabins;
 
     public double CurrentLegDistance => IsFirstStop ? EconomyRules.FirstStopDistance : EconomyRules.SectionDistances[Section];
 
@@ -103,15 +111,8 @@ public sealed partial class TrainSimulation
 
     public double CurrentFuelBuyPrice => EconomyRules.FuelBuyPrice(CurrentStationIndex);
 
-    /// <summary>하중 배율 = 1 + 0.2 × (기본 3칸 초과 칸 수). 기관차 제외.</summary>
-    public double LoadMultiplier
-    {
-        get
-        {
-            int nonEngine = _cars[ZoneType.Fuel].Count + _cars[ZoneType.Inn].Count + _cars[ZoneType.Workshop].Count;
-            return 1.0 + EconomyRules.LoadPerExtraCar * Math.Max(0, nonEngine - 3);
-        }
-    }
+    /// <summary>하중 배율 = 1 + k_C × (기본 3선실 초과 선실 수). 선실 수에 연속 비례한다(PHASE3E_TECH 5.1절).</summary>
+    public double LoadMultiplier => 1.0 + EconomyRules.LoadPerExtraCabin * Math.Max(0, TotalCabinCount - 3);
 
     public double TankCapacity => EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours * LoadMultiplier;
 
@@ -120,11 +121,8 @@ public sealed partial class TrainSimulation
     public double FuelProductionPerMin(double fuelBuff = 1.0) =>
         EconomyRules.FuelPerMin * SumZone(ZoneType.Fuel) * fuelBuff;
 
-    public double SpeedMultiplier(double engineBuff = 1.0)
-    {
-        var engine = _cars[ZoneType.Engine][0];
-        return EconomyRules.FacilityMultiplier(ZoneType.Engine, engine.Level) * engine.CrewMultiplier * engineBuff;
-    }
+    public double SpeedMultiplier(double engineBuff = 1.0) =>
+        SumZone(ZoneType.Engine) * engineBuff;
 
     public double FuelBurnPerMin(double engineBuff = 1.0) =>
         EconomyRules.FuelPerMin * SpeedMultiplier(engineBuff) * LoadMultiplier;
@@ -360,57 +358,57 @@ public sealed partial class TrainSimulation
         }
     }
 
-    public bool CanUpgrade(ZoneType zone, int carIndex)
+    public bool CanUpgrade(ZoneType zone)
     {
-        var list = _cars[zone];
-        if (carIndex < 0 || carIndex >= list.Count) return false;
-        var car = list[carIndex];
-        if (car.Level >= EconomyRules.MaxLevel(zone, MaxUnlockedSection)) return false;
-        var (c, g) = EconomyRules.UpgradeCost(zone, carIndex, car.Level);
+        if (!Enum.IsDefined(zone)) return false;
+        var zs = _zones[zone];
+        if (zs.Level >= EconomyRules.MaxLevel(zone, MaxUnlockedSection)) return false;
+        var (c, g) = EconomyRules.UpgradeCost(zone, zs.Level);
         return Coins + 1e-9 >= c && Gears + 1e-9 >= g;
     }
 
-    public bool TryUpgrade(ZoneType zone, int carIndex)
+    public bool TryUpgrade(ZoneType zone)
     {
-        if (!CanUpgrade(zone, carIndex)) return false;
-        var car = _cars[zone][carIndex];
-        var (c, g) = EconomyRules.UpgradeCost(zone, carIndex, car.Level);
+        if (!CanUpgrade(zone)) return false;
+        var zs = _zones[zone];
+        var (c, g) = EconomyRules.UpgradeCost(zone, zs.Level);
         Coins = Math.Max(0.0, Coins - c);
         Gears = Math.Max(0.0, Gears - g);
-        car.Level++;
+        zs.Level++;
         StateMutated?.Invoke();
         return true;
     }
 
-    public bool CanAddCar(ZoneType zone)
+    /// <summary>선실 증설 가능 여부(기관실 불가, 정차 중에만 가능, 상한·비용 충족, PHASE3E_TECH 5.2절).</summary>
+    public bool CanAddCabin(ZoneType zone)
     {
-        if (zone == ZoneType.Engine) return false;
-        var list = _cars[zone];
-        if (list.Count >= EconomyRules.MaxCars(zone, MaxUnlockedSection)) return false;
-        if (!list.Any(c => c.Level >= EconomyRules.CarUnlockLevel)) return false;
-        var (c, g) = EconomyRules.AddCarCost(list.Count);
+        if (!Enum.IsDefined(zone) || zone == ZoneType.Engine) return false;
+        if (!IsDockedAtStation) return false;
+        var zs = _zones[zone];
+        if (zs.Cabins >= EconomyRules.MaxCabins(zone, MaxUnlockedSection)) return false;
+        var (c, g) = EconomyRules.AddCabinCost(zone, zs.Cabins);
         return Coins + 1e-9 >= c && Gears + 1e-9 >= g;
     }
 
-    public bool TryAddCar(ZoneType zone)
+    public bool TryAddCabin(ZoneType zone)
     {
-        if (!CanAddCar(zone)) return false;
-        var list = _cars[zone];
-        var (c, g) = EconomyRules.AddCarCost(list.Count);
+        if (!CanAddCabin(zone)) return false;
+        var zs = _zones[zone];
+        var (c, g) = EconomyRules.AddCabinCost(zone, zs.Cabins);
         Coins = Math.Max(0.0, Coins - c);
         Gears = Math.Max(0.0, Gears - g);
-        list.Add(new TrainCar(zone));
+        zs.Cabins++;
         StateMutated?.Invoke();
         return true;
     }
 
-    /// <summary>시설 업그레이드 1회 실행 시 비용과 전후 수치를 시뮬레이션 상태 변경 없이 계산한다.</summary>
-    public UpgradePreview GetUpgradePreview(ZoneType zone, int carIndex, double zoneBuff = 1.0) =>
-        TrainPreviewCalculator.GetUpgradePreview(this, zone, carIndex, zoneBuff);
+    /// <summary>효율 업그레이드 1회 실행 시 비용과 전후 수치를 시뮬레이션 상태 변경 없이 계산한다.</summary>
+    public UpgradePreview GetUpgradePreview(ZoneType zone, double zoneBuff = 1.0) =>
+        TrainPreviewCalculator.GetUpgradePreview(this, zone, zoneBuff);
 
-    /// <summary>칸 증설 1회 실행 시 비용과 주 산출·하중·연료·저장량 변화를 시뮬레이션 상태 변경 없이 계산한다.</summary>
-    public AddCarPreview GetAddCarPreview(ZoneType zone, double zoneBuff = 1.0, double engineBuff = 1.0) =>
-        TrainPreviewCalculator.GetAddCarPreview(this, zone, zoneBuff, engineBuff);
+    /// <summary>선실 증설 1회 실행 시 비용과 주 산출·하중·연료·저장량 변화를 시뮬레이션 상태 변경 없이 계산한다.</summary>
+    public AddCabinPreview GetAddCabinPreview(ZoneType zone, double zoneBuff = 1.0, double engineBuff = 1.0) =>
+        TrainPreviewCalculator.GetAddCabinPreview(this, zone, zoneBuff, engineBuff);
 
     /// <summary>역 정차 중 연료를 수동 구매한다. 실제 구매된 연료량을 반환한다.</summary>
     public double TryBuyFuel(double requestedAmount)
@@ -461,11 +459,11 @@ public sealed partial class TrainSimulation
         return true;
     }
 
-    /// <summary>승무원을 지정 칸에 배치(또는 재배치)한다. 최초 배치 시 IsPlacementSettled=true로 고정(M2, L-2).</summary>
-    public CrewAssignResult TryAssignCrew(string crewId, ZoneType zone, int carIndex)
+    /// <summary>승무원을 지정 구역에 배치(또는 재배치)한다. 최초 배치 시 IsPlacementSettled=true로 고정(M2, L-2).</summary>
+    public CrewAssignResult TryAssignCrew(string crewId, ZoneType zone)
     {
         double coins = Coins;
-        var result = _roster.TryAssign(crewId, zone, carIndex, ref coins);
+        var result = _roster.TryAssign(crewId, zone, ref coins);
         if (result != CrewAssignResult.Success) return result;
 
         Coins = coins;
@@ -473,7 +471,7 @@ public sealed partial class TrainSimulation
         return result;
     }
 
-    /// <summary>승무원을 칸에서 내려 대기 상태로 돌린다(IsPlacementSettled 유지, 비용 환불 없음).</summary>
+    /// <summary>승무원을 구역에서 내려 대기 상태로 돌린다(IsPlacementSettled 유지, 비용 환불 없음).</summary>
     public bool UnassignCrew(string crewId)
     {
         if (!_roster.Unassign(crewId)) return false;
@@ -482,8 +480,8 @@ public sealed partial class TrainSimulation
         return true;
     }
 
-    /// <summary>GDD 4.4.6 우선순위(기관실 → 여관 → 공방 → 연료실, 승무원 적은 구역·앞 칸)로 추천 슬롯 반환.</summary>
-    public (ZoneType Zone, int CarIndex)? SuggestCrewSlot(CrewKind kind = CrewKind.Story) => _roster.SuggestSlot(kind);
+    /// <summary>GDD 4.4.6 우선순위(기관실 → 여관 → 공방 → 연료실, 승무원 적은 구역)로 추천 구역 반환.</summary>
+    public ZoneType? SuggestCrewSlot(CrewKind kind = CrewKind.Story) => _roster.SuggestZone(kind);
 
     /// <summary>테스트·개발용 자원 지급.</summary>
     public void GrantResources(double coins, double gears)
@@ -522,6 +520,5 @@ public sealed partial class TrainSimulation
         }
     }
 
-    internal double SumZone(ZoneType zone) =>
-        _cars[zone].Sum(c => EconomyRules.FacilityMultiplier(zone, c.Level) * c.CrewMultiplier);
+    internal double SumZone(ZoneType zone) => _zones[zone].OutputFactor;
 }

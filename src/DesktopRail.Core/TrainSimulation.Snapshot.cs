@@ -6,15 +6,15 @@ public sealed partial class TrainSimulation
     /// <summary>현재 시뮬레이션 상태를 직렬화 가능한 스냅샷으로 캡처한다.</summary>
     public TrainStateSnapshot CaptureSnapshot()
     {
-        var cars = new List<TrainCarSnapshot>();
+        var zones = new List<ZoneSnapshot>();
         foreach (ZoneType zone in Enum.GetValues<ZoneType>())
         {
-            foreach (var car in _cars[zone])
-                cars.Add(new TrainCarSnapshot(zone, car.Level));
+            var zs = _zones[zone];
+            zones.Add(new ZoneSnapshot(zone, zs.Level, zs.Cabins));
         }
 
         var crew = _roster.Members.Select(c => new CrewMemberSnapshot(
-            c.Id, c.Name, c.Kind, c.IsPlacementSettled, c.AssignedZone, c.AssignedCarIndex)).ToList();
+            c.Id, c.Name, c.Kind, c.IsPlacementSettled, c.AssignedZone)).ToList();
 
         return new TrainStateSnapshot
         {
@@ -39,7 +39,7 @@ public sealed partial class TrainSimulation
             PendingOfflineFuel = SnapshotJson.SanitizeNonNegative(PendingOfflineFuel),
             PendingOfflineGears = SnapshotJson.SanitizeNonNegative(PendingOfflineGears),
             PendingOfflineSeconds = SnapshotJson.SanitizeNonNegative(PendingOfflineSeconds),
-            Cars = cars,
+            Zones = zones,
             Crew = crew,
             LastArrival = LastArrival,
         };
@@ -80,30 +80,21 @@ public sealed partial class TrainSimulation
         int stationCount = EconomyRules.SectionStationCounts[section];
         sim.CurrentStationIndex = ((snapshot.CurrentStationIndex % stationCount) + stationCount) % stationCount;
 
-        // 칸 복원 (4대 구역 각 최소 1칸, 기관실 정확히 1칸, 레벨 상한 클램프)
-        foreach (ZoneType zone in Enum.GetValues<ZoneType>())
-            sim._cars[zone].Clear();
-
-        if (snapshot.Cars is not null)
+        // 구역 복원 (4대 구역 각 최소 1레벨·1선실, 기관실은 항상 1선실, 레벨·선실 상한 클램프)
+        if (snapshot.Zones is not null)
         {
-            foreach (var c in snapshot.Cars)
+            foreach (var z in snapshot.Zones)
             {
-                if (c is null || !Enum.IsDefined(c.Zone)) continue;
-                var list = sim._cars[c.Zone];
-                if (c.Zone == ZoneType.Engine && list.Count >= 1) continue;
-                int maxCars = EconomyRules.MaxCars(c.Zone, maxUnlocked);
-                if (list.Count >= maxCars) continue;
-                int maxLv = EconomyRules.MaxLevel(c.Zone, maxUnlocked);
-                list.Add(new TrainCar(c.Zone, Math.Clamp(c.Level, 1, maxLv)));
+                if (z is null || !Enum.IsDefined(z.Zone)) continue;
+                int maxLv = EconomyRules.MaxLevel(z.Zone, maxUnlocked);
+                int maxCabins = EconomyRules.MaxCabins(z.Zone, maxUnlocked);
+                var zs = sim._zones[z.Zone];
+                zs.Level = Math.Clamp(z.Level, 1, maxLv);
+                zs.Cabins = z.Zone == ZoneType.Engine ? 1 : Math.Clamp(z.Cabins, 1, maxCabins);
             }
         }
-        foreach (ZoneType zone in Enum.GetValues<ZoneType>())
-        {
-            if (sim._cars[zone].Count == 0)
-                sim._cars[zone].Add(new TrainCar(zone, 1));
-        }
 
-        // 승무원 복원 (null/중복 ID 제외, 범위·슬롯 초과 배치는 미배치로 안전 강등)
+        // 승무원 복원 (null/중복 ID 제외, 범위·자리 초과 배치는 미배치로 안전 강등)
         var seenCrew = new HashSet<string>(StringComparer.Ordinal);
         if (snapshot.Crew is not null)
         {
@@ -116,23 +107,20 @@ public sealed partial class TrainSimulation
                     IsPlacementSettled = c.IsPlacementSettled,
                 };
 
-                if (c.AssignedZone is { } az && Enum.IsDefined(az) && c.AssignedCarIndex is { } ai)
+                if (c.AssignedZone is { } az && Enum.IsDefined(az))
                 {
-                    var carList = sim._cars[az];
-                    int maxPerCar = kind == CrewKind.Story ? EconomyRules.MaxStoryCrewPerCar : EconomyRules.MaxGeneralCrewPerCar;
-                    int existingInCar = sim._roster.Members.Count(x => x.Kind == kind && x.AssignedZone == az && x.AssignedCarIndex == ai);
-                    if (ai >= 0 && ai < carList.Count && existingInCar < maxPerCar)
-                    {
+                    var zs = sim._zones[az];
+                    int cap = kind == CrewKind.Story ? zs.StoryCrewCapacity : zs.GeneralCrewCapacity;
+                    int existingInZone = sim._roster.Members.Count(x => x.Kind == kind && x.AssignedZone == az);
+                    if (existingInZone < cap)
                         member.AssignedZone = az;
-                        member.AssignedCarIndex = ai;
-                    }
                 }
 
                 sim._roster.AddRestored(member);
             }
         }
 
-        sim._roster.RecalculateCarCrewCounts();
+        sim._roster.RecalculateZoneCrewCounts();
         sim.FuelTank = Math.Clamp(SnapshotJson.SanitizeNonNegative(snapshot.FuelTank), 0.0, sim.TankCapacity);
         return sim;
     }

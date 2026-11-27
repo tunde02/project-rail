@@ -13,15 +13,15 @@ namespace DesktopRail.Game;
 /// </summary>
 public sealed partial class InteriorView
 {
-    private readonly List<(Rect2 Rect, ZoneType Zone, int IndexInZone)> _carHitboxes = new();
-    private readonly List<(Rect2 Rect, ZoneType Zone, int IndexInZone)> _carHeaderHitboxes = new();
-    private readonly List<(ZoneType Zone, int IndexInZone, TrainCar Car)> _orderedCarsScratch = new();
+    private readonly List<(Rect2 Rect, ZoneType Zone)> _carHitboxes = new();
+    private readonly List<(Rect2 Rect, ZoneType Zone)> _carHeaderHitboxes = new();
+    private readonly List<(ZoneType Zone, int VisualIndex, ZoneState State)> _orderedCarsScratch = new();
     private readonly System.Text.StringBuilder _tooltipSb = new(256);
     private Rect2 _lastContentRect;
     private Rect2 _viewportRect;
     private Rect2 _footerZoneHeaderRect;
     private Rect2 _upgradeBtnRect;
-    private Rect2 _addCarBtnRect;
+    private Rect2 _addCabinBtnRect;
     private Rect2 _buyFuelBtnRect;
     private Rect2 _resetViewBtnRect;
 
@@ -33,44 +33,40 @@ public sealed partial class InteriorView
 
     public bool IsDragging => _dragging;
 
-    /// <summary>Phase 3C: 공방 칸 선택 시 감정 조율 장치 카드를 단면 뷰포트 위에 겹쳐 그린다.</summary>
+    /// <summary>Phase 3C: 공방 선택 시 감정 조율 장치 카드를 단면 뷰포트 위에 겹쳐 그린다.</summary>
     public ZoneType SelectedZone => _selectedZone;
     public Rect2 ViewportRect => _viewportRect;
 
     private ZoneType _selectedZone = ZoneType.Workshop;
-    private int _selectedIndex;
     private string? _feedbackText;
     private double _feedbackUntil;
 
-    // L-6: 패널 열림 동안 매 프레임 GetUpgradePreview/GetAddCarPreview 재할당 방지용 캐시
+    // L-6: 패널 열림 동안 매 프레임 GetUpgradePreview/GetAddCabinPreview 재할당 방지용 캐시(구역 단위, PHASE3E_TECH 5.3절)
     private readonly record struct UpgradePreviewCacheKey(
         ZoneType Zone,
-        int CarIndex,
-        int CarLevel,
-        int CarCount,
-        int TotalCars,
+        int Level,
+        int Cabins,
+        int TotalCabins,
         int MaxUnlockedSection,
         int EngineLevel,
         double EngineCrewMult,
-        double CarCrewMult,
-        int ZoneLevelSum,
-        double ZoneCrewSum);
+        double ZoneCrewMult);
 
-    private readonly record struct AddCarPreviewCacheKey(
+    private readonly record struct AddCabinPreviewCacheKey(
         ZoneType Zone,
-        int CarCount,
-        int TotalCars,
-        int MaxZoneLevel,
+        int Level,
+        int Cabins,
+        int TotalCabins,
         int MaxUnlockedSection,
         int EngineLevel,
         double EngineCrewMult,
-        int ZoneLevelSum,
-        double ZoneCrewSum);
+        double ZoneCrewMult,
+        bool IsDocked);
 
     private UpgradePreviewCacheKey _upgradeCacheKey;
     private UpgradePreview? _cachedUpgradePreview;
-    private AddCarPreviewCacheKey _addCarCacheKey;
-    private AddCarPreview? _cachedAddCarPreview;
+    private AddCabinPreviewCacheKey _addCabinCacheKey;
+    private AddCabinPreview? _cachedAddCabinPreview;
 
     private static readonly string[] ZoneTitles = { "연료실", "기관실", "여관/객차", "공방" };
     private static readonly Color[] ZoneAccents =
@@ -98,25 +94,32 @@ public sealed partial class InteriorView
                 {
                     if (_upgradeBtnRect.HasPoint(mb.Position))
                     {
-                        EnsureValidSelection(sim);
-                        if (sim.TryUpgrade(_selectedZone, _selectedIndex))
-                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} {_selectedIndex + 1}칸 Lv.{sim.CarsOf(_selectedZone)[_selectedIndex].Level} 업그레이드!", now);
+                        if (sim.TryUpgrade(_selectedZone))
+                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} 효율 Lv.{sim.ZoneOf(_selectedZone).Level} 업그레이드!", now);
                         else
                             ShowFeedback("금화·톱니가 부족하거나 구간 최대 레벨입니다.", now);
                         return true;
                     }
-                    if (_addCarBtnRect.HasPoint(mb.Position))
+                    if (_addCabinBtnRect.HasPoint(mb.Position))
                     {
-                        if (sim.TryAddCar(_selectedZone))
+                        int prevVisual = sim.ZoneOf(_selectedZone).VisualCarCount;
+                        if (sim.TryAddCabin(_selectedZone))
                         {
-                            _selectedIndex = sim.CarsOf(_selectedZone).Count - 1;
-                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} 새 칸 증설 완료! (총 {sim.TotalCarCount}칸)", now);
+                            var zs = sim.ZoneOf(_selectedZone);
+                            string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {sim.TotalVisualCarCount}칸!)" : "";
+                            ShowFeedback($"{ZoneTitles[(int)_selectedZone]} 선실 {zs.Cabins}개로 증설 완료!{carNote}", now);
+                        }
+                        else if (_selectedZone == ZoneType.Engine)
+                        {
+                            ShowFeedback("기관실은 1칸 고정입니다.", now);
+                        }
+                        else if (!sim.IsDockedAtStation)
+                        {
+                            ShowFeedback("선실 증설은 정류장에 정차 중일 때만 할 수 있습니다.", now);
                         }
                         else
                         {
-                            ShowFeedback(_selectedZone == ZoneType.Engine
-                                ? "기관실은 1칸 고정입니다."
-                                : $"증설 조건(Lv.{EconomyRules.CarUnlockLevel}+, 칸 상한, 자원)을 확인하세요.", now);
+                            ShowFeedback("금화·톱니가 부족하거나 구간 최대 선실 수입니다.", now);
                         }
                         return true;
                     }
@@ -145,7 +148,7 @@ public sealed partial class InteriorView
                 else if (_dragging)
                 {
                     _dragging = false;
-                    // 짧은 클릭은 칸 선택으로 처리
+                    // 짧은 클릭은 구역 선택으로 처리
                     if (_dragDistance < 6f * scale)
                     {
                         foreach (var hit in _carHitboxes)
@@ -153,7 +156,6 @@ public sealed partial class InteriorView
                             if (hit.Rect.HasPoint(mb.Position))
                             {
                                 _selectedZone = hit.Zone;
-                                _selectedIndex = hit.IndexInZone;
                                 break;
                             }
                         }
@@ -189,7 +191,6 @@ public sealed partial class InteriorView
 
     public void Draw(CanvasItem canvas, Rect2 contentRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
-        EnsureValidSelection(sim);
         _lastContentRect = contentRect;
         var font = ThemeDB.FallbackFont;
         var brass = UiStyle.Brass;
@@ -225,22 +226,22 @@ public sealed partial class InteriorView
         _carHeaderHitboxes.Clear();
         for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
-            var (zone, idx, car) = _orderedCarsScratch[i];
+            var (zone, idx, zs) = _orderedCarsScratch[i];
             var rect = new Rect2(startX + i * (carW + gap), carY, carW, carH);
             if (rect.End.X < _viewportRect.Position.X || rect.Position.X > _viewportRect.End.X)
                 continue;
 
             var visibleRect = rect.Intersection(_viewportRect);
-            _carHitboxes.Add((visibleRect, zone, idx));
+            _carHitboxes.Add((visibleRect, zone));
 
             // 4.3절: 각 칸 단면 상단 제목 영역(높이 24dp)만 구역 설명 호버 트리거로 등록(하단 본체는 Pan·선택 전용)
             var headerRect = new Rect2(rect.Position.X, rect.Position.Y, rect.Size.X, MathF.Min(24f * scale, rect.Size.Y)).Intersection(_viewportRect);
             if (headerRect.Size.X >= 24f * scale && headerRect.Size.Y >= 10f * scale)
-                _carHeaderHitboxes.Add((headerRect, zone, idx));
+                _carHeaderHitboxes.Add((headerRect, zone));
 
-            bool selected = zone == _selectedZone && idx == _selectedIndex;
+            bool selected = zone == _selectedZone;
             float buffLvl = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
-            DrawCarCutaway(canvas, rect, _viewportRect, zone, idx, car, buffLvl, selected, sim, scale, _zoom, font, brass);
+            DrawCarCutaway(canvas, rect, _viewportRect, zone, idx, zs, buffLvl, selected, sim, scale, _zoom, font, brass);
         }
 
         // Pan/Zoom 안내 + 리셋 버튼
@@ -259,7 +260,7 @@ public sealed partial class InteriorView
         DrawManagementFooter(canvas, footer, sim, buffs, now, scale, font, brass);
     }
 
-    private static void DrawCarCutaway(CanvasItem canvas, Rect2 rect, Rect2 clip, ZoneType zone, int idx, TrainCar car,
+    private static void DrawCarCutaway(CanvasItem canvas, Rect2 rect, Rect2 clip, ZoneType zone, int idx, ZoneState zoneState,
         float buffLvl, bool selected, TrainSimulation sim, float scale, float zoom, Font font, Color brass)
     {
         var r = rect.Intersection(clip);
@@ -345,7 +346,11 @@ public sealed partial class InteriorView
             bool showInfoBadge = r.Size.X >= 84f * scale;
             float titleMaxW = showInfoBadge ? r.Size.X - badgeSize - 18f * scale : r.Size.X - 16f * scale;
 
-            string title = $"{ZoneTitles[(int)zone]} #{idx + 1}  Lv.{car.Level}";
+            string title = zone == ZoneType.Engine
+                ? $"{ZoneTitles[(int)zone]}  Lv.{zoneState.Level}"
+                : zoneState.VisualCarCount > 1
+                    ? $"{ZoneTitles[(int)zone]} ({idx + 1}/{zoneState.VisualCarCount})  Lv.{zoneState.Level}·선실{zoneState.Cabins}"
+                    : $"{ZoneTitles[(int)zone]}  Lv.{zoneState.Level} · 선실 {zoneState.Cabins}";
             canvas.DrawString(font, r.Position + new Vector2(8f * scale, 21f * scale), title,
                 HorizontalAlignment.Left, MathF.Max(10f, titleMaxW), UiStyle.FontPx(10.8f, scale), Colors.White);
 
@@ -358,32 +363,35 @@ public sealed partial class InteriorView
                     HorizontalAlignment.Center, infoBadge.Size.X - 2f * scale, UiStyle.FontPx(9f, scale, 7), UiStyle.BrassBright);
             }
 
-            int crewCount = 0;
-            string? firstCrewName = null;
-            var allCrew = sim.Crew;
-            for (int c = 0; c < allCrew.Count; c++)
+            if (idx == 0)
             {
-                var cm = allCrew[c];
-                if (cm.AssignedZone == zone && cm.AssignedCarIndex == idx)
+                int crewCount = 0;
+                string? firstCrewName = null;
+                var allCrew = sim.Crew;
+                for (int c = 0; c < allCrew.Count; c++)
                 {
-                    firstCrewName ??= cm.Name;
-                    crewCount++;
+                    var cm = allCrew[c];
+                    if (cm.AssignedZone == zone)
+                    {
+                        firstCrewName ??= cm.Name;
+                        crewCount++;
+                    }
                 }
-            }
 
-            if (crewCount > 0 && r.Size.X >= 76f * scale)
-            {
-                int bonusPct = Mathf.RoundToInt((float)((car.CrewMultiplier - 1.0) * 100.0));
-                string crewNames = crewCount == 1 ? firstCrewName! : $"{firstCrewName} 외 {crewCount - 1}";
-                string crewTag = $"★ {crewNames} (+{bonusPct}%)";
+                if (crewCount > 0 && r.Size.X >= 76f * scale)
+                {
+                    int bonusPct = Mathf.RoundToInt((float)((zoneState.CrewMultiplier - 1.0) * 100.0));
+                    string crewNames = crewCount == 1 ? firstCrewName! : $"{firstCrewName} 외 {crewCount - 1}";
+                    string crewTag = $"★ {crewNames} (+{bonusPct}%)";
 
-                float pillH = 18f * scale;
-                float pillW = Mathf.Min(r.Size.X - 14f * scale, 132f * scale);
-                var pillRect = new Rect2(r.Position.X + 7f * scale, r.Position.Y + 26f * scale, pillW, pillH);
-                canvas.DrawRect(pillRect, new Color(0.10f, 0.16f, 0.15f, 0.90f));
-                canvas.DrawRect(pillRect, new Color(0.56f, 0.88f, 0.68f, 0.85f), filled: false, width: Mathf.Max(1f, scale));
-                canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 13.5f * scale), crewTag,
-                    HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, UiStyle.FontPx(8.8f, scale), new Color(0.76f, 0.96f, 0.82f));
+                    float pillH = 18f * scale;
+                    float pillW = Mathf.Min(r.Size.X - 14f * scale, 132f * scale);
+                    var pillRect = new Rect2(r.Position.X + 7f * scale, r.Position.Y + 26f * scale, pillW, pillH);
+                    canvas.DrawRect(pillRect, new Color(0.10f, 0.16f, 0.15f, 0.90f));
+                    canvas.DrawRect(pillRect, new Color(0.56f, 0.88f, 0.68f, 0.85f), filled: false, width: Mathf.Max(1f, scale));
+                    canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 13.5f * scale), crewTag,
+                        HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, UiStyle.FontPx(8.8f, scale), new Color(0.76f, 0.96f, 0.82f));
+                }
             }
         }
     }
@@ -393,30 +401,32 @@ public sealed partial class InteriorView
         canvas.DrawRect(footer, new Color(0.11f, 0.10f, 0.16f, 0.94f));
         canvas.DrawRect(footer, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
 
-        var car = sim.CarsOf(_selectedZone)[_selectedIndex];
+        var zs = sim.ZoneOf(_selectedZone);
         int maxLv = EconomyRules.MaxLevel(_selectedZone, sim.MaxUnlockedSection);
+        int maxCabins = EconomyRules.MaxCabins(_selectedZone, sim.MaxUnlockedSection);
         double buff = buffs[EconomyRules.ToKeyGroup(_selectedZone)].Multiplier(now);
 
         string stat = _selectedZone switch
         {
             ZoneType.Fuel => $"연료 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (탱크 {sim.FuelTank:0}/{sim.TankCapacity:0})",
-            ZoneType.Engine => $"주행 속도 ×{sim.SpeedMultiplier(buff):0.00} (소비 {sim.FuelBurnPerMin(buff):0.00}/분, 하중 ×{sim.LoadMultiplier:0.0})",
-            ZoneType.Inn => $"이 칸 좌석 {EconomyRules.BaseSeats * EconomyRules.FacilityMultiplier(ZoneType.Inn, car.Level) * car.CrewMultiplier:0.0}석 (구간 버프 ×{buff:0.00})",
+            ZoneType.Engine => $"주행 속도 ×{sim.SpeedMultiplier(buff):0.00} (소비 {sim.FuelBurnPerMin(buff):0.00}/분, 하중 ×{sim.LoadMultiplier:0.00})",
+            ZoneType.Inn => $"총 좌석 {EconomyRules.BaseSeats * zs.OutputFactor:0.0}석 (구간 버프 ×{buff:0.00})",
             _ => $"톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (창고 {sim.Gears:0}/{sim.GearStorageCapacity:0})",
         };
 
-        string? crewNamesJoined = FormatAssignedCrewNames(sim.Crew, _selectedZone, _selectedIndex);
+        string? crewNamesJoined = FormatAssignedCrewNames(sim.Crew, _selectedZone);
         string crewSuffix = crewNamesJoined is not null
-            ? $"  |  승무원: {crewNamesJoined} (×{car.CrewMultiplier:0.00})"
+            ? $"  |  승무원: {crewNamesJoined} (×{zs.CrewMultiplier:0.00})"
             : "";
 
-        string headerPrefix = $"{ZoneTitles[(int)_selectedZone]} #{_selectedIndex + 1}  Lv.{car.Level}/{maxLv} [?]";
+        string cabinPart = _selectedZone == ZoneType.Engine ? "" : $" · 선실 {zs.Cabins}/{maxCabins}";
+        string headerPrefix = $"{ZoneTitles[(int)_selectedZone]}  Lv.{zs.Level}/{maxLv}{cabinPart} [?]";
         canvas.DrawString(font, footer.Position + new Vector2(10f * scale, 21f * scale),
             $"{headerPrefix}   —   {stat}{crewSuffix}",
             HorizontalAlignment.Left, footer.Size.X - 20f * scale, UiStyle.FontPx(10.5f, scale), ZoneAccents[(int)_selectedZone].Lightened(0.3f));
 
         // 4.3절: 푸터 좌측 선택 구역 헤더 호버 트리거
-        float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 220f * scale);
+        float headerHoverW = MathF.Min(footer.Size.X - 20f * scale, 240f * scale);
         _footerZoneHeaderRect = new Rect2(footer.Position.X + 8f * scale, footer.Position.Y + 4f * scale, headerHoverW, 24f * scale);
 
         // 5.1절 & M6: 액션 버튼 3개 (높이 46dp, 2줄 레이아웃)
@@ -425,9 +435,9 @@ public sealed partial class InteriorView
         float btnGap = 8f * scale;
         float btnW = (footer.Size.X - 20f * scale - btnGap * 2f) / 3f;
 
-        // 1) 업그레이드 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
+        // 1) 효율 업그레이드 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
         _upgradeBtnRect = new Rect2(footer.Position.X + 10f * scale, btnY, btnW, btnH);
-        var upPreview = GetCachedUpgradePreview(sim, _selectedZone, _selectedIndex);
+        var upPreview = GetCachedUpgradePreview(sim, _selectedZone);
         string upLine1;
         string upLine2;
         Color upSubCol;
@@ -443,7 +453,7 @@ public sealed partial class InteriorView
             string cost = upPreview.GearCost > 0
                 ? $"{upPreview.CoinCost:0}G, {upPreview.GearCost:0}톱니"
                 : $"{upPreview.CoinCost:0}G";
-            upLine1 = $"업그레이드 Lv.{upPreview.CurrentLevel}→{upPreview.NextLevel}{star} ({cost})";
+            upLine1 = $"효율 Lv.{upPreview.CurrentLevel}→{upPreview.NextLevel}{star} ({cost})";
             upLine2 = upPreview.IsMilestoneLevel
                 ? $"{MetricFormatter.FormatCompactChange(upPreview.Primary)} · ★×{EconomyRules.MilestoneMultiplier:0.#}"
                 : MetricFormatter.FormatCompactChange(upPreview.Primary);
@@ -453,47 +463,50 @@ public sealed partial class InteriorView
         }
         DrawTwoLineActionButton(canvas, _upgradeBtnRect, upLine1, upLine2, upPreview.CanAfford, upSubCol, brass, font, scale);
 
-        // 2) 칸 증설 버튼 (기본치 buff = 1.0 기준, L-6 캐시 재사용)
-        _addCarBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
-        var addPreview = GetCachedAddCarPreview(sim, _selectedZone);
+        // 2) 선실 증설 버튼 (정차 중에만 가능, PHASE3E_TECH 5.2절)
+        _addCabinBtnRect = new Rect2(_upgradeBtnRect.End.X + btnGap, btnY, btnW, btnH);
+        var addPreview = GetCachedAddCabinPreview(sim, _selectedZone);
         string addLine1;
         string addLine2;
         Color addSubCol;
         if (addPreview.IsEngineFixed)
         {
             addLine1 = "기관실 1칸 고정";
-            addLine2 = "레벨업으로 속도와 증기압 강화";
+            addLine2 = "효율 업그레이드로 속도 강화";
             addSubCol = UiStyle.TextMuted;
         }
-        else if (addPreview.IsAtMaxCars)
+        else if (addPreview.IsAtMaxCabins)
         {
-            addLine1 = $"칸 상한 ({addPreview.MaxCars}칸)";
+            addLine1 = $"선실 상한 ({addPreview.MaxCabins}개)";
             addLine2 = "다음 감정 해금 시 증설 상한 확장";
             addSubCol = UiStyle.TextMuted;
         }
-        else if (!addPreview.IsLevelUnlocked)
+        else if (!addPreview.IsDocked)
         {
-            addLine1 = $"칸 증설 (Lv.{EconomyRules.CarUnlockLevel} 해금)";
-            string loadDeltaText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                ? $" · 하중 +{loadSec.Delta:0.0}"
+            addLine1 = $"다음 역에서 증설 가능 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+            string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
+                ? $" · 하중 +{loadSec.Delta:0.00}"
                 : "";
-            addLine2 = $"예상 {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadDeltaText}";
+            addLine2 = $"선실 {addPreview.CurrentCabins}→{addPreview.NextCabins} · {MetricFormatter.FormatExpectedDeltaOnly(addPreview.Primary)}{loadText}";
             addSubCol = UiStyle.TextMuted;
         }
         else
         {
-            addLine1 = $"칸 증설 {addPreview.CurrentCarCount}→{addPreview.NextCarCount}칸 ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
+            string visualBonus = addPreview.NextVisualCars > addPreview.CurrentVisualCars ? " ★칸+1" : "";
+            addLine1 = $"선실 증설 {addPreview.CurrentCabins}→{addPreview.NextCabins}{visualBonus} ({addPreview.CoinCost:0}G, {addPreview.GearCost:0}톱니)";
             string loadText = TryFindSecondary(addPreview.SecondaryEffects, MetricId.LoadMultiplier, out var loadSec)
-                ? $" · 하중 ×{loadSec.Before:0.0}→×{loadSec.After:0.0}"
+                ? $" · 하중 ×{loadSec.Before:0.00}→×{loadSec.After:0.00}"
                 : "";
             addLine2 = $"{MetricFormatter.FormatCompactChange(addPreview.Primary)}{loadText}";
-            addSubCol = addPreview.CanAfford ? UiStyle.SuccessMint : UiStyle.TextSecondary;
+            addSubCol = addPreview.CanAfford
+                ? (addPreview.NextVisualCars > addPreview.CurrentVisualCars ? UiStyle.BrassBright : UiStyle.SuccessMint)
+                : UiStyle.TextSecondary;
         }
-        DrawTwoLineActionButton(canvas, _addCarBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
+        DrawTwoLineActionButton(canvas, _addCabinBtnRect, addLine1, addLine2, addPreview.CanAfford, addSubCol, brass, font, scale);
 
         // 3) 역 연료 구매 버튼 (2줄 레이아웃 통일)
-        _buyFuelBtnRect = new Rect2(_addCarBtnRect.End.X + btnGap, btnY, btnW, btnH);
-        bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
+        _buyFuelBtnRect = new Rect2(_addCabinBtnRect.End.X + btnGap, btnY, btnW, btnH);
+        bool atStation = sim.IsDockedAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
         string fuelLine1 = atStation
             ? $"연료 +20 구매 ({sim.CurrentFuelBuyPrice * 20:0}G)"
@@ -541,21 +554,14 @@ public sealed partial class InteriorView
             HorizontalAlignment.Center, textW, f2, line2Color);
     }
 
-    private void EnsureValidSelection(TrainSimulation sim)
-    {
-        var list = sim.CarsOf(_selectedZone);
-        if (_selectedIndex < 0 || _selectedIndex >= list.Count)
-            _selectedIndex = 0;
-    }
-
-    private static string? FormatAssignedCrewNames(IReadOnlyList<CrewMember> crew, ZoneType zone, int carIndex)
+    private static string? FormatAssignedCrewNames(IReadOnlyList<CrewMember> crew, ZoneType zone)
     {
         string? first = null;
         System.Text.StringBuilder? sb = null;
         for (int i = 0; i < crew.Count; i++)
         {
             var cm = crew[i];
-            if (cm.AssignedZone != zone || cm.AssignedCarIndex != carIndex) continue;
+            if (cm.AssignedZone != zone) continue;
             if (first is null)
             {
                 first = cm.Name;
@@ -563,96 +569,73 @@ public sealed partial class InteriorView
             else
             {
                 if (sb is null)
-                {
                     sb = new System.Text.StringBuilder(first);
-                }
                 sb.Append(", ").Append(cm.Name);
             }
         }
         return sb is not null ? sb.ToString() : first;
     }
 
-    private UpgradePreview GetCachedUpgradePreview(TrainSimulation sim, ZoneType zone, int carIndex)
+    private UpgradePreview GetCachedUpgradePreview(TrainSimulation sim, ZoneType zone)
     {
-        var zoneCars = sim.CarsOf(zone);
-        var car = zoneCars[carIndex];
-        var engineCar = sim.CarsOf(ZoneType.Engine)[0];
-        int levelSum = 0;
-        double crewSum = 0.0;
-        for (int i = 0; i < zoneCars.Count; i++)
-        {
-            levelSum += zoneCars[i].Level;
-            crewSum += zoneCars[i].CrewMultiplier;
-        }
-
+        var zs = sim.ZoneOf(zone);
+        var engine = sim.ZoneOf(ZoneType.Engine);
         var key = new UpgradePreviewCacheKey(
             zone,
-            carIndex,
-            car.Level,
-            zoneCars.Count,
-            sim.TotalCarCount,
+            zs.Level,
+            zs.Cabins,
+            sim.TotalCabinCount,
             sim.MaxUnlockedSection,
-            engineCar.Level,
-            engineCar.CrewMultiplier,
-            car.CrewMultiplier,
-            levelSum,
-            crewSum);
+            engine.Level,
+            engine.CrewMultiplier,
+            zs.CrewMultiplier);
 
         if (_cachedUpgradePreview is { } cached && key == _upgradeCacheKey)
         {
             bool canAffordNow = !cached.IsAtMaxLevel
-                && sim.Coins >= cached.CoinCost
-                && sim.Gears >= cached.GearCost;
+                && sim.Coins + 1e-9 >= cached.CoinCost
+                && sim.Gears + 1e-9 >= cached.GearCost;
             if (canAffordNow == cached.CanAfford)
                 return cached;
         }
 
-        var computed = sim.GetUpgradePreview(zone, carIndex);
+        var computed = sim.GetUpgradePreview(zone);
         _cachedUpgradePreview = computed;
         _upgradeCacheKey = key;
         return computed;
     }
 
-    private AddCarPreview GetCachedAddCarPreview(TrainSimulation sim, ZoneType zone)
+    private AddCabinPreview GetCachedAddCabinPreview(TrainSimulation sim, ZoneType zone)
     {
-        var zoneCars = sim.CarsOf(zone);
-        var engineCar = sim.CarsOf(ZoneType.Engine)[0];
-        int maxZoneLv = 0;
-        int levelSum = 0;
-        double crewSum = 0.0;
-        for (int i = 0; i < zoneCars.Count; i++)
-        {
-            int lv = zoneCars[i].Level;
-            if (lv > maxZoneLv) maxZoneLv = lv;
-            levelSum += lv;
-            crewSum += zoneCars[i].CrewMultiplier;
-        }
+        var zs = sim.ZoneOf(zone);
+        var engine = sim.ZoneOf(ZoneType.Engine);
+        bool isDocked = sim.IsDockedAtStation;
 
-        var key = new AddCarPreviewCacheKey(
+        var key = new AddCabinPreviewCacheKey(
             zone,
-            zoneCars.Count,
-            sim.TotalCarCount,
-            maxZoneLv,
+            zs.Level,
+            zs.Cabins,
+            sim.TotalCabinCount,
             sim.MaxUnlockedSection,
-            engineCar.Level,
-            engineCar.CrewMultiplier,
-            levelSum,
-            crewSum);
+            engine.Level,
+            engine.CrewMultiplier,
+            zs.CrewMultiplier,
+            isDocked);
 
-        if (_cachedAddCarPreview is { } cached && key == _addCarCacheKey)
+        if (_cachedAddCabinPreview is { } cached && key == _addCabinCacheKey)
         {
-            bool canAffordNow = !cached.IsEngineFixed
-                && !cached.IsAtMaxCars
-                && cached.IsLevelUnlocked
-                && sim.Coins >= cached.CoinCost
-                && sim.Gears >= cached.GearCost;
-            if (canAffordNow == cached.CanAfford)
+            bool hasResNow = !cached.IsEngineFixed
+                && !cached.IsAtMaxCabins
+                && sim.Coins + 1e-9 >= cached.CoinCost
+                && sim.Gears + 1e-9 >= cached.GearCost;
+            bool canAffordNow = hasResNow && isDocked;
+            if (canAffordNow == cached.CanAfford && hasResNow == cached.HasEnoughResources)
                 return cached;
         }
 
-        var computed = sim.GetAddCarPreview(zone);
-        _cachedAddCarPreview = computed;
-        _addCarCacheKey = key;
+        var computed = sim.GetAddCabinPreview(zone);
+        _cachedAddCabinPreview = computed;
+        _addCabinCacheKey = key;
         return computed;
     }
 

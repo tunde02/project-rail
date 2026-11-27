@@ -14,14 +14,14 @@ public enum CrewAssignResult
 {
     Success,
     NotFound,
-    InvalidCar,
-    CarSlotFull,
+    InvalidZone,
+    ZoneSlotFull,
     AlreadyAssignedHere,
     InsufficientCoins,
 }
 
 /// <summary>
-/// 식별 가능한 열차 승무원 개체(docs/PHASE3_TECH.md 2.3절).
+/// 식별 가능한 열차 승무원 개체(docs/PHASE3_TECH.md 2.3절, PHASE3E_TECH 5.1절 구역 단위 배치).
 /// IsPlacementSettled는 유료·무료 여부와 무관하게 최초 배치 시 true가 되어
 /// 순번 누락 및 재배치 시 중복 과금을 방지한다(교차 검토 M2).
 /// </summary>
@@ -44,6 +44,5 @@ public sealed class CrewMember
     public bool IsPlacementSettled { get; internal set; }
 
     public ZoneType? AssignedZone { get; internal set; }
-    public int? AssignedCarIndex { get; internal set; }
-    public bool IsAssigned => AssignedZone.HasValue && AssignedCarIndex.HasValue;
+    public bool IsAssigned => AssignedZone.HasValue;
 }

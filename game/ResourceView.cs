@@ -292,7 +292,7 @@ public sealed class ResourceView
         Color effColor = fuelNet >= -0.005 ? UiStyle.SuccessMint : UiStyle.AlertAmber;
         DrawResourceCard(canvas, CardRect(7), "운행 효율 요약",
             $"{balanceTag} ({(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분)",
-            $"예상 역 간격 약 {avgMinPerStop:0.0}분 · 총 {sim.TotalCarCount}칸",
+            $"예상 역 간격 약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}개 ({sim.TotalVisualCarCount}칸)",
             effColor, font, scale);
 
         Rect2 CardRect(int idx)
@@ -411,7 +411,7 @@ public sealed class ResourceView
                 "운행 효율 요약",
                 "실시간 진단",
                 statusDesc,
-                $"하중 배율 ×{sim.LoadMultiplier:0.0} (총 {sim.TotalCarCount}칸)  |  구간 {sim.Section} 정차 {sim.SectionStops}회",
+                $"하중 배율 ×{sim.LoadMultiplier:0.00} (선실 {sim.TotalCabinCount}개 · {sim.TotalVisualCarCount}칸)  |  구간 {sim.Section} 정차 {sim.SectionStops}회",
                 $"연료 수지 {(net >= 0 ? "+" : "")}{net:0.00}/분 · 현재 속도 기준 역 간격 약 {avgMin:0.0}분");
             return true;
         }

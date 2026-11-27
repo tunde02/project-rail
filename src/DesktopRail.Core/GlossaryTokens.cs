@@ -36,7 +36,7 @@ public static partial class GlossaryTokens
         ["milestoneMult"] = FormatNumber(EconomyRules.MilestoneMultiplier),
         ["restartMinutes"] = FormatNumber(EconomyRules.RestartMinutes),
         ["storeHours"] = FormatNumber(EconomyRules.StoreHours),
-        ["loadPerExtraCarPct"] = FormatNumber(EconomyRules.LoadPerExtraCar * 100.0),
+        ["loadPerExtraCabinPct"] = FormatNumber(EconomyRules.LoadPerExtraCabin * 100.0),
         ["maxBuffPct"] = FormatNumber(BuffGauge.MaxBonus * 100.0),
     };
 

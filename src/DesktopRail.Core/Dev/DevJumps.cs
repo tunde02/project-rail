@@ -130,7 +130,15 @@ public static class DevJumps
             ConfirmAllBubbles(session);
         }
 
-        return AllRequiredStoriesCompleted(session, emo);
+        if (!AllRequiredStoriesCompleted(session, emo))
+            return false;
+
+        // 업그레이드 없이 1레벨 공방으로만 점프하면 조율 톱니가 부족할 수 있으므로 부족분을 채워 조율 직전 상태를 보장한다.
+        double reqGears = EconomyRules.EmotionTunerCost(session.Simulation.Section);
+        if (session.Simulation.Gears < reqGears)
+            session.Simulation.GrantResources(0.0, reqGears - session.Simulation.Gears);
+
+        return true;
     }
 
     private static bool AllRequiredStoriesCompleted(GameSession session, EmotionDef emo) =>
