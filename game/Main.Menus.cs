@@ -96,6 +96,7 @@ public partial class Main
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
         _viewMenu.AddItem("최소화 (휠클릭)", (int)ViewMenuId.Collapse);
+        _viewMenu.AddItem("게임 종료", (int)ViewMenuId.Quit);
         if (_devStoryMode)
         {
             _viewDevMenu = BuildDevMenu("ViewDevMenu");
@@ -127,6 +128,7 @@ public partial class Main
             if (menu is null) continue;
             int baseSize = menu.GetThemeFontSize("font_size");
             menu.AddThemeFontSizeOverride("font_size", baseSize + (int)UiStyle.FontBoostDp); // PopupMenu 테마는 DPI 배율을 따로 받지 않으므로 픽셀 그대로 더한다
+            menu.SubmenuPopupDelay = 0.05f; // 하위 메뉴 호버 반응 속도 단축(기본 0.3초 -> 0.05초)
         }
     }
 
@@ -522,6 +524,9 @@ public partial class Main
             case ViewMenuId.Collapse:
                 CollapseToMiniTab();
                 break;
+            case ViewMenuId.Quit:
+                Quit();
+                return;
         }
         UpdateMenus();
         QueueRedraw();

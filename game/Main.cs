@@ -56,6 +56,7 @@ public partial class Main : Node2D
         ToggleHud,
         SoundSettings,
         Collapse,
+        Quit,
         DevSubmenu,
     }
     private enum DevMenuId
@@ -322,7 +323,7 @@ public partial class Main : Node2D
             ApplyState(_state switch { DockState.Docked => DockState.Expanded, DockState.Expanded => DockState.Collapsed, _ => DockState.Docked });
         }
 
-        if (_state != DockState.Collapsed || _visualizerActive)
+        if (_state != DockState.Collapsed || _visualizerActive || (_activePopupMenu?.Visible ?? false))
         {
             _redrawTimer = 0;
             QueueRedraw();
