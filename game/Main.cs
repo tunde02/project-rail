@@ -301,6 +301,7 @@ public partial class Main : Node2D
         UpdateControlUiLayout(visualDt);
 
         UpdateMiniTabDrag();
+        UpdateActivePopupDismiss();
         UpdateHoverAndClickThrough(visualDt);
 
         if (_devStrokes) DevPrintStrokes(strokes, delta);

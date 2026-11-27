@@ -124,6 +124,20 @@ public static class WindowStyles
             AppWindow: (ex & Native.WS_EX_APPWINDOW) != 0,
             Transparent: (ex & Native.WS_EX_TRANSPARENT) != 0);
     }
+
+    public static IntPtr GetForegroundWindow() => Native.GetForegroundWindow();
+
+    public static bool IsWindowInCurrentProcess(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        Native.GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    public static bool IsAnyMouseButtonDown() =>
+        (Native.GetAsyncKeyState(Native.VK_LBUTTON) & 0x8000) != 0
+        || (Native.GetAsyncKeyState(Native.VK_RBUTTON) & 0x8000) != 0
+        || (Native.GetAsyncKeyState(Native.VK_MBUTTON) & 0x8000) != 0;
 }
 
 /// <summary>작업표시줄 상태.</summary>

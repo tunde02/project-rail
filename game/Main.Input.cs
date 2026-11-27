@@ -285,15 +285,7 @@ public partial class Main
         _statusToastUntil = now + durationSeconds;
     }
 
-    private void ShowViewContextMenu()
-    {
-        if (_viewMenu == null) return;
-        UpdateMenus();
-        Vector2I screenPos = DisplayServer.MouseGetPosition();
-        _viewMenu.Position = screenPos;
-        _viewMenu.ResetSize();
-        _viewMenu.Popup();
-    }
+    private void ShowViewContextMenu() => ShowContextPopup(_viewMenu);
 
     private Rect2 HandleHitRect()
     {

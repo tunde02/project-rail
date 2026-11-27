@@ -21,8 +21,13 @@ public partial class Main
 {
     private sealed record AudioSubmenuGroup(PopupMenu Root, PopupMenu Asmr, PopupMenu Bgm, PopupMenu Sfx);
 
+    private const int AudioChannelCurrentId = 509;
     private const int AudioChannelMuteId = 510;
     private const int AudioChannelStepBaseId = 520; // 520 + pct (0..100)
+
+    private PopupMenu? _activePopupMenu;
+    private IntPtr _popupOpenedForeground;
+    private bool _popupPrevMouseDown;
 
     // ---- 트레이 & 외부 뷰 우클릭 메뉴 ----
 
@@ -156,6 +161,8 @@ public partial class Main
     private PopupMenu BuildAudioChannelSubmenu(string name, AudioChannel channel)
     {
         var menu = new PopupMenu { Name = name };
+        menu.AddItem("현재: 100%", AudioChannelCurrentId);
+        menu.SetItemDisabled(menu.GetItemIndex(AudioChannelCurrentId), true);
         menu.AddCheckItem("음소거", AudioChannelMuteId);
         menu.AddSeparator();
         foreach (int pct in AudioMath.MenuVolumeSteps)
@@ -196,14 +203,68 @@ public partial class Main
         }
     }
 
-    private void ShowMiniTabContextMenu()
+    private void ShowContextPopup(PopupMenu? menu)
     {
-        if (_miniMenu is null) return;
+        if (menu is null) return;
         UpdateMenus();
         Vector2I screenPos = DisplayServer.MouseGetPosition();
-        _miniMenu.Position = screenPos;
-        _miniMenu.ResetSize();
-        _miniMenu.Popup();
+        menu.Position = screenPos;
+        menu.ResetSize();
+        menu.Popup();
+        _activePopupMenu = menu;
+        _popupOpenedForeground = WindowStyles.GetForegroundWindow();
+        _popupPrevMouseDown = WindowStyles.IsAnyMouseButtonDown();
+    }
+
+    private void ShowMiniTabContextMenu() => ShowContextPopup(_miniMenu);
+
+    /// <summary>
+    /// 비포커스(NOACTIVATE) 오버레이에서 열린 PopupMenu가 다른 앱 전환·메뉴 밖 클릭 시 안 닫히는 Windows 한계를 보완한다.
+    /// </summary>
+    private void UpdateActivePopupDismiss()
+    {
+        if (_activePopupMenu is null) return;
+        if (!_activePopupMenu.Visible)
+        {
+            _activePopupMenu = null;
+            return;
+        }
+
+        // 1) 다른 외부 앱 창으로 포그라운드가 바뀌면 즉시 닫는다
+        IntPtr fg = WindowStyles.GetForegroundWindow();
+        if (fg != IntPtr.Zero && fg != _popupOpenedForeground && !WindowStyles.IsWindowInCurrentProcess(fg))
+        {
+            _activePopupMenu.Hide();
+            _activePopupMenu = null;
+            return;
+        }
+
+        // 2) 마우스 버튼이 새로 눌렸을 때 열린 메뉴(하위 서브메뉴 포함) 바깥이면 닫는다
+        bool mouseDown = WindowStyles.IsAnyMouseButtonDown();
+        bool justPressed = mouseDown && !_popupPrevMouseDown;
+        _popupPrevMouseDown = mouseDown;
+        if (justPressed && !IsPointInsideVisiblePopupTree(_activePopupMenu, DisplayServer.MouseGetPosition()))
+        {
+            _activePopupMenu.Hide();
+            _activePopupMenu = null;
+        }
+    }
+
+    private static bool IsPointInsideVisiblePopupTree(PopupMenu menu, Vector2I screenPoint)
+    {
+        if (menu.Visible)
+        {
+            var rect = new Rect2I(menu.Position, menu.Size);
+            if (rect.HasPoint(screenPoint))
+                return true;
+        }
+        int childCount = menu.GetChildCount();
+        for (int i = 0; i < childCount; i++)
+        {
+            if (menu.GetChild(i) is PopupMenu sub && IsPointInsideVisiblePopupTree(sub, screenPoint))
+                return true;
+        }
+        return false;
     }
 
     private void OnMiniMenu(long id)
@@ -253,11 +314,7 @@ public partial class Main
     private void ShowDevMenu()
     {
         if (!_devStoryMode || _devMenu == null) return;
-        UpdateMenus();
-        Vector2I screenPos = DisplayServer.MouseGetPosition();
-        _devMenu.Position = screenPos;
-        _devMenu.ResetSize();
-        _devMenu.Popup();
+        ShowContextPopup(_devMenu);
     }
 
     private PopupMenu BuildHeightSubmenu(string name)
@@ -323,6 +380,9 @@ public partial class Main
             foreach (var ag in _audioMenuGroups)
             {
                 ag.Root.SetItemChecked(ag.Root.GetItemIndex((int)AudioMenuId.KeyClickSfx), audio.KeyClickSfx);
+                SyncAudioSubmenuLabel(ag.Root, AudioMenuId.AsmrSubmenu, "환경음", audio.AsmrVolume, audio.AsmrMuted);
+                SyncAudioSubmenuLabel(ag.Root, AudioMenuId.BgmSubmenu, "배경음", audio.BgmVolume, audio.BgmMuted);
+                SyncAudioSubmenuLabel(ag.Root, AudioMenuId.SfxSubmenu, "효과음", audio.SfxVolume, audio.SfxMuted);
                 SyncAudioChannelMenu(ag.Asmr, audio.AsmrVolume, audio.AsmrMuted);
                 SyncAudioChannelMenu(ag.Bgm, audio.BgmVolume, audio.BgmMuted);
                 SyncAudioChannelMenu(ag.Sfx, audio.SfxVolume, audio.SfxMuted);
@@ -345,12 +405,24 @@ public partial class Main
         }
     }
 
+    private static void SyncAudioSubmenuLabel(PopupMenu root, AudioMenuId id, string baseName, float volume, bool muted)
+    {
+        int idx = root.GetItemIndex((int)id);
+        if (idx < 0) return;
+        int pct = AudioMath.LinearToPercent(volume);
+        string status = (muted || pct == 0) ? "음소거" : $"{pct}%";
+        root.SetItemText(idx, $"{baseName} ({status})");
+    }
+
     private static void SyncAudioChannelMenu(PopupMenu menu, float volume, bool muted)
     {
-        menu.SetItemChecked(menu.GetItemIndex(AudioChannelMuteId), muted);
         int pct = AudioMath.LinearToPercent(volume);
+        int curIdx = menu.GetItemIndex(AudioChannelCurrentId);
+        if (curIdx >= 0)
+            menu.SetItemText(curIdx, muted ? $"현재: 음소거 ({pct}%)" : $"현재: {pct}%");
+        menu.SetItemChecked(menu.GetItemIndex(AudioChannelMuteId), muted);
         foreach (int step in AudioMath.MenuVolumeSteps)
-            menu.SetItemChecked(menu.GetItemIndex(AudioChannelStepBaseId + step), pct == step);
+            menu.SetItemChecked(menu.GetItemIndex(AudioChannelStepBaseId + step), !muted && pct == step);
     }
 
     private void OnTrayMenu(long id)

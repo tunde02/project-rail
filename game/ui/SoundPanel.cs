@@ -38,7 +38,9 @@ public partial class SoundPanel : PanelContainer
     private HBoxContainer _headerBox = null!;
     private Label _titleLabel = null!;
     private Button _headerCloseBtn = null!;
-    private BoxContainer _channelsBox = null!;
+    private VBoxContainer _channelsBox = null!;
+    private HBoxContainer _compactRow1 = null!;
+    private HBoxContainer _compactRow2 = null!;
     private HBoxContainer _footerBox = null!;
     private CheckBox _keyClickCheck = null!;
     private Button _compactCloseBtn = null!;
@@ -85,10 +87,18 @@ public partial class SoundPanel : PanelContainer
         _headerCloseBtn = CreateCloseButton();
         _headerBox.AddChild(_headerCloseBtn);
 
-        // 채널 컨테이너(확장=세로, 일반 바=가로)
-        _channelsBox = new BoxContainer { Name = "Channels", Vertical = true };
+        // 채널 컨테이너(확장=세로 3줄, 일반 바=2줄: 1행 환경음·배경음 / 2행 효과음·키 입력 클릭음·닫기)
+        _channelsBox = new VBoxContainer { Name = "Channels" };
         _channelsBox.AddThemeConstantOverride("separation", 6);
         _rootBox.AddChild(_channelsBox);
+
+        _compactRow1 = new HBoxContainer { Name = "CompactRow1", Visible = false };
+        _compactRow1.AddThemeConstantOverride("separation", 12);
+        _channelsBox.AddChild(_compactRow1);
+
+        _compactRow2 = new HBoxContainer { Name = "CompactRow2", Visible = false };
+        _compactRow2.AddThemeConstantOverride("separation", 12);
+        _channelsBox.AddChild(_compactRow2);
 
         _rows = new[]
         {
@@ -97,7 +107,7 @@ public partial class SoundPanel : PanelContainer
             CreateChannelRow(AudioChannel.Sfx, "효과음"),
         };
 
-        // 컴팩트 모드 전용 닫기 버튼·키 입력 체크박스를 담는 푸터
+        // 푸터(확장 뷰 세로 모드 전용)
         _footerBox = new HBoxContainer { Name = "Footer" };
         _footerBox.AddThemeConstantOverride("separation", 6);
         _rootBox.AddChild(_footerBox);
@@ -113,7 +123,7 @@ public partial class SoundPanel : PanelContainer
 
         _compactCloseBtn = CreateCloseButton();
         _compactCloseBtn.Visible = false;
-        _channelsBox.AddChild(_compactCloseBtn);
+        _compactRow2.AddChild(_compactCloseBtn);
     }
 
     private Button CreateCloseButton()
@@ -267,30 +277,41 @@ public partial class SoundPanel : PanelContainer
         _compactMode = compact;
 
         _headerBox.Visible = !compact;
-        _channelsBox.Vertical = !compact;
-        _channelsBox.AddThemeConstantOverride("separation", Mathf.RoundToInt((compact ? 10f : 6f) * scale));
+        _channelsBox.AddThemeConstantOverride("separation", Mathf.RoundToInt(6f * scale));
+        _compactRow1.AddThemeConstantOverride("separation", Mathf.RoundToInt(12f * scale));
+        _compactRow2.AddThemeConstantOverride("separation", Mathf.RoundToInt(12f * scale));
 
-        // 컴팩트 모드에서는 키 입력 클릭음 체크박스와 닫기 버튼을 같은 가로줄 끝에 둔다
+        static void Reparent(Control child, Node target)
+        {
+            if (child.GetParent() == target) return;
+            child.GetParent()?.RemoveChild(child);
+            target.AddChild(child);
+        }
+
+        // 일반 바(compact): 2줄 배치 (1행 환경음·배경음 / 2행 효과음·키 입력 클릭음·닫기)
+        // 확장 뷰(!compact): 세로 3줄 + 푸터
         if (compact)
         {
-            if (_keyClickCheck.GetParent() != _channelsBox)
-            {
-                _keyClickCheck.GetParent()?.RemoveChild(_keyClickCheck);
-                _channelsBox.AddChild(_keyClickCheck);
-                _channelsBox.MoveChild(_keyClickCheck, _channelsBox.GetChildCount() - 2);
-            }
-            _keyClickCheck.Text = "키음";
-            _keyClickCheck.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+            _compactRow1.Visible = true;
+            _compactRow2.Visible = true;
+            Reparent(_rows[0].Container, _compactRow1);
+            Reparent(_rows[1].Container, _compactRow1);
+            Reparent(_rows[2].Container, _compactRow2);
+            Reparent(_keyClickCheck, _compactRow2);
+            Reparent(_compactCloseBtn, _compactRow2);
+            _compactRow2.MoveChild(_compactCloseBtn, _compactRow2.GetChildCount() - 1);
+            _keyClickCheck.Text = "키 입력 클릭음";
+            _keyClickCheck.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             _footerBox.Visible = false;
             _compactCloseBtn.Visible = true;
         }
         else
         {
-            if (_keyClickCheck.GetParent() != _footerBox)
-            {
-                _keyClickCheck.GetParent()?.RemoveChild(_keyClickCheck);
-                _footerBox.AddChild(_keyClickCheck);
-            }
+            _compactRow1.Visible = false;
+            _compactRow2.Visible = false;
+            foreach (var row in _rows)
+                Reparent(row.Container, _channelsBox);
+            Reparent(_keyClickCheck, _footerBox);
             _keyClickCheck.Text = "키 입력 클릭음";
             _keyClickCheck.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             _footerBox.Visible = true;
@@ -328,9 +349,9 @@ public partial class SoundPanel : PanelContainer
         StyleSmallButton(_headerCloseBtn, bodyFont, scale, 22f);
         StyleSmallButton(_compactCloseBtn, bodyFont, scale, 22f);
 
-        float nameW = (compact ? 36f : 44f) * scale;
-        float sliderW = (compact ? 68f : 120f) * scale;
-        float valW = (compact ? 30f : 36f) * scale;
+        float nameW = (compact ? 42f : 44f) * scale;
+        float sliderW = (compact ? 92f : 120f) * scale;
+        float valW = (compact ? 34f : 36f) * scale;
 
         foreach (var row in _rows)
         {
