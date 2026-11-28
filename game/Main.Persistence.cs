@@ -16,6 +16,7 @@ public partial class Main
 {
     private const string OfflineBadgeScenePath = "res://ui/OfflineReportBadge.tscn";
     private const string SoundPanelScenePath = "res://ui/SoundPanel.tscn";
+    private const string MediumOverlayScenePath = "res://ui/MediumOverlay.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -32,6 +33,7 @@ public partial class Main
     private CanvasLayer? _controlLayer;
     private OfflineReportBadge? _offlineBadge;
     private SoundPanel? _soundPanel;
+    private MediumOverlay? _mediumOverlay;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -258,6 +260,20 @@ public partial class Main
         {
             GD.PushWarning($"사운드 패널 장면 로드 실패: {SoundPanelScenePath}");
         }
+
+        var mediumPacked = ResourceLoader.Load<PackedScene>(MediumOverlayScenePath);
+        if (mediumPacked is not null)
+        {
+            _mediumOverlay = mediumPacked.Instantiate<MediumOverlay>();
+            _mediumOverlay.AlertBubblePressed += OnMediumAlertBubblePressed;
+            _mediumOverlay.ContextMenuRequested += ShowMiniTabContextMenu;
+            _mediumOverlay.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_mediumOverlay);
+        }
+        else
+        {
+            GD.PushWarning($"중간 뷰 오버레이 장면 로드 실패: {MediumOverlayScenePath}");
+        }
     }
 
     private void ToggleSoundPanel()
@@ -304,10 +320,35 @@ public partial class Main
     {
         if (_controlLayer is null || _session is null) return;
 
-        bool canShowLayer = !_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium);
-        _controlLayer.Visible = canShowLayer;
+        bool isMediumVisible = !_cutscene.IsActive && _state == DockState.Medium;
+        bool canShowStandardLayer = !_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium);
+        _controlLayer.Visible = isMediumVisible || canShowStandardLayer;
 
-        if (!canShowLayer)
+        if (_mediumOverlay is not null)
+        {
+            _mediumOverlay.Visible = isMediumVisible;
+            if (isMediumVisible)
+            {
+                int pendingDialogue = Story.PendingStoryDialogueCount;
+                int urgentCount = pendingDialogue
+                    + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
+                    + PendingNotificationCutsceneCount();
+                bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
+                int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
+                _mediumOverlay.UpdateState(
+                    new Vector2(_winSize.X, _winSize.Y),
+                    _scale,
+                    Sim,
+                    _buffs,
+                    _clock.Elapsed.TotalSeconds,
+                    _exterior.TrainBounds,
+                    pendingDialogue,
+                    urgentCount,
+                    passiveCount);
+            }
+        }
+
+        if (!canShowStandardLayer)
         {
             _offlineBadge?.HideReport();
             _soundPanel?.CloseImmediate();

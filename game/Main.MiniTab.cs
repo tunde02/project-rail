@@ -145,36 +145,35 @@ public partial class Main
 
         if (!click) return;
 
-        // 중간 뷰: 말풍선 알림 클릭만 처리하고, 배경 짧은 좌클릭은 무시한다(2026-11-28 오너 결정 D-V1-1 B)
+        // 중간 뷰: 말풍선 알림 클릭은 MediumOverlay Control 버튼이 처리하고, 배경 짧은 좌클릭은 무시한다(D-V1-1 B)
         if (_state == DockState.Medium)
-        {
-            if (_mediumBubbleAlertRect.Size.X > 1f
-                && (_mediumBubbleAlertRect.HasPoint(clickLocalPos) || _mediumBubbleAlertRect.HasPoint(_miniTabPressLocal)))
-            {
-                if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
-                {
-                    OpenCutscene(forced, isReplay: false);
-                    QueueRedraw();
-                    return;
-                }
-                if (Story.PendingStoryDialogueCount > 0)
-                {
-                    SwitchToNormalBar();
-                    OpenStoryDialogue();
-                    return;
-                }
-                if (NextNotificationCutscene() is { } notif)
-                {
-                    OpenCutscene(notif, isReplay: false);
-                    QueueRedraw();
-                    return;
-                }
-            }
             return;
-        }
 
         // 최소화 뷰 짧은 좌클릭: 일반 뷰 복귀
         SwitchToNormalBar();
         SyncForcedCutscene();
+    }
+
+    /// <summary>중간 뷰 MediumOverlay 말풍선 알림 버튼 클릭 처리(UI-02, 검토 #6).</summary>
+    private void OnMediumAlertBubblePressed()
+    {
+        if (_state != DockState.Medium) return;
+        if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
+        {
+            OpenCutscene(forced, isReplay: false);
+            QueueRedraw();
+            return;
+        }
+        if (Story.PendingStoryDialogueCount > 0)
+        {
+            SwitchToNormalBar();
+            OpenStoryDialogue();
+            return;
+        }
+        if (NextNotificationCutscene() is { } notif)
+        {
+            OpenCutscene(notif, isReplay: false);
+            QueueRedraw();
+        }
     }
 }

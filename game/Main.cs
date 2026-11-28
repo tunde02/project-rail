@@ -160,12 +160,10 @@ public partial class Main : Node2D
     private float _exteriorReturnAlpha;
     private bool _collapsedHovered;
     private bool _mediumHovered;
-    private bool _mediumBubbleHovered;
 
     // UI 히트 영역(창 로컬 좌표)
     private Rect2 _hudRect;
     private Rect2 _mediumRect;
-    private Rect2 _mediumBubbleAlertRect;
     private Rect2 _handleRect;
     private Rect2 _stayBtnRect;
     private Rect2 _exteriorBtnRect;

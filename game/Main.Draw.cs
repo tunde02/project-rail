@@ -254,29 +254,24 @@ public partial class Main
     }
 
     /// <summary>
-    /// V1 중간 뷰(320×136dp, docs/V1_V2_TECH.md 3절): 기관차 앞부분 중심 외부 주행 + 기차 앞쪽 여백 말풍선 사연 알림 + 정적 알림 점.
+    /// V1 중간 뷰(480×160dp, docs/V1_V2_TECH.md 3절): 기관차 앞부분 중심 외부 주행 + 황동 테두리.
+    /// 하단 거리·버프·자원 현황 바와 말풍선 알림·정적 알림 점은 Control 장면(game/ui/MediumOverlay.tscn, UI-02)이 담당한다.
     /// </summary>
     private void DrawMediumView(Color brass, Color dark, double now)
     {
-        var font = ThemeDB.FallbackFont;
         var winVec = new Vector2(_winSize.X, _winSize.Y);
         var fullRect = new Rect2(Vector2.Zero, winVec);
 
         _exterior.Draw(this, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true);
 
-        int pendingDialogue = Story.PendingStoryDialogueCount;
-        int pendingForced = Story.CountPendingCutscenes(CutsceneDisplayMode.Forced);
-        int pendingNotif = PendingNotificationCutsceneCount();
-        int urgentCount = pendingDialogue + pendingForced + pendingNotif;
-        bool urgentAlert = urgentCount > 0;
-        int unreadDialogue = UnreadDialogueBadgeCount();
-        bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-        int passiveCount = unreadDialogue + (hasOffline ? 1 : 0);
+        int urgentCount = Story.PendingStoryDialogueCount
+            + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
+            + PendingNotificationCutsceneCount();
 
         // 황동 테두리(2dp, 긴급 알림 시 맥동)
         float borderW = Mathf.Max(1f, Px(2));
         Color borderCol;
-        if (urgentAlert)
+        if (urgentCount > 0)
         {
             float pulse = 0.5f + 0.5f * Mathf.Sin((float)(now * Math.Tau / 1.8));
             borderCol = brass.Lerp(UiStyle.BrassBright, _mediumHovered ? 1f : pulse);
@@ -287,59 +282,6 @@ public partial class Main
             borderCol = _mediumHovered ? UiStyle.BrassBright : brass;
         }
         DrawRect(fullRect, borderCol, filled: false, width: borderW);
-
-        // 기차 앞쪽 여백 말풍선 사연/컷신 알림(48×28dp, 굴뚝 증기 가림 제거: 검토 #12·#20)
-        _mediumBubbleAlertRect = new Rect2();
-        if (urgentAlert && _exterior.TrainBounds.Size.X > 1f)
-        {
-            float bw = Px(48), bh = Px(28);
-            float bx = Mathf.Clamp(_exterior.TrainBounds.End.X + Px(6), Px(8), winVec.X - bw - Px(6));
-            float by = Mathf.Clamp(_exterior.TrainBounds.Position.Y + Px(4), Px(10), winVec.Y - bh - Px(10));
-            var bubbleRect = new Rect2(bx, by, bw, bh);
-            _mediumBubbleAlertRect = bubbleRect;
-
-            float pulse = 0.5f + 0.5f * Mathf.Sin((float)(now * Math.Tau / 1.8));
-            Color bBorder = _mediumBubbleHovered ? UiStyle.BrassBright : brass.Lerp(UiStyle.BrassBright, 0.35f + 0.65f * pulse);
-            Color bFill = _mediumBubbleHovered ? new Color(0.18f, 0.15f, 0.22f, 0.96f) : dark;
-
-            // 왼쪽 아래 기관차 앞머리를 향하는 꼬리 삼각형
-            var tail = new[]
-            {
-                new Vector2(bubbleRect.Position.X + Px(2), bubbleRect.End.Y - Px(9)),
-                new Vector2(bubbleRect.Position.X - Px(6), bubbleRect.End.Y - Px(3)),
-                new Vector2(bubbleRect.Position.X + Px(8), bubbleRect.End.Y - Px(2)),
-            };
-            DrawPolygon(tail, new[] { bFill, bFill, bFill });
-            DrawPolyline(new[] { tail[0], tail[1], tail[2] }, bBorder, Mathf.Max(1f, Px(1.4f)));
-
-            DrawRect(bubbleRect, bFill);
-            DrawRect(bubbleRect, bBorder, filled: false, width: Mathf.Max(1f, Px(1.5f)));
-
-            string iconText = pendingDialogue > 0 ? "..." : "!";
-            int iconFs = UiStyle.FontPx(11f, _scale, 9);
-            DrawString(font, new Vector2(bubbleRect.Position.X, CenteredBaseline(bubbleRect, iconFs)), iconText,
-                HorizontalAlignment.Center, bubbleRect.Size.X, iconFs, UiStyle.BrassBright);
-
-            // 말풍선 우상단 건수 배지
-            string badgeText = urgentCount > 9 ? "9+" : urgentCount.ToString();
-            Vector2 badgeCenter = new(bubbleRect.End.X - Px(2), bubbleRect.Position.Y + Px(2));
-            float badgeR = Px(8);
-            DrawCircle(badgeCenter, badgeR, UiStyle.UnreadDot);
-            DrawArc(badgeCenter, badgeR, 0f, Mathf.Tau, 18, UiStyle.BrassBright, Mathf.Max(1f, Px(1.0f)));
-            DrawString(font, new Vector2(badgeCenter.X - badgeR, badgeCenter.Y + Px(3)), badgeText,
-                HorizontalAlignment.Center, badgeR * 2f, UiStyle.FontPx(8f, _scale, 6), new Color(0.08f, 0.06f, 0.10f));
-        }
-
-        // 차순위: 밤사이 정산·일반 미확인 대사 정적 알림 점(검토 #13)
-        if (!urgentAlert && passiveCount > 0)
-        {
-            Vector2 dotCenter = new(winVec.X - Px(11), Px(11));
-            float dotR = Px(7);
-            DrawCircle(dotCenter, dotR, UiStyle.AlertAmber);
-            string passiveText = passiveCount > 9 ? "9+" : passiveCount.ToString();
-            DrawString(font, new Vector2(dotCenter.X - dotR, dotCenter.Y + Px(3)), passiveText,
-                HorizontalAlignment.Center, dotR * 2f, UiStyle.FontPx(7.5f, _scale, 6), new Color(0.08f, 0.06f, 0.10f));
-        }
     }
 
     private void DrawExteriorReturnButton()

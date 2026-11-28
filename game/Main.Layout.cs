@@ -80,7 +80,7 @@ public partial class Main
         _expandedRect = _expandedContentRect = _expandedCloseRect = new Rect2();
         _panelStayBtnRect = _panelExteriorBtnRect = _exteriorReturnBtnRect = new Rect2();
         _tabInteriorRect = _tabJournalRect = _tabCrewRect = _tabResourceRect = _tabCodexRect = new Rect2();
-        _devBtnRect = _mediumRect = _mediumBubbleAlertRect = new Rect2();
+        _devBtnRect = _mediumRect = new Rect2();
 
         if (state == DockState.Collapsed)
         {
@@ -485,7 +485,6 @@ public partial class Main
 
         _collapsedHovered = _state == DockState.Collapsed && overHudRect;
         _mediumHovered = _state == DockState.Medium && _mediumRect.Size.X > 1f && _mediumRect.HasPoint(local);
-        _mediumBubbleHovered = _state == DockState.Medium && _mediumBubbleAlertRect.Size.X > 1f && _mediumBubbleAlertRect.HasPoint(local);
 
         float returnTarget = (!_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium) && _view == ActiveView.ExteriorView && cursorInWindow)
             ? 1.0f : 0.0f;
