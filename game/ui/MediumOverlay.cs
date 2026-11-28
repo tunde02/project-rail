@@ -327,8 +327,8 @@ public partial class MediumOverlay : Control
             _alertButton.Visible = showAlert;
             if (showAlert)
             {
-                string countText = urgentCount > 9 ? "9+" : urgentCount.ToString();
-                _alertButton.Text = pendingDialogue > 0 ? $"... {countText}" : $"! {countText}";
+                // 실기 피드백 B-5: 중간 뷰 기차 앞 알림은 `! 1` 대신 깔끔한 `...`으로 통일한다.
+                _alertButton.Text = "...";
                 Vector2 sz = _alertButton.GetCombinedMinimumSize();
                 float bx = Mathf.Clamp(trainBounds.End.X + 8f * scale, 8f * scale, winSize.X - sz.X - 6f * scale);
                 float maxBottom = winSize.Y - 34f * scale;

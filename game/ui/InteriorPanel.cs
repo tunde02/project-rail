@@ -336,14 +336,18 @@ public partial class InteriorPanel : Control
             for (int i = 0; i < basePrev.SecondaryEffects.Count; i++)
                 _tooltipSb.Append('\n').Append(MetricFormatter.FormatDetailLine(basePrev.SecondaryEffects[i]));
             string costMeta = basePrev.GearCost > 0
-                ? $"비용: 금화 {basePrev.CoinCost:0}G, 톱니 {basePrev.GearCost:0}  |  기본치(승무원 포함) 기준"
-                : $"비용: 금화 {basePrev.CoinCost:0}G  |  기본치(승무원 포함) 기준";
-            if (basePrev.IsMilestoneLevel) costMeta += $"  |  ★ 5레벨 마일스톤(×{EconomyRules.MilestoneMultiplier:0.#})";
+                ? $"비용: 금화 {basePrev.CoinCost:0}G · 톱니 {basePrev.GearCost:0}개 (기본치 기준)"
+                : $"비용: 금화 {basePrev.CoinCost:0}G (기본치 기준)";
+            if (basePrev.IsMilestoneLevel)
+            {
+                string targetRes = sel == ZoneType.Inn ? "운임 금화" : "톱니 생산";
+                costMeta += $"  |  ★ 5레벨 보너스({targetRes} ×{EconomyRules.MilestoneMultiplier:0.#}배)";
+            }
             string? liveLine = zoneBuff > 1.01
-                ? $"현재 버프(×{zoneBuff:0.00}) 반영 시(주 지표): {MetricFormatter.FormatValue(sim.GetUpgradePreview(sel, zoneBuff).Primary.Id, sim.GetUpgradePreview(sel, zoneBuff).Primary.Before)} → {MetricFormatter.FormatValue(sim.GetUpgradePreview(sel, zoneBuff).Primary.Id, sim.GetUpgradePreview(sel, zoneBuff).Primary.After)}"
+                ? $"현재 버프(×{zoneBuff:0.00}) 반영: {MetricFormatter.FormatValue(sim.GetUpgradePreview(sel, zoneBuff).Primary.Id, sim.GetUpgradePreview(sel, zoneBuff).Primary.Before)} → {MetricFormatter.FormatValue(sim.GetUpgradePreview(sel, zoneBuff).Primary.Id, sim.GetUpgradePreview(sel, zoneBuff).Primary.After)}"
                 : null;
             content = new TooltipContent($"up_{sel}_{basePrev.CurrentLevel}", $"{TrainSkin.Active[sel].Name} 효율 Lv.{basePrev.CurrentLevel} → Lv.{basePrev.NextLevel}",
-                basePrev.IsMilestoneLevel ? "★ 마일스톤" : "효율 업그레이드", _tooltipSb.ToString(), costMeta, liveLine);
+                basePrev.IsMilestoneLevel ? "★ 5레벨 보너스" : "효율 업그레이드", _tooltipSb.ToString(), costMeta, liveLine);
             return true;
         }
 

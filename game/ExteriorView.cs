@@ -491,22 +491,30 @@ public sealed class ExteriorView
         var stationTex = ArtAssets.LoadWorldSprite("station_twilight");
         if (stationTex is not null)
         {
-            // 원본 종횡비(~520x286)를 유지하면서 열차(기관차 86dp)보다 여유 있게 감싸는 높이(~166dp)로 배치한다.
-            // 하단 벽돌 승강장 바닥이 레일선(railY)보다 살짝 아래(+8dp)까지 내려와 자연스럽게 맞물린다.
+            // 실기 피드백 A-2: 중간 뷰(196dp)에서도 역명판이 세로로 잘리지 않게 높이를 144dp로 유지하고,
+            // 정차 시 기관차 앞머리가 승강장을 지나쳐 보이지 않도록 가로폭을 넉넉히(최소 380dp) 잡고 앞쪽으로 +38dp 정렬한다.
             Vector2 texSize = stationTex.GetSize();
-            float drawH = 166f * scale;
-            float drawW = drawH * (texSize.X / MathF.Max(1f, texSize.Y));
-            float drawX = stationX + (sw - drawW) * 0.5f;
+            float drawH = 144f * scale;
+            float aspectW = drawH * (texSize.X / MathF.Max(1f, texSize.Y));
+            float drawW = MathF.Max(aspectW, 380f * scale);
+            float drawX = stationX + (sw - drawW) * 0.5f + 38f * scale;
             float drawY = railY - drawH + 8f * scale;
             var destRect = new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Floor(drawW), Mathf.Floor(drawH));
             canvas.DrawTextureRect(stationTex, destRect, tile: false);
 
-            // 상단 빈 역명판 프레임(가로 중앙 ~29%, 세로 상단 ~8.6%) 위에 역 이름을 얹는다.
-            float signW = destRect.Size.X * 0.29f;
+            // 상단 역명판은 스프라이트 프레임 위에 넉넉한 황동 테두리 박스를 얹어 한국어 역명이 가로·세로로 잘리지 않게 표시한다.
+            var font = ThemeDB.FallbackFont;
+            int signFs = UiStyle.FontPx(9.5f, scale);
+            float textW = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs).X;
+            float signW = MathF.Max(destRect.Size.X * 0.34f, textW + 22f * scale);
+            float signH = 20f * scale;
             float signX = destRect.Position.X + (destRect.Size.X - signW) * 0.5f;
-            float signY = destRect.Position.Y + destRect.Size.Y * 0.086f;
-            canvas.DrawString(ThemeDB.FallbackFont, new Vector2(signX, signY), name,
-                HorizontalAlignment.Center, signW, UiStyle.FontPx(8.2f, scale), new Color(0.96f, 0.90f, 0.76f));
+            float signY = destRect.Position.Y + 1f * scale;
+            var signRect = new Rect2(Mathf.Floor(signX), Mathf.Floor(signY), Mathf.Floor(signW), Mathf.Floor(signH));
+            canvas.DrawRect(signRect, new Color(0.13f, 0.11f, 0.18f, 0.96f));
+            canvas.DrawRect(signRect, new Color(0.80f, 0.62f, 0.32f, 0.95f), filled: false, width: Mathf.Max(1f, 1.4f * scale));
+            canvas.DrawString(font, new Vector2(signRect.Position.X + 4f * scale, signRect.Position.Y + 14.5f * scale), name,
+                HorizontalAlignment.Center, signRect.Size.X - 8f * scale, signFs, new Color(0.97f, 0.92f, 0.78f));
             return;
         }
 

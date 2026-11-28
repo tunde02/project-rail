@@ -273,7 +273,17 @@ public sealed partial class InteriorView
         }
 
         Color border = selected ? new Color(1.0f, 0.86f, 0.45f) : new Color(brass.R, brass.G, brass.B, 0.55f);
-        canvas.DrawRect(r, border, filled: false, width: selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale));
+        float bw = selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale);
+        // 뷰포트 경계에 잘린 단면에는 가짜 테두리를 그리지 않고, 원본 rect의 실제 변만 그린다(실기 피드백 A-1).
+        const float edgeEps = 1.5f;
+        if (MathF.Abs(r.Position.Y - rect.Position.Y) <= edgeEps)
+            canvas.DrawLine(new Vector2(r.Position.X, r.Position.Y), new Vector2(r.End.X, r.Position.Y), border, bw);
+        if (MathF.Abs(r.End.Y - rect.End.Y) <= edgeEps)
+            canvas.DrawLine(new Vector2(r.Position.X, r.End.Y), new Vector2(r.End.X, r.End.Y), border, bw);
+        if (MathF.Abs(r.Position.X - rect.Position.X) <= edgeEps)
+            canvas.DrawLine(new Vector2(r.Position.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y), border, bw);
+        if (MathF.Abs(r.End.X - rect.End.X) <= edgeEps)
+            canvas.DrawLine(new Vector2(r.End.X, r.Position.Y), new Vector2(r.End.X, r.End.Y), border, bw);
 
         if (r.Size.X >= 48f * scale)
         {

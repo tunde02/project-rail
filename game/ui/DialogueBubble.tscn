@@ -31,6 +31,7 @@ stretch_mode = 5
 [node name="TextVBox" type="VBoxContainer" parent="BubblePanel/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="HeaderLabel" type="Label" parent="BubblePanel/HBox/TextVBox"]
@@ -40,12 +41,14 @@ text = "[사연] 화자"
 
 [node name="BodyLabel" type="Label" parent="BubblePanel/HBox/TextVBox"]
 layout_mode = 2
+size_flags_vertical = 3
 mouse_filter = 2
 autowrap_mode = 3
 text = ""
 
 [node name="HintLabel" type="Label" parent="BubblePanel/HBox/TextVBox"]
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 horizontal_alignment = 2
 text = "클릭: 다음 ▶"

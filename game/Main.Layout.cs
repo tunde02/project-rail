@@ -70,12 +70,18 @@ public partial class Main
         _fullViewportWidthPx = usable.Size.X;
         ApplyWindowRect(win);
 
-        // 10.3절: 접힘→펼침 시 누적 연출 없이 현재 상태로 스냅.
-        // 중간 뷰 ↔ 일반 뷰 전환은 동일 기준 폭(_fullViewportWidthPx) 카메라 오프셋을 공유하므로 스냅 없이 자연스럽게 이어지고, 증기만 초기화한다.
-        if (wasCollapsed && state != DockState.Collapsed)
+        // 10.3절: 오래 접혀 있던 뒤(5초 이상) 펼칠 때만 누적 연출 없이 현재 상태로 스냅한다.
+        // 휠클릭 4단계 순환(일반→확대→최소화→중간)으로 최소화를 잠깐 통과할 때는 스냅하지 않아
+        // 도착 연출 진행도가 순간이동하지 않고 100% 연속된다(실기 피드백 B-5).
+        if (state == DockState.Collapsed && !wasCollapsed)
+        {
+            _collapsedEnteredSec = _clock.Elapsed.TotalSeconds;
+        }
+        else if (wasCollapsed && state != DockState.Collapsed)
         {
             _exterior.ClearSteamPuffs();
-            _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _fullViewportWidthPx);
+            if (_clock.Elapsed.TotalSeconds - _collapsedEnteredSec >= 5.0)
+                _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _fullViewportWidthPx);
         }
         else if (wasMedium != isMedium)
         {
