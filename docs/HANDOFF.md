@@ -3,10 +3,11 @@
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
 
-## 0. 주 에이전트 전환 (2026-11-27)
-- **주 에이전트가 Claude(데스크탑 앱)에서 Gemini(Antigravity)로 바뀐다.** 이유: Claude 토큰 사용량 부족(오너). `AGENTS.md`의 "메인 에이전트" 규칙은 모델과 무관하게 그대로 적용된다.
-- 반복 절차는 모델 중립 문서 `docs/procedures/*.md`(decision-card, owner-check, ai-handoff, finish-unit, ai-log)를 직접 읽고 따른다. `.claude/skills/`는 Claude용 껍데기라 무시해도 된다.
-- 교차 검토 상대는 이제 Claude다(`AGENTS.md` 표의 Claude 열). Claude 사용량이 빠듯하므로 높음 요구치(Phase 3E ③ 선실 개수 구현, ④ 경제 재보정 결과)만 오너에게 Claude 검토를 요청하고, 작은 변경은 `AGENTS.md` 60% 규칙대로 검토를 생략한다.
+## 0. 주 에이전트 운용 (2026-11-27, 11-29 고침)
+- **주 에이전트는 오너의 남은 토큰량에 따라 Claude(데스크탑 앱)와 Gemini(Antigravity) 중에서 그때그때 고른다**(2026-11-29 오너). 어느 쪽이든 세션을 시작하면 이 문서부터 읽고, 끝낼 때 이 문서를 갱신한다. 세션 사이 연속성은 이 문서가 맡는다. `AGENTS.md`의 "메인 에이전트" 규칙은 모델과 무관하게 그대로 적용된다.
+- 반복 절차는 모델 중립 문서 `docs/procedures/*.md`(decision-card, owner-check, ai-handoff, finish-unit, ai-log, wip-handoff)를 직접 읽고 따른다. `.claude/skills/`는 Claude용 껍데기라 Gemini는 무시해도 된다.
+- 토큰 절감 장치: Claude Code에는 긴 도구 출력 축약 훅이 있고, Gemini에는 없다. 구조와 측정은 `docs/TOKEN_EFFICIENCY_PLAN.md`.
+- 교차 검토 상대는 주 에이전트와 다른 계열이다(`AGENTS.md` 표). 2026-11-27~28은 Gemini가 주 에이전트여서 상대가 Claude였다. Claude 사용량이 빠듯하므로 높음 요구치(Phase 3E ③ 선실 개수 구현, ④ 경제 재보정 결과)만 오너에게 Claude 검토를 요청하고, 작은 변경은 `AGENTS.md` 60% 규칙대로 검토를 생략한다.
 - 마지막 Claude 세션의 작업: Phase 3E ⓪ `TrainSimulation` 분리, ① 사연 분리(실기 피드백 3건·오너 결정 D7·Gemini 구현 검토 7건 반영). 기록은 `docs/ai-log/2026-11-27_phase-3e-0-…`, `…phase-3e-1-…`.
 - **바로 할 일(순서대로)**:
   1. ~~① 구현 검토에서 넘긴 두 건(`docs/PHASE3E_TECH.md` 11절 #5·#7): 복원 방어 보강 3건, 경계 테스트 4개(`StoryConfirmProgressTests`).~~ **완료**(11-27, Gemini 주 에이전트, 테스트 238 → 243)
