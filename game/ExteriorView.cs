@@ -640,6 +640,7 @@ public sealed class ExteriorView
                 var look = TrainSkin.Active[zone];
                 Color tint = Colors.White.Lerp(look.WindowLit.Lightened(0.45f), buffLevel * 0.14f);
                 canvas.DrawTextureRect(sprite, destRect, tile: false, modulate: tint);
+                TrainWheelAnimator.DrawAnimatedWheels(canvas, destRect, zone, _scroll, scale, tint);
 
                 if (zone == ZoneType.Engine)
                 {

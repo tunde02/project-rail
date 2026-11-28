@@ -126,6 +126,7 @@
 | 42 | 11-28 | [Control UI 3차 전환 (`UI-07`, `UI-08`, `UI-10~UI-13`)](2026-11-28_control-ui-3차-전환-ui-07-08-10-13.md) | Gemini(Antigravity 메인) | `HoverTooltip`·`ExpandedShell`·`JournalTab`·`CrewTab`(초상화 PNG)·`ResourceTab`·`CodexTab`(도트 PNG) 6종 Control 전환, 구식 4개 파일(2,277줄) 삭제, Control UI 12/13 완료, Godot 스모크 4/4 PASS·경고 0 |
 | 43 | 11-28 | [수직 슬라이스 아트 3세트 — 내부 단면·정류장·도감 아이콘](2026-11-28_수직-슬라이스-아트-3세트.md) | Gemini(Antigravity 메인 + `image-generator`) | 열차 내부 4구역 단면(`interior_*.png`) + 황혼 정류장 승강장(`station_twilight.png`) + 도감 물건 아이콘 4종 투명 PNG 제작·`InteriorView`/`ExteriorView`/`CodexTab` 연동, 역명판 보정, Godot 스모크 4/4 PASS·경고 0 |
 | 44 | 11-28 | [교차 검토 10회차 — Control UI 13/13 전수 전환](2026-11-28_교차-검토-10-control-ui-전수-전환.md) | Claude Opus 5.5 검토 + Gemini 반영 | Control UI 13/13(`3d3cd3d..229a645`) 독립 검토 29건(높음 3·중간 12·낮음 14) → 높음·중간 전량 포함 21건 반영·6건 실기 보류·2건 경미 미반영, Godot 스모크 4/4 PASS·경고 0 |
+| 45 | 11-28 | [열차 바퀴 회전 애니메이션](2026-11-28_열차-바퀴-회전-애니메이션.md) | Gemini(Antigravity 메인) | `TrainWheelAnimator.cs` 신설·`ExteriorView.cs` 연동, 4량 PNG 바퀴 좌표 실측·`_scroll / radiusPx` 물리 동기화 회전 스포크·기관차 사이드로드/피스톤 왕복·객차 대차 프레임 복원, `--dev-shot=party` 3배 확대 검수·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
