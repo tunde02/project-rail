@@ -534,6 +534,19 @@ public sealed class ExteriorView
     {
         if (alpha <= 0.01f) return;
         x = Mathf.Floor(x);
+        var silTex = ArtAssets.LoadWorldSprite("station_silhouette_twilight");
+        if (silTex is not null)
+        {
+            Vector2 ts = silTex.GetSize();
+            float w = S(SilhouetteWidthDp * 1.18f, scale);
+            float h = w * (ts.Y / MathF.Max(1f, ts.X));
+            float drawX = x - (w - S(SilhouetteWidthDp, scale)) * 0.5f;
+            float drawY = railY - S(22, scale) - h;
+            canvas.DrawTextureRect(silTex, new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Round(w), Mathf.Round(h)),
+                tile: false, modulate: new Color(1f, 1f, 1f, 0.90f * alpha));
+            return;
+        }
+
         var sil = new Color(0.21f, 0.15f, 0.27f, 0.88f * alpha);
         var win = new Color(0.95f, 0.72f, 0.38f, 0.55f * alpha);
         float baseY = railY - S(30, scale);

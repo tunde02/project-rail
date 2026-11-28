@@ -70,18 +70,45 @@ public sealed class SkyLayerRenderer
         int commands = 0;
         int overlap = SkyLayout.RailOverlapArtPixels * _p;
 
-        // 0층: 하늘 그라데이션(정적, 블렌딩 없음). 텍스처보다 창이 높으면 맨 위 색으로 이어 칠한다.
-        float gradTop = railY + overlap - _gradientH;
-        if (gradTop > windowTop)
+        // 0층: 하늘 도트 배경(sky_twilight.png 우선, 없으면 코드 그라데이션 폴백). 텍스처보다 창이 높으면 맨 위 밤하늘 색으로 이어 칠한다.
+        var skySprite = ArtAssets.LoadWorldSprite("sky_twilight");
+        if (skySprite is not null)
         {
-            canvas.DrawRect(new Rect2(x, windowTop, w, gradTop - windowTop), _skyTopColor);
+            Vector2 ss = skySprite.GetSize();
+            float skyH = 440f * scale;
+            int skyTileW = Mathf.RoundToInt(Mathf.Max(128f * scale, skyH * (ss.X / MathF.Max(1f, ss.Y))));
+            float skyTopY = Mathf.Floor(railY + overlap - skyH);
+            if (skyTopY > windowTop)
+            {
+                canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), new Color(21f / 255f, 18f / 255f, 32f / 255f, 1f));
+                commands++;
+            }
+            int shiftSky = SkyLayout.WrapScroll(scroll * 0.02, skyTileW, _p);
+            int skyTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), skyTileW);
+            for (int i = 0; i < skyTiles; i++)
+            {
+                float tx = x - shiftSky + i * skyTileW;
+                if (tx >= x + w) break;
+                canvas.DrawTextureRect(skySprite, new Rect2(tx, skyTopY, skyTileW, Mathf.Ceil(skyH)), tile: false);
+                commands++;
+            }
+        }
+        else
+        {
+            float gradTop = railY + overlap - _gradientH;
+            if (gradTop > windowTop)
+            {
+                canvas.DrawRect(new Rect2(x, windowTop, w, gradTop - windowTop), _skyTopColor);
+                commands++;
+            }
+            canvas.DrawTextureRect(_gradient!, new Rect2(x, gradTop, w, _gradientH), tile: false);
             commands++;
         }
-        canvas.DrawTextureRect(_gradient!, new Rect2(x, gradTop, w, _gradientH), tile: false);
-        commands++;
 
         // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
         int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
+        var cloudsSprite = ArtAssets.LoadWorldSprite("clouds_twilight");
+        var farCitySprite = ArtAssets.LoadWorldSprite("far_city_twilight");
         var citySprite = ArtAssets.LoadWorldSprite("city_twilight");
         foreach (var layer in _layers)
         {
@@ -91,22 +118,22 @@ public sealed class SkyLayerRenderer
                 afterFarRidge?.Invoke(canvas);
             if (bottom <= windowTop) continue;
 
+            if (layer.Def.Name == "cloud_sea" && cloudsSprite is not null)
+            {
+                commands += DrawTiledWorldSprite(canvas, cloudsSprite, x, w, railY - 88f * scale, 172f * scale,
+                    scroll * layer.Def.Factor, new Color(1f, 1f, 1f, 0.90f));
+                continue;
+            }
+            if (layer.Def.Name == "far_ridge" && farCitySprite is not null)
+            {
+                commands += DrawTiledWorldSprite(canvas, farCitySprite, x, w, bottom, 158f * scale,
+                    scroll * layer.Def.Factor, Colors.White);
+                continue;
+            }
             if (layer.Def.Name == "city" && citySprite is not null)
             {
-                Vector2 cs = citySprite.GetSize();
-                float drawH = 112f * scale;
-                float drawW = Mathf.Max(64f * scale, drawH * (cs.X / MathF.Max(1f, cs.Y)));
-                int tileW = Mathf.RoundToInt(drawW);
-                int shiftCity = SkyLayout.WrapScroll(scroll * layer.Def.Factor, tileW, _p);
-                int cityTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
-                float drawTop = Mathf.Floor(bottom - drawH);
-                for (int i = 0; i < cityTiles; i++)
-                {
-                    float tx = x - shiftCity + i * tileW;
-                    if (tx >= x + w) break;
-                    canvas.DrawTextureRect(citySprite, new Rect2(tx, drawTop, tileW, Mathf.Round(drawH)), tile: false);
-                    commands++;
-                }
+                commands += DrawTiledWorldSprite(canvas, citySprite, x, w, bottom, 112f * scale,
+                    scroll * layer.Def.Factor, Colors.White);
                 continue;
             }
 
@@ -120,6 +147,24 @@ public sealed class SkyLayerRenderer
             }
         }
         return commands;
+    }
+
+    private int DrawTiledWorldSprite(CanvasItem canvas, Texture2D sprite, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)
+    {
+        Vector2 sz = sprite.GetSize();
+        int tileW = Mathf.RoundToInt(Mathf.Max(64f, drawH * (sz.X / MathF.Max(1f, sz.Y))));
+        int shift = SkyLayout.WrapScroll(scrollPx, tileW, _p);
+        int count = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
+        float drawTop = Mathf.Floor(bottomY - drawH);
+        int cmds = 0;
+        for (int i = 0; i < count; i++)
+        {
+            float tx = x - shift + i * tileW;
+            if (tx >= x + w) break;
+            canvas.DrawTextureRect(sprite, new Rect2(tx, drawTop, tileW, Mathf.Ceil(drawH)), tile: false, modulate: modulate);
+            cmds++;
+        }
+        return cmds;
     }
 
     private int A(double dp, float scale) => Math.Max(1, (int)Math.Round(dp * scale / _p, MidpointRounding.AwayFromZero));
