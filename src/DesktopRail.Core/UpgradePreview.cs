@@ -9,6 +9,7 @@ public enum MetricId
     FuelBurnPerMin,
     RestartFuelThreshold,
     TotalSeats,
+    FarePerStop,
     GearProductionPerMin,
     GearStorageCapacity,
     LoadMultiplier,

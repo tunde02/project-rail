@@ -137,9 +137,10 @@ public sealed partial class InteriorView
         var font = ThemeDB.FallbackFont;
         var brass = UiStyle.Brass;
 
-        // 단면 뷰포트 배경
+        // 단면 뷰포트 배경 + 내부 여백(실기 피드백 A-1: 선택 테두리가 외곽선과 겹치지 않도록 안쪽 패딩 유지)
         canvas.DrawRect(_viewportRect, new Color(0.06f, 0.05f, 0.09f, 0.94f));
         canvas.DrawRect(_viewportRect, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
+        var innerClip = _viewportRect.Grow(-6f * scale);
 
         // Pan 범위 제한 및 각 칸 단면 그리기
         _orderedCarsScratch.Clear();
@@ -147,14 +148,14 @@ public sealed partial class InteriorView
             _orderedCarsScratch.Add(entry);
 
         float carW = 248f * scale * _zoom;
-        float carH = Mathf.Min(_viewportRect.Size.Y - 30f * scale, 136f * scale * _zoom);
+        float carH = Mathf.Min(innerClip.Size.Y - 22f * scale, 136f * scale * _zoom);
         float gap = 12f * scale * _zoom;
         float totalW = _orderedCarsScratch.Count * carW + Math.Max(0, _orderedCarsScratch.Count - 1) * gap;
-        float maxPan = Mathf.Max(0f, (totalW - _viewportRect.Size.X) * 0.5f + 40f * scale);
+        float maxPan = Mathf.Max(0f, (totalW - innerClip.Size.X) * 0.5f + 40f * scale);
         _panX = Mathf.Clamp(_panX, -maxPan, maxPan);
 
-        float startX = _viewportRect.GetCenter().X - totalW * 0.5f + _panX;
-        float carY = _viewportRect.GetCenter().Y - carH * 0.5f + 6f * scale;
+        float startX = innerClip.GetCenter().X - totalW * 0.5f + _panX;
+        float carY = innerClip.GetCenter().Y - carH * 0.5f + 6f * scale;
 
         _carHitboxes.Clear();
         _carHeaderHitboxes.Clear();
@@ -162,19 +163,19 @@ public sealed partial class InteriorView
         {
             var (zone, idx, zs) = _orderedCarsScratch[i];
             var rect = new Rect2(startX + i * (carW + gap), carY, carW, carH);
-            if (rect.End.X < _viewportRect.Position.X || rect.Position.X > _viewportRect.End.X)
+            if (rect.End.X < innerClip.Position.X || rect.Position.X > innerClip.End.X)
                 continue;
 
-            var visibleRect = rect.Intersection(_viewportRect);
+            var visibleRect = rect.Intersection(innerClip);
             _carHitboxes.Add((visibleRect, zone));
 
-            var headerRect = new Rect2(rect.Position.X, rect.Position.Y, rect.Size.X, MathF.Min(24f * scale, rect.Size.Y)).Intersection(_viewportRect);
+            var headerRect = new Rect2(rect.Position.X, rect.Position.Y, rect.Size.X, MathF.Min(24f * scale, rect.Size.Y)).Intersection(innerClip);
             if (headerRect.Size.X >= 24f * scale && headerRect.Size.Y >= 10f * scale)
                 _carHeaderHitboxes.Add((headerRect, zone));
 
             bool selected = zone == _selectedZone;
             float buffLvl = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
-            DrawCarCutaway(canvas, rect, _viewportRect, zone, idx, zs, buffLvl, selected, sim, scale, _zoom, font, brass);
+            DrawCarCutaway(canvas, rect, innerClip, zone, idx, zs, buffLvl, selected, sim, scale, _zoom, font, brass);
         }
     }
 
@@ -273,17 +274,7 @@ public sealed partial class InteriorView
         }
 
         Color border = selected ? new Color(1.0f, 0.86f, 0.45f) : new Color(brass.R, brass.G, brass.B, 0.55f);
-        float bw = selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale);
-        // 뷰포트 경계에 잘린 단면에는 가짜 테두리를 그리지 않고, 원본 rect의 실제 변만 그린다(실기 피드백 A-1).
-        const float edgeEps = 1.5f;
-        if (MathF.Abs(r.Position.Y - rect.Position.Y) <= edgeEps)
-            canvas.DrawLine(new Vector2(r.Position.X, r.Position.Y), new Vector2(r.End.X, r.Position.Y), border, bw);
-        if (MathF.Abs(r.End.Y - rect.End.Y) <= edgeEps)
-            canvas.DrawLine(new Vector2(r.Position.X, r.End.Y), new Vector2(r.End.X, r.End.Y), border, bw);
-        if (MathF.Abs(r.Position.X - rect.Position.X) <= edgeEps)
-            canvas.DrawLine(new Vector2(r.Position.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y), border, bw);
-        if (MathF.Abs(r.End.X - rect.End.X) <= edgeEps)
-            canvas.DrawLine(new Vector2(r.End.X, r.Position.Y), new Vector2(r.End.X, r.End.Y), border, bw);
+        canvas.DrawRect(r, border, filled: false, width: selected ? Mathf.Max(2f, 2.5f * scale) : Mathf.Max(1f, scale));
 
         if (r.Size.X >= 48f * scale)
         {

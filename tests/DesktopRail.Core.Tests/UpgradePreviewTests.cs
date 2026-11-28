@@ -43,9 +43,10 @@ public sealed class UpgradePreviewTests
                     break;
 
                 case ZoneType.Inn:
-                    Assert.Equal(MetricId.TotalSeats, preview.Primary.Id);
-                    double actualSeats = EconomyRules.BaseSeats * EconomyRules.FacilityMultiplier(ZoneType.Inn, 2);
-                    Assert.Equal(actualSeats, preview.Primary.After, precision: 9);
+                    Assert.Equal(MetricId.FarePerStop, preview.Primary.Id);
+                    double fareUnit = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
+                    double actualFare = fareUnit * EconomyRules.FacilityMultiplier(ZoneType.Inn, 2);
+                    Assert.Equal(actualFare, preview.Primary.After, precision: 9);
                     break;
 
                 case ZoneType.Workshop:
@@ -75,7 +76,8 @@ public sealed class UpgradePreviewTests
             Assert.True(preview.IsMilestoneLevel);
 
             double expectedMult5 = (1.0 + 0.25 * 4) * 1.5; // 3.0
-            double expectedBase = zone == ZoneType.Inn ? EconomyRules.BaseSeats : EconomyRules.GearsPerMin;
+            double innFareUnit = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
+            double expectedBase = zone == ZoneType.Inn ? innFareUnit : EconomyRules.GearsPerMin;
             Assert.Equal(expectedBase * expectedMult5, preview.Primary.After, precision: 9);
             Assert.True(preview.Primary.Delta > 0);
         }
@@ -250,8 +252,9 @@ public sealed class UpgradePreviewTests
                     Assert.Equal(sim.FuelProductionPerMin(1.0), preview.Primary.After, precision: 9);
                     break;
                 case ZoneType.Inn:
-                    Assert.Equal(MetricId.TotalSeats, preview.Primary.Id);
-                    Assert.Equal(EconomyRules.BaseSeats * sim.ZoneOf(ZoneType.Inn).OutputFactor, preview.Primary.After, precision: 9);
+                    Assert.Equal(MetricId.FarePerStop, preview.Primary.Id);
+                    double innUnit = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
+                    Assert.Equal(innUnit * sim.ZoneOf(ZoneType.Inn).OutputFactor, preview.Primary.After, precision: 9);
                     break;
                 case ZoneType.Workshop:
                     Assert.Equal(MetricId.GearProductionPerMin, preview.Primary.Id);
@@ -298,8 +301,9 @@ public sealed class UpgradePreviewTests
         Assert.Equal(EconomyRules.UpgradeBaseCoin(ZoneType.Inn) * 2.0, preview.CoinCost, precision: 9);
         Assert.Equal(EconomyRules.CabinBaseGear, preview.GearCost, precision: 9);
 
-        Assert.Equal(MetricId.TotalSeats, preview.Primary.Id);
-        Assert.Equal(4.0, preview.Primary.Before, precision: 9);
-        Assert.Equal(8.0, preview.Primary.After, precision: 9);
+        Assert.Equal(MetricId.FarePerStop, preview.Primary.Id);
+        double expectedBefore = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
+        Assert.Equal(expectedBefore, preview.Primary.Before, precision: 9);
+        Assert.Equal(expectedBefore * 2.0, preview.Primary.After, precision: 9);
     }
 }

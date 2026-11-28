@@ -61,15 +61,21 @@ internal static class TrainPreviewCalculator
                 break;
 
             case ZoneType.Inn:
+            {
+                double fareUnit = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
                 primary = new MetricDelta(
-                    MetricId.TotalSeats,
-                    EconomyRules.BaseSeats * curSum * zoneBuff,
-                    EconomyRules.BaseSeats * nextSum * zoneBuff);
+                    MetricId.FarePerStop,
+                    fareUnit * curSum * zoneBuff,
+                    fareUnit * nextSum * zoneBuff);
                 secondary = new[]
                 {
-                    new MetricDelta(MetricId.ZoneProductionMultiplier, curSum, nextSum),
+                    new MetricDelta(
+                        MetricId.TotalSeats,
+                        EconomyRules.BaseSeats * curSum * zoneBuff,
+                        EconomyRules.BaseSeats * nextSum * zoneBuff),
                 };
                 break;
+            }
 
             case ZoneType.Workshop:
                 primary = new MetricDelta(
@@ -163,6 +169,7 @@ internal static class TrainPreviewCalculator
         double curTankCap = EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours * curLoad;
         double nextTankCap = EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours * nextLoad;
 
+        double fareUnit = EconomyRules.BaseSeats * EconomyRules.BaseOccupancy * sim.CurrentLegDistance * EconomyRules.UnitFare;
         MetricDelta primary = zone switch
         {
             ZoneType.Fuel => new MetricDelta(
@@ -170,9 +177,9 @@ internal static class TrainPreviewCalculator
                 EconomyRules.FuelPerMin * curSum * zoneBuff,
                 EconomyRules.FuelPerMin * nextSum * zoneBuff),
             ZoneType.Inn => new MetricDelta(
-                MetricId.TotalSeats,
-                EconomyRules.BaseSeats * curSum * zoneBuff,
-                EconomyRules.BaseSeats * nextSum * zoneBuff),
+                MetricId.FarePerStop,
+                fareUnit * curSum * zoneBuff,
+                fareUnit * nextSum * zoneBuff),
             ZoneType.Workshop => new MetricDelta(
                 MetricId.GearProductionPerMin,
                 EconomyRules.GearsPerMin * curSum * zoneBuff,
