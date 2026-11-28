@@ -13,5 +13,6 @@
 | [decision-card](decision-card.md) | 오너에게 결정을 물을 때 | 고르기, 이유 한 줄 |
 | [owner-check](owner-check.md) | 실기·시각 확인이 필요할 때 | 실행하고 OK/이상함 + 느낌 한 줄 |
 | [ai-handoff](ai-handoff.md) | 워커 지시서·교차 검토 지시문을 쓸 때 | AI끼리 의견이 갈린 지점만 결정 |
+| [wip-handoff](wip-handoff.md) | 작업 단위 도중 세션을 끊고 이어 갈 때 | 새 세션 열기 |
 | [finish-unit](finish-unit.md) | 작업 단위를 끝낼 때 | 푸시 직전 확인 한 번 |
 | [ai-log](ai-log.md) | 작업 단위를 커밋할 때 | 판단 이유 빈칸만 답하기 |

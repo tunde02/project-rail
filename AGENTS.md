@@ -5,7 +5,7 @@
 > 이 파일이 프로젝트 공통 에이전트 지침의 기준 문서다. 사용자가 직접 지시하는 세션이 **메인 에이전트**이며 특정 모델에 고정되지 않는다. 곁다리 질의 전용 세션(`btw` 등)은 메인 에이전트가 아니며, 사용자의 명시적 요청 없이 파일 수정·커밋·워커 호출을 하지 않는다.
 
 ## 문서 지도
-- `docs/HANDOFF.md`: 진행 상태, 다음 할 일, 새 환경 준비(설치·확인 순서). 세션을 시작하면 먼저 읽는다.
+- `docs/HANDOFF.md`: 진행 상태, 다음 할 일, 새 환경 준비(설치·확인 순서). 세션을 시작하면 먼저 읽고, `.checks/wip-handoff.md`(중간 인계)가 있으면 이어서 읽는다.
 - `docs/GDD.md`: 기준 문서(Single Source of Truth). 설계 결정과 근거는 여기에 쓴다. 경제는 4.4절(공식 4.4.5, 열린 질문 4.4.10, 시뮬레이션 결과 4.4.11), 로드맵은 7장.
 - `docs/PHASE*_TECH.md`: 단계별 기술 설계·검증·교차 검토 기록(1 오버레이, 2 경제·운행·뷰, 3 서사 수직 슬라이스, 3B2 확장 뷰 개편, 3D 저장·오디오, 3E 코어 루프 개편). 진단 실행 옵션은 `PHASE1_TECH.md` 9절.
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
@@ -13,7 +13,7 @@
 - `docs/ART_AND_CONTROL_UI_PLAN.md`: 수직 슬라이스·본편 도트 아트 명세·예상 비용 및 즉시 그리기(`_Draw`) UI의 Control 장면(`game/ui/*.tscn`) 전환 전수 체크리스트(UI-01~UI-13). 앞으로 추가되는 신규 UI는 처음부터 Control 장면으로 작성한다.
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
 - `docs/procedures/`: 반복 업무 절차. 언제 쓰는지는 아래 "시점별 절차".
-- `tools/economy_sim.py`: 경제 시뮬레이터. `tools/run_checks.ps1`: 검증 일괄 실행.
+- `tools/economy_sim.py`: 경제 시뮬레이터. `tools/run_checks.ps1`: 검증 일괄 실행. `tools/make_review_packet.ps1`: 교차 검토 묶음. `tools/token_stats/`: 토큰 사용 측정(`docs/TOKEN_EFFICIENCY_PLAN.md`).
 
 ## 시점별 절차
 아래 시점이 오면 해당 절차를 먼저 읽고 따른다(`docs/procedures/<이름>.md`, Claude는 같은 이름 스킬). 건너뛰었으면 결과 보고에 건너뛴 이유를 적는다.
@@ -23,12 +23,14 @@
 | 오너에게 결정·선택을 물으려 할 때 | `decision-card` |
 | 오너가 직접 실행해 체감·화면을 확인해야 할 때 | `owner-check` |
 | 다른 AI에게 지시서·교차 검토를 맡기거나, 받은 지적을 반영할 때 | `ai-handoff` |
+| 작업 단위 도중에 세션을 끊고 새 세션에서 이어 갈 때, 이어 받을 때 | `wip-handoff` |
 | 작업 단위를 끝내고 커밋·병합하기 전 | `finish-unit` |
 | 작업 단위를 커밋할 때(AI 활용 로그) | `ai-log` |
 
 ## 프로토타입 & 빌드
 - 구조: `game/`(Godot 4.7.2 .NET), `src/DesktopRail.Core`(순수 로직), `src/DesktopRail.Windows`(P/Invoke), `tests/`(xUnit), `tools/KeyProbe`(키 감지 확인). 솔루션은 `DesktopRail.slnx`.
 - 검증: `.\tools\run_checks.ps1` 하나로 돌린다(데이터·시뮬레이션 테스트, 게임 빌드 경고 0, KeyProbe `--selftest`, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`). 결과는 `.checks/`에 남는다. 정해진 명령의 실행·기록에는 모델을 쓰지 않고, 모델은 로그를 읽어 판단만 한다.
+- 긴 도구 출력: Claude Code에서는 `.claude/settings.json`의 훅(`tools/hooks/trim_output.ps1`)이 150줄·15000자를 넘는 Bash·PowerShell 출력을 `.checks/tool-output/`에 저장하고 앞·오류·끝 줄만 넘긴다. 전체가 필요하면 그 파일을 필요한 구간만 읽고, 다시 실행할 때 명령 끝에 공백을 두고 `# full-output` 주석을 붙이면 줄이지 않는다. 훅 시험은 `tools/hooks/trim_output.tests.ps1`. 훅이 없는 도구(Antigravity)에서도 긴 출력은 파일로 받아 필요한 부분만 읽는다.
 
 ### 테스트 단계
 "무엇이 바뀌면 깨지는가"로 나눈다. 새 테스트는 이 기준으로 태그를 붙인다.

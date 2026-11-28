@@ -130,6 +130,7 @@
 | 46 | 11-28 | [수직 슬라이스 아트 4세트 — 생일 파티 무대·황혼 배경·선로 소품](2026-11-28_수직-슬라이스-아트-4세트.md) | Gemini(Antigravity 메인 + `image-generator`) | `stage_tuner`/`stage_party`·`prop_signal/lamp/warehouse/fence`·`viaduct_twilight`(휘도 38.3)·`city_twilight` 8종 PNG 추출 및 `CelebrationStage`·`SkyLayerRenderer`·`ExteriorView` 연동, `--dev-shot=party` 시각 검수·경고 0 |
 | 47 | 11-28 | [도트 한글 폰트 적용 (Galmuri11 v2.40.4)](2026-11-28_도트-한글-폰트-적용.md) | Gemini(Antigravity 메인) | 상업용 무료 도트 한글 폰트 **Galmuri11(OFL-1.1)** 도입, `ArtAssets.LoadUiFont/Theme`(비안티앨리어싱 + 기호 폴백), 전체 13개 Control 장면·팝업 메뉴·2D 렌더러 6곳 일괄 적용, 3종 캡처 검수·경고 0 |
 | 48 | 11-29 | [대본 `[초안]` 정리 및 BGM/SFX 보강 · 전수 체크리스트](2026-11-29_대본-초안-정리와-bgm-sfx-체크리스트.md) | Gemini(Antigravity 메인) | `story_ch0`/`codex_ch0` `[초안]` 38곳 제거·`isDraft: false` + `docs/AUDIO_SFX_CHECKLIST.md`(`AUD-01~20`) 신설 + `bgm_main.wav`·신규 SFX 7종 생성 및 전 UI 연결, 테스트 302/302·경고 0 |
+| 49 | 11-28 | [토큰 사용 측정과 절감 구조](2026-11-28_토큰-사용-측정과-절감-구조.md) | Claude(데스크탑 앱 메인) + Gemini 검토 | 1ace131 전후 토큰 측정(커밋당 Orca 5.6M·단일 앱 5.1M, Orca 자동 메시지가 34%) → 긴 출력 축약 훅·검토 묶음·워커 보고 형식·중간 인계·측정 도구. Gemini 교차 검토 15건 → 반영 13·일부 2 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
