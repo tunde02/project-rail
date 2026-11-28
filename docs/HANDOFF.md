@@ -27,8 +27,9 @@
   - ~~**수직 슬라이스 아트 파일럿 1세트**~~ **완료**(11-28, `image-generator` 0구간 아이콘 9종 3×3 시트 → `tools/process_pixel_sheet.py --size 0` 원본 해상도 투명화 PNG `game/assets/art/icons/*.png` + `ArtAssets.cs` 런타임 로더 + `UI-01` V2 `MiniTabPanel.tscn` Control 전환 + `UI-02` V1 `MediumOverlay.tscn` 아이콘 적용, 기존 `DrawCollapsedMiniTab` 158줄 삭제, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
   - ~~**Godot MCP 도입**~~ **완료**(11-28, 3종 비교 → 최종 **GoPeak** `HaD0Yun/Doyunha-Gopeak` v2.4.1 `compact` 프로파일 + Bun 1.4.5 설치, 애드온 `game/addons/godot_mcp_editor`·`godot_mcp_runtime`·`auto_reload` 배치, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
   - ~~**수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**~~ **완료**(11-28, 0구간 초상화 6종(`girl_neutral/smile` v3g 추출 + `scientist/luka/clara/marta` 2×2 시트) + 열차 외부 4칸 본체 투명 PNG(`car_engine/fuel/inn/workshop`) 제작·`ExteriorView`/`ArtAssets` 적용, `UI-03`(`CompactHud.tscn`)·`UI-04`(`HudOverlays.tscn`)·`UI-05`(`DialogueBubble.tscn`)·`UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw`/수동 히트박스 삭제, `--dev-shot=party` 시각 자가 검수, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
-  - **다음 즉시 착수 단계**: **Control UI 3차 전환 (`UI-07~UI-13`) + 수직 슬라이스 아트 3세트(내부 단면·조율 장치·황혼 바이옴)**
-    1. `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트 순서대로 `UI-07`(`HoverTooltip.tscn`) → `UI-08`(`ExpandedShell.tscn`, 5탭 헤더 + 우측 3버튼) → `UI-10`(`JournalTab.tscn`) → `UI-12`(`ResourceTab.tscn`) → `UI-13`(`CodexTab.tscn`, 도트 PNG 교체) → `UI-11`(`CrewTab.tscn`, 초상화 PNG 적용) → `UI-09`(`InteriorPanel.tscn` + `EmotionTunerCard.tscn`) 순차 전환.
+  - ~~**Control UI 3차 전환 (`UI-07`, `UI-08`, `UI-10~UI-13`)**~~ **완료**(11-28, `HoverTooltip.tscn`·`ExpandedShell.tscn`·`JournalTab.tscn`·`CrewTab.tscn`(초상화 PNG 적용)·`ResourceTab.tscn`·`CodexTab.tscn`(도트 PNG 적용) 6개 Control 장면 전환 완료, 기존 즉시 그리기 파일 4개(`JournalView`·`CrewView`·`ResourceView`·`CodexView`) 삭제 및 `Main.Draw.cs`/`Main.Input.cs` 대폭 슬림화, 전체 13항목 중 **12/13 완료**, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
+  - **다음 즉시 착수 단계**: **Control UI 마지막 항목(`UI-09`: 구역 상세 UI + 감정 조율 카드) + 수직 슬라이스 아트 3세트(열차 내부 단면·조율 장치·황혼 바이옴)**
+    1. `UI-09`(`InteriorPanel.tscn` + `EmotionTunerCard.tscn`) Control 전환(Pan & Zoom 차량 단면은 2D 유지)으로 Control UI 13/13 전수 전환 완결.
     2. 열차 내부 4구역 단면·감정 조율 장치·황혼 바이옴 패럴랙스/정류장 도트 에셋 제작 및 `InteriorView`·`ExteriorView` 교체.
 
 ## 1. 새 환경 준비

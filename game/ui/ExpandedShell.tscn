@@ -1,0 +1,92 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/ExpandedShell.cs" id="1"]
+
+[node name="ExpandedShell" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="FramePanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 2
+
+[node name="HeaderBar" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="HeaderHBox" type="HBoxContainer" parent="HeaderBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TabInterior" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "구역 상세"
+
+[node name="TabJournal" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "일지"
+
+[node name="TabCrew" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "승무원"
+
+[node name="TabResource" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "자원 효율"
+
+[node name="TabCodex" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "도감"
+
+[node name="SummaryLabel" type="Label" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="DevSpacer" type="Control" parent="HeaderBar/HeaderHBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StayButton" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "머무르기"
+
+[node name="ExteriorButton" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "외부 뷰"
+
+[node name="CloseButton" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "▼"
+
+[node name="ErrorStrip" type="PanelContainer" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+
+[node name="ErrorLabel" type="Label" parent="ErrorStrip"]
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""

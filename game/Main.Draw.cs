@@ -1,25 +1,16 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using Mutex = System.Threading.Mutex;
 using DesktopRail.Core;
-using DesktopRail.Core.Codex;
-using DesktopRail.Core.Dev;
 using DesktopRail.Core.Story;
-using DesktopRail.Windows;
 using Godot;
 
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 렌더링: 프레임·최소화 미니 탭·확장 크롬·HUD·배지·게이지.
+/// 2D 게임 월드 렌더링 전용(외부 주행 배경·열차·해금 클라이맥스 2D 무대·구역 상세 2D 차량 단면).
+/// 상시 HUD·배지·말풍선·컷신·툴팁·확장 5탭 크롬·일지·승무원·자원·도감은 모두 ControlOverlayLayer(game/ui/*.tscn)가 전담한다.
 /// </summary>
 public partial class Main
 {
-    // ---- 렌더링 ----
-
     public override void _Draw()
     {
         PerfBeginDraw();
@@ -30,47 +21,36 @@ public partial class Main
     private void DrawFrame()
     {
         double now = _clock.Elapsed.TotalSeconds;
-        _expandedHeaderToastDrawn = false;
         var brass = UiStyle.Brass;
-        var dark = new Color(0.10f, 0.09f, 0.14f, 0.94f);
 
         if (_state == DockState.Collapsed)
-            return; // V2 최소화 뷰 렌더링은 Control 장면(game/ui/MiniTabPanel.tscn, UI-01)이 전담한다.
+            return; // V2 최소화 뷰 렌더링은 Control 장면(game/ui/MiniTabPanel.tscn, UI-01) 전담.
         if (_state == DockState.Medium)
         {
-            DrawMediumView(brass, dark, now);
+            DrawMediumView(brass, now);
             return;
         }
 
         var winVec = new Vector2(_winSize.X, _winSize.Y);
 
-        // 1. 외부 주행 배경 (불투명)
+        // 1. 외부 주행 2D 배경 + 열차
         var fullViewport = new Rect2(Vector2.Zero, winVec);
         _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale);
 
-        // 외부 주행 뷰에서 HUD 숨김(순수 풍경) 시: 2D 배경만 그림(말풍선·배지·힌트·복귀·DEV 버튼은 Control 장면 전담)
-        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior)
-            return;
-
-        // 2. 컷신 해금 클라이맥스 2D 무대(카드는 CutscenePanel Control 전담) 또는 확장 5탭 패널 (IsPanelExpandedView 가드 필수 — 3.4절 M1)
+        // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
         if (_cutscene.IsActive)
         {
             _cutscene.DrawStage(this, winVec, _hudRect, _scale);
         }
-        else if (_state == DockState.Expanded && IsPanelExpandedView)
+        else if (_state == DockState.Expanded && _view == ActiveView.InteriorView && _expandedRect.Size.X > 1f)
         {
-            DrawExpandedChrome(brass, dark, now);
+            DrawRect(_expandedRect, UiStyle.PanelBg);
+            _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
+            DrawTunerCard(now);
         }
-
-        // 컴팩트 HUD(UI-03)·배지/토스트/복귀/DEV(UI-04)·말풍선(UI-05)·컷신 카드(UI-06)는 ControlOverlayLayer가 전담한다.
-        _tooltip.Draw(this, winVec, _scale);
     }
 
-    /// <summary>
-    /// V1 중간 뷰(480×160dp, docs/V1_V2_TECH.md 3절): 기관차 앞부분 중심 외부 주행 + 황동 테두리.
-    /// 하단 거리·버프·자원 현황 바와 말풍선 알림·정적 알림 점은 Control 장면(game/ui/MediumOverlay.tscn, UI-02)이 담당한다.
-    /// </summary>
-    private void DrawMediumView(Color brass, Color dark, double now)
+    private void DrawMediumView(Color brass, double now)
     {
         var winVec = new Vector2(_winSize.X, _winSize.Y);
         var fullRect = new Rect2(Vector2.Zero, winVec);
@@ -81,7 +61,6 @@ public partial class Main
             + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
             + PendingNotificationCutsceneCount();
 
-        // 황동 테두리(2dp, 긴급 알림 시 맥동)
         float borderW = Mathf.Max(1f, Px(2));
         Color borderCol;
         if (urgentCount > 0)
@@ -95,114 +74,6 @@ public partial class Main
             borderCol = _mediumHovered ? UiStyle.BrassBright : brass;
         }
         DrawRect(fullRect, borderCol, filled: false, width: borderW);
-    }
-
-    private void DrawExpandedChrome(Color brass, Color dark, double now)
-    {
-        if (!IsPanelExpandedView || _expandedRect.Size.X <= 1f) return;
-
-        var font = ThemeDB.FallbackFont;
-        float borderW = Mathf.Max(1, Px(2f));
-
-        DrawRect(_expandedRect, UiStyle.PanelBg);
-        DrawRect(_expandedRect, brass, filled: false, width: borderW);
-        DrawLine(_expandedRect.Position + new Vector2(0, Px(40)),
-            new Vector2(_expandedRect.End.X, _expandedRect.Position.Y + Px(40)),
-            UiStyle.BrassDim, Mathf.Max(1, Px(1f)));
-
-        if (HasPersistentError)
-        {
-            // M-2: 탭 바 아래 전용 20dp 경고 스트립(ApplyState에서 _expandedContentRect를 Px(62)로 내려 본문 겹침 없음)
-            var errStrip = new Rect2(_expandedRect.Position.X + Px(6), _expandedRect.Position.Y + Px(42),
-                _expandedRect.Size.X - Px(12), Px(21));
-            string errText = _storyLoadError is not null
-                ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
-                : _saveReadOnlyReason is not null
-                    ? $"⚠ {_saveReadOnlyReason}"
-                    : $"⚠ 키보드 감지 실패: {_listenerError}";
-            Color errColor = _storyLoadError is not null
-                ? new Color(1f, 0.55f, 0.32f)
-                : _saveReadOnlyReason is not null
-                    ? UiStyle.AlertAmber
-                    : new Color(1f, 0.45f, 0.42f);
-            DrawRect(errStrip, new Color(0.18f, 0.08f, 0.08f, 0.92f));
-            DrawRect(errStrip, new Color(errColor.R, errColor.G, errColor.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
-            DrawString(font, errStrip.Position + new Vector2(Px(8), Px(15)), errText,
-                HorizontalAlignment.Left, errStrip.Size.X - Px(16), Fs(FontDp - 1.2f), errColor);
-        }
-
-        bool compactTabs = _expandedRect.Size.X < Px(640);
-        int unreadDialogue = UnreadDialogueBadgeCount();
-        string journalLabel = unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지";
-        int unassignedCrew = Sim.Crew.Count(c => !c.IsAssigned);
-        string crewLabel = compactTabs
-            ? (unassignedCrew > 0 ? $"승무원!" : "승무원")
-            : (unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : $"승무원 ({Sim.Crew.Count})");
-        bool fuelStalled = Sim.MotionState == TrainMotionState.StalledOutOfFuel;
-        int unreadCodex = _session.Codex.CountUnread(Story);
-
-        DrawTab(_tabInteriorRect, compactTabs ? "구역" : "구역 상세", _view == ActiveView.InteriorView, brass, font, highlightDot: IsTunerReady());
-        DrawTab(_tabJournalRect, journalLabel, _view == ActiveView.JournalView, brass, font, highlightDot: unreadDialogue > 0);
-        DrawTab(_tabCrewRect, crewLabel, _view == ActiveView.CrewView, brass, font, highlightDot: unassignedCrew > 0);
-        DrawTab(_tabResourceRect, compactTabs ? "자원" : "자원 효율", _view == ActiveView.ResourceView, brass, font, highlightDot: fuelStalled);
-        DrawTab(_tabCodexRect, "도감", _view == ActiveView.CodexView, brass, font, highlightDot: unreadCodex > 0);
-
-        // M6 & M-2: 헤더 중앙 빈 공간에 핵심 자원·운행 요약 통합(일시 토스트 활성 시 임시 대체 표시해 본문 가림 제거)
-        float infoLeft = _tabCodexRect.End.X + Px(10);
-        bool devInHeader = _devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.Position.Y < _expandedContentRect.Position.Y;
-        float infoRight = devInHeader ? _devBtnRect.Position.X - Px(6) : _panelStayBtnRect.Position.X - Px(6);
-        float infoMaxW = infoRight - infoLeft;
-        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
-        // 헤더 폭에 다 들어가지 않는 토스트는 잘리지 않게 본문 상단 폴백 배너로 넘긴다(교차 검토 L3).
-        bool toastFitsHeader = hasActiveToast
-            && font.GetStringSize(_statusToastText!, HorizontalAlignment.Left, -1, Fs(FontDp - 1)).X <= infoMaxW;
-        if (infoMaxW >= Px(140))
-        {
-            if (toastFitsHeader)
-            {
-                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(25)), _statusToastText!,
-                    HorizontalAlignment.Left, infoMaxW, Fs(FontDp - 1), UiStyle.BrassBright);
-                _expandedHeaderToastDrawn = true;
-            }
-            else
-            {
-                string summary = infoMaxW >= Px(240)
-                    ? $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}"
-                    : $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | {Sim.TankRatio * 100:0}%";
-                DrawString(font, new Vector2(infoLeft, _expandedRect.Position.Y + Px(25)), summary,
-                    HorizontalAlignment.Left, infoMaxW, Fs(FontDp - 1), new Color(0.90f, 0.86f, 0.75f));
-            }
-        }
-
-        // 우측 3버튼: [머무르기] [외부 뷰] [∨]
-        DrawStayHeaderButton(_panelStayBtnRect, brass, font);
-        DrawHeaderActionButton(_panelExteriorBtnRect, "외부 뷰", highlighted: false, eventAccent: false, brass, font);
-
-        DrawRect(_expandedCloseRect, brass);
-        var c = _expandedCloseRect.GetCenter();
-        float w = Px(6), h = Px(3);
-        DrawLine(c + new Vector2(-w, -h), c + new Vector2(0, h), dark, borderW);
-        DrawLine(c + new Vector2(0, h), c + new Vector2(w, -h), dark, borderW);
-
-        switch (_view)
-        {
-            case ActiveView.InteriorView:
-                _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
-                DrawTunerCard(now);
-                break;
-            case ActiveView.JournalView:
-                _journal.Draw(this, _expandedContentRect, _session, _scale);
-                break;
-            case ActiveView.CrewView:
-                _crew.Draw(this, _expandedContentRect, _session, now, _scale);
-                break;
-            case ActiveView.ResourceView:
-                _resourceView.Draw(this, _expandedContentRect, _session, _buffs, _barDisplay, _barPeak, now, _scale);
-                break;
-            case ActiveView.CodexView:
-                _codexView.Draw(this, _expandedContentRect, _session, now, _scale);
-                break;
-        }
     }
 
     private string FormatMotionShort() => Sim.MotionState switch
@@ -220,41 +91,5 @@ public partial class Main
         if (Sim.StayOnNextStation)
             return ("머무름✓", true);
         return (compact ? "머무름" : "머무르기", false);
-    }
-
-    private void DrawStayHeaderButton(Rect2 r, Color brass, Font font)
-    {
-        var (label, highlighted) = GetStayButtonVisual(compact: false);
-        DrawHeaderActionButton(r, label, highlighted, eventAccent: false, brass, font);
-    }
-
-    private void DrawHeaderActionButton(Rect2 r, string label, bool highlighted, bool eventAccent, Color brass, Font font)
-    {
-        Color bg = eventAccent
-            ? new Color(0.16f, 0.28f, 0.34f, 0.96f)
-            : (highlighted ? new Color(0.36f, 0.27f, 0.14f, 0.96f) : new Color(0.16f, 0.15f, 0.22f, 0.92f));
-        Color border = eventAccent
-            ? UiStyle.BrassBright
-            : (highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f));
-        Color textCol = eventAccent
-            ? new Color(0.84f, 0.95f, 1.00f)
-            : (highlighted ? new Color(1f, 0.95f, 0.80f) : UiStyle.TextPrimary);
-
-        DrawRect(r, bg);
-        DrawRect(r, border, filled: false, width: Mathf.Max(1f, Px(1.2f)));
-        int fs = Fs(FontDp - 1);
-        DrawString(font, new Vector2(r.Position.X + Px(2), CenteredBaseline(r, fs)), label,
-            HorizontalAlignment.Center, r.Size.X - Px(4), fs, textCol);
-    }
-
-    private void DrawTab(Rect2 r, string text, bool active, Color brass, Font font, bool highlightDot)
-    {
-        DrawRect(r, active ? new Color(0.32f, 0.24f, 0.14f, 0.96f) : new Color(0.14f, 0.13f, 0.19f, 0.88f));
-        DrawRect(r, active ? brass : new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1, Px(1.5f)));
-        int fs = Fs(FontDp - 0.5f);
-        DrawString(font, new Vector2(r.Position.X + Px(4), CenteredBaseline(r, fs)), text,
-            HorizontalAlignment.Center, r.Size.X - Px(8), fs, active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
-        if (highlightDot && !active)
-            DrawCircle(new Vector2(r.End.X - Px(6), r.Position.Y + Px(6)), Px(2.8f), UiStyle.UnreadDot);
     }
 }

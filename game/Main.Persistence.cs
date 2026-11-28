@@ -22,6 +22,12 @@ public partial class Main
     private const string HudOverlaysScenePath = "res://ui/HudOverlays.tscn";
     private const string DialogueBubbleScenePath = "res://ui/DialogueBubble.tscn";
     private const string CutsceneOverlayScenePath = "res://ui/CutsceneOverlay.tscn";
+    private const string ExpandedShellScenePath = "res://ui/ExpandedShell.tscn";
+    private const string JournalTabScenePath = "res://ui/JournalTab.tscn";
+    private const string CrewTabScenePath = "res://ui/CrewTab.tscn";
+    private const string ResourceTabScenePath = "res://ui/ResourceTab.tscn";
+    private const string CodexTabScenePath = "res://ui/CodexTab.tscn";
+    private const string HoverTooltipScenePath = "res://ui/HoverTooltip.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -44,6 +50,12 @@ public partial class Main
     private HudOverlays? _hudOverlays;
     private DialogueBubblePanel? _bubblePanel;
     private CutscenePanel? _cutscenePanel;
+    private ExpandedShell? _expandedShell;
+    private JournalTab? _journalTab;
+    private CrewTab? _crewTab;
+    private ResourceTab? _resourceTab;
+    private CodexTab? _codexTab;
+    private HoverTooltipPanel? _tooltipPanel;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -350,6 +362,90 @@ public partial class Main
         {
             GD.PushWarning($"최소화 뷰 패널 장면 로드 실패: {MiniTabPanelScenePath}");
         }
+
+        var shellPacked = ResourceLoader.Load<PackedScene>(ExpandedShellScenePath);
+        if (shellPacked is not null)
+        {
+            _expandedShell = shellPacked.Instantiate<ExpandedShell>();
+            _expandedShell.TabSelected += OnExpandedTabSelected;
+            _expandedShell.StayPressed += OnCompactStayPressed;
+            _expandedShell.ExteriorPressed += OnExpandedExteriorPressed;
+            _expandedShell.CloseLeftPressed += SwitchToNormalBar;
+            _expandedShell.CloseRightPressed += () => ApplyState(DockState.Collapsed);
+            _expandedShell.ContextMenuRequested += ShowViewContextMenu;
+            _expandedShell.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_expandedShell);
+        }
+
+        var journalPacked = ResourceLoader.Load<PackedScene>(JournalTabScenePath);
+        if (journalPacked is not null)
+        {
+            _journalTab = journalPacked.Instantiate<JournalTab>();
+            _journalTab.CutsceneRequested += OpenCutscene;
+            _journalTab.ContextMenuRequested += ShowViewContextMenu;
+            _journalTab.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_journalTab);
+        }
+
+        var crewPacked = ResourceLoader.Load<PackedScene>(CrewTabScenePath);
+        if (crewPacked is not null)
+        {
+            _crewTab = crewPacked.Instantiate<CrewTab>();
+            _crewTab.ContextMenuRequested += ShowViewContextMenu;
+            _crewTab.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_crewTab);
+        }
+
+        var resPacked = ResourceLoader.Load<PackedScene>(ResourceTabScenePath);
+        if (resPacked is not null)
+        {
+            _resourceTab = resPacked.Instantiate<ResourceTab>();
+            _resourceTab.ContextMenuRequested += ShowViewContextMenu;
+            _resourceTab.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_resourceTab);
+        }
+
+        var codexPacked = ResourceLoader.Load<PackedScene>(CodexTabScenePath);
+        if (codexPacked is not null)
+        {
+            _codexTab = codexPacked.Instantiate<CodexTab>();
+            _codexTab.ContextMenuRequested += ShowViewContextMenu;
+            _codexTab.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_codexTab);
+        }
+
+        var tooltipPacked = ResourceLoader.Load<PackedScene>(HoverTooltipScenePath);
+        if (tooltipPacked is not null)
+        {
+            _tooltipPanel = tooltipPacked.Instantiate<HoverTooltipPanel>();
+            _controlLayer.AddChild(_tooltipPanel);
+        }
+
+        // HudOverlays(배지·DEV)·DialogueBubblePanel·CutscenePanel·HoverTooltipPanel이 확장 탭보다 위에 표시되도록 Z-order 정렬
+        if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
+        if (_bubblePanel is not null) _controlLayer.MoveChild(_bubblePanel, _controlLayer.GetChildCount() - 1);
+        if (_cutscenePanel is not null) _controlLayer.MoveChild(_cutscenePanel, _controlLayer.GetChildCount() - 1);
+        if (_offlineBadge is not null) _controlLayer.MoveChild(_offlineBadge, _controlLayer.GetChildCount() - 1);
+        if (_soundPanel is not null) _controlLayer.MoveChild(_soundPanel, _controlLayer.GetChildCount() - 1);
+        if (_tooltipPanel is not null) _controlLayer.MoveChild(_tooltipPanel, _controlLayer.GetChildCount() - 1);
+    }
+
+    private void OnExpandedTabSelected(int tabIndex)
+    {
+        switch (tabIndex)
+        {
+            case 0: SwitchToInteriorView(); break;
+            case 1: SwitchToJournalView(); break;
+            case 2: SwitchToCrewView(); break;
+            case 3: SwitchToResourceView(); break;
+            case 4: SwitchToCodexView(); break;
+        }
+    }
+
+    private void OnExpandedExteriorPressed()
+    {
+        _lastPanelView = _view;
+        SwitchToExteriorView(expanded: true, hideHud: true);
     }
 
     private void OnCompactHandleLeft()
@@ -405,7 +501,7 @@ public partial class Main
     {
         if (!_cutscene.IsForcedActive)
         {
-            _journal.FocusUnread(Story);
+            _journalTab?.FocusUnread(Story);
             SwitchToJournalView();
             QueueRedraw();
         }
@@ -584,6 +680,101 @@ public partial class Main
             }
         }
 
+        // UI-08: 확장 5탭 공통 크롬 + UI-10~13 각 탭 Control 장면
+        bool showExpandedShell = canShowStandardLayer && _state == DockState.Expanded && IsPanelExpandedView && _expandedRect.Size.X > 1f;
+        if (_expandedShell is not null)
+        {
+            if (showExpandedShell)
+            {
+                bool compactTabs = _expandedRect.Size.X < Px(640);
+                int unreadDialogue = UnreadDialogueBadgeCount();
+                int unassignedCrew = 0;
+                for (int i = 0; i < Sim.Crew.Count; i++)
+                    if (!Sim.Crew[i].IsAssigned) unassignedCrew++;
+                bool fuelStalled = Sim.MotionState == TrainMotionState.StalledOutOfFuel;
+                int unreadCodex = _session.Codex.CountUnread(Story);
+
+                string[] tabLabels =
+                {
+                    compactTabs ? "구역" : "구역 상세",
+                    unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지",
+                    compactTabs ? (unassignedCrew > 0 ? "승무원!" : "승무원") : (unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : $"승무원 ({Sim.Crew.Count})"),
+                    compactTabs ? "자원" : "자원 효율",
+                    "도감",
+                };
+                bool[] tabDots = { IsTunerReady(), unreadDialogue > 0, unassignedCrew > 0, fuelStalled, unreadCodex > 0 };
+                int activeTabIdx = _view switch
+                {
+                    ActiveView.InteriorView => 0,
+                    ActiveView.JournalView => 1,
+                    ActiveView.CrewView => 2,
+                    ActiveView.ResourceView => 3,
+                    ActiveView.CodexView => 4,
+                    _ => 0,
+                };
+                string summary = $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}";
+                string? activeToast = (_statusToastText != null && now <= _statusToastUntil) ? _statusToastText : null;
+                var (stayLbl, stayHi) = GetStayButtonVisual(compact: false);
+
+                string? errText = _storyLoadError is not null
+                    ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
+                    : _saveReadOnlyReason is not null
+                        ? $"⚠ {_saveReadOnlyReason}"
+                        : _listenerError is not null
+                            ? $"⚠ 키보드 감지 실패: {_listenerError}"
+                            : null;
+                Color errCol = _storyLoadError is not null
+                    ? new Color(1f, 0.55f, 0.32f)
+                    : _saveReadOnlyReason is not null ? UiStyle.AlertAmber : new Color(1f, 0.45f, 0.42f);
+
+                _expandedShell.UpdateState(
+                    _expandedRect, _scale, activeTabIdx, tabLabels, tabDots,
+                    summary, activeToast, stayLbl, stayHi, _devStoryMode, errText, errCol);
+            }
+            else
+            {
+                _expandedShell.Visible = false;
+            }
+        }
+
+        if (_journalTab is not null)
+        {
+            if (showExpandedShell && _view == ActiveView.JournalView)
+                _journalTab.UpdateState(_expandedContentRect, _session, _scale);
+            else
+                _journalTab.Visible = false;
+        }
+        if (_crewTab is not null)
+        {
+            if (showExpandedShell && _view == ActiveView.CrewView)
+                _crewTab.UpdateState(_expandedContentRect, _session, now, _scale);
+            else
+                _crewTab.Visible = false;
+        }
+        if (_resourceTab is not null)
+        {
+            if (showExpandedShell && _view == ActiveView.ResourceView)
+                _resourceTab.UpdateState(_expandedContentRect, _session, _buffs, _barDisplay, _barPeak, now, _scale);
+            else
+                _resourceTab.Visible = false;
+        }
+        if (_codexTab is not null)
+        {
+            if (showExpandedShell && _view == ActiveView.CodexView)
+                _codexTab.UpdateState(_expandedContentRect, _session, now, _scale);
+            else
+                _codexTab.Visible = false;
+        }
+
+        // UI-07: 공통 호버 툴팁 Control
+        if (_tooltipPanel is not null)
+        {
+            if (canShowStandardLayer && _tooltip.IsVisible)
+                _tooltipPanel.UpdateState(_tooltip, winVec, _scale);
+            else
+                _tooltipPanel.Visible = false;
+        }
+
         // UI-04: 알림 배지 3종 + 토스트/오류 배너 + 외부 뷰 [◀ 패널] + [DEV] 버튼
         if (_hudOverlays is not null)
         {
@@ -725,7 +916,7 @@ public partial class Main
         }
         else if (_expandedRect.Size.X > 1f)
         {
-            if (!hasActiveToast || _expandedHeaderToastDrawn)
+            if (!hasActiveToast || (_expandedShell?.HeaderToastDrawn ?? false))
             {
                 text = null;
                 return;
@@ -806,6 +997,36 @@ public partial class Main
             _cutscenePanel.AdvanceRequested -= OnCutsceneAdvance;
             _cutscenePanel.SkipRequested -= OnCutsceneSkip;
             _cutscenePanel.LaterRequested -= OnCutsceneLater;
+        }
+        if (_expandedShell is not null)
+        {
+            _expandedShell.TabSelected -= OnExpandedTabSelected;
+            _expandedShell.StayPressed -= OnCompactStayPressed;
+            _expandedShell.ExteriorPressed -= OnExpandedExteriorPressed;
+            _expandedShell.CloseLeftPressed -= SwitchToNormalBar;
+            _expandedShell.ContextMenuRequested -= ShowViewContextMenu;
+            _expandedShell.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_journalTab is not null)
+        {
+            _journalTab.CutsceneRequested -= OpenCutscene;
+            _journalTab.ContextMenuRequested -= ShowViewContextMenu;
+            _journalTab.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_crewTab is not null)
+        {
+            _crewTab.ContextMenuRequested -= ShowViewContextMenu;
+            _crewTab.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_resourceTab is not null)
+        {
+            _resourceTab.ContextMenuRequested -= ShowViewContextMenu;
+            _resourceTab.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_codexTab is not null)
+        {
+            _codexTab.ContextMenuRequested -= ShowViewContextMenu;
+            _codexTab.MiddleClickRequested -= CycleViewByMiddleClick;
         }
         _sessionEndSaveSignal.Dispose();
         ArtAssets.ClearCache();

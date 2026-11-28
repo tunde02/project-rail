@@ -1,0 +1,132 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/CrewTab.cs" id="1"]
+
+[node name="CrewTab" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BgPanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="RootVBox" type="VBoxContainer" parent="BgPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SummaryBar" type="PanelContainer" parent="BgPanel/RootVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SummaryHBox" type="HBoxContainer" parent="BgPanel/RootVBox/SummaryBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LeftSummary" type="Label" parent="BgPanel/RootVBox/SummaryBar/SummaryHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+text = ""
+
+[node name="RightHint" type="Label" parent="BgPanel/RootVBox/SummaryBar/SummaryHBox"]
+layout_mode = 2
+horizontal_alignment = 2
+text = "선실 5개마다 승무원 자리 +2 · 최초 정산 후 재배치 무료"
+
+[node name="BodySplit" type="HBoxContainer" parent="BgPanel/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="ListPanel" type="PanelContainer" parent="BgPanel/RootVBox/BodySplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.38
+mouse_filter = 2
+
+[node name="ListScroll" type="ScrollContainer" parent="BgPanel/RootVBox/BodySplit/ListPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ListVBox" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit/ListPanel/ListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightCol" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.62
+mouse_filter = 2
+
+[node name="DetailCard" type="PanelContainer" parent="BgPanel/RootVBox/BodySplit/RightCol"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DetailHBox" type="HBoxContainer" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PortraitRect" type="TextureRect" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DetailInfo" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="DetailTitle" type="Label" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox/DetailInfo"]
+layout_mode = 2
+clip_text = true
+text = ""
+
+[node name="DetailSub" type="Label" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox/DetailInfo"]
+layout_mode = 2
+clip_text = true
+text = ""
+
+[node name="DetailSummary" type="Label" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox/DetailInfo"]
+layout_mode = 2
+autowrap_mode = 3
+text = ""
+
+[node name="DetailBtns" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="AutoAssignBtn" type="Button" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox/DetailBtns"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+text = "추천 구역 배치"
+
+[node name="UnassignBtn" type="Button" parent="BgPanel/RootVBox/BodySplit/RightCol/DetailCard/DetailHBox/DetailBtns"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+text = "배치 해제"
+
+[node name="ZonesPanel" type="PanelContainer" parent="BgPanel/RootVBox/BodySplit/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="ZonesScroll" type="ScrollContainer" parent="BgPanel/RootVBox/BodySplit/RightCol/ZonesPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ZonesVBox" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit/RightCol/ZonesPanel/ZonesScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FeedbackLabel" type="Label" parent="BgPanel/RootVBox"]
+layout_mode = 2
+clip_text = true
+text = "기관실(속도)·여관(좌석)·공방(톱니)·연료실(연료) 칸에 배치할 수 있습니다."

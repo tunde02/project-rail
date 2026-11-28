@@ -1,0 +1,175 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/CodexTab.cs" id="1"]
+
+[node name="CodexTab" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BgPanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="ListView" type="VBoxContainer" parent="BgPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="BgPanel/ListView"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopHBox" type="HBoxContainer" parent="BgPanel/ListView/TopBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CountLabel" type="Label" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+text = "도감 수집 0 / 5"
+
+[node name="FilterAll" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "전체"
+
+[node name="FilterMat" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "재료"
+
+[node name="FilterArt" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "물건"
+
+[node name="Spacer" type="Control" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="PrevPageBtn" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "◀ 이전"
+
+[node name="PageLabel" type="Label" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+horizontal_alignment = 1
+text = "1 / 1"
+
+[node name="NextPageBtn" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "다음 ▶"
+
+[node name="CardGrid" type="GridContainer" parent="BgPanel/ListView"]
+layout_mode = 2
+size_flags_vertical = 3
+columns = 4
+mouse_filter = 2
+
+[node name="HintBar" type="PanelContainer" parent="BgPanel/ListView"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HintLabel" type="Label" parent="BgPanel/ListView/HintBar"]
+layout_mode = 2
+clip_text = true
+text = ""
+
+[node name="DetailView" type="PanelContainer" parent="BgPanel"]
+visible = false
+layout_mode = 2
+mouse_filter = 0
+
+[node name="DetailVBox" type="VBoxContainer" parent="BgPanel/DetailView"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DetailBody" type="HBoxContainer" parent="BgPanel/DetailView/DetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="LeftBox" type="VBoxContainer" parent="BgPanel/DetailView/DetailVBox/DetailBody"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.36
+alignment = 1
+mouse_filter = 2
+
+[node name="BigIconRect" type="TextureRect" parent="BgPanel/DetailView/DetailVBox/DetailBody/LeftBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BigIconFallback" type="Control" parent="BgPanel/DetailView/DetailVBox/DetailBody/LeftBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="CatLabel" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/LeftBox"]
+layout_mode = 2
+horizontal_alignment = 1
+text = ""
+
+[node name="PassengerLabel" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/LeftBox"]
+layout_mode = 2
+horizontal_alignment = 1
+text = ""
+
+[node name="RightBox" type="VBoxContainer" parent="BgPanel/DetailView/DetailVBox/DetailBody"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.64
+mouse_filter = 2
+
+[node name="EntryName" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/RightBox"]
+layout_mode = 2
+text = ""
+
+[node name="EntrySummary" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/RightBox"]
+layout_mode = 2
+autowrap_mode = 3
+text = ""
+
+[node name="NoteHeader" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/RightBox"]
+layout_mode = 2
+text = "태엽 소녀의 기록"
+
+[node name="NoteScroll" type="ScrollContainer" parent="BgPanel/DetailView/DetailVBox/DetailBody/RightBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="NoteLabel" type="Label" parent="BgPanel/DetailView/DetailVBox/DetailBody/RightBox/NoteScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+text = ""
+
+[node name="DetailFooter" type="HBoxContainer" parent="BgPanel/DetailView/DetailVBox"]
+layout_mode = 2
+alignment = 2
+mouse_filter = 2
+
+[node name="DetailPrevBtn" type="Button" parent="BgPanel/DetailView/DetailVBox/DetailFooter"]
+layout_mode = 2
+focus_mode = 0
+text = "◀ 이전 항목"
+
+[node name="DetailNextBtn" type="Button" parent="BgPanel/DetailView/DetailVBox/DetailFooter"]
+layout_mode = 2
+focus_mode = 0
+text = "다음 항목 ▶"
+
+[node name="DetailCloseBtn" type="Button" parent="BgPanel/DetailView/DetailVBox/DetailFooter"]
+layout_mode = 2
+focus_mode = 0
+text = "목록으로 (ESC)"

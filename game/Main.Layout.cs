@@ -83,10 +83,8 @@ public partial class Main
         }
 
         // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
-        _expandedRect = _expandedContentRect = _expandedCloseRect = new Rect2();
-        _panelStayBtnRect = _panelExteriorBtnRect = _exteriorReturnBtnRect = new Rect2();
-        _tabInteriorRect = _tabJournalRect = _tabCrewRect = _tabResourceRect = _tabCodexRect = new Rect2();
-        _devBtnRect = _mediumRect = new Rect2();
+        _expandedRect = _expandedContentRect = new Rect2();
+        _exteriorReturnBtnRect = _devBtnRect = _mediumRect = new Rect2();
 
         if (state == DockState.Collapsed)
         {
@@ -123,37 +121,13 @@ public partial class Main
                 float panelH = Mathf.Max(Px(120), win.Size.Y - topPad - bottomPad);
                 _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
 
-                // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문(푸터·도감 2행) 가림 0px 보장
-                float contentTopOffset = HasPersistentError ? Px(66) : Px(46);
+                // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문 가림 0px 보장
+                float contentTopOffset = HasPersistentError ? Px(66) : Px(42);
                 _expandedContentRect = new Rect2(
-                    _expandedRect.Position.X,
+                    _expandedRect.Position.X + Px(2),
                     _expandedRect.Position.Y + contentTopOffset,
-                    _expandedRect.Size.X,
-                    Mathf.Max(Px(60), _expandedRect.Size.Y - contentTopOffset));
-
-                float hdrY = _expandedRect.Position.Y + Px(7);
-                float hdrH = Px(26);
-                float closeW = Px(HandleDp);
-                float extW = Px(70);
-                float stayW = Px(82);
-                float btnGap = Px(5);
-
-                _expandedCloseRect = new Rect2(_expandedRect.End.X - closeW - Px(8), hdrY, closeW, hdrH);
-                _panelExteriorBtnRect = new Rect2(_expandedCloseRect.Position.X - extW - btnGap, hdrY, extW, hdrH);
-                _panelStayBtnRect = new Rect2(_panelExteriorBtnRect.Position.X - stayW - btnGap, hdrY, stayW, hdrH);
-
-                // L-7: 개발 모드 [DEV] 버튼 폭을 헤더에서 먼저 확보해 본문 우측 상단(도감 [다음 ▶])과의 겹침 제거
-                float devReserve = _devStoryMode ? Px(64) + Px(10) : 0f;
-                float tabStartX = _expandedRect.Position.X + Px(12);
-                float tabGap = Px(5);
-                float availTabsW = Mathf.Max(Px(160), _panelStayBtnRect.Position.X - devReserve - tabStartX - Px(8));
-                float tabW = Mathf.Clamp((availTabsW - tabGap * 4f) / 5f, Px(30), Px(80));
-
-                _tabInteriorRect = new Rect2(tabStartX, hdrY, tabW, hdrH);
-                _tabJournalRect = new Rect2(_tabInteriorRect.End.X + tabGap, hdrY, tabW, hdrH);
-                _tabCrewRect = new Rect2(_tabJournalRect.End.X + tabGap, hdrY, tabW, hdrH);
-                _tabResourceRect = new Rect2(_tabCrewRect.End.X + tabGap, hdrY, tabW, hdrH);
-                _tabCodexRect = new Rect2(_tabResourceRect.End.X + tabGap, hdrY, tabW, hdrH);
+                    Mathf.Max(Px(60), _expandedRect.Size.X - Px(4)),
+                    Mathf.Max(Px(60), _expandedRect.Size.Y - contentTopOffset - Px(2)));
             }
 
             if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
@@ -166,7 +140,7 @@ public partial class Main
                 float devW = Px(64), devH = Px(22);
                 if (isPanelExpanded)
                 {
-                    float devX = Mathf.Max(_tabCodexRect.End.X + Px(4), _panelStayBtnRect.Position.X - devW - Px(6));
+                    float devX = _expandedRect.End.X - Px(254);
                     _devBtnRect = new Rect2(devX, _expandedRect.Position.Y + Px(9), devW, devH);
                 }
                 else if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _exteriorReturnBtnRect.Size.X > 1f)
@@ -522,7 +496,8 @@ public partial class Main
 
         // 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
         Rect2 compactStayRect = _compactHud?.StayButtonRect ?? new Rect2();
-        bool overStayBtn = (_state == DockState.Expanded && IsPanelExpandedView && _panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(localMouse))
+        Rect2 shellStayRect = _expandedShell?.StayButtonRect ?? new Rect2();
+        bool overStayBtn = (shellStayRect.Size.X > 1f && shellStayRect.HasPoint(localMouse))
             || (compactStayRect.Size.X > 1f && compactStayRect.HasPoint(localMouse));
         if (overStayBtn)
         {
@@ -547,7 +522,8 @@ public partial class Main
             {
                 ActiveView.InteriorView => !(IsTunerCardVisible && _tuner.CardRect.HasPoint(localMouse))
                     && _interior.TryGetHoverTooltip(localMouse, Sim, _buffs, _glossary, now, out content),
-                ActiveView.ResourceView => _resourceView.TryGetHoverTooltip(localMouse, _session, _buffs, _glossary, now, out content),
+                ActiveView.ResourceView => _resourceTab is not null
+                    && _resourceTab.TryGetHoverTooltip(localMouse, _session, _buffs, _glossary, now, out content),
                 _ => false,
             };
             _tooltip.Update(dt, localMouse, found, content);

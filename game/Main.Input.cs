@@ -1,25 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using Mutex = System.Threading.Mutex;
-using DesktopRail.Core;
-using DesktopRail.Core.Codex;
-using DesktopRail.Core.Dev;
-using DesktopRail.Core.Story;
 using DesktopRail.Windows;
 using Godot;
 
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 입력 처리: 마우스·키 입력, 상태 토스트, 손잡이·닫기 판정 영역.
+/// 입력 처리: 휠클릭 뷰 순환, 최소화/중간 뷰 격리 입력, 구역 상세(2D Pan & Zoom) 및 배경 우클릭 뷰 메뉴.
+/// 상시 HUD·배지·말풍선·컷신·확장 5탭 크롬·일지·승무원·자원·도감 입력은 모두 Control 장면이 전담한다.
 /// </summary>
 public partial class Main
 {
-    // ---- 입력 처리 ----
-
     public override void _UnhandledInput(InputEvent e)
     {
         double now = _clock.Elapsed.TotalSeconds;
@@ -54,36 +43,12 @@ public partial class Main
         if (_cutscene.IsActive)
             return;
 
-        // 3. 외부 주행 뷰: 우클릭 메뉴 (호버 [◀ 패널] 버튼은 HudOverlays Control 전담)
-        if (_view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        // 2. 구역 상세 탭 2D Pan & Zoom + 감정 조율 카드 입력(UI-09 전환 전까지 유지)
+        if (_state == DockState.Expanded && _view == ActiveView.InteriorView)
         {
-            ShowViewContextMenu();
-            return;
-        }
-
-        // 4. 확장 패널 뷰별 입력 우선 처리(구역 상세 / 일지 / 승무원 / 자원 효율 / 도감)
-        if (!_cutscene.IsActive && _state == DockState.Expanded && IsPanelExpandedView)
-        {
-            if (_view == ActiveView.InteriorView && HandleTunerInput(e, now))
+            if (HandleTunerInput(e, now))
                 return;
-            if (_view == ActiveView.InteriorView && _interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
-            {
-                QueueRedraw();
-                return;
-            }
-            if (_view == ActiveView.JournalView && _journal.HandleInput(e, _expandedContentRect, _session, _scale, out var requestedCut, out bool isReplay))
-            {
-                if (requestedCut is not null)
-                    OpenCutscene(requestedCut, isReplay);
-                QueueRedraw();
-                return;
-            }
-            if (_view == ActiveView.CrewView && _crew.HandleInput(e, _expandedContentRect, _session, now, _scale))
-            {
-                QueueRedraw();
-                return;
-            }
-            if (_view == ActiveView.CodexView && _codexView.HandleInput(e, _expandedContentRect, _session, now, _scale))
+            if (_interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
                 QueueRedraw();
                 return;
@@ -97,62 +62,8 @@ public partial class Main
             GetTree().CreateTimer(0.5).Timeout += () => GD.Print($"after click 0.5s: state={_state} {WindowStyles.Describe(NativeHandle())}");
         }
 
-        // 5. 확장 패널 상단 5탭 & 우측 3버튼([머무르기], [외부 뷰], [∨] 접기) — IsPanelExpandedView 가드 필수(3.4절)
-        if (!_cutscene.IsActive && _state == DockState.Expanded && IsPanelExpandedView)
-        {
-            if (ExpandedCloseHitRect().HasPoint(mb.Position))
-            {
-                if (mb.ButtonIndex == MouseButton.Left)
-                    SwitchToNormalBar();
-                else if (mb.ButtonIndex == MouseButton.Right)
-                    ApplyState(DockState.Collapsed);
-                return;
-            }
-
-            if (mb.ButtonIndex == MouseButton.Left)
-            {
-                if (_panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(mb.Position))
-                {
-                    Sim.ToggleStay();
-                    QueueRedraw();
-                    return;
-                }
-                if (_panelExteriorBtnRect.Size.X > 1f && _panelExteriorBtnRect.HasPoint(mb.Position))
-                {
-                    _lastPanelView = _view;
-                    SwitchToExteriorView(expanded: true, hideHud: true);
-                    return;
-                }
-                if (_tabInteriorRect.HasPoint(mb.Position))
-                {
-                    SwitchToInteriorView();
-                    return;
-                }
-                if (_tabJournalRect.HasPoint(mb.Position))
-                {
-                    SwitchToJournalView();
-                    return;
-                }
-                if (_tabCrewRect.HasPoint(mb.Position))
-                {
-                    SwitchToCrewView();
-                    return;
-                }
-                if (_tabResourceRect.HasPoint(mb.Position))
-                {
-                    SwitchToResourceView();
-                    return;
-                }
-                if (_tabCodexRect.HasPoint(mb.Position))
-                {
-                    SwitchToCodexView();
-                    return;
-                }
-            }
-        }
-
-        // 7. 일반 뷰·확장 패널 우클릭으로 뷰 컨텍스트 메뉴 열기(컴팩트 HUD·배지·말풍선 클릭은 Control 장면 전담)
-        if (!_cutscene.IsActive && mb.ButtonIndex == MouseButton.Right)
+        // 3. 배경 우클릭으로 뷰 컨텍스트 메뉴 열기
+        if (mb.ButtonIndex == MouseButton.Right)
         {
             ShowViewContextMenu();
         }
@@ -165,10 +76,4 @@ public partial class Main
     }
 
     private void ShowViewContextMenu() => ShowContextPopup(_viewMenu);
-
-    private Rect2 ExpandedCloseHitRect()
-    {
-        float grow = (Px(HandleHitDp) - _expandedCloseRect.Size.X) / 2f;
-        return _expandedCloseRect.Grow(grow);
-    }
 }

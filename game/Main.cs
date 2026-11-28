@@ -125,10 +125,6 @@ public partial class Main : Node2D
     private readonly BuffSet _buffs = new();
     private readonly ExteriorView _exterior = new();
     private readonly InteriorView _interior = new();
-    private readonly JournalView _journal = new();
-    private readonly CrewView _crew = new();
-    private readonly ResourceView _resourceView = new();
-    private readonly CodexView _codexView = new();
     private readonly HoverTooltip _tooltip = new();
     private readonly CutsceneOverlay _cutscene = new();
     private readonly DialogueBubble _bubble = new();
@@ -166,15 +162,7 @@ public partial class Main : Node2D
     private Rect2 _mediumRect;
     private Rect2 _expandedRect;
     private Rect2 _expandedContentRect;
-    private Rect2 _expandedCloseRect;
-    private Rect2 _panelStayBtnRect;
-    private Rect2 _panelExteriorBtnRect;
     private Rect2 _exteriorReturnBtnRect;
-    private Rect2 _tabInteriorRect;
-    private Rect2 _tabJournalRect;
-    private Rect2 _tabCrewRect;
-    private Rect2 _tabResourceRect;
-    private Rect2 _tabCodexRect;
     private Rect2 _sceneBadgeRect;
     /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
     private Rect2 _dialogueBadgeRect;
@@ -185,7 +173,6 @@ public partial class Main : Node2D
     private string? _statusToastText;
     private double _statusToastUntil;
     private string? _storyLoadError;
-    private bool _expandedHeaderToastDrawn;
     private int _cachedUnreadDialogueCount;
     private bool _unreadCacheDirty = true;
     private readonly HashSet<string> _pendingCutsceneIdScratch = new(StringComparer.Ordinal);

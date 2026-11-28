@@ -123,6 +123,7 @@
 | 39 | 11-28 | [수직 슬라이스 아트 파일럿 1세트 — 0구간 아이콘 9종 + UI-01 전환](2026-11-28_수직-슬라이스-아트-파일럿-1세트.md) | Gemini(Antigravity 메인 + `image-generator`) | 0구간 아이콘 9종 생성·원본 해상도 투명화 파이프라인(`process_pixel_sheet.py`)·`ArtAssets.cs` 로더·`UI-01`(`MiniTabPanel.tscn`) 전환·`MediumOverlay` 적용, Godot 스모크 4/4 PASS·경고 0 |
 | 40 | 11-28 | [Godot MCP 비교·도입(최종 GoPeak 전환) 및 종료 시 리소스 정리](2026-11-28_godot-mcp-비교-도입과-리소스-정리.md) | Gemini(Antigravity 메인) | Godot MCP 3종 비교·채점 → `KeeVeeG` 시험 연결 후 컨텍스트 효율·CLI 테스트를 이유로 **GoPeak v2.4.1**(`compact` 34도구) 최종 전환, `README.md` 신설, 종료 시 오디오 리소스 누수 수정, Godot 스모크 4/4 PASS·경고 0 |
 | 41 | 11-28 | [수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)](2026-11-28_수직-슬라이스-아트-2세트-ui-03-06.md) | Gemini(Antigravity 메인 + `image-generator`) | 0구간 초상화 6종(`girl_neutral/smile` v3g 추출 + 과학자·루카·클라라·마르타) + 열차 외부 4칸 투명 PNG(`ExteriorView` 적용) + `CompactHud`/`HudOverlays`/`DialogueBubble`/`CutsceneOverlay` Control 전환 및 원본 `_Draw` 삭제, `--dev-shot=party` 자가 검수, Godot 스모크 4/4 PASS·경고 0 |
+| 42 | 11-28 | [Control UI 3차 전환 (`UI-07`, `UI-08`, `UI-10~UI-13`)](2026-11-28_control-ui-3차-전환-ui-07-08-10-13.md) | Gemini(Antigravity 메인) | `HoverTooltip`·`ExpandedShell`·`JournalTab`·`CrewTab`(초상화 PNG)·`ResourceTab`·`CodexTab`(도트 PNG) 6종 Control 전환, 구식 4개 파일(2,277줄) 삭제, Control UI 12/13 완료, Godot 스모크 4/4 PASS·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)
