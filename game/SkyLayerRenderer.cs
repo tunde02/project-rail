@@ -162,11 +162,13 @@ public sealed class SkyLayerRenderer
 
     private static Texture2D[]? LoadCityVariants()
     {
-        var a = ArtAssets.LoadWorldSprite("city_twilight");
-        if (a is null) return null;
-        var b = ArtAssets.LoadWorldSprite("city_twilight_b") ?? a;
-        var c = ArtAssets.LoadWorldSprite("city_twilight_c") ?? b;
-        return new[] { a, b, c };
+        var a = ArtAssets.LoadWorldSprite("city_cluster_a");
+        var b = ArtAssets.LoadWorldSprite("city_cluster_b");
+        var c = ArtAssets.LoadWorldSprite("city_cluster_c");
+        if (a is not null && b is not null && c is not null)
+            return new[] { a, b, c };
+        var fallback = ArtAssets.LoadWorldSprite("city_twilight");
+        return fallback is not null ? new[] { fallback } : null;
     }
 
     private static uint HashSlot(long index)
@@ -255,29 +257,39 @@ public sealed class SkyLayerRenderer
         return cmds;
     }
 
-    /// <summary>앞쪽 도시 3종(랜드마크·도심·산업)을 월드 타일 인덱스 해시 + 좌우 반전으로 조합해 반복감을 없앤다.</summary>
+    /// <summary>독립 도시 클러스터 3종을 넓은 간격과 빈 황혼 산맥 여백을 두고 드문드문 배치해 밀도·반복감을 해소한다.</summary>
     private int DrawVariedCity(CanvasItem canvas, Texture2D[] variants, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)
     {
-        // 3종 타일을 동일한 월드 폭(tileW)으로 맞춰 심리스 인덱싱
-        Vector2 sz0 = variants[0].GetSize();
-        int tileW = Mathf.RoundToInt(Mathf.Max(96f, drawH * (sz0.X / MathF.Max(1f, sz0.Y))));
-        long firstTile = (long)Math.Floor(scrollPx / tileW);
-        int count = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
-        int shift = SkyLayout.WrapScroll(scrollPx, tileW, _p);
-        float drawTop = Mathf.Floor(bottomY - drawH);
+        // 클러스터 사이에 넓은 빈 공간(탁 트인 황혼 산맥·하늘)을 두어 벽지처럼 빽빽한 반복을 없앤다.
+        double slotW = Math.Max(220.0, drawH * 3.15);
+        long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
+        long lastSlot = (long)Math.Ceiling((scrollPx + w + slotW) / slotW);
         int cmds = 0;
 
-        for (int i = 0; i < count; i++)
+        for (long slot = firstSlot; slot <= lastSlot; slot++)
         {
-            float tx = x - shift + i * tileW;
-            if (tx >= x + w) break;
-            long ti = firstTile + i;
-            uint h = HashSlot(ti + 101);
-            // 시계탑/천문대 랜드마크 타일(variants[0])은 4타일에 1번만 배치, 나머지는 b/c 변형 조합
-            int pick = ((ti % 4 + 4) % 4 == 1) ? 0 : (1 + (int)(h % 2));
-            bool flip = ((h >> 5) & 1) == 1;
+            uint h = HashSlot(slot + 101);
+            // 약 45% 슬롯은 비워 탁 트인 황혼 산맥과 비행선 풍경을 드러낸다.
+            if ((h % 11) is 0 or 2 or 5 or 7 or 9) continue;
+
+            // 시계탑/천문대 클러스터(variants[0])는 드물게, 나머지는 마을/공장 클러스터 배치
+            int pick = variants.Length >= 3
+                ? (((slot % 5 + 5) % 5 == 1) ? 0 : (1 + (int)((h >> 3) % 2)))
+                : 0;
+            bool flip = ((h >> 6) & 1) == 1;
             Texture2D tex = flip ? GetFlipped(variants[pick]) : variants[pick];
-            canvas.DrawTextureRect(tex, new Rect2(tx, drawTop, tileW, Mathf.Ceil(drawH)), tile: false, modulate: modulate);
+
+            float sizeMul = 0.88f + ((h >> 10) % 24) / 100f; // 0.88 ~ 1.11
+            float hPx = drawH * sizeMul;
+            Vector2 sz = tex.GetSize();
+            float wPx = hPx * (sz.X / MathF.Max(1f, sz.Y));
+
+            float jitterX = (((h >> 16) % 100) / 100f - 0.5f) * (float)slotW * 0.25f;
+            float drawX = x + (float)(slot * slotW - scrollPx) + jitterX;
+            if (drawX + wPx < x - 20f || drawX > x + w + 20f) continue;
+
+            float drawTop = Mathf.Floor(bottomY - hPx);
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(drawX), drawTop, Mathf.Ceil(wPx), Mathf.Ceil(hPx)), tile: false, modulate: modulate);
             cmds++;
         }
         return cmds;
