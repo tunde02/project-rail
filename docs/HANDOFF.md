@@ -1,4 +1,4 @@
-# 인수인계 (2026-11-27 갱신, 처음 작성 2026-11-24)
+# 인수인계 (2026-11-28 갱신, 처음 작성 2026-11-24)
 
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
@@ -23,9 +23,13 @@
   2. ~~**V1·V2 진행 (중간 뷰 + 최소화 뷰 정보 확장)**: `docs/V1_V2_TECH.md`.~~ **완료**(11-28, Gemini 주 에이전트 설계·구현 + Claude 설계 교차 검토 22건 반영 + 오너 결정 D-V1-1 B(배경 좌클릭 무시): 휠클릭 4단계 순환 `ViewCycle`·중간 뷰 `320×136dp` 기관차 앞부분 프레이밍·기차 앞쪽 여백 말풍선 알림·드래그/위치 저장 `MediumViewX/Y`·최소화 뷰 `208×64dp` 2분할 진행 막대/자원 현황·`MiniTabPlacement` 직사각형/모니터 튐 방지·`WindowSmokeScenario` 갱신, 단위 테스트 285 → 302·Godot 스모크 4/4 PASS·빌드 경고 0)
   3. ~~**필요한 아트에 대한 정보 및 예상 비용 정리**: 수직 슬라이스(0구간) 및 전체 게임에 필요한 도트 에셋 목록·규격·시트 수량·예상 제작/외주 비용 문서화 + 아트 적용 시 기존 즉시 그리기 UI의 Control 장면(`.tscn`) 점진 전환 계획 연계.~~ **완료**(11-28, `docs/ART_AND_CONTROL_UI_PLAN.md`: 0구간·본편 도트 에셋 명세·규격·3방식 비용표 + 즉시 그리기 UI 13항목 `UI-01~UI-13` Control 장면 전환 전수 체크리스트 및 `AGENTS.md` 신규 UI Control 필수 규칙 등록)
   4. ~~**owner-check 항목 제시**~~ **완료(11-28, 오너 실기 11항목 A-1~A-7·B-1~B-4 확인 완료)**: A-1·3·4·5·7·B-1~4 전부 OK! 피드백 2건 즉시 반영 — A-2 중간 뷰 `480×160dp`(가로 1.5배 + 역명판 전체 표시), A-6 선실 증설 톱니 기본값 30% 인하(`34 → 24`, GDD 4.4.11·경제 기준 출력 갱신). 남은 선택 확인: B-5 로그오프 1회 저장, C-1 720p·125%, C-2 다중 모니터.
-- **다음 작업 (2026-11-28 오너 확정)**:
-  - ~~**수직 슬라이스 아트 파일럿 1세트**~~ **완료**(11-28, `image-generator` 0구간 아이콘 9종 3×3 시트 → `tools/process_pixel_sheet.py` 원본 해상도 투명화 PNG `game/assets/art/icons/*.png` + `ArtAssets.cs` 런타임 로더 + `UI-01` V2 `MiniTabPanel.tscn` Control 전환 + `UI-02` V1 `MediumOverlay.tscn` 아이콘 적용, 기존 `DrawCollapsedMiniTab` 158줄 삭제, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
-  - **다음 단계**: 실기 확인(`.\run.cmd story`로 V1·V2 도트 아이콘 + `MiniTabPanel`/`MediumOverlay` 확인) 후 **수직 슬라이스 아트 2세트**(초상화 시트 + 열차 외부 4칸 본체 + `UI-03~06` 상시 HUD/말풍선/컷신 Control 전환) 진행.
+- **다음 작업 (2026-11-28 오너 확정 — 새 세션 즉시 착수 진입점)**:
+  - ~~**수직 슬라이스 아트 파일럿 1세트**~~ **완료**(11-28, `image-generator` 0구간 아이콘 9종 3×3 시트 → `tools/process_pixel_sheet.py --size 0` 원본 해상도 투명화 PNG `game/assets/art/icons/*.png` + `ArtAssets.cs` 런타임 로더 + `UI-01` V2 `MiniTabPanel.tscn` Control 전환 + `UI-02` V1 `MediumOverlay.tscn` 아이콘 적용, 기존 `DrawCollapsedMiniTab` 158줄 삭제, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
+  - ~~**Godot MCP 도입 및 에디터 연동**~~ **완료**(11-28, `KeeVeeG/godot-mcp` v1.1.0 애드온 `game/addons/godot_mcp/` 설치·연결 검증, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
+  - **다음 즉시 착수 단계**: **수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**
+    1. 0구간 초상화 시트(과학자·태엽 소녀·루카·클라라·마르타) + 열차 외부 4칸 본체 스프라이트를 `image-generator` + `tools/process_pixel_sheet.py --size 0`로 제작·투입.
+    2. `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트 순서대로 `UI-03`(`CompactHud.tscn`), `UI-04`(`HudOverlays.tscn`), `UI-05`(`DialogueBubble.tscn` — 초상화 슬롯 포함), `UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw` 삭제.
+    3. Godot 에디터가 열려 있으면 `godot` MCP 도구(`get_scene_tree`, `create_theme`, `get_editor_screenshot`, `get_game_screenshot` 등)로 씬·테마·화면 1차 자가 검수 활용.
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -101,16 +105,15 @@
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **수직 슬라이스 아트 2세트 & Control UI 전환 (`UI-03~UI-13`, 다음 즉시 착수 대상)**:
-   - 파일럿 1세트(아이콘 9종 + `UI-01`·`UI-02` 완료)에 이어 0구간 초상화(과학자·루카·클라라·마르타)·열차 외부 4칸·내부 단면·바이옴 시트를 `image-generator` + `process_pixel_sheet.py`(`--size 0` 원본 투명화)로 순차 제작하고 `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트를 순서대로 완수.
+1. **수직 슬라이스 아트 2세트 & Control UI 전환 (`UI-03~UI-13`, 새 세션 즉시 착수 대상)**:
+   - 파일럿 1세트(아이콘 9종 + `UI-01`·`UI-02` 완료) 및 `KeeVeeG/godot-mcp` 에디터 연동 완료.
+   - 바로 이어서 0구간 초상화(과학자·태엽 소녀·루카·클라라·마르타)·열차 외부 4칸·내부 단면·바이옴 시트를 `image-generator` + `process_pixel_sheet.py --size 0`(원본 해상도 투명화)로 순차 제작하고 `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트(`UI-03~UI-06` → `UI-07~UI-13`)를 순서대로 완수.
 2. **남은 선택 `owner-check` 항목 (기회 될 때)**:
    - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구.
    - *(A-1~A-7, B-1~B-4 11항목은 2026-11-28 전부 확인·피드백 2건 반영 완료)*
-2. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
+3. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
    - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
    - 후속 미완료 시안: 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 연료실·기관실 확대 단면, 시설 레벨별 설비 비교.
-3. **아트 투입 & Control UI 전수 전환 (`docs/ART_AND_CONTROL_UI_PLAN.md` 4절 `UI-01~UI-13`)**:
-   - 현재 남아 있는 즉시 그리기 UI 13항목(V2 최소화 뷰·V1 중간 뷰 알림·컴팩트 HUD·배지·말풍선·컷신·툴팁·확장 5탭 크롬·5탭 본문)을 4단계 점진 순서대로 `game/ui/*.tscn`으로 전환하며 체크리스트를 완수한다.
 4. **수직 슬라이스 뒤로 미룬 것**: 대본 `[초안]` 표기 34곳 제거(Gemini 대본 확정 때), `story_ch1` 실제 대본으로 다장 H1 검증, 경제 열린 질문 2개(플레이테스트), B4·`IPanelTab`·`Main` 전체 분리·`NarrativeInbox` 분리, `EconomyRules` 호출부(`SectionDistances.Length` → `Sections.Count`) 정리, 도트 PNG 에셋 실제 교체.
 
 ## 6. 참고: 이번 세션에서 배운 것
