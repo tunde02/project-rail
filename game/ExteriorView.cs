@@ -280,14 +280,14 @@ public sealed class ExteriorView
         _railY = railY;
         float skyTop = viewport.Position.Y;
 
-        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분(0.72w) 기준으로
+        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분(0.84w) 기준으로
         // 평행 이동해 잘라 보여 주는 단일 카메라(cameraShiftX)로 동작한다.
         // 원경 역 실루엣·정류장·고가선·열차가 모두 동일한 cameraShiftX를 공유하므로 뷰 전환 시 1픽셀도 어긋나지 않는다.
         float refW = _referenceWidth > 1f ? _referenceWidth : w;
         float totalTrainW = ComputeTrainTotalWidth(sim, scale);
         float worldTrainStartX = ComputeWorldTrainStartX(totalTrainW, refW, scale);
         float cameraShiftX = focusLocomotive
-            ? (viewport.Position.X + w * 0.72f) - (viewport.Position.X + worldTrainStartX + totalTrainW)
+            ? (viewport.Position.X + w * 0.84f) - (viewport.Position.X + worldTrainStartX + totalTrainW)
             : 0f;
 
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
@@ -309,18 +309,32 @@ public sealed class ExteriorView
         DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale);
     }
 
+    private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)
+    {
+        if (!hasSprites)
+            return (zone == ZoneType.Engine ? 82f : 68f) * scale;
+
+        float targetH = (zone == ZoneType.Engine ? 86f : 68f) * scale;
+        Texture2D? sprite = ArtAssets.LoadTrainCar(zone);
+        if (sprite is not null)
+        {
+            Vector2 texSize = sprite.GetSize();
+            if (texSize.Y > 0f)
+                return targetH * (texSize.X / texSize.Y);
+        }
+        return (zone == ZoneType.Engine ? 150f : 132f) * scale;
+    }
+
     private float ComputeTrainTotalWidth(TrainSimulation sim, float scale)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
-        float carW = (hasSprites ? 132f : 68f) * scale;
-        float engineW = (hasSprites ? 150f : 82f) * scale;
-        float gap = (hasSprites ? 3f : 6f) * scale;
+        float gap = (hasSprites ? 1f : 6f) * scale;
 
         float totalW = 0f;
         int idx = 0;
         foreach (var entry in sim.OrderedCars())
         {
-            totalW += (entry.Zone == ZoneType.Engine ? engineW : carW) + (idx > 0 ? gap : 0f);
+            totalW += GetCarRenderWidth(entry.Zone, hasSprites, scale) + (idx > 0 ? gap : 0f);
             idx++;
         }
         return totalW;
@@ -595,11 +609,9 @@ public sealed class ExteriorView
     private void DrawTrain(CanvasItem canvas, float startX, float totalW, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
-        float carW = (hasSprites ? 132f : 68f) * scale;
-        float engineW = (hasSprites ? 150f : 82f) * scale;
         float carH = (hasSprites ? 68f : 34f) * scale;
         float engineH = (hasSprites ? 86f : 34f) * scale;
-        float gap = (hasSprites ? 3f : 6f) * scale;
+        float gap = (hasSprites ? 1f : 6f) * scale;
         float wheelR = 6f * scale;
 
         _orderedCarsScratch.Clear();
@@ -613,28 +625,50 @@ public sealed class ExteriorView
 
         var brass = new Color(0.80f, 0.62f, 0.32f);
         var darkIron = new Color(0.14f, 0.13f, 0.18f);
+        float prevEndX = 0f;
 
         for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
             var (zone, _, car) = _orderedCarsScratch[i];
-            float w = zone == ZoneType.Engine ? engineW : carW;
+            float w = GetCarRenderWidth(zone, hasSprites, scale);
             float buffLevel = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
             Texture2D? sprite = hasSprites ? ArtAssets.LoadTrainCar(zone) : null;
 
             if (i > 0)
             {
-                float couplerY = hasSprites ? (railY - 12f * scale + bob) : (baseY + carH - 10f * scale);
-                canvas.DrawRect(new Rect2(cursorX - gap - 1f * scale, couplerY, gap + 2f * scale, 3f * scale), darkIron);
+                if (hasSprites)
+                {
+                    // 실제 인접 스프라이트 끝(prevEndX ~ cursorX)을 차체 안쪽까지 깊이 물리는 철제 연결기 + 하단 호스
+                    float couplerY = railY - 13.5f * scale + bob;
+                    float leftX = prevEndX - 5f * scale;
+                    float rightX = cursorX + 5f * scale;
+                    float linkW = Mathf.Max(4f * scale, rightX - leftX);
+                    float midX = (leftX + rightX) * 0.5f;
+
+                    // 아래쪽 처진 브레이크 호스
+                    var hoseCol = new Color(0.17f, 0.14f, 0.20f, 1.0f);
+                    var sag = new Vector2(midX, couplerY + 5.5f * scale);
+                    canvas.DrawLine(new Vector2(leftX + 1f * scale, couplerY + 2f * scale), sag, hoseCol, Mathf.Max(1.2f, 1.5f * scale));
+                    canvas.DrawLine(sag, new Vector2(rightX - 1f * scale, couplerY + 2f * scale), hoseCol, Mathf.Max(1.2f, 1.5f * scale));
+
+                    // 중앙 철제 연결 바(어두운 외곽 + 강철 본체 + 황동 연결 핀)
+                    canvas.DrawRect(new Rect2(leftX, couplerY - 2.2f * scale, linkW, 4.8f * scale), new Color(0.09f, 0.08f, 0.12f, 1.0f));
+                    canvas.DrawRect(new Rect2(leftX + 0.8f * scale, couplerY - 1.1f * scale, linkW - 1.6f * scale, 2.5f * scale), new Color(0.42f, 0.38f, 0.42f, 1.0f));
+                    canvas.DrawRect(new Rect2(midX - 1.8f * scale, couplerY - 2.4f * scale, 3.6f * scale, 5.2f * scale), new Color(0.09f, 0.08f, 0.12f, 1.0f));
+                    canvas.DrawRect(new Rect2(midX - 1.0f * scale, couplerY - 1.6f * scale, 2.0f * scale, 3.6f * scale), brass);
+                }
+                else
+                {
+                    float couplerY = baseY + carH - 10f * scale;
+                    canvas.DrawRect(new Rect2(cursorX - gap - 1f * scale, couplerY, gap + 2f * scale, 3f * scale), darkIron);
+                }
             }
 
             if (sprite is not null)
             {
                 float targetH = zone == ZoneType.Engine ? engineH : carH;
-                Vector2 texSize = sprite.GetSize();
-                float drawW = texSize.Y > 0f ? targetH * (texSize.X / texSize.Y) : w;
-                float offsetX = (w - drawW) * 0.5f;
                 float drawY = railY - targetH + 1f * scale + bob;
-                var destRect = new Rect2(Mathf.Round(cursorX + offsetX), Mathf.Round(drawY), Mathf.Round(drawW), Mathf.Round(targetH));
+                var destRect = new Rect2(Mathf.Round(cursorX), Mathf.Round(drawY), Mathf.Round(w), Mathf.Round(targetH));
 
                 // 버프 활성 시 은은한 온기 하이라이트
                 var look = TrainSkin.Active[zone];
@@ -657,11 +691,18 @@ public sealed class ExteriorView
                         },
                         new[] { new Color(1.0f, 0.85f, 0.45f, beamAlpha) });
                 }
+                prevEndX = destRect.End.X;
             }
             else if (zone == ZoneType.Engine)
+            {
                 DrawLocomotive(canvas, cursorX, baseY, w, carH, wheelR, buffLevel, sim.MotionState, scale, brass, darkIron);
+                prevEndX = cursorX + w;
+            }
             else
+            {
                 DrawCarriage(canvas, cursorX, baseY, w, carH, wheelR, zone, car.Level, buffLevel, scale, brass, darkIron);
+                prevEndX = cursorX + w;
+            }
 
             cursorX += w + gap;
         }
