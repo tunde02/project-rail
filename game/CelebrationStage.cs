@@ -109,25 +109,45 @@ public sealed class CelebrationStage
 
     private void DrawTuner(CanvasItem canvas, Rect2 r, float tune, float reveal, float scale)
     {
-        var c = r.GetCenter() + new Vector2(0f, -6f * scale);
-        float ring = MathF.Min(r.Size.X, r.Size.Y) * 0.30f;
         float t = (float)_time;
+        float glow = Mathf.Clamp(tune * 1.2f - 0.2f, 0f, 1f);
+        var inner = r.Grow(-2f * scale);
+        var tunerTex = ArtAssets.LoadWorldSprite("stage_tuner");
+        Vector2 c;
+        float ring;
 
-        // 바깥 톱니 링(천천히 회전) + 받침대
-        canvas.DrawRect(new Rect2(c.X - ring * 0.6f, c.Y + ring + 6f * scale, ring * 1.2f, 10f * scale), new Color(0.30f, 0.24f, 0.18f));
-        int teeth = 14;
-        for (int i = 0; i < teeth; i++)
+        if (tunerTex is not null)
         {
-            float a = t * 0.4f + i * Mathf.Tau / teeth;
-            var p = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (ring + 4f * scale);
-            canvas.DrawRect(new Rect2(p - new Vector2(3f, 3f) * scale, new Vector2(6f, 6f) * scale), UiStyle.Brass);
+            DrawAspectCover(canvas, tunerTex, inner, Colors.White);
+            // stage_tuner.png 기준 황동 톱니 링 코어 중심
+            c = new Vector2(inner.Position.X + inner.Size.X * 0.50f, inner.Position.Y + inner.Size.Y * 0.39f);
+            ring = MathF.Min(inner.Size.X, inner.Size.Y) * 0.24f;
+
+            // 코어 내부 맥동 글로우 + 재료 조각 흡수 애니메이션
+            float pulse = 0.88f + 0.12f * MathF.Sin(t * 3.5f);
+            canvas.DrawCircle(c, ring * (0.48f + 0.26f * glow) * pulse, new Color(Amber.R, Amber.G, Amber.B, 0.16f + 0.38f * glow + 0.14f * reveal));
+            canvas.DrawCircle(c, ring * 0.25f * pulse, new Color(1.0f, 0.88f, 0.56f, 0.35f + 0.55f * glow));
         }
-        canvas.DrawArc(c, ring, 0f, Mathf.Tau, 32, UiStyle.BrassBright, Mathf.Max(1.5f, 2f * scale));
+        else
+        {
+            c = r.GetCenter() + new Vector2(0f, -6f * scale);
+            ring = MathF.Min(r.Size.X, r.Size.Y) * 0.30f;
+
+            // 바깥 톱니 링(천천히 회전) + 받침대
+            canvas.DrawRect(new Rect2(c.X - ring * 0.6f, c.Y + ring + 6f * scale, ring * 1.2f, 10f * scale), new Color(0.30f, 0.24f, 0.18f));
+            int teeth = 14;
+            for (int i = 0; i < teeth; i++)
+            {
+                float a = t * 0.4f + i * Mathf.Tau / teeth;
+                var p = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (ring + 4f * scale);
+                canvas.DrawRect(new Rect2(p - new Vector2(3f, 3f) * scale, new Vector2(6f, 6f) * scale), UiStyle.Brass);
+            }
+            canvas.DrawArc(c, ring, 0f, Mathf.Tau, 32, UiStyle.BrassBright, Mathf.Max(1.5f, 2f * scale));
+            canvas.DrawCircle(c, ring * (0.35f + 0.25f * glow), new Color(Amber.R, Amber.G, Amber.B, 0.15f + 0.45f * glow + 0.15f * reveal));
+            canvas.DrawCircle(c, ring * 0.22f, new Color(Amber.R, Amber.G, Amber.B, 0.4f + 0.6f * glow));
+        }
 
         // 재료 조각 4개가 가운데로 모여 녹아든다
-        float glow = Mathf.Clamp(tune * 1.2f - 0.2f, 0f, 1f);
-        canvas.DrawCircle(c, ring * (0.35f + 0.25f * glow), new Color(Amber.R, Amber.G, Amber.B, 0.15f + 0.45f * glow + 0.15f * reveal));
-        canvas.DrawCircle(c, ring * 0.22f, new Color(Amber.R, Amber.G, Amber.B, 0.4f + 0.6f * glow));
         Color[] shard = { new(0.98f, 0.62f, 0.30f), new(0.92f, 0.90f, 0.80f), new(0.62f, 0.80f, 0.98f), new(1.0f, 0.86f, 0.52f) };
         for (int i = 0; i < 4; i++)
         {
@@ -140,7 +160,9 @@ public sealed class CelebrationStage
         }
 
         var font = ThemeDB.FallbackFont;
-        canvas.DrawString(font, new Vector2(r.Position.X, r.End.Y - 10f * scale), tune >= 1f ? "조율 완료" : "조율 중…",
+        var labelBand = new Rect2(inner.Position.X, inner.End.Y - 22f * scale, inner.Size.X, 22f * scale);
+        canvas.DrawRect(labelBand, new Color(0.08f, 0.06f, 0.09f, 0.72f));
+        canvas.DrawString(font, new Vector2(r.Position.X, r.End.Y - 8f * scale), tune >= 1f ? "조율 완료" : "조율 중…",
             HorizontalAlignment.Center, r.Size.X, UiStyle.FontPx(9.5f, scale), tune >= 1f ? Amber : UiStyle.TextSecondary);
     }
 
@@ -148,48 +170,69 @@ public sealed class CelebrationStage
     {
         float t = (float)_time;
         float floorY = r.End.Y - 26f * scale;
+        var inner = r.Grow(-2f * scale);
+        var partyTex = ArtAssets.LoadWorldSprite("stage_party");
 
-        // 객차 벽·바닥
-        canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, floorY - r.Position.Y), new Color(0.22f, 0.14f, 0.12f));
-        canvas.DrawRect(new Rect2(r.Position.X + 2f, floorY, r.Size.X - 4f, r.End.Y - floorY - 2f), new Color(0.30f, 0.20f, 0.14f));
-        // 벽 아래쪽 판재 줄
-        for (float x = r.Position.X + 14f * scale; x < r.End.X; x += 22f * scale)
-            canvas.DrawLine(new Vector2(x, floorY - 30f * scale), new Vector2(x, floorY), new Color(0.17f, 0.10f, 0.09f), Mathf.Max(1f, scale));
-
-        // 촛불 빛(2막에서 방 전체가 따뜻해진다)
-        canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, r.Size.Y - 4f), new Color(Amber.R, Amber.G, Amber.B, 0.10f * reveal));
-
-        if (reveal > 0f)
+        if (partyTex is not null)
         {
-            // 클라라가 매단 종이 장식
-            DrawBunting(canvas, new Vector2(r.Position.X + 8f * scale, r.Position.Y + 14f * scale),
-                new Vector2(r.End.X - 8f * scale, r.Position.Y + 14f * scale), 6f * scale, scale, reveal);
-
-            // 테이블 + 케이크 + 황동 촛대 2개
-            var cx = r.GetCenter().X;
-            var table = new Rect2(cx - 62f * scale, floorY - 34f * scale, 124f * scale, 8f * scale);
-            canvas.DrawRect(table, new Color(0.45f, 0.30f, 0.18f, reveal));
-            canvas.DrawRect(new Rect2(table.Position.X + 8f * scale, table.End.Y, 6f * scale, 26f * scale), new Color(0.36f, 0.24f, 0.15f, reveal));
-            canvas.DrawRect(new Rect2(table.End.X - 14f * scale, table.End.Y, 6f * scale, 26f * scale), new Color(0.36f, 0.24f, 0.15f, reveal));
-            canvas.DrawRect(new Rect2(table.Position.X - 4f * scale, table.Position.Y - 3f * scale, table.Size.X + 8f * scale, 4f * scale), new Color(0.94f, 0.92f, 0.86f, reveal));
-
-            var cake = new Rect2(cx - 24f * scale, table.Position.Y - 26f * scale, 48f * scale, 24f * scale);
-            canvas.DrawRect(cake, new Color(0.96f, 0.90f, 0.80f, reveal));
-            canvas.DrawRect(new Rect2(cake.Position.X, cake.Position.Y + 9f * scale, cake.Size.X, 5f * scale), new Color(0.90f, 0.48f, 0.46f, reveal));
-            canvas.DrawRect(new Rect2(cake.Position.X - 3f * scale, cake.End.Y - 2f * scale, cake.Size.X + 6f * scale, 3f * scale), new Color(0.80f, 0.78f, 0.74f, reveal));
-            for (int i = 0; i < 3; i++)
+            canvas.DrawRect(inner, new Color(0.16f, 0.11f, 0.10f, 1f));
+            if (reveal > 0f)
             {
-                float x = cake.Position.X + 10f * scale + i * 14f * scale;
-                canvas.DrawRect(new Rect2(x, cake.Position.Y - 10f * scale, 3f * scale, 10f * scale), new Color(0.62f, 0.80f, 0.98f, reveal));
-                DrawFlame(canvas, new Vector2(x + 1.5f * scale, cake.Position.Y - 13f * scale), t + i * 0.7f, scale, reveal);
+                DrawAspectCover(canvas, partyTex, inner, new Color(1f, 1f, 1f, reveal));
+                // 촛불 흔들림(케이크 3개 + 좌우 황동 촛대 2개) 오버레이
+                float[] cakeCandleU = { 0.456f, 0.499f, 0.542f };
+                for (int i = 0; i < cakeCandleU.Length; i++)
+                {
+                    var flamePos = new Vector2(inner.Position.X + inner.Size.X * cakeCandleU[i], inner.Position.Y + inner.Size.Y * 0.552f);
+                    DrawFlame(canvas, flamePos, t + i * 0.7f, scale, reveal);
+                }
+                foreach (float cu in new[] { 0.289f, 0.713f })
+                {
+                    var flamePos = new Vector2(inner.Position.X + inner.Size.X * cu, inner.Position.Y + inner.Size.Y * 0.482f);
+                    DrawFlame(canvas, flamePos, t * 1.1f + cu * 10f, scale * 1.15f, reveal);
+                }
+                canvas.DrawRect(inner, new Color(Amber.R, Amber.G, Amber.B, 0.08f * reveal));
             }
+        }
+        else
+        {
+            // 객차 벽·바닥
+            canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, floorY - r.Position.Y), new Color(0.22f, 0.14f, 0.12f));
+            canvas.DrawRect(new Rect2(r.Position.X + 2f, floorY, r.Size.X - 4f, r.End.Y - floorY - 2f), new Color(0.30f, 0.20f, 0.14f));
+            for (float x = r.Position.X + 14f * scale; x < r.End.X; x += 22f * scale)
+                canvas.DrawLine(new Vector2(x, floorY - 30f * scale), new Vector2(x, floorY), new Color(0.17f, 0.10f, 0.09f), Mathf.Max(1f, scale));
+            canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, r.Size.Y - 4f), new Color(Amber.R, Amber.G, Amber.B, 0.10f * reveal));
 
-            foreach (float sx in new[] { table.Position.X + 6f * scale, table.End.X - 6f * scale })
+            if (reveal > 0f)
             {
-                canvas.DrawRect(new Rect2(sx - 6f * scale, table.Position.Y - 4f * scale, 12f * scale, 3f * scale), new Color(UiStyle.BrassBright, reveal));
-                canvas.DrawRect(new Rect2(sx - 1.5f * scale, table.Position.Y - 22f * scale, 3f * scale, 18f * scale), new Color(UiStyle.Brass, reveal));
-                canvas.DrawRect(new Rect2(sx - 2f * scale, table.Position.Y - 30f * scale, 4f * scale, 8f * scale), new Color(0.96f, 0.94f, 0.88f, reveal));
-                DrawFlame(canvas, new Vector2(sx, table.Position.Y - 33f * scale), t * 1.1f + sx, scale, reveal);
+                DrawBunting(canvas, new Vector2(r.Position.X + 8f * scale, r.Position.Y + 14f * scale),
+                    new Vector2(r.End.X - 8f * scale, r.Position.Y + 14f * scale), 6f * scale, scale, reveal);
+
+                var cx = r.GetCenter().X;
+                var table = new Rect2(cx - 62f * scale, floorY - 34f * scale, 124f * scale, 8f * scale);
+                canvas.DrawRect(table, new Color(0.45f, 0.30f, 0.18f, reveal));
+                canvas.DrawRect(new Rect2(table.Position.X + 8f * scale, table.End.Y, 6f * scale, 26f * scale), new Color(0.36f, 0.24f, 0.15f, reveal));
+                canvas.DrawRect(new Rect2(table.End.X - 14f * scale, table.End.Y, 6f * scale, 26f * scale), new Color(0.36f, 0.24f, 0.15f, reveal));
+                canvas.DrawRect(new Rect2(table.Position.X - 4f * scale, table.Position.Y - 3f * scale, table.Size.X + 8f * scale, 4f * scale), new Color(0.94f, 0.92f, 0.86f, reveal));
+
+                var cake = new Rect2(cx - 24f * scale, table.Position.Y - 26f * scale, 48f * scale, 24f * scale);
+                canvas.DrawRect(cake, new Color(0.96f, 0.90f, 0.80f, reveal));
+                canvas.DrawRect(new Rect2(cake.Position.X, cake.Position.Y + 9f * scale, cake.Size.X, 5f * scale), new Color(0.90f, 0.48f, 0.46f, reveal));
+                canvas.DrawRect(new Rect2(cake.Position.X - 3f * scale, cake.End.Y - 2f * scale, cake.Size.X + 6f * scale, 3f * scale), new Color(0.80f, 0.78f, 0.74f, reveal));
+                for (int i = 0; i < 3; i++)
+                {
+                    float x = cake.Position.X + 10f * scale + i * 14f * scale;
+                    canvas.DrawRect(new Rect2(x, cake.Position.Y - 10f * scale, 3f * scale, 10f * scale), new Color(0.62f, 0.80f, 0.98f, reveal));
+                    DrawFlame(canvas, new Vector2(x + 1.5f * scale, cake.Position.Y - 13f * scale), t + i * 0.7f, scale, reveal);
+                }
+
+                foreach (float sx in new[] { table.Position.X + 6f * scale, table.End.X - 6f * scale })
+                {
+                    canvas.DrawRect(new Rect2(sx - 6f * scale, table.Position.Y - 4f * scale, 12f * scale, 3f * scale), new Color(UiStyle.BrassBright, reveal));
+                    canvas.DrawRect(new Rect2(sx - 1.5f * scale, table.Position.Y - 22f * scale, 3f * scale, 18f * scale), new Color(UiStyle.Brass, reveal));
+                    canvas.DrawRect(new Rect2(sx - 2f * scale, table.Position.Y - 30f * scale, 4f * scale, 8f * scale), new Color(0.96f, 0.94f, 0.88f, reveal));
+                    DrawFlame(canvas, new Vector2(sx, table.Position.Y - 33f * scale), t * 1.1f + sx, scale, reveal);
+                }
             }
         }
 
@@ -216,6 +259,27 @@ public sealed class CelebrationStage
             canvas.DrawLine(new Vector2(gapX, r.Position.Y + 6f * scale), new Vector2(gapX, floorY - 2f * scale),
                 new Color(Amber.R, Amber.G, Amber.B, 0.6f + 0.3f * MathF.Sin(t * 3f)), Mathf.Max(1.5f, 2f * scale));
         }
+    }
+
+    private static void DrawAspectCover(CanvasItem canvas, Texture2D tex, Rect2 dest, Color modulate)
+    {
+        Vector2 ts = tex.GetSize();
+        if (ts.X <= 0f || ts.Y <= 0f || dest.Size.X <= 0f || dest.Size.Y <= 0f)
+            return;
+        float destAspect = dest.Size.X / dest.Size.Y;
+        float texAspect = ts.X / ts.Y;
+        Rect2 src;
+        if (texAspect > destAspect)
+        {
+            float sw = ts.Y * destAspect;
+            src = new Rect2((ts.X - sw) * 0.5f, 0f, sw, ts.Y);
+        }
+        else
+        {
+            float sh = ts.X / destAspect;
+            src = new Rect2(0f, (ts.Y - sh) * 0.5f, ts.X, sh);
+        }
+        canvas.DrawTextureRectRegion(tex, dest, src, modulate);
     }
 
     private static void DrawFlame(CanvasItem canvas, Vector2 baseP, float t, float scale, float alpha)

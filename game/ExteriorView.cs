@@ -422,49 +422,96 @@ public sealed class ExteriorView
 
     private static void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp)
     {
-        float h = S(heightDp, scale);
-        canvas.DrawRect(new Rect2(x, railY - h, S(4, scale), h), PreviewIron);                       // 기둥
-        canvas.DrawRect(new Rect2(x - S(4, scale), railY - S(4, scale), S(12, scale), S(4, scale)), PreviewIron); // 받침
-        for (float yy = railY - h + S(26, scale); yy < railY - S(8, scale); yy += S(8, scale))         // 사다리 가로대
+        var tex = ArtAssets.LoadWorldSprite("prop_signal");
+        if (tex is not null)
+        {
+            Vector2 ts = tex.GetSize();
+            float h = S(heightDp, scale);
+            float w = h * (ts.X / MathF.Max(1f, ts.Y));
+            var rect = new Rect2(Mathf.Floor(x - w * 0.45f), Mathf.Floor(railY - h), Mathf.Round(w), Mathf.Round(h));
+            canvas.DrawTextureRect(tex, rect, tile: false);
+            var lampPos = new Vector2(rect.Position.X + rect.Size.X * 0.64f, rect.Position.Y + rect.Size.Y * 0.125f);
+            float lr = Mathf.Max(2.2f, 2.8f * scale);
+            canvas.DrawCircle(lampPos, lr * 2.1f, new Color(lamp.R, lamp.G, lamp.B, 0.25f));
+            canvas.DrawCircle(lampPos, lr, lamp);
+            return;
+        }
+
+        float fh = S(heightDp, scale);
+        canvas.DrawRect(new Rect2(x, railY - fh, S(4, scale), fh), PreviewIron);
+        canvas.DrawRect(new Rect2(x - S(4, scale), railY - S(4, scale), S(12, scale), S(4, scale)), PreviewIron);
+        for (float yy = railY - fh + S(26, scale); yy < railY - S(8, scale); yy += S(8, scale))
             canvas.DrawRect(new Rect2(x + S(4, scale), yy, S(4, scale), S(1, scale)), PreviewIron);
-        var head = new Rect2(x - S(5, scale), railY - h - S(2, scale), S(14, scale), S(24, scale));
+        var head = new Rect2(x - S(5, scale), railY - fh - S(2, scale), S(14, scale), S(24, scale));
         canvas.DrawRect(head, new Color(0.10f, 0.09f, 0.13f, 1f));
         canvas.DrawRect(head, PreviewBrass, filled: false, width: Mathf.Max(1f, S(1, scale)));
         var lampRect = new Rect2(head.Position.X + S(4, scale), head.Position.Y + S(4, scale), S(6, scale), S(6, scale));
-        canvas.DrawRect(lampRect.Grow(S(3, scale)), new Color(lamp.R, lamp.G, lamp.B, 0.22f)); // 도트 후광(원 대신 사각형: 꼭짓점·배치 절약)
+        canvas.DrawRect(lampRect.Grow(S(3, scale)), new Color(lamp.R, lamp.G, lamp.B, 0.22f));
         canvas.DrawRect(lampRect, lamp);
         canvas.DrawRect(new Rect2(lampRect.Position.X, lampRect.End.Y + S(4, scale), S(6, scale), S(6, scale)), new Color(0.22f, 0.20f, 0.24f));
     }
 
     private static void DrawLampPost(CanvasItem canvas, float x, float railY, float scale)
     {
-        float h = S(56, scale);
-        canvas.DrawRect(new Rect2(x, railY - h, S(3, scale), h), PreviewIron);
-        canvas.DrawRect(new Rect2(x - S(6, scale), railY - h, S(14, scale), S(2, scale)), PreviewIron);
+        var tex = ArtAssets.LoadWorldSprite("prop_lamp");
+        if (tex is not null)
+        {
+            Vector2 ts = tex.GetSize();
+            float h = S(62, scale);
+            float w = h * (ts.X / MathF.Max(1f, ts.Y));
+            var rect = new Rect2(Mathf.Floor(x - w * 0.65f), Mathf.Floor(railY - h), Mathf.Round(w), Mathf.Round(h));
+            canvas.DrawCircle(new Vector2(rect.Position.X + rect.Size.X * 0.26f, rect.Position.Y + rect.Size.Y * 0.34f), 11f * scale, new Color(1f, 0.78f, 0.40f, 0.18f));
+            canvas.DrawTextureRect(tex, rect, tile: false);
+            return;
+        }
+
+        float fh = S(56, scale);
+        canvas.DrawRect(new Rect2(x, railY - fh, S(3, scale), fh), PreviewIron);
+        canvas.DrawRect(new Rect2(x - S(6, scale), railY - fh, S(14, scale), S(2, scale)), PreviewIron);
         var glow = new Color(1.0f, 0.82f, 0.45f, 1f);
-        var lampRect = new Rect2(x - S(7, scale), railY - h + S(2, scale), S(6, scale), S(6, scale));
+        var lampRect = new Rect2(x - S(7, scale), railY - fh + S(2, scale), S(6, scale), S(6, scale));
         canvas.DrawRect(lampRect.Grow(S(4, scale)), new Color(1f, 0.78f, 0.40f, 0.16f));
         canvas.DrawRect(lampRect, glow);
     }
 
     private static void DrawWarehouse(CanvasItem canvas, float x, float railY, float scale)
     {
-        float bw = S(96, scale), bh = S(42, scale);
-        canvas.DrawRect(new Rect2(x, railY - bh, bw, bh), new Color(0.27f, 0.18f, 0.20f, 1f));                 // 벽돌 벽
-        canvas.DrawRect(new Rect2(x - S(4, scale), railY - bh - S(8, scale), bw + S(8, scale), S(9, scale)), new Color(0.20f, 0.16f, 0.22f, 1f)); // 지붕
-        for (float yy = railY - bh + S(6, scale); yy < railY - S(4, scale); yy += S(8, scale))                 // 벽돌 줄눈
-            canvas.DrawRect(new Rect2(x, yy, bw, S(1, scale)), new Color(0.20f, 0.13f, 0.15f, 1f));
-        canvas.DrawRect(new Rect2(x + S(12, scale), railY - S(26, scale), S(24, scale), S(26, scale)), new Color(0.15f, 0.12f, 0.15f, 1f)); // 화물 문
-        canvas.DrawRect(new Rect2(x + S(58, scale), railY - S(30, scale), S(14, scale), S(10, scale)), new Color(0.95f, 0.74f, 0.38f, 0.9f)); // 창
+        var tex = ArtAssets.LoadWorldSprite("prop_warehouse");
+        if (tex is not null)
+        {
+            Vector2 ts = tex.GetSize();
+            float bh = S(58, scale);
+            float bw = bh * (ts.X / MathF.Max(1f, ts.Y));
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(x), Mathf.Floor(railY - bh), Mathf.Round(bw), Mathf.Round(bh)), tile: false);
+            return;
+        }
+
+        float w = S(96, scale), h = S(42, scale);
+        canvas.DrawRect(new Rect2(x, railY - h, w, h), new Color(0.27f, 0.18f, 0.20f, 1f));
+        canvas.DrawRect(new Rect2(x - S(4, scale), railY - h - S(8, scale), w + S(8, scale), S(9, scale)), new Color(0.20f, 0.16f, 0.22f, 1f));
+        for (float yy = railY - h + S(6, scale); yy < railY - S(4, scale); yy += S(8, scale))
+            canvas.DrawRect(new Rect2(x, yy, w, S(1, scale)), new Color(0.20f, 0.13f, 0.15f, 1f));
+        canvas.DrawRect(new Rect2(x + S(12, scale), railY - S(26, scale), S(24, scale), S(26, scale)), new Color(0.15f, 0.12f, 0.15f, 1f));
+        canvas.DrawRect(new Rect2(x + S(58, scale), railY - S(30, scale), S(14, scale), S(10, scale)), new Color(0.95f, 0.74f, 0.38f, 0.9f));
     }
 
     private static void DrawFence(CanvasItem canvas, float x, float railY, float scale)
     {
-        float fw = S(40, scale), fh = S(14, scale);
-        for (float px = x; px <= x + fw; px += S(8, scale))
-            canvas.DrawRect(new Rect2(px, railY - fh, S(2, scale), fh), PreviewIron);
-        canvas.DrawRect(new Rect2(x, railY - fh + S(3, scale), fw + S(2, scale), S(2, scale)), PreviewBrass);
-        canvas.DrawRect(new Rect2(x, railY - S(5, scale), fw + S(2, scale), S(2, scale)), PreviewIron);
+        var tex = ArtAssets.LoadWorldSprite("prop_fence");
+        if (tex is not null)
+        {
+            Vector2 ts = tex.GetSize();
+            float fh = S(22, scale);
+            float fw = fh * (ts.X / MathF.Max(1f, ts.Y));
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(x), Mathf.Floor(railY - fh), Mathf.Round(fw), Mathf.Round(fh)), tile: false);
+            return;
+        }
+
+        float w = S(40, scale), h = S(14, scale);
+        for (float px = x; px <= x + w; px += S(8, scale))
+            canvas.DrawRect(new Rect2(px, railY - h, S(2, scale), h), PreviewIron);
+        canvas.DrawRect(new Rect2(x, railY - h + S(3, scale), w + S(2, scale), S(2, scale)), PreviewBrass);
+        canvas.DrawRect(new Rect2(x, railY - S(5, scale), w + S(2, scale), S(2, scale)), PreviewIron);
     }
 
     /// <summary>원경 역 건물 실루엣(시계탑 + 양 날개). 원경 산등성이와 도시 실루엣 사이 깊이에 그린다(아래는 도시·안개 층이 가린다).</summary>
@@ -570,6 +617,18 @@ public sealed class ExteriorView
 
     private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale)
     {
+        var viaductTex = ArtAssets.LoadWorldSprite("viaduct_twilight");
+        if (viaductTex is not null)
+        {
+            Vector2 ts = viaductTex.GetSize();
+            float tileH = Mathf.Max(h, 74f * scale);
+            double tileW = Math.Max(64.0 * scale, tileH * (ts.X / MathF.Max(1f, ts.Y)));
+            float shift = (float)(scroll - Math.Floor(scroll / tileW) * tileW);
+            for (float vx = x - shift; vx < x + w + (float)tileW; vx += (float)tileW)
+                canvas.DrawTextureRect(viaductTex, new Rect2(Mathf.Floor(vx), Mathf.Floor(railY), Mathf.Ceil((float)tileW), Mathf.Ceil(tileH)), tile: false);
+            return;
+        }
+
         var stoneDark = new Color(0.18f, 0.15f, 0.22f, 1.0f);
         var stoneMid = new Color(0.28f, 0.22f, 0.28f, 1.0f);
         var archVoid = new Color(0.10f, 0.08f, 0.14f, 0.85f);

@@ -82,6 +82,7 @@ public sealed class SkyLayerRenderer
 
         // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
         int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
+        var citySprite = ArtAssets.LoadWorldSprite("city_twilight");
         foreach (var layer in _layers)
         {
             float bottom = railY + layer.BottomOffsetPx;
@@ -89,6 +90,26 @@ public sealed class SkyLayerRenderer
             if (layer.Def.Name == "city")
                 afterFarRidge?.Invoke(canvas);
             if (bottom <= windowTop) continue;
+
+            if (layer.Def.Name == "city" && citySprite is not null)
+            {
+                Vector2 cs = citySprite.GetSize();
+                float drawH = 112f * scale;
+                float drawW = Mathf.Max(64f * scale, drawH * (cs.X / MathF.Max(1f, cs.Y)));
+                int tileW = Mathf.RoundToInt(drawW);
+                int shiftCity = SkyLayout.WrapScroll(scroll * layer.Def.Factor, tileW, _p);
+                int cityTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
+                float drawTop = Mathf.Floor(bottom - drawH);
+                for (int i = 0; i < cityTiles; i++)
+                {
+                    float tx = x - shiftCity + i * tileW;
+                    if (tx >= x + w) break;
+                    canvas.DrawTextureRect(citySprite, new Rect2(tx, drawTop, tileW, Mathf.Round(drawH)), tile: false);
+                    commands++;
+                }
+                continue;
+            }
+
             int shift = SkyLayout.WrapScroll(scroll * layer.Def.Factor, _tileWPx, _p);
             for (int i = 0; i < tiles; i++)
             {
