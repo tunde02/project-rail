@@ -17,6 +17,7 @@ public partial class Main
     private const string OfflineBadgeScenePath = "res://ui/OfflineReportBadge.tscn";
     private const string SoundPanelScenePath = "res://ui/SoundPanel.tscn";
     private const string MediumOverlayScenePath = "res://ui/MediumOverlay.tscn";
+    private const string MiniTabPanelScenePath = "res://ui/MiniTabPanel.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -34,6 +35,7 @@ public partial class Main
     private OfflineReportBadge? _offlineBadge;
     private SoundPanel? _soundPanel;
     private MediumOverlay? _mediumOverlay;
+    private MiniTabPanel? _miniTabPanel;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -274,6 +276,17 @@ public partial class Main
         {
             GD.PushWarning($"중간 뷰 오버레이 장면 로드 실패: {MediumOverlayScenePath}");
         }
+
+        var miniPacked = ResourceLoader.Load<PackedScene>(MiniTabPanelScenePath);
+        if (miniPacked is not null)
+        {
+            _miniTabPanel = miniPacked.Instantiate<MiniTabPanel>();
+            _controlLayer.AddChild(_miniTabPanel);
+        }
+        else
+        {
+            GD.PushWarning($"최소화 뷰 패널 장면 로드 실패: {MiniTabPanelScenePath}");
+        }
     }
 
     private void ToggleSoundPanel()
@@ -320,9 +333,30 @@ public partial class Main
     {
         if (_controlLayer is null || _session is null) return;
 
+        bool isCollapsedVisible = _state == DockState.Collapsed;
         bool isMediumVisible = !_cutscene.IsActive && _state == DockState.Medium;
         bool canShowStandardLayer = !_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium);
-        _controlLayer.Visible = isMediumVisible || canShowStandardLayer;
+        _controlLayer.Visible = isCollapsedVisible || isMediumVisible || canShowStandardLayer;
+
+        if (_miniTabPanel is not null)
+        {
+            _miniTabPanel.Visible = isCollapsedVisible;
+            if (isCollapsedVisible)
+            {
+                bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
+                int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
+                _miniTabPanel.UpdateState(
+                    new Vector2(_winSize.X, _winSize.Y),
+                    _scale,
+                    Sim,
+                    _buffs,
+                    _clock.Elapsed.TotalSeconds,
+                    _collapsedHovered,
+                    Story.PendingStoryDialogueCount,
+                    Story.PendingCutsceneCount,
+                    passiveCount);
+            }
+        }
 
         if (_mediumOverlay is not null)
         {

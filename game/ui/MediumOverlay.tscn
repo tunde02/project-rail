@@ -73,20 +73,41 @@ text = "0%"
 layout_mode = 2
 mouse_filter = 2
 
+[node name="CoinIcon" type="TextureRect" parent="BottomHud/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="CoinsLabel" type="Label" parent="BottomHud/HBox"]
 layout_mode = 2
 mouse_filter = 2
-text = "0G"
+text = "0"
+
+[node name="GearIcon" type="TextureRect" parent="BottomHud/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="GearsLabel" type="Label" parent="BottomHud/HBox"]
 layout_mode = 2
 mouse_filter = 2
-text = "0톱니"
+text = "0"
+
+[node name="FuelIcon" type="TextureRect" parent="BottomHud/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="FuelLabel" type="Label" parent="BottomHud/HBox"]
 layout_mode = 2
 mouse_filter = 2
-text = "연료 100%"
+text = "100%"
 
 [node name="AlertBubbleButton" type="Button" parent="."]
 visible = false

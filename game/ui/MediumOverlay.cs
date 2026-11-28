@@ -25,8 +25,11 @@ public partial class MediumOverlay : Control
     private ProgressBar? _legBar;
     private Label? _legLabel;
     private ColorRect? _sep2;
+    private TextureRect? _coinIcon;
     private Label? _coinsLabel;
+    private TextureRect? _gearIcon;
     private Label? _gearsLabel;
+    private TextureRect? _fuelIcon;
     private Label? _fuelLabel;
     private Button? _alertButton;
     private PanelContainer? _passiveDot;
@@ -52,12 +55,19 @@ public partial class MediumOverlay : Control
         _legBar = GetNodeOrNull<ProgressBar>("BottomHud/HBox/LegProgressBar");
         _legLabel = GetNodeOrNull<Label>("BottomHud/HBox/LegProgressLabel");
         _sep2 = GetNodeOrNull<ColorRect>("BottomHud/HBox/Sep2");
+        _coinIcon = GetNodeOrNull<TextureRect>("BottomHud/HBox/CoinIcon");
         _coinsLabel = GetNodeOrNull<Label>("BottomHud/HBox/CoinsLabel");
+        _gearIcon = GetNodeOrNull<TextureRect>("BottomHud/HBox/GearIcon");
         _gearsLabel = GetNodeOrNull<Label>("BottomHud/HBox/GearsLabel");
+        _fuelIcon = GetNodeOrNull<TextureRect>("BottomHud/HBox/FuelIcon");
         _fuelLabel = GetNodeOrNull<Label>("BottomHud/HBox/FuelLabel");
         _alertButton = GetNodeOrNull<Button>("AlertBubbleButton");
         _passiveDot = GetNodeOrNull<PanelContainer>("PassiveDot");
         _passiveLabel = GetNodeOrNull<Label>("PassiveDot/PassiveLabel");
+
+        if (_coinIcon is not null) _coinIcon.Texture = ArtAssets.LoadIcon("coin");
+        if (_gearIcon is not null) _gearIcon.Texture = ArtAssets.LoadIcon("gear");
+        if (_fuelIcon is not null) _fuelIcon.Texture = ArtAssets.LoadIcon("fuel");
 
         if (_alertButton is not null)
         {
@@ -156,6 +166,13 @@ public partial class MediumOverlay : Control
         StyleLabel(_coinsLabel, UiStyle.BrassBright);
         StyleLabel(_gearsLabel, UiStyle.ZoneAccent(ZoneType.Workshop));
         StyleLabel(_fuelLabel, UiStyle.ZoneAccent(ZoneType.Fuel));
+
+        Vector2 iconSize = new(Math.Max(13f, 15f * scale), Math.Max(13f, 15f * scale));
+        foreach (var icon in new[] { _coinIcon, _gearIcon, _fuelIcon })
+        {
+            if (icon is not null)
+                icon.CustomMinimumSize = iconSize;
+        }
 
         if (_alertButton is not null)
         {
@@ -288,15 +305,15 @@ public partial class MediumOverlay : Control
             _legLabel.AddThemeColorOverride("font_color", txtCol);
         }
 
-        // 자원 현황 3종
+        // 자원 현황 3종 (도트 아이콘 PNG + 압축 숫자)
         if (_coinsLabel is not null)
-            _coinsLabel.Text = $"{ViewCycle.FormatCompactNumber(sim.Coins)}G";
+            _coinsLabel.Text = ViewCycle.FormatCompactNumber(sim.Coins);
         if (_gearsLabel is not null)
-            _gearsLabel.Text = $"{ViewCycle.FormatCompactNumber(sim.Gears)}톱니";
+            _gearsLabel.Text = ViewCycle.FormatCompactNumber(sim.Gears);
         if (_fuelLabel is not null)
         {
             int fuelPct = Mathf.Clamp(Mathf.RoundToInt((float)(sim.TankRatio * 100.0)), 0, 100);
-            _fuelLabel.Text = $"연료 {fuelPct}%";
+            _fuelLabel.Text = $"{fuelPct}%";
             Color fuelCol = sim.MotionState == TrainMotionState.StalledOutOfFuel
                 ? new Color(1f, 0.42f, 0.36f)
                 : (sim.TankRatio < 0.20 ? UiStyle.AlertAmber : UiStyle.ZoneAccent(ZoneType.Fuel));

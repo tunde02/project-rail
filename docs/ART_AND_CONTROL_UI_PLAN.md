@@ -105,7 +105,7 @@
 
 | ID | 상태 | 그룹 | UI 항목 | 현재 즉시 그리기 위치 (전환 후 삭제 대상) | 목표 Control 장면 | 전환 시 주의사항·검증 기준 |
 |---|---|---|---|---|---|---|
-| **UI-01** | [ ] | A. 상시·컴팩트 | **V2 최소화 뷰 패널** (`208×64dp`) | `game/Main.Draw.cs` (`DrawCollapsedMiniTab`, `DrawCollapsedInfo`) | `game/ui/MiniTabPanel.tscn` + `.cs` | 좌측 스펙트럼(커스텀 `Control`) + 우측 `VBoxContainer`(`ProgressBar` + 자원 `HBoxContainer`) + 우상단 배지. 드래그 4dp 문턱·Win32 클릭 투과(`_hudRect` 대신 패널 `GetGlobalRect`)·2Hz/12Hz 절전 유지 |
+| **UI-01** | [x] | A. 상시·컴팩트 | **V2 최소화 뷰 패널** (`208×64dp`) | ~~`game/Main.Draw.cs` (`DrawCollapsedMiniTab`, `DrawCollapsedInfo`)~~ (삭제 완료) | `game/ui/MiniTabPanel.tscn` + `.cs` | **완료(2026-11-28)**: 좌측 4구역 버프 바 + 우측 진행 막대·실제 도트 PNG 아이콘(`coin/gear/fuel`) 자원 현황 + 우상단 배지 Control 전환 완료 |
 | **UI-02** | [x] | A. 상시·컴팩트 | **V1 중간 뷰 오버레이** (`480×160dp`, 거리·버프·자원 HUD + 말풍선 알림 + 정적 점) | ~~`game/Main.Draw.cs` (`DrawMediumView` 중 말풍선·정적 점)~~ (삭제 완료) | `game/ui/MediumOverlay.tscn` + `.cs` | **완료(2026-11-28)**: 하단 고가선 바(4구역 버프·다음 역 진행 막대·금화/톱니/연료) + 기관차 앞쪽 말풍선 알림 버튼 + 우상단 정적 점 Control 전환 완료 |
 | **UI-03** | [ ] | A. 상시·컴팩트 | **일반 뷰 컴팩트 HUD** (`476×114dp`) | `game/Main.Draw.cs` (`DrawCompactHud`, `DrawGaugeBars`) + `Main.Layout.cs` (`_hudRect`, `_handleRect`, `_stayBtnRect`, `_exteriorBtnRect`) | `game/ui/CompactHud.tscn` + `.cs` | 720p·125% 최소 높이 보장, `[머무르기]` 툴팁, 4구역 스펙트럼 연동 |
 | **UI-04** | [ ] | A. 상시·컴팩트 | **HUD 알림 배지 3종 + 토스트/오류 배너 + 외부 뷰 `[◀ 패널]`** | `game/Main.Draw.cs` (`DrawNotificationBadges`, `DrawDialogueBadge`, `DrawStatusOrErrorBanner`, `DrawExteriorReturnButton`, `DrawDevButton`) + `Main.Layout.cs` (`UpdateBadgeLayout`) | `game/ui/HudOverlays.tscn` + `.cs` | `[새 대화]`·`[▶ 새 장면]`·`[놓친 대사]` 배치·폴백 및 외부 뷰 호버 페이드인 유지 |
