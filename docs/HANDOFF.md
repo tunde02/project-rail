@@ -33,6 +33,7 @@
 | .NET SDK | 8 이상(이전 환경: 9.0, 10.0) | `dotnet --list-sdks` |
 | Godot 4.7.2 .NET | `winget install --id GodotEngine.GodotEngine.Mono -e` | 실행 파일은 `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*\Godot_v4.7.2-stable_mono_win64\` |
 | Python 3 | 경제 시뮬레이터용(표준 라이브러리만 씀) | `python tools/economy_sim.py` |
+| Godot MCP | [KeeVeeG/godot-mcp](https://github.com/KeeVeeG/godot-mcp) (`npm install -g @keeveeg/godot-mcp`, 애드온은 `game/addons/godot_mcp/` 포함) | Godot 에디터 플러그인 **Godot MCP** 활성화 후 하단 **MCP** 탭 연결 확인 |
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)

@@ -25,7 +25,7 @@ public static class ArtAssets
             byte[] bytes = FileAccess.GetFileAsBytes(resPath);
             if (bytes.Length > 0)
             {
-                var img = new Image();
+                using var img = new Image();
                 if (img.LoadPngFromBuffer(bytes) == Error.Ok)
                     tex = ImageTexture.CreateFromImage(img);
             }
@@ -37,5 +37,12 @@ public static class ArtAssets
 
         IconCache[name] = tex;
         return tex;
+    }
+
+    public static void ClearCache()
+    {
+        foreach (var tex in IconCache.Values)
+            tex?.Dispose();
+        IconCache.Clear();
     }
 }

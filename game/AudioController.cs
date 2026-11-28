@@ -364,5 +364,31 @@ public partial class AudioController : Node
     public override void _ExitTree()
     {
         Unsubscribe();
+        if (_asmrPlayer is not null && GodotObject.IsInstanceValid(_asmrPlayer))
+        {
+            _asmrPlayer.Stop();
+            _asmrPlayer.Stream = null;
+        }
+        if (_bgmPlayer is not null && GodotObject.IsInstanceValid(_bgmPlayer))
+        {
+            _bgmPlayer.Stop();
+            _bgmPlayer.Stream = null;
+        }
+        foreach (var p in _sfxPool)
+        {
+            if (GodotObject.IsInstanceValid(p))
+            {
+                p.Stop();
+                p.Stream = null;
+            }
+        }
+        _sfxPool.Clear();
+        _asmrStream?.Dispose();
+        _asmrStream = null;
+        _bgmStream?.Dispose();
+        _bgmStream = null;
+        foreach (var s in _sfxStreams.Values)
+            s.Dispose();
+        _sfxStreams.Clear();
     }
 }

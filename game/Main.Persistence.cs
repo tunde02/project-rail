@@ -449,5 +449,6 @@ public partial class Main
             _soundPanel.SettingsCommitted -= OnSoundPanelCommitted;
         }
         _sessionEndSaveSignal.Dispose();
+        ArtAssets.ClearCache();
     }
 }

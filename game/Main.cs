@@ -477,6 +477,7 @@ public partial class Main : Node2D
         _instanceMutex?.Dispose();
         _instanceMutex = null;
         ShutdownDevPerf();
+        ArtAssets.ClearCache();
         GetTree().Quit(exitCode);
     }
 }
