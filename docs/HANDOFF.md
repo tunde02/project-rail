@@ -28,9 +28,10 @@
   - ~~**Godot MCP 도입**~~ **완료**(11-28, 3종 비교 → 최종 **GoPeak** `HaD0Yun/Doyunha-Gopeak` v2.4.1 `compact` 프로파일 + Bun 1.4.5 설치, 애드온 `game/addons/godot_mcp_editor`·`godot_mcp_runtime`·`auto_reload` 배치, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
   - ~~**수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**~~ **완료**(11-28, 0구간 초상화 6종(`girl_neutral/smile` v3g 추출 + `scientist/luka/clara/marta` 2×2 시트) + 열차 외부 4칸 본체 투명 PNG(`car_engine/fuel/inn/workshop`) 제작·`ExteriorView`/`ArtAssets` 적용, `UI-03`(`CompactHud.tscn`)·`UI-04`(`HudOverlays.tscn`)·`UI-05`(`DialogueBubble.tscn`)·`UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw`/수동 히트박스 삭제, `--dev-shot=party` 시각 자가 검수, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
   - ~~**Control UI 3~4차 전수 전환 (`UI-07~UI-13`)**~~ **완료**(11-28, `HoverTooltip`·`ExpandedShell`·`JournalTab`·`CrewTab`·`ResourceTab`·`CodexTab`·`InteriorPanel`·`EmotionTunerCard` 8개 Control 장면 추가 및 구식 즉시 그리기 5개 파일 삭제 → **Control UI 체크리스트 13/13 전수 전환 완결!**, 게임 빌드 경고 0·Godot 스모크 4/4 PASS·`shot_tuner_v1.png` 확인).
-  - **다음 즉시 착수 단계**: **Claude 교차 검토(UI-01~UI-13 전환 전체) + 수직 슬라이스 아트 3세트(열차 내부 단면·조율 장치·황혼 바이옴)**
-    1. Claude 교차 검토 진행 중, 병행하여 열차 내부 4구역 단면·감정 조율 장치·황혼 바이옴 패럴랙스/정류장 도트 에셋 제작 및 `InteriorView`·`ExteriorView` 교체.
-    2. Claude 교차 검토 지적 반영 후 수직 슬라이스 최종 실기 점검.
+  - ~~**수직 슬라이스 아트 3세트 (열차 내부 4구역 단면 + 황혼 정류장 승강장 + 도감 물건 아이콘 4종)**~~ **완료**(11-28, `interior_{workshop,inn,fuel,engine}.png`·`station_twilight.png`·`art_girl_clockwork/art_mail_bundle/art_birthday_cake/station_lantern.png` 제작·투명화·`ArtAssets`/`InteriorView`/`ExteriorView`/`CodexTab` 연동, 게임 빌드 경고 0·Godot 스모크 4/4 PASS·`shot_tuner_v3.png`·`shot_party_v4.png` 시각 자가 검수 완료).
+  - **다음 즉시 착수 단계**: **Claude 교차 검토 결과 반영(`UI-01~UI-13` 전환 전체, `3d3cd3d..229a645`) + 수직 슬라이스 실기 점검**
+    1. 오너가 전달하는 Claude 교차 검토 지적을 `docs/procedures/ai-handoff.md` 절차에 따라 사실 확인 후 반영.
+    2. 아트 3세트 오너 피드백 반영 및 수직 슬라이스 최종 실기 점검.
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |

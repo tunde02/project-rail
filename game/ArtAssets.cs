@@ -39,6 +39,21 @@ public static class ArtAssets
         return LoadPath($"res://assets/art/train/{name}.png");
     }
 
+    public static Texture2D? LoadInteriorCar(ZoneType zone)
+    {
+        string name = zone switch
+        {
+            ZoneType.Engine => "interior_engine",
+            ZoneType.Fuel => "interior_fuel",
+            ZoneType.Inn => "interior_inn",
+            ZoneType.Workshop => "interior_workshop",
+            _ => "interior_inn",
+        };
+        return LoadPath($"res://assets/art/interior/{name}.png");
+    }
+
+    public static Texture2D? LoadWorldSprite(string name) => LoadPath($"res://assets/art/world/{name}.png");
+
     private static string? ResolvePortraitKey(string? speaker, string? mood, string? speakerName)
     {
         string sp = (speaker ?? string.Empty).Trim().ToLowerInvariant();

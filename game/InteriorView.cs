@@ -146,8 +146,8 @@ public sealed partial class InteriorView
         foreach (var entry in sim.OrderedCars())
             _orderedCarsScratch.Add(entry);
 
-        float carW = 190f * scale * _zoom;
-        float carH = Mathf.Min(_viewportRect.Size.Y - 34f * scale, 148f * scale * _zoom);
+        float carW = 248f * scale * _zoom;
+        float carH = Mathf.Min(_viewportRect.Size.Y - 30f * scale, 136f * scale * _zoom);
         float gap = 12f * scale * _zoom;
         float totalW = _orderedCarsScratch.Count * carW + Math.Max(0, _orderedCarsScratch.Count - 1) * gap;
         float maxPan = Mathf.Max(0f, (totalW - _viewportRect.Size.X) * 0.5f + 40f * scale);
@@ -190,61 +190,86 @@ public sealed partial class InteriorView
         Color lightTint = look.InteriorLightWithBuff(buffLvl);
         Color exteriorShell = look.Shell;
 
-        canvas.DrawRect(r, wall);
-        canvas.DrawRect(new Rect2(r.Position.X, r.Position.Y, r.Size.X, 7f * scale), exteriorShell);
-        canvas.DrawRect(new Rect2(r.Position.X, r.End.Y - 7f * scale, r.Size.X, 7f * scale), exteriorShell);
-        canvas.DrawRect(new Rect2(r.Position.X + 4f * scale, r.Position.Y + 8f * scale, Math.Max(0f, r.Size.X - 8f * scale), Math.Max(0f, r.Size.Y - 16f * scale)), lightTint);
-
-        float floorY = rect.End.Y - 10f * scale;
-        void DrawClippedRect(Rect2 item, Color col, bool filled = true, float width = -1f)
+        var interiorTex = ArtAssets.LoadInteriorCar(zone);
+        if (interiorTex is not null)
         {
-            var clipped = item.Intersection(clip);
-            if (clipped.Size.X >= 1f && clipped.Size.Y >= 1f)
-                canvas.DrawRect(clipped, col, filled, width);
+            // 뷰포트 클리핑에 맞춰 소스 텍스처 영역도 비율 계산해 그린다(Pan/Zoom 시 뷰포트 밖으로 넘치지 않게).
+            Vector2 texSize = interiorTex.GetSize();
+            float u0 = (r.Position.X - rect.Position.X) / MathF.Max(1f, rect.Size.X);
+            float v0 = (r.Position.Y - rect.Position.Y) / MathF.Max(1f, rect.Size.Y);
+            float u1 = (r.End.X - rect.Position.X) / MathF.Max(1f, rect.Size.X);
+            float v1 = (r.End.Y - rect.Position.Y) / MathF.Max(1f, rect.Size.Y);
+            var srcRect = new Rect2(u0 * texSize.X, v0 * texSize.Y, (u1 - u0) * texSize.X, (v1 - v0) * texSize.Y);
+
+            // 버프가 켜지면 은은하게 따뜻/밝은 발광 틴트를 얹는다.
+            float glowBoost = 1f + MathF.Min(0.22f, buffLvl * 0.14f);
+            Color tint = selected
+                ? new Color(MathF.Min(1.15f, glowBoost + 0.06f), MathF.Min(1.12f, glowBoost + 0.04f), MathF.Min(1.06f, glowBoost), 1f)
+                : new Color(glowBoost, glowBoost, glowBoost, 0.96f);
+            canvas.DrawTextureRectRegion(interiorTex, r, srcRect, tint);
+
+            // 상단 제목 가독성용 얇은 반투명 헤더 바
+            float headerH = MathF.Min(24f * scale, r.Size.Y);
+            canvas.DrawRect(new Rect2(r.Position.X, r.Position.Y, r.Size.X, headerH), new Color(0.06f, 0.05f, 0.10f, 0.72f));
         }
-
-        switch (zone)
+        else
         {
-            case ZoneType.Workshop:
-                DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 22f * zs, rect.Size.X * 0.36f, 22f * zs), new Color(0.36f, 0.24f, 0.16f));
-                var dome = new Vector2(rect.End.X - rect.Size.X * 0.26f, floorY - 26f * zs);
-                float domeR = 16f * zs;
-                if (dome.X - domeR >= clip.Position.X && dome.X + domeR <= clip.End.X)
-                {
-                    canvas.DrawCircle(dome, domeR, new Color(0.45f, 0.88f, 0.92f, 0.28f));
-                    canvas.DrawCircle(dome, 6f * zs, new Color(0.98f, 0.72f, 0.35f, 0.85f));
-                    canvas.DrawArc(dome, domeR, 0, Mathf.Tau, 16, brass, Mathf.Max(1f, 1.5f * scale));
-                }
-                break;
-            case ZoneType.Inn:
-                for (int k = 0; k < 2; k++)
-                {
-                    float wx = rect.Position.X + 16f * zs + k * (rect.Size.X * 0.44f);
-                    DrawClippedRect(new Rect2(wx, rect.Position.Y + 28f * zs, rect.Size.X * 0.32f, 26f * zs), new Color(0.28f, 0.22f, 0.36f, 0.85f));
-                    DrawClippedRect(new Rect2(wx, floorY - 16f * zs, rect.Size.X * 0.32f, 16f * zs), new Color(0.62f, 0.28f, 0.22f));
-                }
-                break;
-            case ZoneType.Fuel:
-                DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 28f * zs, rect.Size.X * 0.38f, 28f * zs), new Color(0.18f, 0.12f, 0.12f));
-                DrawClippedRect(new Rect2(rect.Position.X + 18f * zs, floorY - 18f * zs, rect.Size.X * 0.26f, 14f * zs), new Color(0.98f, 0.50f, 0.18f));
-                var tank = new Rect2(rect.End.X - rect.Size.X * 0.34f, rect.Position.Y + 28f * zs, rect.Size.X * 0.24f, Math.Max(12f * scale, floorY - (rect.Position.Y + 28f * zs)));
-                DrawClippedRect(tank, new Color(0.12f, 0.10f, 0.12f));
-                float fillH = tank.Size.Y * (float)sim.TankRatio;
-                DrawClippedRect(new Rect2(tank.Position.X, tank.End.Y - fillH, tank.Size.X, fillH), new Color(0.86f, 0.44f, 0.18f));
-                DrawClippedRect(tank, brass, filled: false, width: Mathf.Max(1f, scale));
-                break;
-            case ZoneType.Engine:
-                DrawClippedRect(new Rect2(rect.Position.X + 14f * zs, floorY - 34f * zs, rect.Size.X * 0.52f, 34f * zs), new Color(0.26f, 0.24f, 0.28f));
-                var dial = new Vector2(rect.End.X - rect.Size.X * 0.22f, rect.Position.Y + 42f * zs);
-                float dialR = 12f * zs;
-                if (dial.X - dialR >= clip.Position.X && dial.X + dialR <= clip.End.X)
-                {
-                    canvas.DrawCircle(dial, dialR, new Color(0.92f, 0.88f, 0.78f));
-                    canvas.DrawArc(dial, dialR, 0, Mathf.Tau, 14, brass, Mathf.Max(1f, 1.5f * scale));
-                    float ang = -Mathf.Pi * 0.75f + Mathf.Clamp((float)(sim.CurrentSpeedMultiplier - 1.0) * 0.7f, 0f, 1.5f) * Mathf.Pi;
-                    canvas.DrawLine(dial, dial + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * (9f * zs), new Color(0.85f, 0.22f, 0.18f), Mathf.Max(1.5f, 1.5f * scale));
-                }
-                break;
+            canvas.DrawRect(r, wall);
+            canvas.DrawRect(new Rect2(r.Position.X, r.Position.Y, r.Size.X, 7f * scale), exteriorShell);
+            canvas.DrawRect(new Rect2(r.Position.X, r.End.Y - 7f * scale, r.Size.X, 7f * scale), exteriorShell);
+            canvas.DrawRect(new Rect2(r.Position.X + 4f * scale, r.Position.Y + 8f * scale, Math.Max(0f, r.Size.X - 8f * scale), Math.Max(0f, r.Size.Y - 16f * scale)), lightTint);
+
+            float floorY = rect.End.Y - 10f * scale;
+            void DrawClippedRect(Rect2 item, Color col, bool filled = true, float width = -1f)
+            {
+                var clipped = item.Intersection(clip);
+                if (clipped.Size.X >= 1f && clipped.Size.Y >= 1f)
+                    canvas.DrawRect(clipped, col, filled, width);
+            }
+
+            switch (zone)
+            {
+                case ZoneType.Workshop:
+                    DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 22f * zs, rect.Size.X * 0.36f, 22f * zs), new Color(0.36f, 0.24f, 0.16f));
+                    var dome = new Vector2(rect.End.X - rect.Size.X * 0.26f, floorY - 26f * zs);
+                    float domeR = 16f * zs;
+                    if (dome.X - domeR >= clip.Position.X && dome.X + domeR <= clip.End.X)
+                    {
+                        canvas.DrawCircle(dome, domeR, new Color(0.45f, 0.88f, 0.92f, 0.28f));
+                        canvas.DrawCircle(dome, 6f * zs, new Color(0.98f, 0.72f, 0.35f, 0.85f));
+                        canvas.DrawArc(dome, domeR, 0, Mathf.Tau, 16, brass, Mathf.Max(1f, 1.5f * scale));
+                    }
+                    break;
+                case ZoneType.Inn:
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float wx = rect.Position.X + 16f * zs + k * (rect.Size.X * 0.44f);
+                        DrawClippedRect(new Rect2(wx, rect.Position.Y + 28f * zs, rect.Size.X * 0.32f, 26f * zs), new Color(0.28f, 0.22f, 0.36f, 0.85f));
+                        DrawClippedRect(new Rect2(wx, floorY - 16f * zs, rect.Size.X * 0.32f, 16f * zs), new Color(0.62f, 0.28f, 0.22f));
+                    }
+                    break;
+                case ZoneType.Fuel:
+                    DrawClippedRect(new Rect2(rect.Position.X + 12f * zs, floorY - 28f * zs, rect.Size.X * 0.38f, 28f * zs), new Color(0.18f, 0.12f, 0.12f));
+                    DrawClippedRect(new Rect2(rect.Position.X + 18f * zs, floorY - 18f * zs, rect.Size.X * 0.26f, 14f * zs), new Color(0.98f, 0.50f, 0.18f));
+                    var tank = new Rect2(rect.End.X - rect.Size.X * 0.34f, rect.Position.Y + 28f * zs, rect.Size.X * 0.24f, Math.Max(12f * scale, floorY - (rect.Position.Y + 28f * zs)));
+                    DrawClippedRect(tank, new Color(0.12f, 0.10f, 0.12f));
+                    float fillH = tank.Size.Y * (float)sim.TankRatio;
+                    DrawClippedRect(new Rect2(tank.Position.X, tank.End.Y - fillH, tank.Size.X, fillH), new Color(0.86f, 0.44f, 0.18f));
+                    DrawClippedRect(tank, brass, filled: false, width: Mathf.Max(1f, scale));
+                    break;
+                case ZoneType.Engine:
+                    DrawClippedRect(new Rect2(rect.Position.X + 14f * zs, floorY - 34f * zs, rect.Size.X * 0.52f, 34f * zs), new Color(0.26f, 0.24f, 0.28f));
+                    var dial = new Vector2(rect.End.X - rect.Size.X * 0.22f, rect.Position.Y + 42f * zs);
+                    float dialR = 12f * zs;
+                    if (dial.X - dialR >= clip.Position.X && dial.X + dialR <= clip.End.X)
+                    {
+                        canvas.DrawCircle(dial, dialR, new Color(0.92f, 0.88f, 0.78f));
+                        canvas.DrawArc(dial, dialR, 0, Mathf.Tau, 14, brass, Mathf.Max(1f, 1.5f * scale));
+                        float ang = -Mathf.Pi * 0.75f + Mathf.Clamp((float)(sim.CurrentSpeedMultiplier - 1.0) * 0.7f, 0f, 1.5f) * Mathf.Pi;
+                        canvas.DrawLine(dial, dial + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * (9f * zs), new Color(0.85f, 0.22f, 0.18f), Mathf.Max(1.5f, 1.5f * scale));
+                    }
+                    break;
+            }
         }
 
         Color border = selected ? new Color(1.0f, 0.86f, 0.45f) : new Color(brass.R, brass.G, brass.B, 0.55f);

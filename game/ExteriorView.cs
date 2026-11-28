@@ -483,6 +483,28 @@ public sealed class ExteriorView
 
     private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale)
     {
+        var stationTex = ArtAssets.LoadWorldSprite("station_twilight");
+        if (stationTex is not null)
+        {
+            // 원본 종횡비(~520x286)를 유지하면서 열차(기관차 86dp)보다 여유 있게 감싸는 높이(~166dp)로 배치한다.
+            // 하단 벽돌 승강장 바닥이 레일선(railY)보다 살짝 아래(+8dp)까지 내려와 자연스럽게 맞물린다.
+            Vector2 texSize = stationTex.GetSize();
+            float drawH = 166f * scale;
+            float drawW = drawH * (texSize.X / MathF.Max(1f, texSize.Y));
+            float drawX = stationX + (sw - drawW) * 0.5f;
+            float drawY = railY - drawH + 8f * scale;
+            var destRect = new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Floor(drawW), Mathf.Floor(drawH));
+            canvas.DrawTextureRect(stationTex, destRect, tile: false);
+
+            // 상단 빈 역명판 프레임(가로 중앙 ~29%, 세로 상단 ~8.6%) 위에 역 이름을 얹는다.
+            float signW = destRect.Size.X * 0.29f;
+            float signX = destRect.Position.X + (destRect.Size.X - signW) * 0.5f;
+            float signY = destRect.Position.Y + destRect.Size.Y * 0.086f;
+            canvas.DrawString(ThemeDB.FallbackFont, new Vector2(signX, signY), name,
+                HorizontalAlignment.Center, signW, UiStyle.FontPx(8.2f, scale), new Color(0.96f, 0.90f, 0.76f));
+            return;
+        }
+
         float sh = 104f * scale;
         float topY = railY - sh;
 
