@@ -100,7 +100,7 @@ public static class CodexIconDrawer
 
         int fontSize = Mathf.Max(10, Mathf.RoundToInt(rect.Size.Y * 0.44f));
         float textY = rect.Position.Y + (rect.Size.Y + fontSize * 0.70f) * 0.5f;
-        canvas.DrawString(ThemeDB.FallbackFont, new Vector2(rect.Position.X, textY), "?",
+        canvas.DrawString(ArtAssets.LoadUiFont(), new Vector2(rect.Position.X, textY), "?",
             HorizontalAlignment.Center, rect.Size.X, fontSize, new Color(0.50f, 0.49f, 0.58f));
     }
 

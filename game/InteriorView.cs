@@ -134,7 +134,7 @@ public sealed partial class InteriorView
     public void Draw(CanvasItem canvas, Rect2 contentRect, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
         UpdateViewportRect(contentRect, scale);
-        var font = ThemeDB.FallbackFont;
+        var font = ArtAssets.LoadUiFont();
         var brass = UiStyle.Brass;
 
         // 단면 뷰포트 배경 + 내부 여백(실기 피드백 A-1: 선택 테두리가 외곽선과 겹치지 않도록 안쪽 패딩 유지)

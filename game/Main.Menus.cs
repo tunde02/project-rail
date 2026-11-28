@@ -35,7 +35,8 @@ public partial class Main
     {
         _audioMenuGroups.Clear();
 
-        _trayMenu = new PopupMenu();
+        var uiTheme = ArtAssets.LoadUiTheme();
+        _trayMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_trayMenu);
         _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
         _trayMenu.AddChild(_trayHeightMenu);
@@ -60,7 +61,7 @@ public partial class Main
         _tray.Menu = _tray.GetPathTo(_trayMenu);
 
         // Phase 3D-2 & V1: 최소화·중간 뷰 공용 우클릭 메뉴(D3, docs/PHASE3D_TECH.md 6.4절, docs/V1_V2_TECH.md 3.4절)
-        _miniMenu = new PopupMenu { Name = "MiniTabMenu" };
+        _miniMenu = new PopupMenu { Name = "MiniTabMenu", Theme = uiTheme };
         AddChild(_miniMenu);
         var miniAudio = BuildAudioSubmenu("MiniAudio");
         _miniMenu.AddChild(miniAudio.Root);
@@ -75,7 +76,7 @@ public partial class Main
         _miniMenu.IdPressed += OnMiniMenu;
         _miniMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
-        _viewMenu = new PopupMenu();
+        _viewMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_viewMenu);
         _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
         _viewMenu.AddChild(_viewHeightMenu);

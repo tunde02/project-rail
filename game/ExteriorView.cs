@@ -416,7 +416,7 @@ public sealed class ExteriorView
         float a = S(3, scale);
         for (int i = 0; i < 3; i++)
             canvas.DrawRect(new Rect2(plate.End.X - S(10, scale) + i * a, plate.Position.Y + ph * 0.5f - a * (2 - i) * 0.5f - a * 0.5f, a, a * (3 - i)), PreviewBrass);
-        canvas.DrawString(ThemeDB.FallbackFont, new Vector2(plate.Position.X + S(4, scale), plate.Position.Y + ph - S(5, scale)),
+        canvas.DrawString(ArtAssets.LoadUiFont(), new Vector2(plate.Position.X + S(4, scale), plate.Position.Y + ph - S(5, scale)),
             stationName, HorizontalAlignment.Left, pw - S(16, scale), Mathf.Max(8, Mathf.RoundToInt(9f * scale)), new Color(0.95f, 0.88f, 0.70f));
     }
 
@@ -579,7 +579,7 @@ public sealed class ExteriorView
             canvas.DrawTextureRect(stationTex, destRect, tile: false);
 
             // 상단 역명판은 스프라이트 프레임 위에 넉넉한 황동 테두리 박스를 얹어 한국어 역명이 가로·세로로 잘리지 않게 표시한다.
-            var font = ThemeDB.FallbackFont;
+            var font = ArtAssets.LoadUiFont();
             int signFs = UiStyle.FontPx(9.5f, scale);
             float textW = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs).X;
             float signW = MathF.Max(destRect.Size.X * 0.34f, textW + 22f * scale);
@@ -624,7 +624,7 @@ public sealed class ExteriorView
         var sign = new Rect2(stationX + sw * 0.22f, topY - 22f * scale, sw * 0.56f, 22f * scale);
         canvas.DrawRect(sign, new Color(0.14f, 0.12f, 0.18f, 0.98f));
         canvas.DrawRect(sign, brass, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        canvas.DrawString(ThemeDB.FallbackFont, sign.Position + new Vector2(6f * scale, 15.5f * scale), name,
+        canvas.DrawString(ArtAssets.LoadUiFont(), sign.Position + new Vector2(6f * scale, 15.5f * scale), name,
             HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
     }
 

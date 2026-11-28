@@ -159,7 +159,7 @@ public sealed class CelebrationStage
                 canvas.DrawRect(new Rect2(p - new Vector2(s, s) * 0.5f, new Vector2(s, s)), shard[i]);
         }
 
-        var font = ThemeDB.FallbackFont;
+        var font = ArtAssets.LoadUiFont();
         var labelBand = new Rect2(inner.Position.X, inner.End.Y - 22f * scale, inner.Size.X, 22f * scale);
         canvas.DrawRect(labelBand, new Color(0.08f, 0.06f, 0.09f, 0.72f));
         canvas.DrawString(font, new Vector2(r.Position.X, r.End.Y - 8f * scale), tune >= 1f ? "조율 완료" : "조율 중…",

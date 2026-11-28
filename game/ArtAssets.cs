@@ -13,6 +13,62 @@ namespace DesktopRail.Game;
 public static class ArtAssets
 {
     private static readonly Dictionary<string, Texture2D?> Cache = new(StringComparer.Ordinal);
+    private static Font? _uiFont;
+    private static bool _uiFontLoaded;
+    private static Theme? _uiTheme;
+
+    private const string UiFontPath = "res://assets/fonts/Galmuri11.ttf";
+
+    /// <summary>
+    /// 상업용 무료 도트 한글 폰트(Galmuri11, OFL-1.1)를 사전 import 없이 로드한다.
+    /// 미지원 특수 기호(▲▼◀▶✓ 등) 깨짐 방지를 위해 ThemeDB.FallbackFont를 폴백 체인에 연결한다.
+    /// </summary>
+    public static Font LoadUiFont()
+    {
+        if (_uiFontLoaded)
+            return _uiFont ?? ThemeDB.FallbackFont;
+
+        _uiFontLoaded = true;
+        if (FileAccess.FileExists(UiFontPath))
+        {
+            byte[] bytes = FileAccess.GetFileAsBytes(UiFontPath);
+            if (bytes.Length > 0)
+            {
+                var ff = new FontFile
+                {
+                    Data = bytes,
+                    Antialiasing = TextServer.FontAntialiasing.None,
+                    Hinting = TextServer.Hinting.None,
+                    SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
+                    MultichannelSignedDistanceField = false,
+                };
+                ff.Fallbacks = new Godot.Collections.Array<Font> { ThemeDB.FallbackFont };
+                _uiFont = ff;
+                return _uiFont;
+            }
+        }
+        else if (ResourceLoader.Exists(UiFontPath))
+        {
+            _uiFont = ResourceLoader.Load<Font>(UiFontPath);
+            if (_uiFont is not null)
+                return _uiFont;
+        }
+
+        return ThemeDB.FallbackFont;
+    }
+
+    /// <summary>전체 Control UI 및 팝업 메뉴 공용 도트 폰트 테마를 반환한다.</summary>
+    public static Theme LoadUiTheme()
+    {
+        if (_uiTheme is not null)
+            return _uiTheme;
+
+        _uiTheme = new Theme
+        {
+            DefaultFont = LoadUiFont(),
+        };
+        return _uiTheme;
+    }
 
     public static Texture2D? LoadIcon(string name) => LoadPath($"res://assets/art/icons/{name}.png");
 
@@ -112,5 +168,10 @@ public static class ArtAssets
         foreach (var tex in Cache.Values)
             tex?.Dispose();
         Cache.Clear();
+        _uiTheme?.Dispose();
+        _uiTheme = null;
+        _uiFont?.Dispose();
+        _uiFont = null;
+        _uiFontLoaded = false;
     }
 }

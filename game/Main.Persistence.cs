@@ -454,6 +454,14 @@ public partial class Main
         if (_offlineBadge is not null) _controlLayer.MoveChild(_offlineBadge, _controlLayer.GetChildCount() - 1);
         if (_soundPanel is not null) _controlLayer.MoveChild(_soundPanel, _controlLayer.GetChildCount() - 1);
         if (_tooltipPanel is not null) _controlLayer.MoveChild(_tooltipPanel, _controlLayer.GetChildCount() - 1);
+
+        // 전체 Control UI 장면에 Galmuri11 도트 한글 공용 테마 일괄 적용
+        var uiTheme = ArtAssets.LoadUiTheme();
+        foreach (Node child in _controlLayer.GetChildren())
+        {
+            if (child is Control ctrl)
+                ctrl.Theme = uiTheme;
+        }
     }
 
     private void OnExpandedTabSelected(int tabIndex)
@@ -959,7 +967,7 @@ public partial class Main
 
         if (text is null) return;
 
-        var font = ThemeDB.FallbackFont;
+        var font = ArtAssets.LoadUiFont();
         if (_hudRect.Size.X > 1f)
         {
             int fs = Fs(FontDp - 1);
