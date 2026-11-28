@@ -21,6 +21,6 @@
 ```
 
 ## 개발 도구 & 서드파티 애드온
-- **Godot MCP**: [KeeVeeG/godot-mcp](https://github.com/KeeVeeG/godot-mcp) (`@keeveeg/godot-mcp`, MIT License)
-  - 에디터 연동용 플러그인이 `game/addons/godot_mcp/`에 포함되어 있습니다.
-  - AI 에이전트와 연동하려면 Godot 에디터에서 **Project → Project Settings → Plugins → Godot MCP**를 활성화한 뒤 MCP 클라이언트에서 `@keeveeg/godot-mcp` 서버를 `game/` 디렉터리 기준으로 실행합니다.
+- **Godot MCP**: [GoPeak (`HaD0Yun/Doyunha-Gopeak`)](https://github.com/HaD0Yun/Doyunha-Gopeak) (`v2.4.1`, MIT License, Bun 1.3.3+)
+  - 기본 CLI 코어는 에디터 없이 단독 동작하며, `compact` 프로파일(`tool.catalog`/`tool.groups`)로 필요한 도구 그룹만 동적 활성화합니다.
+  - 선택 애드온(`godot_mcp_editor`, `godot_mcp_runtime`, `auto_reload`)이 `game/addons/`에 포함되어 있습니다. 에디터 브리지·런타임 스크린샷 기능을 쓰려면 Godot 에디터의 **Project → Project Settings → Plugins**에서 필요한 플러그인을 활성화하세요.

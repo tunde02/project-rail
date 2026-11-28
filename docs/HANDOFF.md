@@ -25,11 +25,11 @@
   4. ~~**owner-check 항목 제시**~~ **완료(11-28, 오너 실기 11항목 A-1~A-7·B-1~B-4 확인 완료)**: A-1·3·4·5·7·B-1~4 전부 OK! 피드백 2건 즉시 반영 — A-2 중간 뷰 `480×160dp`(가로 1.5배 + 역명판 전체 표시), A-6 선실 증설 톱니 기본값 30% 인하(`34 → 24`, GDD 4.4.11·경제 기준 출력 갱신). 남은 선택 확인: B-5 로그오프 1회 저장, C-1 720p·125%, C-2 다중 모니터.
 - **다음 작업 (2026-11-28 오너 확정 — 새 세션 즉시 착수 진입점)**:
   - ~~**수직 슬라이스 아트 파일럿 1세트**~~ **완료**(11-28, `image-generator` 0구간 아이콘 9종 3×3 시트 → `tools/process_pixel_sheet.py --size 0` 원본 해상도 투명화 PNG `game/assets/art/icons/*.png` + `ArtAssets.cs` 런타임 로더 + `UI-01` V2 `MiniTabPanel.tscn` Control 전환 + `UI-02` V1 `MediumOverlay.tscn` 아이콘 적용, 기존 `DrawCollapsedMiniTab` 158줄 삭제, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
-  - ~~**Godot MCP 도입 및 에디터 연동**~~ **완료**(11-28, `KeeVeeG/godot-mcp` v1.1.0 애드온 `game/addons/godot_mcp/` 설치·연결 검증, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
+  - ~~**Godot MCP 도입**~~ **완료**(11-28, 3종 비교 → 최종 **GoPeak** `HaD0Yun/Doyunha-Gopeak` v2.4.1 `compact` 프로파일 + Bun 1.4.5 설치, 애드온 `game/addons/godot_mcp_editor`·`godot_mcp_runtime`·`auto_reload` 배치, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
   - **다음 즉시 착수 단계**: **수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**
     1. 0구간 초상화 시트(과학자·태엽 소녀·루카·클라라·마르타) + 열차 외부 4칸 본체 스프라이트를 `image-generator` + `tools/process_pixel_sheet.py --size 0`로 제작·투입.
     2. `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트 순서대로 `UI-03`(`CompactHud.tscn`), `UI-04`(`HudOverlays.tscn`), `UI-05`(`DialogueBubble.tscn` — 초상화 슬롯 포함), `UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw` 삭제.
-    3. Godot 에디터가 열려 있으면 `godot` MCP 도구(`get_scene_tree`, `create_theme`, `get_editor_screenshot`, `get_game_screenshot` 등)로 씬·테마·화면 1차 자가 검수 활용.
+    3. GoPeak MCP(`compact` 프로파일)의 CLI 실행·로그 확인 및 필요 시 `tool.catalog`/`tool.groups`로 `runtime`/`testing` 그룹을 활성화해 씬·스크린샷 1차 자가 검수 활용.
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -37,7 +37,7 @@
 | .NET SDK | 8 이상(이전 환경: 9.0, 10.0) | `dotnet --list-sdks` |
 | Godot 4.7.2 .NET | `winget install --id GodotEngine.GodotEngine.Mono -e` | 실행 파일은 `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*\Godot_v4.7.2-stable_mono_win64\` |
 | Python 3 | 경제 시뮬레이터용(표준 라이브러리만 씀) | `python tools/economy_sim.py` |
-| Godot MCP | [KeeVeeG/godot-mcp](https://github.com/KeeVeeG/godot-mcp) (`npm install -g @keeveeg/godot-mcp`, 애드온은 `game/addons/godot_mcp/` 포함) | Godot 에디터 플러그인 **Godot MCP** 활성화 후 하단 **MCP** 탭 연결 확인 |
+| Godot MCP | [GoPeak (`HaD0Yun/Doyunha-Gopeak`)](https://github.com/HaD0Yun/Doyunha-Gopeak) (Bun 1.3.3+ 설치 후 `gopeak-2.4.1.tgz` 글로벌 설치, 선택 애드온은 `game/addons/` 포함) | 기본 CLI는 에디터 없이 동작(`compact` 프로파일). 브리지·스크린샷 시 에디터 플러그인 활성화 |
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
@@ -106,7 +106,7 @@
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
 1. **수직 슬라이스 아트 2세트 & Control UI 전환 (`UI-03~UI-13`, 새 세션 즉시 착수 대상)**:
-   - 파일럿 1세트(아이콘 9종 + `UI-01`·`UI-02` 완료) 및 `KeeVeeG/godot-mcp` 에디터 연동 완료.
+   - 파일럿 1세트(아이콘 9종 + `UI-01`·`UI-02` 완료) 및 `GoPeak` MCP(`compact` 프로파일) 설치 완료.
    - 바로 이어서 0구간 초상화(과학자·태엽 소녀·루카·클라라·마르타)·열차 외부 4칸·내부 단면·바이옴 시트를 `image-generator` + `process_pixel_sheet.py --size 0`(원본 해상도 투명화)로 순차 제작하고 `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트(`UI-03~UI-06` → `UI-07~UI-13`)를 순서대로 완수.
 2. **남은 선택 `owner-check` 항목 (기회 될 때)**:
    - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구.
