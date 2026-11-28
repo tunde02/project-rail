@@ -68,13 +68,13 @@ public sealed class MiniTabPlacementTests
     [Fact]
     public void Rectangular_DefaultAndClamp_WorksForCollapsedAndMedium()
     {
-        // V2 최소화(208×64), V1 중간(320×136) 기본 위치 = 기본 모니터 오른쪽 아래
+        // V2 최소화(208×64), V1 중간(480×160) 기본 위치 = 기본 모니터 오른쪽 아래
         Assert.Equal(new R(1712, 968, 208, 64), MiniTabPlacement.Resolve(null, null, 208, 64, Both, Primary));
-        Assert.Equal(new R(1600, 896, 320, 136), MiniTabPlacement.Resolve(null, null, 320, 136, Both, Primary));
+        Assert.Equal(new R(1440, 872, 480, 160), MiniTabPlacement.Resolve(null, null, 480, 160, Both, Primary));
 
         // 오른쪽·아래 경계 밖으로 밀린 직사각형 클램핑
         Assert.Equal(new R(1712, 500, 208, 64), MiniTabPlacement.Resolve(1850, 500, 208, 64, Both, Primary));
-        Assert.Equal(new R(1600, 896, 320, 136), MiniTabPlacement.Resolve(1800, 990, 320, 136, Both, Primary));
+        Assert.Equal(new R(1440, 872, 480, 160), MiniTabPlacement.Resolve(1800, 990, 480, 160, Both, Primary));
     }
 
     [Fact]

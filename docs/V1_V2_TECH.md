@@ -108,7 +108,7 @@ public sealed record UiSettingsSnapshot(
 
 ### 3.1 창 상태(`DockState`), 치수, 히트박스 격리 (검토 #2, #15)
 - `private enum DockState { Collapsed, Medium, Docked, Expanded }`
-- **기본 크기**: `MediumSizeDp = new Vector2I(320, 136)` (기본 모니터 1080p 100% 기준 `320×136px`, 125% 기준 `400×170px`).
+- **기본 크기**: `MediumSizeDp = new Vector2I(480, 160)` (2026-11-28 오너 실기 피드백 A-2로 `320×136` → 가로 1.5배 `480dp`, 세로는 정류장 역명판 최상단 `36+82+22=140dp` + 상단 여유 `20dp` = `160dp`로 확대).
 - **다중 모니터 DPI 제약 (검토 #15)**: `docs/VIEW_RENDER_STUDY.md` 4.4절과 동일하게 Godot의 시스템 DPI 인식 한계로 `_scale`은 기본 모니터 기준이며, 배율이 다른 보조 모니터로 옮기면 Windows 스케일링으로 흐려질 수 있다(실기 확인 항목에 기록).
 - **기본 위치**: `MiniTabPlacement.DefaultRect(usable, w, h)` — 기본 모니터 사용 영역 오른쪽 아래 모서리(최소화 뷰와 독립 좌표 저장).
 - **클릭 투과**: 창 전체가 불투명 프레임이므로 `clickThrough = false`.

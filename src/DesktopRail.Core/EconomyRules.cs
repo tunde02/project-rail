@@ -111,7 +111,7 @@ public static class EconomyRules
     public const double UpgradeGrowth = 1.22;
     public const double EngineUpgradeGrowth = 1.42;
     public const double CabinGrowth = 1.32;         // 선실 증설 비용 증가율 (④ 재보정 확정)
-    public const double CabinBaseGear = 34.0;       // 선실 증설 전용 톱니 기본값 (효율 업그레이드 톱니 0 전환 반영)
+    public const double CabinBaseGear = 24.0;       // 선실 증설 전용 톱니 기본값 (2026-11-28 오너 실기 피드백 A-6: 34→24, 약 30% 인하)
     public const int CabinsPerVisualCar = 5;        // 선실 5개마다 그림 칸 +1 (최대 +3 → 총 4칸, A4)
     public const int MaxExtraVisualCars = 3;
 
@@ -194,7 +194,7 @@ public static class EconomyRules
         return (UpgradeBaseCoin(zone) * factor, UpgradeBaseGear(zone) * factor);
     }
 
-    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 기본의 2배, 기본 톱니는 CabinBaseGear(34).</summary>
+    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 기본의 2배, 기본 톱니는 CabinBaseGear(24).</summary>
     public static (double Coins, double Gears) AddCabinCost(ZoneType zone, int currentCabins)
     {
         if (zone == ZoneType.Engine) throw new ArgumentOutOfRangeException(nameof(zone), "Engine does not support cabins.");
