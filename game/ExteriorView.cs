@@ -65,6 +65,7 @@ public sealed class ExteriorView
 
     /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
     private float _railY;
+    private float _referenceWidth;
 
     /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
     public int BackgroundCommandCount { get; private set; }
@@ -80,7 +81,7 @@ public sealed class ExteriorView
     /// 접힘→펼침 전환·오프라인 복귀·다중 역 통과 시 누적 연출 없이 현재 Core 상태로 즉시 스냅한다.
     /// 정차 중이면 정차 위치, 주행 중이면 남은 도착 시간에 해당하는 시퀀스 위치(시퀀스 밖이면 정류장 없음).
     /// </summary>
-    public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize)
+    public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize, float referenceWidth = 0f)
     {
         _initialized = true;
         _lastTotalStops = sim.TotalStops;
@@ -89,7 +90,8 @@ public sealed class ExteriorView
         _departBurstTimer = 0f;
         _lastStationWidth = StationWidthDp * scale;
         _speedFactor = sim.MotionState == TrainMotionState.Running ? 1.0f : 0.0f;
-        _profile = ArrivalSequence.CreateProfile(scale, 0, viewportSize.X, StationWidthDp * scale);
+        _referenceWidth = referenceWidth > 1f ? referenceWidth : viewportSize.X;
+        _profile = ArrivalSequence.CreateProfile(scale, 0, _referenceWidth, StationWidthDp * scale);
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         if (atStation)
             _arrival.CompleteOnArrival(_profile.TotalSeconds);
@@ -101,20 +103,22 @@ public sealed class ExteriorView
         _hasDepartingSilhouette = false;
     }
 
-    public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize, double speedScale = 1.0)
+    public void Update(float dt, TrainSimulation sim, float scale, Vector2 viewportSize, double speedScale = 1.0, float referenceWidth = 0f)
     {
         _animTime += dt;
         _lastSpeedScale = speedScale;
+        float profileWidth = referenceWidth > 1f ? referenceWidth : viewportSize.X;
+        _referenceWidth = profileWidth;
 
         if (!_initialized)
-            SnapToCurrentState(sim, scale, viewportSize);
+            SnapToCurrentState(sim, scale, viewportSize, profileWidth);
 
         var motion = sim.MotionState;
         bool wasAtStation = _prevMotion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         bool isAtStation = motion is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         int deltaStops = sim.TotalStops - _lastTotalStops;
         _lastStationWidth = StationWidthDp * scale;
-        _profile = ArrivalSequence.CreateProfile(scale, 0, viewportSize.X, _lastStationWidth);
+        _profile = ArrivalSequence.CreateProfile(scale, 0, profileWidth, _lastStationWidth);
         _previewItems = ArrivalPreview.Items(_profile, scale);
         _silhouetteFactor = (float)ArrivalPreview.SilhouetteFactor(_profile, _profile.EntryX, SilhouetteRestX(scale));
         double total = _profile.TotalSeconds;
@@ -239,7 +243,9 @@ public sealed class ExteriorView
         {
             _puffTimer = 0f;
             // 굴뚝 위치를 레일 기준 상대 좌표로 저장한다(뷰 전환으로 창 높이가 바뀌어도 연기가 하늘로 떨어져 나가지 않게).
-            Vector2 chimney = new(TrainBounds.End.X - 18f * scale, TrainBounds.Position.Y + 4f * scale - _railY);
+            bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
+            float chimneyOffsetX = hasSprites ? 38f * scale : 18f * scale;
+            Vector2 chimney = new(TrainBounds.End.X - chimneyOffsetX, TrainBounds.Position.Y + 4f * scale - _railY);
             float boost = _departBurstTimer > 0f ? 1.45f : 1.0f;
             _puffs.Add(new SteamPuff
             {
@@ -274,14 +280,18 @@ public sealed class ExteriorView
         _railY = railY;
         float skyTop = viewport.Position.Y;
 
+        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분 중심으로 잘라 보는 카메라 오프셋으로 동작한다.
+        // 이로써 중간 뷰 ↔ 일반 뷰 전환 시 정류장 위치·도착 연출 진행도가 1픽셀도 점프하지 않고 자연스럽게 이어진다.
+        float cameraShiftX = focusLocomotive ? ComputeLocomotiveCameraShiftX(viewport, sim, scale) : 0f;
+
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
         BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
-            afterFarRidge: c => DrawStationSilhouette(c, viewport.Position.X, railY, sim, scale));
+            afterFarRidge: c => DrawStationSilhouette(c, viewport.Position.X + cameraShiftX * 0.25f, railY, sim, scale));
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
-        DrawStations(canvas, viewport, railY, sim, scale);
+        DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
 
         // 5. 석조 아치 고가선 & 침목 레일 (1.0x)
         DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll, scale);
@@ -293,10 +303,32 @@ public sealed class ExteriorView
         DrawTrain(canvas, viewport, railY, sim, buffs, now, scale, focusLocomotive);
     }
 
-    private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale)
+    private float ComputeLocomotiveCameraShiftX(Rect2 viewport, TrainSimulation sim, float scale)
+    {
+        bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
+        float carW = (hasSprites ? 132f : 68f) * scale;
+        float engineW = (hasSprites ? 150f : 82f) * scale;
+        float gap = (hasSprites ? 3f : 6f) * scale;
+
+        float totalW = 0f;
+        int idx = 0;
+        foreach (var entry in sim.OrderedCars())
+        {
+            totalW += (entry.Zone == ZoneType.Engine ? engineW : carW) + (idx > 0 ? gap : 0f);
+            idx++;
+        }
+
+        float refW = _referenceWidth > 1f ? _referenceWidth : viewport.Size.X;
+        float worldStartX = (refW - totalW) * 0.5f;
+        float worldFrontX = worldStartX + totalW;
+        float targetFrontX = viewport.Position.X + viewport.Size.X * 0.72f;
+        return targetFrontX - worldFrontX;
+    }
+
+    private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale, float cameraShiftX)
     {
         float sw = StationWidthDp * scale;
-        float ox = viewport.Position.X;
+        float ox = viewport.Position.X + cameraShiftX;
 
         bool atStationNow = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
 
@@ -451,7 +483,7 @@ public sealed class ExteriorView
 
     private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale)
     {
-        float sh = 82f * scale;
+        float sh = 104f * scale;
         float topY = railY - sh;
 
         var iron = new Color(0.20f, 0.18f, 0.24f, 0.96f);
@@ -526,10 +558,10 @@ public sealed class ExteriorView
     private void DrawTrain(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
-        float carW = (hasSprites ? 86f : 68f) * scale;
-        float engineW = (hasSprites ? 96f : 82f) * scale;
-        float carH = (hasSprites ? 44f : 34f) * scale;
-        float engineH = (hasSprites ? 56f : 34f) * scale;
+        float carW = (hasSprites ? 132f : 68f) * scale;
+        float engineW = (hasSprites ? 150f : 82f) * scale;
+        float carH = (hasSprites ? 68f : 34f) * scale;
+        float engineH = (hasSprites ? 86f : 34f) * scale;
         float gap = (hasSprites ? 3f : 6f) * scale;
         float wheelR = 6f * scale;
 
@@ -554,7 +586,8 @@ public sealed class ExteriorView
             startX = Mathf.Clamp(startX, viewport.Position.X + 12f * scale, Mathf.Max(viewport.Position.X + 12f * scale, viewport.End.X - totalW - 12f * scale));
         }
 
-        float bob = _speedFactor > 0.05f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f;
+        // 스프라이트 적용 시 고속 수직 떨림(bob)을 제거해 레일 위를 묵직하고 안정적으로 주행하게 한다(2026-11-28 오너 실기 피드백).
+        float bob = hasSprites ? 0f : (_speedFactor > 0.05f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f);
         float baseY = hasSprites ? (railY - carH + 1f * scale + bob) : (railY - wheelR * 1.4f - carH + bob);
         float cursorX = startX;
 

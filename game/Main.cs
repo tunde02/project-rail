@@ -156,6 +156,7 @@ public partial class Main : Node2D
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
     private Vector2I _winSize;
+    private float _fullViewportWidthPx;
     private float _exteriorReturnAlpha;
     private bool _collapsedHovered;
     private bool _mediumHovered;
@@ -294,7 +295,7 @@ public partial class Main : Node2D
         _audio?.UpdatePlayback(visualDt);
         UpdateVisualizer(dealt, now, visualDt);
         if (_state != DockState.Collapsed)
-            _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale);
+            _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale, _fullViewportWidthPx);
 
         _cutscene.Update(visualDt);
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);

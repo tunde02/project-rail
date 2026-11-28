@@ -67,13 +67,19 @@ public partial class Main
             _ => BottomStrip(usable, dockedH),
         };
         _winSize = win.Size;
+        _fullViewportWidthPx = usable.Size.X;
         ApplyWindowRect(win);
 
-        // 10.3절 & V1_V2_TECH 3.2절(검토 #20): 접힘→펼침 또는 중간 뷰 진입/이탈 시 이전 창 좌표의 증기·TrainBounds를 비우고 도착 시퀀스를 스냅한다
-        if ((wasCollapsed && state != DockState.Collapsed) || wasMedium != isMedium)
+        // 10.3절: 접힘→펼침 시 누적 연출 없이 현재 상태로 스냅.
+        // 중간 뷰 ↔ 일반 뷰 전환은 동일 기준 폭(_fullViewportWidthPx) 카메라 오프셋을 공유하므로 스냅 없이 자연스럽게 이어지고, 증기만 초기화한다.
+        if (wasCollapsed && state != DockState.Collapsed)
         {
             _exterior.ClearSteamPuffs();
-            _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y));
+            _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _fullViewportWidthPx);
+        }
+        else if (wasMedium != isMedium)
+        {
+            _exterior.ClearSteamPuffs();
         }
 
         // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
