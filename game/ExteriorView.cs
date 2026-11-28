@@ -280,27 +280,33 @@ public sealed class ExteriorView
         _railY = railY;
         float skyTop = viewport.Position.Y;
 
-        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분 중심으로 잘라 보는 카메라 오프셋으로 동작한다.
-        // 이로써 중간 뷰 ↔ 일반 뷰 전환 시 정류장 위치·도착 연출 진행도가 1픽셀도 점프하지 않고 자연스럽게 이어진다.
-        float cameraShiftX = focusLocomotive ? ComputeLocomotiveCameraShiftX(viewport, sim, scale) : 0f;
+        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분(0.72w) 기준으로
+        // 평행 이동해 잘라 보여 주는 단일 카메라(cameraShiftX)로 동작한다.
+        // 원경 역 실루엣·정류장·고가선·열차가 모두 동일한 cameraShiftX를 공유하므로 뷰 전환 시 1픽셀도 어긋나지 않는다.
+        float refW = _referenceWidth > 1f ? _referenceWidth : w;
+        float totalTrainW = ComputeTrainTotalWidth(sim, scale);
+        float worldTrainStartX = ComputeWorldTrainStartX(totalTrainW, refW, scale);
+        float cameraShiftX = focusLocomotive
+            ? (viewport.Position.X + w * 0.72f) - (viewport.Position.X + worldTrainStartX + totalTrainW)
+            : 0f;
 
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
-        BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
-            afterFarRidge: c => DrawStationSilhouette(c, viewport.Position.X + cameraShiftX * 0.25f, railY, sim, scale));
+        BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll - cameraShiftX, scale,
+            afterFarRidge: c => DrawStationSilhouette(c, viewport.Position.X + cameraShiftX, railY, sim, scale));
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
 
         // 5. 석조 아치 고가선 & 침목 레일 (1.0x)
-        DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll, scale);
+        DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll - cameraShiftX, scale);
 
         // 6. 증기 파티클
         DrawSteamPuffs(canvas, railY);
 
-        // 7. 편성 열차 (일반/확대: 화면 정중앙, 중간 뷰: 기관차 앞부분 중심)
-        DrawTrain(canvas, viewport, railY, sim, buffs, now, scale, focusLocomotive);
+        // 7. 편성 열차 (일반 뷰 세계 좌표 + 단일 cameraShiftX)
+        DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale);
     }
 
     private float ComputeTrainTotalWidth(TrainSimulation sim, float scale)
@@ -320,14 +326,10 @@ public sealed class ExteriorView
         return totalW;
     }
 
-    private float ComputeLocomotiveCameraShiftX(Rect2 viewport, TrainSimulation sim, float scale)
+    private static float ComputeWorldTrainStartX(float totalW, float refW, float scale)
     {
-        float totalW = ComputeTrainTotalWidth(sim, scale);
-        float refW = _referenceWidth > 1f ? _referenceWidth : viewport.Size.X;
-        float worldStartX = Mathf.Max(12f * scale, (refW - totalW) * 0.5f);
-        float worldFrontX = worldStartX + totalW;
-        float targetFrontX = viewport.Position.X + viewport.Size.X * 0.72f;
-        return targetFrontX - worldFrontX;
+        float centered = (refW - totalW) * 0.5f;
+        return Mathf.Clamp(centered, 12f * scale, Mathf.Max(12f * scale, refW - totalW - 12f * scale));
     }
 
     private void DrawStations(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, float scale, float cameraShiftX)
@@ -590,7 +592,7 @@ public sealed class ExteriorView
         }
     }
 
-    private void DrawTrain(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive)
+    private void DrawTrain(CanvasItem canvas, float startX, float totalW, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
         float carW = (hasSprites ? 132f : 68f) * scale;
@@ -603,23 +605,6 @@ public sealed class ExteriorView
         _orderedCarsScratch.Clear();
         foreach (var entry in sim.OrderedCars())
             _orderedCarsScratch.Add(entry);
-        float totalW = 0f;
-        for (int i = 0; i < _orderedCarsScratch.Count; i++)
-            totalW += (_orderedCarsScratch[i].Zone == ZoneType.Engine ? engineW : carW) + (i > 0 ? gap : 0f);
-
-        // 중간 뷰(focusLocomotive): 기관차 앞머리를 창 우측 72% 지점에 맞춰 앞부분+주변을 보여 주고 뒤 칸은 왼쪽으로 클리핑
-        float startX;
-        if (focusLocomotive)
-        {
-            float frontAnchorX = viewport.Position.X + viewport.Size.X * 0.72f;
-            startX = frontAnchorX - totalW;
-        }
-        else
-        {
-            // 화면 정중앙 배치 (좁은 해상도에서만 우측 경계 보정)
-            startX = viewport.Position.X + (viewport.Size.X - totalW) * 0.5f;
-            startX = Mathf.Clamp(startX, viewport.Position.X + 12f * scale, Mathf.Max(viewport.Position.X + 12f * scale, viewport.End.X - totalW - 12f * scale));
-        }
 
         // 스프라이트 적용 시 고속 수직 떨림(bob)을 제거해 레일 위를 묵직하고 안정적으로 주행하게 한다(2026-11-28 오너 실기 피드백).
         float bob = hasSprites ? 0f : (_speedFactor > 0.05f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f);
