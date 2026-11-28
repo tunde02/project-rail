@@ -403,9 +403,15 @@ public partial class InteriorPanel : Control
         if (_lastSim is null || _lastInterior is null) return;
         ZoneType sel = _lastInterior.SelectedZone;
         if (_lastSim.TryUpgrade(sel))
+        {
+            AudioController.TryPlaySfx("upgrade");
             ShowFeedback($"{TrainSkin.Active[sel].Name} 효율 Lv.{_lastSim.ZoneOf(sel).Level} 업그레이드!", _lastNow);
+        }
         else
+        {
+            AudioController.TryPlaySfx("denied");
             ShowFeedback("금화가 부족하거나 구간 최대 레벨입니다.", _lastNow);
+        }
     }
 
     private void OnAddCabinPressed()
@@ -418,22 +424,31 @@ public partial class InteriorPanel : Control
             int prevVisual = zs.VisualCarCount;
             if (_lastSim.TryAddCabin(sel))
             {
+                AudioController.TryPlaySfx("car_expand");
                 string carNote = zs.VisualCarCount > prevVisual ? $" (열차 칸 +1 → 총 {_lastSim.TotalVisualCarCount}칸!)" : "";
                 ShowFeedback($"{TrainSkin.Active[sel].Name} 선실 {zs.Cabins}개로 증설 완료!{carNote}", _lastNow);
             }
             else if (_lastSim.IsCabinQueued(sel) && _lastSim.CancelCabinQueue(sel))
+            {
+                AudioController.TryPlaySfx("ui_click");
                 ShowFeedback($"{TrainSkin.Active[sel].Name} 선실 증설 예약을 취소했습니다.", _lastNow);
+            }
             else
+            {
+                AudioController.TryPlaySfx("denied");
                 ShowFeedback("금화·톱니가 부족하거나 구간 최대 선실 수입니다.", _lastNow);
+            }
         }
         else if (_lastSim.ToggleCabinQueue(sel))
         {
+            AudioController.TryPlaySfx("ui_click");
             ShowFeedback(_lastSim.IsCabinQueued(sel)
                 ? $"{TrainSkin.Active[sel].Name} 선실 증설 예약됨 — 다음 역 도착 시 자동 증설!"
                 : $"{TrainSkin.Active[sel].Name} 선실 증설 예약을 취소했습니다.", _lastNow);
         }
         else
         {
+            AudioController.TryPlaySfx("denied");
             ShowFeedback("현재 구간의 최대 선실 수에 도달했습니다.", _lastNow);
         }
     }
@@ -442,6 +457,7 @@ public partial class InteriorPanel : Control
     {
         if (_lastSim is null) return;
         double bought = _lastSim.TryBuyFuel(20.0);
+        AudioController.TryPlaySfx(bought > 0.01 ? "coin" : "denied");
         ShowFeedback(bought > 0.01
             ? $"연료 {bought:0.0} 구매 완료 (단가 {_lastSim.CurrentFuelBuyPrice:0.0}G)"
             : "정류장 정차 중이고 탱크 여유·금화가 있어야 구매할 수 있습니다.", _lastNow);
@@ -456,11 +472,13 @@ public partial class InteriorPanel : Control
         AcceptEvent();
         if (!_lastSim.IsDockedAtStation || _lastSim.Gears < 1.0)
         {
+            AudioController.TryPlaySfx("denied");
             ShowFeedback("정류장 정차 중이고 톱니 1개 이상 보유 시 판매할 수 있습니다.", _lastNow);
             return;
         }
         double req = mb.CtrlPressed ? _lastSim.Gears : (mb.ShiftPressed ? 5.0 : 1.0);
         var (sold, earned) = _lastSim.TrySellGears(req);
+        AudioController.TryPlaySfx(sold > 0.01 ? "coin" : "denied");
         ShowFeedback(sold > 0.01
             ? $"톱니 {sold:0.0}개 판매 완료 (+{earned:0}G, 단가 {_lastSim.CurrentGearSellPrice:0.0}G)"
             : "정류장 정차 중이고 보유 톱니가 있어야 판매할 수 있습니다.", _lastNow);

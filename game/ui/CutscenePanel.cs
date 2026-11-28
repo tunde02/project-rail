@@ -393,6 +393,7 @@ public partial class CutscenePanel : Control
         if (mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
+            AudioController.TryPlaySfx("page_turn");
             AdvanceRequested?.Invoke();
         }
         else if (mb.ButtonIndex == MouseButton.Middle)
@@ -411,7 +412,7 @@ public partial class CutscenePanel : Control
         }
     }
 
-    private void OnNextPressed() => AdvanceRequested?.Invoke();
+    private void OnNextPressed() { AudioController.TryPlaySfx("page_turn"); AdvanceRequested?.Invoke(); }
     private void OnSkipPressed() => SkipRequested?.Invoke();
     private void OnLaterPressed() => LaterRequested?.Invoke();
 }

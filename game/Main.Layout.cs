@@ -24,10 +24,13 @@ public partial class Main
     {
         long applyStart = Stopwatch.GetTimestamp();
         Vector2I oldWinSize = _winSize;
+        DockState prevState = _state;
         bool wasCollapsed = _state == DockState.Collapsed;
         bool wasMedium = _state == DockState.Medium;
         bool isMedium = state == DockState.Medium;
         _state = state;
+        if (oldWinSize.X > 0 && prevState != state)
+            AudioController.TryPlaySfx("view_switch");
         _tooltip.Hide();
         int screen = DisplayServer.GetPrimaryScreen();
         Rect2I usable = DisplayServer.ScreenGetUsableRect(screen);

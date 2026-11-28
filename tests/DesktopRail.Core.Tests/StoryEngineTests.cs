@@ -41,8 +41,10 @@ public class StoryEngineTests
 
         Assert.Equal("ch0", ch0.ChapterId);
         Assert.Equal(0, ch0.Section);
-        Assert.True(ch0.IsDraft);
-        Assert.Contains("[초안]", ch0.Title);
+        Assert.False(ch0.IsDraft);
+        Assert.DoesNotContain("[초안]", ch0.Title);
+        Assert.All(ch0.Events, e => Assert.DoesNotContain("[초안]", e.Title));
+        Assert.All(ch0.PassengerStories, s => Assert.DoesNotContain("[초안]", s.Title));
 
         // M-3 / 테스트 공백 #6: EconomyRules 단일 권위 일정 정합 단언
         Assert.Equal(EconomyRules.SectionCoreStoryCounts[0], ch0.PassengerStories.Count);

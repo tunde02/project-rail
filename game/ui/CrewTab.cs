@@ -503,7 +503,10 @@ public partial class CrewTab : Control
         var sim = _lastSession.Simulation;
         var selected = ResolveSelectedCrew(sim);
         if (selected is not null && sim.UnassignCrew(selected.Id))
+        {
+            AudioController.TryPlaySfx("crew_assign");
             ShowFeedback($"{selected.Name} 배치를 해제했습니다. (재배치는 무료입니다)", _lastNow);
+        }
         _lastStateSignature = "";
     }
 
@@ -516,19 +519,24 @@ public partial class CrewTab : Control
         switch (res)
         {
             case CrewAssignResult.Success:
+                AudioController.TryPlaySfx("crew_assign");
                 string costNote = wasSettled ? "무료 재배치 완료" : cost <= 0.0 ? "첫 승무원 무료 배치 완료" : $"{cost:0}G 정산 배치 완료 (이후 재배치 무료)";
                 ShowFeedback($"{member.Name} → {dest} ({costNote})", now);
                 break;
             case CrewAssignResult.AlreadyAssignedHere:
+                AudioController.TryPlaySfx("ui_click");
                 ShowFeedback($"{member.Name}은(는) 이미 {dest}에 배치되어 있습니다.", now);
                 break;
             case CrewAssignResult.ZoneSlotFull:
+                AudioController.TryPlaySfx("denied");
                 ShowFeedback($"{dest} 승무원 자리가 가득 찼습니다(선실 5개마다 자리 +2).", now);
                 break;
             case CrewAssignResult.InsufficientCoins:
+                AudioController.TryPlaySfx("denied");
                 ShowFeedback($"금화가 부족합니다(최초 배치 비용 {cost:0}G, 보유 {sim.Coins:0}G).", now);
                 break;
             default:
+                AudioController.TryPlaySfx("denied");
                 ShowFeedback("배치에 실패했습니다.", now);
                 break;
         }

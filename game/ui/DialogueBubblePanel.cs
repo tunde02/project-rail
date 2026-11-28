@@ -257,6 +257,7 @@ public partial class DialogueBubblePanel : Control
         if (mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
+            AudioController.TryPlaySfx("page_turn");
             AdvanceRequested?.Invoke();
         }
         else if (mb.ButtonIndex == MouseButton.Right)

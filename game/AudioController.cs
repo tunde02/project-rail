@@ -24,9 +24,14 @@ public partial class AudioController : Node
 
     private const string AsmrResPath = "res://audio/asmr_rail_loop.wav";
     private const string BgmResPath = "res://audio/bgm_main.ogg";
+    private const string BgmFallbackWavPath = "res://audio/bgm_main.wav";
     private const int SfxPoolSize = 6;
     private const float AsmrFadeOutSeconds = 1.0f;
     private const float AsmrFadeInSeconds = 0.4f;
+
+    private static AudioController? _activeInstance;
+
+    public static void TryPlaySfx(string key) => _activeInstance?.PlaySfx(key);
 
     private GameSession? _session;
     private Func<double>? _clockSeconds;
@@ -46,6 +51,7 @@ public partial class AudioController : Node
     public void Initialize(GameSession session, Func<double> clockSeconds)
     {
         Unsubscribe();
+        _activeInstance = this;
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _clockSeconds = clockSeconds ?? throw new ArgumentNullException(nameof(clockSeconds));
 
@@ -209,6 +215,13 @@ public partial class AudioController : Node
         RegisterSfx("alert", "res://audio/sfx_alert.wav");
         RegisterSfx("unlock", "res://audio/sfx_unlock.wav");
         RegisterSfx("ui_click", "res://audio/sfx_ui_click.wav");
+        RegisterSfx("upgrade", "res://audio/sfx_upgrade.wav");
+        RegisterSfx("car_expand", "res://audio/sfx_car_expand.wav");
+        RegisterSfx("coin", "res://audio/sfx_coin.wav");
+        RegisterSfx("crew_assign", "res://audio/sfx_crew_assign.wav");
+        RegisterSfx("denied", "res://audio/sfx_denied.wav");
+        RegisterSfx("page_turn", "res://audio/sfx_page_turn.wav");
+        RegisterSfx("view_switch", "res://audio/sfx_view_switch.wav");
     }
 
     private void RegisterSfx(string key, string resPath)
@@ -236,6 +249,11 @@ public partial class AudioController : Node
                 return ogg;
             }
         }
+
+        // 최종 .ogg가 없으면 임시 합성 WAV(bgm_main.wav)를 폴백 루프로 로드한다(docs/AUDIO_SFX_CHECKLIST.md AUD-02).
+        var wavFallback = LoadWavStream(BgmFallbackWavPath, loop: true);
+        if (wavFallback is not null)
+            return wavFallback;
 
         if (!_bgmMissingLogged)
         {
@@ -363,6 +381,8 @@ public partial class AudioController : Node
 
     public override void _ExitTree()
     {
+        if (_activeInstance == this)
+            _activeInstance = null;
         Unsubscribe();
         if (_asmrPlayer is not null && GodotObject.IsInstanceValid(_asmrPlayer))
         {

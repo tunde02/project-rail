@@ -466,6 +466,7 @@ public partial class Main
 
     private void OnExpandedTabSelected(int tabIndex)
     {
+        AudioController.TryPlaySfx("ui_click");
         switch (tabIndex)
         {
             case 0: SwitchToInteriorView(); break;
@@ -623,6 +624,7 @@ public partial class Main
     private void OnOfflineBadgeClaimed()
     {
         if (_session is null) return;
+        AudioController.TryPlaySfx("coin");
         double now = _clock.Elapsed.TotalSeconds;
         var claim = _session.ClaimOfflineRewards();
         double totalFuel = claim.FuelToTank + claim.FuelToSurplus;
