@@ -5,8 +5,9 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 스토리 대화 말풍선 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-05).
-/// - 화자 초상화 TextureRect 슬롯(0구간 도트 PNG) + 자동 줄바꿈 본문 + 클릭 진행 안내.
+/// 스토리 대화 전용 대형 패널 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-05 + 2026-11-28 오너 결정 A안).
+/// - 창 리사이즈(확대 뷰 강제) 없이 현재 창 우측 하단(또는 여유 공간)에 가로형 대형 대화 카드를 도킹해
+///   화자 초상화(최대 100×100dp, 낮은 창에서는 높이에 맞춰 72~96dp 자동 조절)를 선명하게 보여 준다.
 /// - Collapsed/Medium 또는 컷신 활성 시 Visible=false로 클릭 차단을 보장한다(V1 검토 #3).
 /// </summary>
 public partial class DialogueBubblePanel : Control
@@ -66,57 +67,52 @@ public partial class DialogueBubblePanel : Control
         if (MathF.Abs(scale - _appliedScale) < 0.01f) return;
         _appliedScale = scale;
 
-        int bw = Math.Max(1, Mathf.RoundToInt(1.5f * scale));
+        int bw = Math.Max(1, Mathf.RoundToInt(2f * scale));
         _panelStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0.09f, 0.08f, 0.14f, 0.93f),
+            BgColor = new Color(0.09f, 0.08f, 0.14f, 0.95f),
             BorderColor = UiStyle.BrassBright,
             BorderWidthLeft = bw,
             BorderWidthRight = bw,
             BorderWidthTop = bw,
             BorderWidthBottom = bw,
-            ContentMarginLeft = 10f * scale,
-            ContentMarginRight = 10f * scale,
-            ContentMarginTop = 7f * scale,
-            ContentMarginBottom = 7f * scale,
-            ShadowColor = new Color(0f, 0f, 0f, 0.35f),
-            ShadowSize = Math.Max(2, Mathf.RoundToInt(4f * scale)),
+            ContentMarginLeft = 12f * scale,
+            ContentMarginRight = 12f * scale,
+            ContentMarginTop = 9f * scale,
+            ContentMarginBottom = 9f * scale,
+            ShadowColor = new Color(0f, 0f, 0f, 0.42f),
+            ShadowSize = Math.Max(3, Mathf.RoundToInt(5f * scale)),
         };
         _bubblePanel?.AddThemeStyleboxOverride("panel", _panelStyle);
 
         _portraitStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0.11f, 0.10f, 0.16f, 0.96f),
+            BgColor = new Color(0.11f, 0.10f, 0.16f, 0.98f),
             BorderColor = UiStyle.Brass,
             BorderWidthLeft = bw,
             BorderWidthRight = bw,
             BorderWidthTop = bw,
             BorderWidthBottom = bw,
-            ContentMarginLeft = 1f * scale,
-            ContentMarginRight = 1f * scale,
-            ContentMarginTop = 1f * scale,
-            ContentMarginBottom = 1f * scale,
+            ContentMarginLeft = 2f * scale,
+            ContentMarginRight = 2f * scale,
+            ContentMarginTop = 2f * scale,
+            ContentMarginBottom = 2f * scale,
         };
         _portraitFrame?.AddThemeStyleboxOverride("panel", _portraitStyle);
-        if (_portraitRect is not null)
-        {
-            float ps = Mathf.Round(48f * scale);
-            _portraitRect.CustomMinimumSize = new Vector2(ps, ps);
-        }
 
-        _hbox?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(9f * scale)));
-        _textVBox?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(3f * scale)));
+        _hbox?.AddThemeConstantOverride("separation", Math.Max(6, Mathf.RoundToInt(12f * scale)));
+        _textVBox?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
 
         if (_headerLabel is not null)
-            _headerLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, scale, 8));
+            _headerLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(10.5f, scale, 9));
         if (_bodyLabel is not null)
         {
-            _bodyLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(10.5f, scale, 9));
+            _bodyLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(11.5f, scale, 10));
             _bodyLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
         }
         if (_hintLabel is not null)
         {
-            _hintLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.5f, scale, 8));
+            _hintLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9f, scale, 8));
             _hintLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
         }
     }
@@ -162,6 +158,11 @@ public partial class DialogueBubblePanel : Control
         if (_hintLabel is not null)
             _hintLabel.Text = isLastLine ? "클릭: 닫기 ✕" : "클릭: 다음 ▶";
 
+        // A안: 창 높이에 맞춰 초상화 크기를 최대한 크게(일반 1080p 100dp, 720p·125% 76~88dp) 확보
+        float margin = 12f * scale;
+        float maxPanelH = Mathf.Max(92f * scale, winSize.Y - margin * 2f);
+        float portraitPx = Mathf.Round(Mathf.Clamp(maxPanelH - 28f * scale, 68f * scale, 104f * scale));
+
         Texture2D? portrait = ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName);
         if (_portraitFrame is not null && _portraitRect is not null)
         {
@@ -169,6 +170,7 @@ public partial class DialogueBubblePanel : Control
             if (portrait is not null)
             {
                 _portraitRect.Texture = portrait;
+                _portraitRect.CustomMinimumSize = new Vector2(portraitPx, portraitPx);
                 if (_portraitStyle is not null)
                     _portraitStyle.BorderColor = UiStyle.SpeakerColor(line.Speaker);
             }
@@ -177,46 +179,42 @@ public partial class DialogueBubblePanel : Control
         if (_panelStyle is not null)
         {
             Color border = UiStyle.NarrativeKindColor(current.Kind);
-            border.A = 0.88f;
+            border.A = 0.90f;
             _panelStyle.BorderColor = border;
         }
 
-        bool hudHiddenPanel = panelCoversCenter && hudRect.Size.X <= 1f && expandedRect.Size.X > 1f;
-        float panelRightSpace = hudHiddenPanel ? (winSize.X - expandedRect.End.X - 28f * scale) : 0f;
-        bool useRightOfPanel = hudHiddenPanel && panelRightSpace >= 200f * scale;
-
-        float maxBubbleW;
-        if (hudHiddenPanel)
-        {
-            maxBubbleW = useRightOfPanel
-                ? Mathf.Clamp(panelRightSpace, 210f * scale, 440f * scale)
-                : Mathf.Clamp(expandedRect.Size.X - 24f * scale, 190f * scale, 440f * scale);
-        }
-        else if (panelCoversCenter)
-        {
-            maxBubbleW = Mathf.Clamp(winSize.X - hudRect.End.X - 36f * scale, 220f * scale, 440f * scale);
-        }
-        else
-        {
-            maxBubbleW = Mathf.Min(winSize.X - 32f * scale, 440f * scale);
-        }
-
-        if (_bubblePanel is null || maxBubbleW < 140f * scale)
+        if (_bubblePanel is null)
         {
             Visible = false;
             return;
         }
 
-        float portraitExtra = portrait is not null ? 62f * scale : 0f;
-        float textW = Mathf.Max(140f * scale, maxBubbleW - portraitExtra - 24f * scale);
-        if (_bodyLabel is not null)
-            _bodyLabel.CustomMinimumSize = new Vector2(Mathf.Min(textW, 330f * scale), 0f);
+        bool hudHiddenPanel = panelCoversCenter && hudRect.Size.X <= 1f && expandedRect.Size.X > 1f;
+        float panelRightSpace = hudHiddenPanel ? (winSize.X - expandedRect.End.X - 24f * scale) : 0f;
+        bool useRightOfPanel = hudHiddenPanel && panelRightSpace >= 320f * scale;
 
-        _bubblePanel.ResetSize();
-        Vector2 minSz = _bubblePanel.GetCombinedMinimumSize();
-        float bubbleW = Mathf.Clamp(minSz.X, Mathf.Min(230f * scale, maxBubbleW), maxBubbleW);
-        _bubblePanel.Size = new Vector2(bubbleW, 0f);
-        float bubbleH = Mathf.Max(minSz.Y, _bubblePanel.GetCombinedMinimumSize().Y);
+        float maxBubbleW;
+        if (hudHiddenPanel)
+        {
+            maxBubbleW = useRightOfPanel
+                ? Mathf.Clamp(panelRightSpace, 320f * scale, 560f * scale)
+                : Mathf.Clamp(expandedRect.Size.X - 24f * scale, 280f * scale, 560f * scale);
+        }
+        else if (hudRect.Size.X > 1f)
+        {
+            // 일반 뷰(18% 바): 좌측 CompactHud와 겹치지 않는 우측 공간에 가로형 대형 대화 패널 배치
+            float rightAvail = winSize.X - hudRect.End.X - 28f * scale;
+            maxBubbleW = rightAvail >= 320f * scale
+                ? Mathf.Clamp(rightAvail, 320f * scale, 560f * scale)
+                : Mathf.Min(winSize.X - 24f * scale, 520f * scale);
+        }
+        else
+        {
+            maxBubbleW = Mathf.Min(winSize.X - 32f * scale, 560f * scale);
+        }
+
+        float bubbleW = Mathf.Clamp(540f * scale, Mathf.Min(320f * scale, maxBubbleW), maxBubbleW);
+        float bubbleH = Mathf.Clamp(portraitPx + 26f * scale, 104f * scale, maxPanelH);
 
         float bx;
         float by;
@@ -224,9 +222,7 @@ public partial class DialogueBubblePanel : Control
         {
             if (useRightOfPanel)
             {
-                float minX = expandedRect.End.X + 12f * scale;
-                float maxX = Mathf.Max(minX, winSize.X - bubbleW - 16f * scale);
-                bx = Mathf.Clamp(minX, minX, maxX);
+                bx = Mathf.Clamp(winSize.X - bubbleW - 14f * scale, expandedRect.End.X + 12f * scale, winSize.X - bubbleW - 10f * scale);
                 by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 40f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
             }
             else
@@ -235,26 +231,11 @@ public partial class DialogueBubblePanel : Control
                 by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 12f * scale, expandedRect.Position.Y + 44f * scale, winSize.Y - bubbleH - 8f * scale);
             }
         }
-        else if (panelCoversCenter)
-        {
-            bx = Mathf.Clamp(winSize.X - bubbleW - 18f * scale, hudRect.End.X + 12f * scale, winSize.X - bubbleW - 10f * scale);
-            by = Mathf.Clamp(hudRect.Position.Y, 8f * scale, winSize.Y - bubbleH - 8f * scale);
-        }
         else
         {
-            float anchorX = trainBounds.Size.X > 1f ? trainBounds.GetCenter().X : winSize.X * 0.5f;
-            float anchorTopY = trainBounds.Size.Y > 1f ? trainBounds.Position.Y : winSize.Y * 0.55f;
-
-            bx = Mathf.Clamp(anchorX - bubbleW * 0.5f, 12f * scale, winSize.X - bubbleW - 12f * scale);
-            by = Mathf.Clamp(anchorTopY - bubbleH - 12f * scale, 6f * scale, winSize.Y - bubbleH - 10f * scale);
-
-            var tentative = new Rect2(bx, by, bubbleW, bubbleH);
-            if (hudRect.Size.X > 1f && tentative.Intersects(hudRect.Grow(4f * scale)))
-            {
-                float shiftedX = hudRect.End.X + 12f * scale;
-                if (shiftedX + bubbleW <= winSize.X - 8f * scale)
-                    bx = shiftedX;
-            }
+            // 일반 뷰·순수 외부 뷰: 창 우측 하단에 안정적으로 도킹 (창 리사이즈 0, 초상화 100dp 선명 표시)
+            bx = Mathf.Clamp(winSize.X - bubbleW - 16f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
+            by = Mathf.Clamp(winSize.Y - bubbleH - 12f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
         }
 
         _bubblePanel.Position = new Vector2(Mathf.Round(bx), Mathf.Round(by));
