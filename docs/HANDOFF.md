@@ -40,6 +40,7 @@
            1. **온전한 개별 도트 구름 6종 시트 1장** (2×3 그리드, 순수 초록 `#00FF00` 배경, 각 구름 사방이 완전히 닫힌 독립 도트 구름 — 잘린 단면 0px)
            2. **서로 다른 황혼 도시 구역 심리스 타일 2~3장** (`city_twilight.png` 레퍼런스 고정, 16:9, `#FF00FF` 또는 `#00FF00` 배경, 구시가지·주택가·공장지구 등 서로 다른 실루엣 + 바닥선·지붕 높이 정합)
            3. **먼 산맥·비행선 도트 타일 1~2장** (`#00FF00` 배경, 대기 원근감 보랏빛 산맥·희미한 첨탑·스팀펑크 비행선 — 앞쪽 도시와 실루엣 분리)
+           4. **기관차 증기 4프레임 스프라이트 시트 1장** (2×2 그리드, `#00FF00` 또는 `#FF00FF` 배경, 피어오름→부풂→흩어짐→연기 고리 4단계 도트 뭉게연기 → `ExteriorView.DrawSteamPuffs` 교체, 2026-11-29 오너 확정)
     3. ~~**도트 한글 폰트 적용**: 상업용 무료 도트 한글 폰트(둥근모꼴/갈무리 등) 검토·도입 및 전체 Control UI 테마(`ThemeDB`/공용 폰트) 적용.~~ **완료**(11-28, **Galmuri11 v2.40.4 (OFL-1.1)** `game/assets/fonts/Galmuri11.ttf` + `OFL-1.1-Galmuri.txt` 도입, `ArtAssets.LoadUiFont()`/`LoadUiTheme()` 비안티앨리어싱 도트 렌더링 + `ThemeDB.FallbackFont` 기호 폴백 체인, 전체 13개 Control 장면·팝업 메뉴·2D 렌더러 6곳 일괄 적용, `ClearCache()` 정리, 컷신·HUD·확장 탭 3종 육안 검수·데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
     4. ~~**대본 `[초안]` 정리 및 BGM/SFX 보강**: `game/data/story_ch0.json` `[초안]` 태그 34곳 제거·대사/도감 감상문 최종 다듬기 + `bgm_main.ogg`/SFX 보강.~~ **완료**(11-29, `story_ch0.json` 33곳·`codex_ch0.json` 5곳 `[초안]` 제거 및 `isDraft: false`·승무원 요약 다듬기·`StoryEngineTests` 단언 갱신 + `docs/AUDIO_SFX_CHECKLIST.md` 전수 체크리스트 `AUD-01~AUD-20` 작성 + `bgm_main.wav` 황혼 오르골 루프 및 신규 SFX 7종 생성·`AudioController`/UI 전량 연결, 데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
 
