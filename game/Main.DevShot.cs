@@ -330,10 +330,11 @@ public partial class Main
                         message = $"expected Medium view {expectedMedium}, got {_mediumSize}";
                         return SmokeStepResult.Failed;
                     }
-                    if (host._hudRect.Size.X > 0f || host._stayBtnRect.Size.X > 0f || host._handleRect.Size.X > 0f
+                    if (host._hudRect.Size.X > 0f || (host._compactHud?.Visible ?? false) || (host._hudOverlays?.Visible ?? false)
+                        || (host._bubblePanel?.Visible ?? false) || (host._cutscenePanel?.Visible ?? false)
                         || host._exteriorReturnBtnRect.Size.X > 0f || host._dialogueBadgeRect.Size.X > 0f)
                     {
-                        message = $"Medium view leaked non-empty hitboxes (hud={host._hudRect}, stay={host._stayBtnRect}, extRet={host._exteriorReturnBtnRect})";
+                        message = $"Medium view leaked non-empty hitboxes/controls (hud={host._hudRect}, compactHud={host._compactHud?.Visible}, extRet={host._exteriorReturnBtnRect})";
                         return SmokeStepResult.Failed;
                     }
 

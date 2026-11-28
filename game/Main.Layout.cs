@@ -85,14 +85,12 @@ public partial class Main
         if (state == DockState.Collapsed)
         {
             _hudRect = new Rect2(0, 0, collapsedSize.X, collapsedSize.Y);
-            _handleRect = _hudRect;
-            _stayBtnRect = _exteriorBtnRect = new Rect2();
         }
         else if (state == DockState.Medium)
         {
             // 검토 #2: 중간 뷰는 전용 _mediumRect를 쓰고 일반/확장/외부 HUD 히트박스를 전부 비워 유령 클릭을 원천 차단한다
             _mediumRect = new Rect2(0, 0, win.Size.X, win.Size.Y);
-            _hudRect = _handleRect = _stayBtnRect = _exteriorBtnRect = new Rect2();
+            _hudRect = new Rect2();
         }
         else
         {
@@ -104,17 +102,11 @@ public partial class Main
             {
                 var hud = HudDp * _scale;
                 _hudRect = new Rect2(Px(MarginDp), Mathf.Max(Px(4), win.Size.Y - hud.Y - Px(8)), hud.X, hud.Y);
-                float handle = Px(HandleDp);
-                _handleRect = new Rect2(_hudRect.End.X - handle - Px(6), _hudRect.Position.Y + Px(6), handle, handle);
-
-                float btnW = Px(62), btnH = Px(23);
-                _stayBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _handleRect.End.Y + Px(5), btnW, btnH);
-                _exteriorBtnRect = new Rect2(_hudRect.End.X - btnW - Px(6), _stayBtnRect.End.Y + Px(5), btnW, btnH);
             }
             else
             {
-                // H4: 컴팩트 HUD 숨김 시 모든 HUD 버튼 히트박스를 비워 유령 클릭 0건 보장
-                _hudRect = _handleRect = _stayBtnRect = _exteriorBtnRect = new Rect2();
+                // H4: 컴팩트 HUD 숨김 시 _hudRect를 비워 CompactHud Control과 배치 기준을 숨긴다
+                _hudRect = new Rect2();
             }
 
             if (isPanelExpanded)
@@ -523,8 +515,9 @@ public partial class Main
         }
 
         // 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
+        Rect2 compactStayRect = _compactHud?.StayButtonRect ?? new Rect2();
         bool overStayBtn = (_state == DockState.Expanded && IsPanelExpandedView && _panelStayBtnRect.Size.X > 1f && _panelStayBtnRect.HasPoint(localMouse))
-            || (_hudRect.Size.X > 1f && _stayBtnRect.Size.X > 1f && _stayBtnRect.HasPoint(localMouse));
+            || (compactStayRect.Size.X > 1f && compactStayRect.HasPoint(localMouse));
         if (overStayBtn)
         {
             string live = Sim.MotionState == TrainMotionState.StayingAtStation

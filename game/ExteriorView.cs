@@ -525,10 +525,12 @@ public sealed class ExteriorView
 
     private void DrawTrain(CanvasItem canvas, Rect2 viewport, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive)
     {
-        float carW = 68f * scale;
-        float engineW = 82f * scale;
-        float carH = 34f * scale;
-        float gap = 6f * scale;
+        bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
+        float carW = (hasSprites ? 86f : 68f) * scale;
+        float engineW = (hasSprites ? 96f : 82f) * scale;
+        float carH = (hasSprites ? 44f : 34f) * scale;
+        float engineH = (hasSprites ? 56f : 34f) * scale;
+        float gap = (hasSprites ? 3f : 6f) * scale;
         float wheelR = 6f * scale;
 
         _orderedCarsScratch.Clear();
@@ -553,7 +555,7 @@ public sealed class ExteriorView
         }
 
         float bob = _speedFactor > 0.05f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f;
-        float baseY = railY - wheelR * 1.4f - carH + bob;
+        float baseY = hasSprites ? (railY - carH + 1f * scale + bob) : (railY - wheelR * 1.4f - carH + bob);
         float cursorX = startX;
 
         var brass = new Color(0.80f, 0.62f, 0.32f);
@@ -564,11 +566,45 @@ public sealed class ExteriorView
             var (zone, _, car) = _orderedCarsScratch[i];
             float w = zone == ZoneType.Engine ? engineW : carW;
             float buffLevel = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
+            Texture2D? sprite = hasSprites ? ArtAssets.LoadTrainCar(zone) : null;
 
             if (i > 0)
-                canvas.DrawRect(new Rect2(cursorX - gap, baseY + carH - 10f * scale, gap, 4f * scale), darkIron);
+            {
+                float couplerY = hasSprites ? (railY - 12f * scale + bob) : (baseY + carH - 10f * scale);
+                canvas.DrawRect(new Rect2(cursorX - gap - 1f * scale, couplerY, gap + 2f * scale, 3f * scale), darkIron);
+            }
 
-            if (zone == ZoneType.Engine)
+            if (sprite is not null)
+            {
+                float targetH = zone == ZoneType.Engine ? engineH : carH;
+                Vector2 texSize = sprite.GetSize();
+                float drawW = texSize.Y > 0f ? targetH * (texSize.X / texSize.Y) : w;
+                float offsetX = (w - drawW) * 0.5f;
+                float drawY = railY - targetH + 1f * scale + bob;
+                var destRect = new Rect2(Mathf.Round(cursorX + offsetX), Mathf.Round(drawY), Mathf.Round(drawW), Mathf.Round(targetH));
+
+                // 버프 활성 시 은은한 온기 하이라이트
+                var look = TrainSkin.Active[zone];
+                Color tint = Colors.White.Lerp(look.WindowLit.Lightened(0.45f), buffLevel * 0.14f);
+                canvas.DrawTextureRect(sprite, destRect, tile: false, modulate: tint);
+
+                if (zone == ZoneType.Engine)
+                {
+                    float beamAlpha = sim.MotionState == TrainMotionState.StalledOutOfFuel
+                        ? 0.08f + 0.08f * Mathf.Sin(_animTime * 4f)
+                        : 0.24f + buffLevel * 0.10f;
+                    var lampOrigin = new Vector2(destRect.End.X - 10f * scale, destRect.Position.Y + destRect.Size.Y * 0.34f);
+                    canvas.DrawPolygon(
+                        new[]
+                        {
+                            lampOrigin,
+                            lampOrigin + new Vector2(115f * scale, -14f * scale),
+                            lampOrigin + new Vector2(115f * scale, 26f * scale),
+                        },
+                        new[] { new Color(1.0f, 0.85f, 0.45f, beamAlpha) });
+                }
+            }
+            else if (zone == ZoneType.Engine)
                 DrawLocomotive(canvas, cursorX, baseY, w, carH, wheelR, buffLevel, sim.MotionState, scale, brass, darkIron);
             else
                 DrawCarriage(canvas, cursorX, baseY, w, carH, wheelR, zone, car.Level, buffLevel, scale, brass, darkIron);
@@ -576,7 +612,9 @@ public sealed class ExteriorView
             cursorX += w + gap;
         }
 
-        TrainBounds = new Rect2(startX - 4f * scale, baseY - 16f * scale, totalW + 8f * scale, carH + wheelR * 2.2f + 16f * scale);
+        float topBound = hasSprites ? (railY - engineH + bob) : (baseY - 16f * scale);
+        float boundH = hasSprites ? (engineH + 4f * scale) : (carH + wheelR * 2.2f + 16f * scale);
+        TrainBounds = new Rect2(startX - 4f * scale, topBound, totalW + 8f * scale, boundH);
     }
 
     private void DrawCarriage(CanvasItem canvas, float x, float y, float w, float h, float wheelR,

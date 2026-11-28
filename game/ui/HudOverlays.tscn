@@ -1,0 +1,57 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/HudOverlays.cs" id="1"]
+
+[node name="HudOverlays" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="DialogueBadgeButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "💬 새 대화"
+
+[node name="SceneBadgeButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "▶ 새 장면"
+
+[node name="JournalBadgeButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "✉ 놓친 대사"
+
+[node name="ExteriorReturnButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "◀ 패널"
+
+[node name="DevButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "DEV 40×"
+
+[node name="StatusBanner" type="PanelContainer" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+
+[node name="StatusLabel" type="Label" parent="StatusBanner"]
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="ExteriorHintLabel" type="Label" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+horizontal_alignment = 2
+text = "우클릭: 뷰 메뉴  |  우상단 [◀ 패널]: 복귀"

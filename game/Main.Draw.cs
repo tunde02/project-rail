@@ -48,47 +48,21 @@ public partial class Main
         var fullViewport = new Rect2(Vector2.Zero, winVec);
         _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale);
 
-        // 외부 주행 뷰에서 HUD 숨김(순수 풍경) 시: 비방해 말풍선 + 은은한 조작 힌트 + 호버 [◀ 패널] 버튼만 표시
+        // 외부 주행 뷰에서 HUD 숨김(순수 풍경) 시: 2D 배경만 그림(말풍선·배지·힌트·복귀·DEV 버튼은 Control 장면 전담)
         if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior)
-        {
-            _bubble.Draw(this, winVec, _exterior.TrainBounds, new Rect2(), panelCoversCenter: false, _scale);
-            DrawDialogueBadge(now);
-            DrawString(ThemeDB.FallbackFont, new Vector2(_winSize.X - Px(260), _winSize.Y - Px(10)),
-                "우클릭: 뷰 메뉴  |  우상단 [◀ 패널]: 복귀",
-                HorizontalAlignment.Right, Px(248), Fs(FontDp - 1), new Color(0.95f, 0.90f, 0.78f, 0.65f));
-            DrawExteriorReturnButton();
-            if (_devStoryMode && _devBtnRect.Size.X > 1f)
-                DrawDevButton();
             return;
-        }
 
-        // 2. 컷신 오버레이 또는 확장 5탭 패널 (IsPanelExpandedView 가드 필수 — 3.4절 M1)
+        // 2. 컷신 해금 클라이맥스 2D 무대(카드는 CutscenePanel Control 전담) 또는 확장 5탭 패널 (IsPanelExpandedView 가드 필수 — 3.4절 M1)
         if (_cutscene.IsActive)
         {
-            _cutscene.Draw(this, winVec, _hudRect, _scale);
+            _cutscene.DrawStage(this, winVec, _hudRect, _scale);
         }
         else if (_state == DockState.Expanded && IsPanelExpandedView)
         {
             DrawExpandedChrome(brass, dark, now);
         }
 
-        // 3. 비방해 말풍선 (컷신 재생 중엔 숨김)
-        if (!_cutscene.IsActive)
-        {
-            bool panelCoversCenter = _state == DockState.Expanded && IsPanelExpandedView;
-            _bubble.Draw(this, winVec, _exterior.TrainBounds, _hudRect, panelCoversCenter, _scale, _expandedRect);
-        }
-
-        // 4. 컴팩트 HUD(숨김 상태 제외) + 알림/우체통 배지 + 외부 뷰 호버 복귀 버튼 + (--dev-story 전용) [DEV] 버튼
-        if (_hudRect.Size.X > 1f)
-            DrawCompactHud(brass, dark, now);
-        DrawNotificationBadges(brass, now);
-        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
-            DrawExteriorReturnButton();
-        if (_devStoryMode && _devBtnRect.Size.X > 1f)
-            DrawDevButton();
-
-        DrawStatusOrErrorBanner(now);
+        // 컴팩트 HUD(UI-03)·배지/토스트/복귀/DEV(UI-04)·말풍선(UI-05)·컷신 카드(UI-06)는 ControlOverlayLayer가 전담한다.
         _tooltip.Draw(this, winVec, _scale);
     }
 
@@ -121,89 +95,6 @@ public partial class Main
             borderCol = _mediumHovered ? UiStyle.BrassBright : brass;
         }
         DrawRect(fullRect, borderCol, filled: false, width: borderW);
-    }
-
-    private void DrawExteriorReturnButton()
-    {
-        if (_exteriorReturnBtnRect.Size.X <= 1f || _exteriorReturnAlpha <= 0.02f) return;
-        var font = ThemeDB.FallbackFont;
-        float a = _exteriorReturnAlpha;
-        DrawRect(_exteriorReturnBtnRect, new Color(0.11f, 0.10f, 0.16f, 0.86f * a));
-        DrawRect(_exteriorReturnBtnRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, 0.85f * a),
-            filled: false, width: Mathf.Max(1f, Px(1.3f)));
-        int fs = Fs(FontDp - 1);
-        DrawString(font, new Vector2(_exteriorReturnBtnRect.Position.X + Px(2), CenteredBaseline(_exteriorReturnBtnRect, fs)), "◀ 패널",
-            HorizontalAlignment.Center, _exteriorReturnBtnRect.Size.X - Px(4), fs,
-            new Color(UiStyle.TextPrimary.R, UiStyle.TextPrimary.G, UiStyle.TextPrimary.B, a));
-    }
-
-    private void DrawStatusOrErrorBanner(double now)
-    {
-        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
-        string? text = null;
-        Color color = UiStyle.BrassBright;
-        if (hasActiveToast)
-        {
-            text = _statusToastText;
-            color = UiStyle.BrassBright;
-        }
-        else if (_storyLoadError != null)
-        {
-            text = $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}";
-            color = new Color(1f, 0.55f, 0.32f);
-        }
-        else if (_saveReadOnlyReason != null)
-        {
-            text = $"⚠ {_saveReadOnlyReason}";
-            color = UiStyle.AlertAmber;
-        }
-        else if (_listenerError != null)
-        {
-            text = $"키보드 감지 실패: {_listenerError}";
-            color = new Color(1f, 0.4f, 0.4f);
-        }
-
-        if (text is null) return;
-
-        var font = ThemeDB.FallbackFont;
-        if (_hudRect.Size.X > 1f)
-        {
-            int fs = Fs(FontDp - 1);
-            float maxBannerW = Mathf.Max(Px(120), _winSize.X - Px(40));
-            float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
-            float bannerH = Px(20);
-            float bannerY = Mathf.Max(Px(4), _hudRect.Position.Y - bannerH - Px(4));
-            var banner = new Rect2(_hudRect.Position.X, bannerY, textW + Px(16), bannerH);
-            DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.94f));
-            DrawRect(banner, new Color(color.R, color.G, color.B, 0.70f), filled: false, width: Mathf.Max(1f, Px(1)));
-            DrawString(font, banner.Position + new Vector2(Px(8), Px(14)),
-                text, HorizontalAlignment.Left, banner.Size.X - Px(16), fs, color);
-        }
-        else if (_expandedRect.Size.X > 1f)
-        {
-            // M-2: 패널 뷰에서 지속 오류는 DrawExpandedChrome의 탭 바 아래 전용 20dp 스트립에 이미 표시됨(하단 푸터 가림 0px).
-            // 일시 토스트도 헤더 중앙 요약 공간에 표시됐으면 건너뛰고, 좁은 창에서만 상단 경계에 짧게 폴백 표시한다.
-            if (!hasActiveToast || _expandedHeaderToastDrawn) return;
-
-            float bannerH = Px(20);
-            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(460));
-            var banner = new Rect2(_expandedRect.Position.X + Px(12), _expandedContentRect.Position.Y + Px(2), bannerW, bannerH);
-            DrawRect(banner, new Color(0.06f, 0.05f, 0.10f, 0.92f));
-            DrawRect(banner, new Color(color.R, color.G, color.B, 0.55f), filled: false, width: Mathf.Max(1f, Px(1)));
-            DrawString(font, banner.Position + new Vector2(Px(8), Px(14)), text,
-                HorizontalAlignment.Left, banner.Size.X - Px(16), Fs(FontDp - 1), color);
-        }
-    }
-
-    private void DrawDevButton()
-    {
-        var font = ThemeDB.FallbackFont;
-        DrawRect(_devBtnRect, new Color(0.24f, 0.14f, 0.08f, 0.94f));
-        DrawRect(_devBtnRect, UiStyle.AlertAmber, filled: false, width: Mathf.Max(1f, Px(1.4f)));
-        string label = $"DEV {_simSpeedScale:0}×";
-        int fs = Fs(FontDp - 1.5f);
-        DrawString(font, new Vector2(_devBtnRect.Position.X + Px(2), CenteredBaseline(_devBtnRect, fs)), label,
-            HorizontalAlignment.Center, _devBtnRect.Size.X - Px(4), fs, UiStyle.BrassBright);
     }
 
     private void DrawExpandedChrome(Color brass, Color dark, double now)
@@ -365,167 +256,5 @@ public partial class Main
             HorizontalAlignment.Center, r.Size.X - Px(8), fs, active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
         if (highlightDot && !active)
             DrawCircle(new Vector2(r.End.X - Px(6), r.Position.Y + Px(6)), Px(2.8f), UiStyle.UnreadDot);
-    }
-
-    /// <summary>15.2절: 확인 대기 스토리 대화 알림(맥동 테두리 + 건수). 누르면 말풍선이 열린다.</summary>
-    private void DrawDialogueBadge(double now)
-    {
-        int pending = Story.PendingStoryDialogueCount;
-        if (_dialogueBadgeRect.Size.X <= 1f || pending <= 0 || _bubble.IsOpen) return;
-
-        var font = ThemeDB.FallbackFont;
-        float pulse = 0.65f + 0.35f * Mathf.Sin((float)(now * Math.Tau / 1.8));
-        string label = "💬 새 대화";
-        if (pending > 1) label += $" ({pending})";
-        DrawRect(_dialogueBadgeRect, new Color(0.14f, 0.24f, 0.30f, 0.97f));
-        DrawRect(_dialogueBadgeRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, pulse),
-            filled: false, width: Mathf.Max(1.5f, Px(1.8f)));
-        DrawCircle(new Vector2(_dialogueBadgeRect.Position.X + Px(8), _dialogueBadgeRect.GetCenter().Y), Px(3), UiStyle.UnreadDot);
-        DrawString(font, new Vector2(_dialogueBadgeRect.Position.X + Px(12), CenteredBaseline(_dialogueBadgeRect, Fs(FontDp - 1))), label,
-            HorizontalAlignment.Center, _dialogueBadgeRect.Size.X - Px(16), Fs(FontDp - 1), new Color(0.88f, 0.97f, 1.00f));
-    }
-
-    private void DrawNotificationBadges(Color brass, double now)
-    {
-        var font = ThemeDB.FallbackFont;
-        float pulse = 0.75f + 0.25f * Mathf.Sin((float)(now * 3.6));
-        DrawDialogueBadge(now);
-
-        int pendingNotifCutscenes = PendingNotificationCutsceneCount();
-        if (_sceneBadgeRect.Size.X > 1f && pendingNotifCutscenes > 0)
-        {
-            string label = pendingNotifCutscenes > 1 ? $"▶ 새 장면 ({pendingNotifCutscenes})" : "▶ 새 장면";
-            DrawRect(_sceneBadgeRect, new Color(0.36f, 0.22f, 0.10f, 0.96f));
-            DrawRect(_sceneBadgeRect, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, pulse),
-                filled: false, width: Mathf.Max(1.5f, Px(1.6f)));
-            DrawString(font, new Vector2(_sceneBadgeRect.Position.X + Px(4), CenteredBaseline(_sceneBadgeRect, Fs(FontDp - 1))), label,
-                HorizontalAlignment.Center, _sceneBadgeRect.Size.X - Px(8), Fs(FontDp - 1), UiStyle.BrassBright);
-        }
-
-        int unreadDialogue = UnreadDialogueBadgeCount();
-        if (_journalBadgeRect.Size.X > 1f && unreadDialogue > 0)
-        {
-            string label = $"✉ 놓친 대사 {unreadDialogue}";
-            DrawRect(_journalBadgeRect, new Color(0.16f, 0.14f, 0.22f, 0.95f));
-            DrawRect(_journalBadgeRect, brass, filled: false, width: Mathf.Max(1f, Px(1.4f)));
-            DrawCircle(new Vector2(_journalBadgeRect.Position.X + Px(8), _journalBadgeRect.GetCenter().Y), Px(3), UiStyle.UnreadDot);
-            DrawString(font, new Vector2(_journalBadgeRect.Position.X + Px(12), CenteredBaseline(_journalBadgeRect, Fs(FontDp - 1))), label,
-                HorizontalAlignment.Center, _journalBadgeRect.Size.X - Px(16), Fs(FontDp - 1), UiStyle.TextPrimary);
-        }
-    }
-
-    private void DrawCompactHud(Color brass, Color dark, double now)
-    {
-        var font = ThemeDB.FallbackFont;
-        float borderW = Mathf.Max(1, Px(2f));
-        DrawRect(_hudRect, dark);
-        DrawRect(_hudRect, brass, filled: false, width: borderW);
-
-        string motionText = FormatMotionShort();
-        string topLine = $"{Sim.Coins:0}G  |  톱니 {Sim.Gears:0}  |  연료 {Sim.TankRatio * 100:0}%  |  {motionText}";
-        DrawString(font, _hudRect.Position + new Vector2(Px(10), Px(17)), topLine,
-            HorizontalAlignment.Left, _hudRect.Size.X - Px(76), Fs(FontDp - 1), new Color(0.95f, 0.90f, 0.76f));
-
-        float inset = Px(10);
-        float rightControlsW = Px(68);
-        DrawGaugeBars(new Rect2(
-            _hudRect.Position + new Vector2(inset, Px(24)),
-            new Vector2(_hudRect.Size.X - rightControlsW - inset * 2, _hudRect.Size.Y - Px(30))), compact: false);
-
-        // 손잡이 (좌클릭 확장/복귀, 우클릭 접기)
-        DrawRect(_handleRect, brass);
-        var c = _handleRect.GetCenter();
-        float a = _state == DockState.Docked ? 1 : -1;
-        float w = Px(6), h = Px(3);
-        DrawLine(c + new Vector2(-w, h * a), c + new Vector2(0, -h * a), dark, borderW);
-        DrawLine(c + new Vector2(0, -h * a), c + new Vector2(w, h * a), dark, borderW);
-
-        // 머무르기 버튼
-        var (stayLabel, staying) = GetStayButtonVisual(compact: true);
-        DrawMiniButton(_stayBtnRect, stayLabel, staying, brass, font);
-
-        // 외부 주행 뷰 / 일반 뷰 전환 버튼
-        bool isExt = _view == ActiveView.ExteriorView;
-        DrawMiniButton(_exteriorBtnRect, isExt ? "일반뷰" : "외부뷰", isExt, brass, font);
-    }
-
-    private void DrawMiniButton(Rect2 r, string label, bool highlighted, Color brass, Font font, bool eventAccent = false)
-    {
-        Color bg = eventAccent
-            ? new Color(0.16f, 0.28f, 0.34f, 0.96f)
-            : (highlighted ? new Color(0.36f, 0.27f, 0.14f, 0.95f) : new Color(0.16f, 0.15f, 0.21f, 0.92f));
-        Color border = eventAccent ? UiStyle.BrassBright : (highlighted ? brass : new Color(brass.R, brass.G, brass.B, 0.55f));
-        Color fg = eventAccent ? new Color(0.84f, 0.95f, 1.00f) : (highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
-        DrawRect(r, bg);
-        DrawRect(r, border, filled: false, width: Mathf.Max(1, Px(1f)));
-        int fs = Fs(FontDp - 1);
-        DrawString(font, new Vector2(r.Position.X + Px(2), CenteredBaseline(r, fs)), label,
-            HorizontalAlignment.Center, r.Size.X - Px(4), fs, fg);
-    }
-
-    private void DrawGaugeBars(Rect2 area, bool compact)
-    {
-        double now = _clock.Elapsed.TotalSeconds;
-        var font = ThemeDB.FallbackFont;
-        int fontSize = Fs(FontDp - 1);
-        float groupGap = compact ? Px(3) : Px(8);
-        float colW = (area.Size.X - groupGap * 3) / 4f;
-        float labelH = compact ? 0f : Px(17);
-        float specH = Mathf.Max(Px(16), area.Size.Y - labelH);
-        int barCount = compact ? CompactBarsPerGroup : BarsPerGroup;
-        int segs = compact ? 8 : SegmentCount;
-        float barGap = Mathf.Max(1f, Px(2));
-        float segGap = Mathf.Max(1f, Px(1.5f));
-        float segH = (specH - segGap * (segs - 1)) / segs;
-
-        for (int g = 0; g < 4; g++)
-        {
-            var group = (KeyGroup)(g + 1);
-            var look = TrainSkin.Active[g];
-            float colX = area.Position.X + g * (colW + groupGap);
-            float barW = (colW - barGap * (barCount - 1)) / barCount;
-            Color baseCol = look.Accent;
-            Color brightCol = baseCol.Lightened(0.45f);
-            Color dimCol = new(baseCol.R, baseCol.G, baseCol.B, 0.12f);
-            Color peakCol = new(1f, 0.96f, 0.85f, 0.95f);
-
-            for (int b = 0; b < barCount; b++)
-            {
-                int srcBar = compact ? b * 2 : b;
-                float val = _barDisplay[g, srcBar];
-                float peak = _barPeak[g, srcBar];
-                int litSegs = val > 0.005f ? Mathf.Clamp(Mathf.CeilToInt(val * segs), 1, segs) : 0;
-                int peakSeg = peak > 0.01f ? Mathf.Clamp(Mathf.CeilToInt(peak * segs) - 1, 0, segs - 1) : -1;
-                float bx = colX + b * (barW + barGap);
-
-                for (int s = 0; s < segs; s++)
-                {
-                    float sy = area.Position.Y + specH - (s + 1) * segH - s * segGap;
-                    var segRect = new Rect2(bx, sy, barW, segH);
-                    if (s < litSegs)
-                    {
-                        float t = (float)s / (segs - 1);
-                        DrawRect(segRect, baseCol.Lerp(brightCol, t * 0.75f));
-                    }
-                    else
-                    {
-                        DrawRect(segRect, dimCol);
-                    }
-                }
-
-                if (peakSeg >= 0)
-                {
-                    float py = area.Position.Y + specH - (peakSeg + 1) * segH - peakSeg * segGap;
-                    DrawRect(new Rect2(bx, py, barW, Mathf.Max(1.5f, segH * 0.55f)), peakCol);
-                }
-            }
-
-            if (!compact)
-            {
-                float textY = area.Position.Y + specH + labelH - Px(2);
-                string label = $"{look.ShortName} ×{_buffs[group].Multiplier(now):0.00}";
-                DrawString(font, new Vector2(colX, textY), label, HorizontalAlignment.Left, colW + Px(4), fontSize, Colors.White);
-            }
-        }
     }
 }

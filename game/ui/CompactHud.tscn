@@ -1,0 +1,148 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/CompactHud.cs" id="1"]
+
+[node name="CompactHud" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BgPanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="RootVBox" type="VBoxContainer" parent="BgPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopRow" type="HBoxContainer" parent="BgPanel/RootVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CoinIcon" type="TextureRect" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsLabel" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "0G"
+
+[node name="Sep1" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "|"
+
+[node name="GearIcon" type="TextureRect" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GearsLabel" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "0"
+
+[node name="Sep2" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "|"
+
+[node name="FuelIcon" type="TextureRect" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FuelLabel" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "100%"
+
+[node name="Sep3" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "|"
+
+[node name="MotionLabel" type="Label" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "→ 역 0%"
+clip_text = true
+
+[node name="HandleButton" type="Button" parent="BgPanel/RootVBox/TopRow"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "▲"
+
+[node name="BodyRow" type="HBoxContainer" parent="BgPanel/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="SpectrumBox" type="VBoxContainer" parent="BgPanel/RootVBox/BodyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="SpectrumCanvas" type="Control" parent="BgPanel/RootVBox/BodyRow/SpectrumBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="ZoneLabelsRow" type="HBoxContainer" parent="BgPanel/RootVBox/BodyRow/SpectrumBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Zone0" type="Label" parent="BgPanel/RootVBox/BodyRow/SpectrumBox/ZoneLabelsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "연료 ×1.00"
+
+[node name="Zone1" type="Label" parent="BgPanel/RootVBox/BodyRow/SpectrumBox/ZoneLabelsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "기관 ×1.00"
+
+[node name="Zone2" type="Label" parent="BgPanel/RootVBox/BodyRow/SpectrumBox/ZoneLabelsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "여관 ×1.00"
+
+[node name="Zone3" type="Label" parent="BgPanel/RootVBox/BodyRow/SpectrumBox/ZoneLabelsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "공방 ×1.00"
+
+[node name="ButtonCol" type="VBoxContainer" parent="BgPanel/RootVBox/BodyRow"]
+layout_mode = 2
+size_flags_vertical = 8
+mouse_filter = 2
+alignment = 2
+
+[node name="StayButton" type="Button" parent="BgPanel/RootVBox/BodyRow/ButtonCol"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "머무름"
+
+[node name="ExteriorButton" type="Button" parent="BgPanel/RootVBox/BodyRow/ButtonCol"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "외부뷰"

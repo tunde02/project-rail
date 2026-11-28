@@ -112,7 +112,6 @@ public partial class Main : Node2D
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 
     private const int BarsPerGroup = 5;
-    private const int CompactBarsPerGroup = 3;
     private const int SegmentCount = 10;
     private static readonly float[] BarShape = { 0.72f, 0.90f, 1.00f, 0.90f, 0.72f };
     private readonly float[,] _barDisplay = new float[4, BarsPerGroup];
@@ -164,9 +163,6 @@ public partial class Main : Node2D
     // UI 히트 영역(창 로컬 좌표)
     private Rect2 _hudRect;
     private Rect2 _mediumRect;
-    private Rect2 _handleRect;
-    private Rect2 _stayBtnRect;
-    private Rect2 _exteriorBtnRect;
     private Rect2 _expandedRect;
     private Rect2 _expandedContentRect;
     private Rect2 _expandedCloseRect;
@@ -477,7 +473,6 @@ public partial class Main : Node2D
         _instanceMutex?.Dispose();
         _instanceMutex = null;
         ShutdownDevPerf();
-        ArtAssets.ClearCache();
         GetTree().Quit(exitCode);
     }
 }

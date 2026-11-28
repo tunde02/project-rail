@@ -18,6 +18,10 @@ public partial class Main
     private const string SoundPanelScenePath = "res://ui/SoundPanel.tscn";
     private const string MediumOverlayScenePath = "res://ui/MediumOverlay.tscn";
     private const string MiniTabPanelScenePath = "res://ui/MiniTabPanel.tscn";
+    private const string CompactHudScenePath = "res://ui/CompactHud.tscn";
+    private const string HudOverlaysScenePath = "res://ui/HudOverlays.tscn";
+    private const string DialogueBubbleScenePath = "res://ui/DialogueBubble.tscn";
+    private const string CutsceneOverlayScenePath = "res://ui/CutsceneOverlay.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -36,6 +40,10 @@ public partial class Main
     private SoundPanel? _soundPanel;
     private MediumOverlay? _mediumOverlay;
     private MiniTabPanel? _miniTabPanel;
+    private CompactHud? _compactHud;
+    private HudOverlays? _hudOverlays;
+    private DialogueBubblePanel? _bubblePanel;
+    private CutscenePanel? _cutscenePanel;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -238,6 +246,61 @@ public partial class Main
         _controlLayer = new CanvasLayer { Name = "ControlOverlayLayer", Layer = 10 };
         AddChild(_controlLayer);
 
+        var compactPacked = ResourceLoader.Load<PackedScene>(CompactHudScenePath);
+        if (compactPacked is not null)
+        {
+            _compactHud = compactPacked.Instantiate<CompactHud>();
+            _compactHud.HandleLeftPressed += OnCompactHandleLeft;
+            _compactHud.HandleRightPressed += OnCompactHandleRight;
+            _compactHud.StayPressed += OnCompactStayPressed;
+            _compactHud.ExteriorPressed += OnCompactExteriorPressed;
+            _compactHud.ContextMenuRequested += ShowViewContextMenu;
+            _compactHud.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_compactHud);
+        }
+        else
+            GD.PushWarning($"컴팩트 HUD 장면 로드 실패: {CompactHudScenePath}");
+
+        var overlaysPacked = ResourceLoader.Load<PackedScene>(HudOverlaysScenePath);
+        if (overlaysPacked is not null)
+        {
+            _hudOverlays = overlaysPacked.Instantiate<HudOverlays>();
+            _hudOverlays.DialogueBadgePressed += OnDialogueBadgePressed;
+            _hudOverlays.SceneBadgePressed += OnSceneBadgePressed;
+            _hudOverlays.JournalBadgePressed += OnJournalBadgePressed;
+            _hudOverlays.ExteriorReturnPressed += SwitchToLastPanelView;
+            _hudOverlays.DevButtonPressed += ShowDevMenu;
+            _hudOverlays.ContextMenuRequested += ShowViewContextMenu;
+            _hudOverlays.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_hudOverlays);
+        }
+        else
+            GD.PushWarning($"HUD 오버레이 장면 로드 실패: {HudOverlaysScenePath}");
+
+        var bubblePacked = ResourceLoader.Load<PackedScene>(DialogueBubbleScenePath);
+        if (bubblePacked is not null)
+        {
+            _bubblePanel = bubblePacked.Instantiate<DialogueBubblePanel>();
+            _bubblePanel.AdvanceRequested += OnDialogueBubbleAdvance;
+            _bubblePanel.ContextMenuRequested += ShowViewContextMenu;
+            _bubblePanel.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_bubblePanel);
+        }
+        else
+            GD.PushWarning($"말풍선 장면 로드 실패: {DialogueBubbleScenePath}");
+
+        var cutscenePacked = ResourceLoader.Load<PackedScene>(CutsceneOverlayScenePath);
+        if (cutscenePacked is not null)
+        {
+            _cutscenePanel = cutscenePacked.Instantiate<CutscenePanel>();
+            _cutscenePanel.AdvanceRequested += OnCutsceneAdvance;
+            _cutscenePanel.SkipRequested += OnCutsceneSkip;
+            _cutscenePanel.LaterRequested += OnCutsceneLater;
+            _controlLayer.AddChild(_cutscenePanel);
+        }
+        else
+            GD.PushWarning($"컷신 오버레이 장면 로드 실패: {CutsceneOverlayScenePath}");
+
         var packed = ResourceLoader.Load<PackedScene>(OfflineBadgeScenePath);
         if (packed is not null)
         {
@@ -289,6 +352,116 @@ public partial class Main
         }
     }
 
+    private void OnCompactHandleLeft()
+    {
+        if (_cutscene.IsForcedActive) return;
+        if (_state == DockState.Docked)
+            SwitchToLastPanelView();
+        else
+            SwitchToNormalBar();
+    }
+
+    private void OnCompactHandleRight()
+    {
+        if (_cutscene.IsActive)
+        {
+            _cutscene.CloseWithoutComplete();
+            _preCutsceneState = null;
+        }
+        ApplyState(DockState.Collapsed);
+    }
+
+    private void OnCompactStayPressed()
+    {
+        Sim.ToggleStay();
+        QueueRedraw();
+    }
+
+    private void OnCompactExteriorPressed()
+    {
+        if (_cutscene.IsForcedActive) return;
+        if (_view == ActiveView.ExteriorView)
+            SwitchToNormalBar();
+        else
+            SwitchToExteriorView(expanded: true, hideHud: true);
+    }
+
+    private void OnDialogueBadgePressed()
+    {
+        if (!_cutscene.IsForcedActive)
+            OpenStoryDialogue();
+    }
+
+    private void OnSceneBadgePressed()
+    {
+        if (!_cutscene.IsForcedActive && NextNotificationCutscene() is { } notif)
+        {
+            OpenCutscene(notif, isReplay: false);
+            QueueRedraw();
+        }
+    }
+
+    private void OnJournalBadgePressed()
+    {
+        if (!_cutscene.IsForcedActive)
+        {
+            _journal.FocusUnread(Story);
+            SwitchToJournalView();
+            QueueRedraw();
+        }
+    }
+
+    private void OnDialogueBubbleAdvance()
+    {
+        if (_cutscene.IsActive) return;
+        if (_bubble.Advance(_session))
+        {
+            UpdateBadgeLayout();
+            UpdateControlUiLayout(0f);
+            QueueRedraw();
+        }
+    }
+
+    private void OnCutsceneAdvance()
+    {
+        if (!_cutscene.IsActive) return;
+        _cutscene.AdvanceOrComplete(out var completedCut, out bool wasReplay);
+        CompleteOrRefreshCutscene(completedCut, dismissed: false, wasReplay);
+    }
+
+    private void OnCutsceneSkip()
+    {
+        if (!_cutscene.IsActive) return;
+        _cutscene.Skip(out var completedCut, out bool wasReplay);
+        CompleteOrRefreshCutscene(completedCut, dismissed: false, wasReplay);
+    }
+
+    private void OnCutsceneLater()
+    {
+        if (!_cutscene.IsActive) return;
+        if (_cutscene.DismissLater())
+            CompleteOrRefreshCutscene(null, dismissed: true, wasReplay: false);
+    }
+
+    private void CompleteOrRefreshCutscene(NarrativePresentation? completedCut, bool dismissed, bool wasReplay)
+    {
+        if (completedCut is not null)
+        {
+            if (!wasReplay)
+            {
+                _session.CompleteCutscene(completedCut.SourceId);
+                _session.MarkJournalRead(completedCut.EntryId);
+            }
+            FinishCutsceneSession();
+        }
+        else if (dismissed)
+        {
+            FinishCutsceneSession();
+        }
+        UpdateControlUiLayout(0f);
+        QueueRedraw();
+    }
+
     private void ToggleSoundPanel()
     {
         if (_soundPanel is null || _session is null || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
@@ -333,10 +506,13 @@ public partial class Main
     {
         if (_controlLayer is null || _session is null) return;
 
+        double now = _clock.Elapsed.TotalSeconds;
+        var winVec = new Vector2(_winSize.X, _winSize.Y);
         bool isCollapsedVisible = _state == DockState.Collapsed;
         bool isMediumVisible = !_cutscene.IsActive && _state == DockState.Medium;
-        bool canShowStandardLayer = !_cutscene.IsActive && _state is not (DockState.Collapsed or DockState.Medium);
-        _controlLayer.Visible = isCollapsedVisible || isMediumVisible || canShowStandardLayer;
+        bool isStandardOrCutscene = _state is not (DockState.Collapsed or DockState.Medium);
+        bool canShowStandardLayer = !_cutscene.IsActive && isStandardOrCutscene;
+        _controlLayer.Visible = true;
 
         if (_miniTabPanel is not null)
         {
@@ -346,11 +522,11 @@ public partial class Main
                 bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
                 int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
                 _miniTabPanel.UpdateState(
-                    new Vector2(_winSize.X, _winSize.Y),
+                    winVec,
                     _scale,
                     Sim,
                     _buffs,
-                    _clock.Elapsed.TotalSeconds,
+                    now,
                     _collapsedHovered,
                     Story.PendingStoryDialogueCount,
                     Story.PendingCutsceneCount,
@@ -370,16 +546,105 @@ public partial class Main
                 bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
                 int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
                 _mediumOverlay.UpdateState(
-                    new Vector2(_winSize.X, _winSize.Y),
+                    winVec,
                     _scale,
                     Sim,
                     _buffs,
-                    _clock.Elapsed.TotalSeconds,
+                    now,
                     _exterior.TrainBounds,
                     pendingDialogue,
                     urgentCount,
                     passiveCount);
             }
+        }
+
+        // UI-03: 컴팩트 HUD (일반 뷰·컷신 중 표시, 최소화/중간/확장 5탭/순수 외부 뷰에서 숨김)
+        bool showCompactHud = isStandardOrCutscene && _hudRect.Size.X > 1f;
+        if (_compactHud is not null)
+        {
+            _compactHud.Visible = showCompactHud;
+            if (showCompactHud)
+            {
+                var (stayLabel, staying) = GetStayButtonVisual(compact: true);
+                _compactHud.UpdateState(
+                    _hudRect,
+                    _scale,
+                    Sim,
+                    _buffs,
+                    _barDisplay,
+                    _barPeak,
+                    BarsPerGroup,
+                    SegmentCount,
+                    now,
+                    FormatMotionShort(),
+                    _state == DockState.Docked,
+                    stayLabel,
+                    staying,
+                    _view == ActiveView.ExteriorView);
+            }
+        }
+
+        // UI-04: 알림 배지 3종 + 토스트/오류 배너 + 외부 뷰 [◀ 패널] + [DEV] 버튼
+        if (_hudOverlays is not null)
+        {
+            _hudOverlays.Visible = isStandardOrCutscene;
+            if (isStandardOrCutscene)
+            {
+                bool isPureExterior = !_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior;
+                ComputeStatusBanner(now, out string? bannerText, out Color bannerColor, out Rect2 bannerRect);
+                _hudOverlays.UpdateState(
+                    winVec,
+                    _scale,
+                    now,
+                    _dialogueBadgeRect,
+                    Story.PendingStoryDialogueCount,
+                    ShouldShowDialogueBadge,
+                    isPureExterior ? new Rect2() : _sceneBadgeRect,
+                    isPureExterior ? 0 : PendingNotificationCutsceneCount(),
+                    isPureExterior ? new Rect2() : _journalBadgeRect,
+                    isPureExterior ? 0 : UnreadDialogueBadgeCount(),
+                    _exteriorReturnBtnRect,
+                    _exteriorReturnAlpha,
+                    !_cutscene.IsActive && _view == ActiveView.ExteriorView,
+                    isPureExterior,
+                    _devBtnRect,
+                    _simSpeedScale,
+                    _devStoryMode,
+                    isPureExterior ? null : bannerText,
+                    bannerColor,
+                    bannerRect);
+            }
+        }
+
+        // UI-05: 스토리 대화 말풍선 (Collapsed/Medium/컷신 활성 시 Visible=false 보장)
+        if (_bubblePanel is not null)
+        {
+            if (canShowStandardLayer && _bubble.IsVisible)
+            {
+                bool isPureExterior = _view == ActiveView.ExteriorView && _hideHudInExterior;
+                bool panelCoversCenter = !isPureExterior && _state == DockState.Expanded && IsPanelExpandedView;
+                _bubblePanel.UpdateState(
+                    _bubble,
+                    winVec,
+                    _exterior.TrainBounds,
+                    isPureExterior ? new Rect2() : _hudRect,
+                    panelCoversCenter,
+                    _scale,
+                    _expandedRect);
+            }
+            else
+            {
+                _bubblePanel.Visible = false;
+            }
+        }
+
+        // UI-06: 컷신 오버레이 카드 + 2D 무대 클릭 차단기
+        if (_cutscenePanel is not null)
+        {
+            if (_cutscene.IsActive && isStandardOrCutscene)
+                _cutscenePanel.UpdateState(_cutscene, winVec, _scale);
+            else
+                _cutscenePanel.Visible = false;
         }
 
         if (!canShowStandardLayer)
@@ -414,7 +679,64 @@ public partial class Main
         if (_soundPanel is { IsOpen: true })
         {
             bool compact = _state == DockState.Docked;
-            _soundPanel.UpdateSlideAndLayout(dt, new Vector2(_winSize.X, _winSize.Y), _scale, compact);
+            _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact);
+        }
+    }
+
+    private void ComputeStatusBanner(double now, out string? text, out Color color, out Rect2 rect)
+    {
+        text = null;
+        color = UiStyle.BrassBright;
+        rect = new Rect2();
+
+        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
+        if (hasActiveToast)
+        {
+            text = _statusToastText;
+            color = UiStyle.BrassBright;
+        }
+        else if (_storyLoadError != null)
+        {
+            text = $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}";
+            color = new Color(1f, 0.55f, 0.32f);
+        }
+        else if (_saveReadOnlyReason != null)
+        {
+            text = $"⚠ {_saveReadOnlyReason}";
+            color = UiStyle.AlertAmber;
+        }
+        else if (_listenerError != null)
+        {
+            text = $"키보드 감지 실패: {_listenerError}";
+            color = new Color(1f, 0.4f, 0.4f);
+        }
+
+        if (text is null) return;
+
+        var font = ThemeDB.FallbackFont;
+        if (_hudRect.Size.X > 1f)
+        {
+            int fs = Fs(FontDp - 1);
+            float maxBannerW = Mathf.Max(Px(120), _winSize.X - Px(40));
+            float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
+            float bannerH = Px(22);
+            float bannerY = Mathf.Max(Px(4), _hudRect.Position.Y - bannerH - Px(4));
+            rect = new Rect2(_hudRect.Position.X, bannerY, textW + Px(18), bannerH);
+        }
+        else if (_expandedRect.Size.X > 1f)
+        {
+            if (!hasActiveToast || _expandedHeaderToastDrawn)
+            {
+                text = null;
+                return;
+            }
+            float bannerH = Px(22);
+            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(460));
+            rect = new Rect2(_expandedRect.Position.X + Px(12), _expandedContentRect.Position.Y + Px(2), bannerW, bannerH);
+        }
+        else
+        {
+            text = null;
         }
     }
 
@@ -447,6 +769,43 @@ public partial class Main
         {
             _soundPanel.SettingsPreviewed -= OnSoundPanelPreviewed;
             _soundPanel.SettingsCommitted -= OnSoundPanelCommitted;
+        }
+        if (_mediumOverlay is not null)
+        {
+            _mediumOverlay.AlertBubblePressed -= OnMediumAlertBubblePressed;
+            _mediumOverlay.ContextMenuRequested -= ShowMiniTabContextMenu;
+            _mediumOverlay.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_compactHud is not null)
+        {
+            _compactHud.HandleLeftPressed -= OnCompactHandleLeft;
+            _compactHud.HandleRightPressed -= OnCompactHandleRight;
+            _compactHud.StayPressed -= OnCompactStayPressed;
+            _compactHud.ExteriorPressed -= OnCompactExteriorPressed;
+            _compactHud.ContextMenuRequested -= ShowViewContextMenu;
+            _compactHud.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_hudOverlays is not null)
+        {
+            _hudOverlays.DialogueBadgePressed -= OnDialogueBadgePressed;
+            _hudOverlays.SceneBadgePressed -= OnSceneBadgePressed;
+            _hudOverlays.JournalBadgePressed -= OnJournalBadgePressed;
+            _hudOverlays.ExteriorReturnPressed -= SwitchToLastPanelView;
+            _hudOverlays.DevButtonPressed -= ShowDevMenu;
+            _hudOverlays.ContextMenuRequested -= ShowViewContextMenu;
+            _hudOverlays.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_bubblePanel is not null)
+        {
+            _bubblePanel.AdvanceRequested -= OnDialogueBubbleAdvance;
+            _bubblePanel.ContextMenuRequested -= ShowViewContextMenu;
+            _bubblePanel.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_cutscenePanel is not null)
+        {
+            _cutscenePanel.AdvanceRequested -= OnCutsceneAdvance;
+            _cutscenePanel.SkipRequested -= OnCutsceneSkip;
+            _cutscenePanel.LaterRequested -= OnCutsceneLater;
         }
         _sessionEndSaveSignal.Dispose();
         ArtAssets.ClearCache();

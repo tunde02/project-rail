@@ -50,60 +50,15 @@ public partial class Main
                 return;
         }
 
-        // 0. --dev-story 전용 [DEV] 미니 버튼 클릭 (컷신/확장/외부/기본 바 공통)
-        if (_devStoryMode && _state != DockState.Collapsed
-            && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } devMb
-            && _devBtnRect.Size.X > 1f && _devBtnRect.HasPoint(devMb.Position))
-        {
-            ShowDevMenu();
-            return;
-        }
-
-        // 1. 컷신 오버레이 활성 시 컷신 입력 최우선 처리
+        // 1. 컷신 오버레이 활성 시(UI-06 Control이 카드/버튼/무대 입력 전담): 뒤 UI 오작동 방지
         if (_cutscene.IsActive)
-        {
-            if (_cutscene.HandleInput(e, out var completedCut, out bool dismissed, out bool wasReplay))
-            {
-                if (completedCut is not null)
-                {
-                    if (!wasReplay)
-                    {
-                        _session.CompleteCutscene(completedCut.SourceId);
-                        _session.MarkJournalRead(completedCut.EntryId);
-                    }
-                    FinishCutsceneSession();
-                }
-                else if (dismissed)
-                {
-                    FinishCutsceneSession();
-                }
-                QueueRedraw();
-                return;
-            }
-        }
-
-        // 1B. 15.2절: 열린 스토리 대화 말풍선 클릭 = 다음 줄 / 마지막 줄 뒤 닫기(마지막 줄을 넘기면 확인 처리)
-        if (!_cutscene.IsActive && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } bubbleMb
-            && _bubble.HandleClick(_session, bubbleMb.Position))
-        {
-            UpdateBadgeLayout();
-            QueueRedraw();
             return;
-        }
 
-        // 3. 외부 주행 뷰: 우클릭 메뉴 / 우상단 호버 [◀ 패널] 버튼 좌클릭
-        if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true } extMb)
+        // 3. 외부 주행 뷰: 우클릭 메뉴 (호버 [◀ 패널] 버튼은 HudOverlays Control 전담)
+        if (_view == ActiveView.ExteriorView && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
-            if (extMb.ButtonIndex == MouseButton.Right)
-            {
-                ShowViewContextMenu();
-                return;
-            }
-            if (extMb.ButtonIndex == MouseButton.Left && _exteriorReturnBtnRect.Size.X > 1f && _exteriorReturnBtnRect.HasPoint(extMb.Position))
-            {
-                SwitchToLastPanelView();
-                return;
-            }
+            ShowViewContextMenu();
+            return;
         }
 
         // 4. 확장 패널 뷰별 입력 우선 처리(구역 상세 / 일지 / 승무원 / 자원 효율 / 도감)
@@ -196,83 +151,7 @@ public partial class Main
             }
         }
 
-        // 6A. 알림/우체통 배지(HUD 표시 중 및 패널형 확장 뷰 공통)
-        if (mb.ButtonIndex == MouseButton.Left)
-        {
-            if (_dialogueBadgeRect.Size.X > 1f && _dialogueBadgeRect.HasPoint(mb.Position))
-            {
-                if (!_cutscene.IsForcedActive)
-                    OpenStoryDialogue();
-                return;
-            }
-            if (_sceneBadgeRect.Size.X > 1f && _sceneBadgeRect.HasPoint(mb.Position))
-            {
-                if (!_cutscene.IsForcedActive && NextNotificationCutscene() is { } notif)
-                {
-                    OpenCutscene(notif, isReplay: false);
-                    QueueRedraw();
-                }
-                return;
-            }
-            if (_journalBadgeRect.Size.X > 1f && _journalBadgeRect.HasPoint(mb.Position))
-            {
-                if (!_cutscene.IsForcedActive)
-                {
-                    _journal.FocusUnread(Story);
-                    SwitchToJournalView();
-                    QueueRedraw();
-                }
-                return;
-            }
-        }
-
-        // 6B. 컴팩트 HUD 버튼들 — _hudRect.Size.X > 1f 단일 조건으로 유령 클릭 원천 차단(H4)
-        bool hudVisible = _hudRect.Size.X > 1f;
-        if (hudVisible)
-        {
-            if (mb.ButtonIndex == MouseButton.Left)
-            {
-                if (_stayBtnRect.Size.X > 1f && _stayBtnRect.HasPoint(mb.Position))
-                {
-                    Sim.ToggleStay();
-                    QueueRedraw();
-                    return;
-                }
-                if (_exteriorBtnRect.Size.X > 1f && _exteriorBtnRect.HasPoint(mb.Position))
-                {
-                    if (_cutscene.IsForcedActive) return;
-                    if (_view == ActiveView.ExteriorView)
-                        SwitchToNormalBar();
-                    else
-                        SwitchToExteriorView(expanded: true, hideHud: true);
-                    return;
-                }
-            }
-
-            if (_handleRect.Size.X > 1f && HandleHitRect().HasPoint(mb.Position))
-            {
-                if (mb.ButtonIndex == MouseButton.Left)
-                {
-                    if (_cutscene.IsForcedActive) return;
-                    if (_state == DockState.Docked)
-                        SwitchToLastPanelView();
-                    else
-                        SwitchToNormalBar();
-                }
-                else if (mb.ButtonIndex == MouseButton.Right)
-                {
-                    if (_cutscene.IsActive)
-                    {
-                        _cutscene.CloseWithoutComplete();
-                        _preCutsceneState = null;
-                    }
-                    ApplyState(DockState.Collapsed);
-                }
-                return;
-            }
-        }
-
-        // 7. 일반 뷰·확장 패널 우클릭으로 뷰 컨텍스트 메뉴 열기(확장 창 높이 등 접근)
+        // 7. 일반 뷰·확장 패널 우클릭으로 뷰 컨텍스트 메뉴 열기(컴팩트 HUD·배지·말풍선 클릭은 Control 장면 전담)
         if (!_cutscene.IsActive && mb.ButtonIndex == MouseButton.Right)
         {
             ShowViewContextMenu();
@@ -286,12 +165,6 @@ public partial class Main
     }
 
     private void ShowViewContextMenu() => ShowContextPopup(_viewMenu);
-
-    private Rect2 HandleHitRect()
-    {
-        float grow = (Px(HandleHitDp) - _handleRect.Size.X) / 2f;
-        return _handleRect.Grow(grow).Intersection(_hudRect);
-    }
 
     private Rect2 ExpandedCloseHitRect()
     {

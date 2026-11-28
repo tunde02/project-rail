@@ -26,10 +26,10 @@
 - **다음 작업 (2026-11-28 오너 확정 — 새 세션 즉시 착수 진입점)**:
   - ~~**수직 슬라이스 아트 파일럿 1세트**~~ **완료**(11-28, `image-generator` 0구간 아이콘 9종 3×3 시트 → `tools/process_pixel_sheet.py --size 0` 원본 해상도 투명화 PNG `game/assets/art/icons/*.png` + `ArtAssets.cs` 런타임 로더 + `UI-01` V2 `MiniTabPanel.tscn` Control 전환 + `UI-02` V1 `MediumOverlay.tscn` 아이콘 적용, 기존 `DrawCollapsedMiniTab` 158줄 삭제, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
   - ~~**Godot MCP 도입**~~ **완료**(11-28, 3종 비교 → 최종 **GoPeak** `HaD0Yun/Doyunha-Gopeak` v2.4.1 `compact` 프로파일 + Bun 1.4.5 설치, 애드온 `game/addons/godot_mcp_editor`·`godot_mcp_runtime`·`auto_reload` 배치, 루트 `README.md` 신설, `AudioController._ExitTree()`·`ArtAssets.ClearCache()` 리소스 정리, Godot 스모크 4/4 PASS).
-  - **다음 즉시 착수 단계**: **수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**
-    1. 0구간 초상화 시트(과학자·태엽 소녀·루카·클라라·마르타) + 열차 외부 4칸 본체 스프라이트를 `image-generator` + `tools/process_pixel_sheet.py --size 0`로 제작·투입.
-    2. `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트 순서대로 `UI-03`(`CompactHud.tscn`), `UI-04`(`HudOverlays.tscn`), `UI-05`(`DialogueBubble.tscn` — 초상화 슬롯 포함), `UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw` 삭제.
-    3. GoPeak MCP(`compact` 프로파일)의 CLI 실행·로그 확인 및 필요 시 `tool.catalog`/`tool.groups`로 `runtime`/`testing` 그룹을 활성화해 씬·스크린샷 1차 자가 검수 활용.
+  - ~~**수직 슬라이스 아트 2세트 + Control UI 2차 전환 (`UI-03~UI-06`)**~~ **완료**(11-28, 0구간 초상화 6종(`girl_neutral/smile` v3g 추출 + `scientist/luka/clara/marta` 2×2 시트) + 열차 외부 4칸 본체 투명 PNG(`car_engine/fuel/inn/workshop`) 제작·`ExteriorView`/`ArtAssets` 적용, `UI-03`(`CompactHud.tscn`)·`UI-04`(`HudOverlays.tscn`)·`UI-05`(`DialogueBubble.tscn`)·`UI-06`(`CutsceneOverlay.tscn`) Control 전환 및 원본 `_Draw`/수동 히트박스 삭제, `--dev-shot=party` 시각 자가 검수, 게임 빌드 경고 0·Godot 스모크 4/4 PASS).
+  - **다음 즉시 착수 단계**: **Control UI 3차 전환 (`UI-07~UI-13`) + 수직 슬라이스 아트 3세트(내부 단면·조율 장치·황혼 바이옴)**
+    1. `docs/ART_AND_CONTROL_UI_PLAN.md` 4절 체크리스트 순서대로 `UI-07`(`HoverTooltip.tscn`) → `UI-08`(`ExpandedShell.tscn`, 5탭 헤더 + 우측 3버튼) → `UI-10`(`JournalTab.tscn`) → `UI-12`(`ResourceTab.tscn`) → `UI-13`(`CodexTab.tscn`, 도트 PNG 교체) → `UI-11`(`CrewTab.tscn`, 초상화 PNG 적용) → `UI-09`(`InteriorPanel.tscn` + `EmotionTunerCard.tscn`) 순차 전환.
+    2. 열차 내부 4구역 단면·감정 조율 장치·황혼 바이옴 패럴랙스/정류장 도트 에셋 제작 및 `InteriorView`·`ExteriorView` 교체.
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
