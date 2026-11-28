@@ -29,6 +29,7 @@
 ## 프로토타입 & 빌드
 - 구조: `game/`(Godot 4.7.2 .NET), `src/DesktopRail.Core`(순수 로직), `src/DesktopRail.Windows`(P/Invoke), `tests/`(xUnit), `tools/KeyProbe`(키 감지 확인). 솔루션은 `DesktopRail.slnx`.
 - 검증: `.\tools\run_checks.ps1` 하나로 돌린다(데이터·시뮬레이션 테스트, 게임 빌드 경고 0, KeyProbe `--selftest`, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`). 결과는 `.checks/`에 남는다. 정해진 명령의 실행·기록에는 모델을 쓰지 않고, 모델은 로그를 읽어 판단만 한다.
+- 긴 도구 출력: Claude Code에서는 `.claude/settings.json`의 훅(`tools/hooks/trim_output.ps1`)이 150줄·15000자를 넘는 Bash·PowerShell 출력을 `.checks/tool-output/`에 저장하고 앞·오류·끝 줄만 넘긴다. 전체가 필요하면 그 파일을 필요한 구간만 읽고, 다시 실행할 때 명령 끝에 공백을 두고 `# full-output` 주석을 붙이면 줄이지 않는다. 훅 시험은 `tools/hooks/trim_output.tests.ps1`. 훅이 없는 도구(Antigravity)에서도 긴 출력은 파일로 받아 필요한 부분만 읽는다.
 
 ### 테스트 단계
 "무엇이 바뀌면 깨지는가"로 나눈다. 새 테스트는 이 기준으로 태그를 붙인다.
