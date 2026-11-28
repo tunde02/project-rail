@@ -108,7 +108,7 @@ public sealed record UiSettingsSnapshot(
 
 ### 3.1 창 상태(`DockState`), 치수, 히트박스 격리 (검토 #2, #15)
 - `private enum DockState { Collapsed, Medium, Docked, Expanded }`
-- **기본 크기**: `MediumSizeDp = new Vector2I(480, 160)` (2026-11-28 오너 실기 피드백 A-2로 `320×136` → 가로 1.5배 `480dp`, 세로는 정류장 역명판 최상단 `36+82+22=140dp` + 상단 여유 `20dp` = `160dp`로 확대).
+- **기본 크기**: `MediumSizeDp = new Vector2I(480, 184)` (2026-11-28 오너 실기 피드백 A-2로 가로 `480dp` 확대 → 이후 아트 3세트 `station_twilight.png` 높이 `166dp` 및 교차 검토 4-2 반영으로 세로를 `184dp`로 상향해 정류장 상단 역명판이 잘리지 않게 확보).
 - **다중 모니터 DPI 제약 (검토 #15)**: `docs/VIEW_RENDER_STUDY.md` 4.4절과 동일하게 Godot의 시스템 DPI 인식 한계로 `_scale`은 기본 모니터 기준이며, 배율이 다른 보조 모니터로 옮기면 Windows 스케일링으로 흐려질 수 있다(실기 확인 항목에 기록).
 - **기본 위치**: `MiniTabPlacement.DefaultRect(usable, w, h)` — 기본 모니터 사용 영역 오른쪽 아래 모서리(최소화 뷰와 독립 좌표 저장).
 - **클릭 투과**: 창 전체가 불투명 프레임이므로 `clickThrough = false`.
@@ -128,8 +128,10 @@ public sealed record UiSettingsSnapshot(
 - **증기 파티클·`TrainBounds` 초기화 (검토 #20)**:
   - `ExteriorView.ClearSteamPuffs()`를 추가하고, 내부에서 `_puffs.Clear()`와 함께 `TrainBounds = new Rect2()`를 비운다(전환 직후 첫 프레임 `Update`에서 이전 창 좌표로 증기가 1개 스폰되거나 말풍선 히트박스가 이전 좌표로 잡히는 것을 차단).
   - `ApplyState`에서 `wasCollapsed || wasMedium != isMedium`일 때 `_exterior.ClearSteamPuffs()` + `_exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y))`를 호출한다.
-- **도착 연출 정합 (검토 4.1 #4)**:
-  - `ArrivalSequence.CreateProfile`의 `CenterX = 0.5w - 0.5·sw`가 `320/320`에서 `0`이 되어 정류장이 창 전체를 덮고 열차가 승강장 위에 서며, 진입 길이(`336dp`)가 감속 거리(`~72.5dp`)보다 길어 좁은 화면 분기를 타지 않는다. (`VIEW_RENDER_STUDY` 17절 "정차 시 열차 가운데=정류장 가운데"는 중간 뷰에서 앞부분 정렬 예외로 기록.)
+- **도착 연출 정합 (2026-11-28 오너 실기 피드백 + 교차 검토 4-1·4-6 반영)**:
+  - `ExteriorView`는 항상 전체 뷰 기준 폭(`_fullViewportWidthPx`)으로 `ArrivalSequence.CreateProfile`을 생성한다.
+  - 중간 뷰(`focusLocomotive == true`)에서는 별도 프로파일을 만들지 않고, 일반 뷰 세계를 기관차 앞머리(`0.72w`) 기준으로 평행 이동하는 `ComputeLocomotiveCameraShiftX` 카메라 오프셋으로 잘라 보여 준다. 이로써 중간 뷰 ↔ 일반 뷰 전환 시 정류장 위치와 도착 연출 진행도가 스냅 없이 연속된다.
+  - 1프레임 다중 정차 스냅(`deltaStops > 1 || < 0`) 시에도 `profileWidth`를 그대로 전달한다(교차 검토 4-1). 작업 영역 폭이 도착 연출 도중 바뀌는 드문 경우(교차 검토 4-5)는 수용한다.
 - **60Hz 갱신 의도 (검토 #18)**:
   - `Medium`은 열차 주행을 감상하는 창이므로 60Hz 갱신(`_exterior.Update` + `QueueRedraw`)을 유지한다. 구현 뒤 `--dev-perf`로 일반 바 대비 `_Draw` CPU 비용을 확인한다.
 

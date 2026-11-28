@@ -82,7 +82,7 @@ text = ""
 [node name="DetailView" type="PanelContainer" parent="BgPanel"]
 visible = false
 layout_mode = 2
-mouse_filter = 0
+mouse_filter = 1
 
 [node name="DetailVBox" type="VBoxContainer" parent="BgPanel/DetailView"]
 layout_mode = 2

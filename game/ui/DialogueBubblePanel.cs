@@ -29,6 +29,11 @@ public partial class DialogueBubblePanel : Control
     private StyleBoxFlat? _portraitStyle;
     private float _appliedScale = -1f;
 
+    public Rect2 BubbleRect =>
+        Visible && _bubblePanel is { Visible: true }
+            ? new Rect2(_bubblePanel.Position, _bubblePanel.Size)
+            : new Rect2();
+
     public override void _Ready()
     {
         FocusMode = FocusModeEnum.None;
@@ -214,7 +219,10 @@ public partial class DialogueBubblePanel : Control
         }
 
         float bubbleW = Mathf.Clamp(540f * scale, Mathf.Min(320f * scale, maxBubbleW), maxBubbleW);
-        float bubbleH = Mathf.Clamp(portraitPx + 26f * scale, 104f * scale, maxPanelH);
+        // 폭 확정 후 autowrap 3줄 이상 긴 대사가 아래로 넘치지 않도록 최소 높이를 반영한다(교차 검토 3-3).
+        _bubblePanel.Size = new Vector2(Mathf.Round(bubbleW), 0f);
+        float minNeededH = _bubblePanel.GetCombinedMinimumSize().Y;
+        float bubbleH = Mathf.Clamp(MathF.Max(portraitPx + 26f * scale, minNeededH), 104f * scale, maxPanelH);
 
         float bx;
         float by;

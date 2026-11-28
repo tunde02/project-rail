@@ -161,9 +161,14 @@ public partial class HoverTooltipPanel : Control
 
         float maxBoxW = MathF.Min(MaxWidthDp * scale, winSize.X - 16f * scale);
         float innerW = MathF.Max(140f * scale, maxBoxW - 24f * scale);
+        if (_titleLabel is not null) _titleLabel.ClipText = true;
+        if (_tagLabel is not null) _tagLabel.ClipText = true;
         if (_bodyLabel is not null) _bodyLabel.CustomMinimumSize = new Vector2(innerW, 0f);
         if (_metaLabel is not null) _metaLabel.CustomMinimumSize = new Vector2(innerW, 0f);
         if (_liveLabel is not null) _liveLabel.CustomMinimumSize = new Vector2(innerW, 0f);
+
+        float margin = 6f * scale;
+        float maxBoxH = MathF.Max(64f * scale, winSize.Y - margin * 2f);
 
         _box.ResetSize();
         Vector2 sz = _box.GetCombinedMinimumSize();
@@ -171,9 +176,25 @@ public partial class HoverTooltipPanel : Control
         _box.Size = new Vector2(boxW, 0f);
         float boxH = MathF.Max(sz.Y, _box.GetCombinedMinimumSize().Y);
 
+        // 창 높이가 좁아 툴팁이 밖으로 잘리면 Meta → Live 순으로 축약해 창 안에 맞춘다(교차 검토 3-1).
+        if (boxH > maxBoxH && _metaLabel is { Visible: true })
+        {
+            _metaLabel.Visible = false;
+            _box.ResetSize();
+            _box.Size = new Vector2(boxW, 0f);
+            boxH = _box.GetCombinedMinimumSize().Y;
+        }
+        if (boxH > maxBoxH && _liveLabel is { Visible: true })
+        {
+            _liveLabel.Visible = false;
+            if (_sep2 is not null) _sep2.Visible = false;
+            _box.ResetSize();
+            _box.Size = new Vector2(boxW, 0f);
+            boxH = _box.GetCombinedMinimumSize().Y;
+        }
+
         float offX = 14f * scale;
         float offY = 16f * scale;
-        float margin = 6f * scale;
         Vector2 cursor = tooltip.CursorPos;
 
         float x = cursor.X + offX;

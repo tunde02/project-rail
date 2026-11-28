@@ -127,7 +127,7 @@ public sealed class ExteriorView
         // 엣지 케이스: 1프레임에 2역 이상 통과(오프라인·큰 dt) 또는 리셋(음수) 시 즉시 스냅
         if (deltaStops > 1 || deltaStops < 0)
         {
-            SnapToCurrentState(sim, scale, viewportSize);
+            SnapToCurrentState(sim, scale, viewportSize, profileWidth);
             wasAtStation = isAtStation;
             deltaStops = 0;
         }
@@ -303,7 +303,7 @@ public sealed class ExteriorView
         DrawTrain(canvas, viewport, railY, sim, buffs, now, scale, focusLocomotive);
     }
 
-    private float ComputeLocomotiveCameraShiftX(Rect2 viewport, TrainSimulation sim, float scale)
+    private float ComputeTrainTotalWidth(TrainSimulation sim, float scale)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
         float carW = (hasSprites ? 132f : 68f) * scale;
@@ -317,9 +317,14 @@ public sealed class ExteriorView
             totalW += (entry.Zone == ZoneType.Engine ? engineW : carW) + (idx > 0 ? gap : 0f);
             idx++;
         }
+        return totalW;
+    }
 
+    private float ComputeLocomotiveCameraShiftX(Rect2 viewport, TrainSimulation sim, float scale)
+    {
+        float totalW = ComputeTrainTotalWidth(sim, scale);
         float refW = _referenceWidth > 1f ? _referenceWidth : viewport.Size.X;
-        float worldStartX = (refW - totalW) * 0.5f;
+        float worldStartX = Mathf.Max(12f * scale, (refW - totalW) * 0.5f);
         float worldFrontX = worldStartX + totalW;
         float targetFrontX = viewport.Position.X + viewport.Size.X * 0.72f;
         return targetFrontX - worldFrontX;

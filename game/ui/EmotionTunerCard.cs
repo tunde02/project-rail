@@ -13,6 +13,8 @@ public partial class EmotionTunerCard : Control
 {
     public event Action? TuneRequested;
     public event Action? ViewSceneRequested;
+    public event Action? ContextMenuRequested;
+    public event Action? MiddleClickRequested;
 
     private PanelContainer? _cardPanel;
     private VBoxContainer? _vbox;
@@ -66,7 +68,7 @@ public partial class EmotionTunerCard : Control
 
         if (_emotionIcon is not null) _emotionIcon.Texture = ArtAssets.LoadIcon("emotion_joy");
         if (_cardPanel is not null) _cardPanel.GuiInput += OnCardGuiInput;
-        if (_actionBtn is not null) { _actionBtn.FocusMode = FocusModeEnum.None; _actionBtn.Pressed += OnActionPressed; }
+        if (_actionBtn is not null) { _actionBtn.FocusMode = FocusModeEnum.None; _actionBtn.Pressed += OnActionPressed; _actionBtn.GuiInput += OnPassthroughGuiInput; }
 
         BuildProgressRows();
 
@@ -78,7 +80,7 @@ public partial class EmotionTunerCard : Control
     {
         if (_emotionIcon is not null) _emotionIcon.Texture = null;
         if (_cardPanel is not null) _cardPanel.GuiInput -= OnCardGuiInput;
-        if (_actionBtn is not null) _actionBtn.Pressed -= OnActionPressed;
+        if (_actionBtn is not null) { _actionBtn.Pressed -= OnActionPressed; _actionBtn.GuiInput -= OnPassthroughGuiInput; }
 
         _cardStyle?.Dispose(); _cardStyle = null;
         _barBgStyle?.Dispose(); _barBgStyle = null;
@@ -298,10 +300,20 @@ public partial class EmotionTunerCard : Control
         }
 
         float cardW = MathF.Min(264f * scale, viewport.Size.X - 16f * scale);
+        // 상단 [뷰 리셋] 버튼(약 26dp) 아래 공간을 넘지 않도록 높이를 제한하고, 모자라면 안내 줄을 숨긴다(교차 검토 3-2).
+        float topLimitY = viewport.Position.Y + 28f * scale;
+        float maxCardH = MathF.Max(80f * scale, viewport.End.Y - 6f * scale - topLimitY);
         _cardPanel.ResetSize();
         Vector2 minSz = _cardPanel.GetCombinedMinimumSize();
-        float cardH = MathF.Min(MathF.Max(minSz.Y, 120f * scale), viewport.Size.Y - 12f * scale);
-        _cardPanel.Position = new Vector2(Mathf.Round(viewport.End.X - cardW - 8f * scale), Mathf.Round(viewport.End.Y - cardH - 6f * scale));
+        if (minSz.Y > maxCardH && _noteLabel is { Visible: true })
+        {
+            _noteLabel.Visible = false;
+            _cardPanel.ResetSize();
+            minSz = _cardPanel.GetCombinedMinimumSize();
+        }
+        float cardH = MathF.Max(minSz.Y, MathF.Min(120f * scale, maxCardH));
+        float cardY = MathF.Max(topLimitY, viewport.End.Y - cardH - 6f * scale);
+        _cardPanel.Position = new Vector2(Mathf.Round(viewport.End.X - cardW - 8f * scale), Mathf.Round(cardY));
         _cardPanel.Size = new Vector2(Mathf.Round(cardW), Mathf.Round(cardH));
     }
 
@@ -324,8 +336,20 @@ public partial class EmotionTunerCard : Control
 
     private void OnCardGuiInput(InputEvent e)
     {
-        // 카드 위 모든 마우스 클릭·휠 이벤트를 소비해 뒤 2D 단면 드래그/줌을 차단한다(교차 검토 L6).
-        if (e is InputEventMouseButton)
+        if (e is not InputEventMouseButton mb) return;
+        // 좌클릭·휠 업/다운만 소비해 뒤 2D 단면 드래그/줌을 차단하고, 우클릭·휠클릭은 상위 뷰 메뉴·4단계 순환으로 넘긴다(교차 검토 1-1).
+        if (mb.ButtonIndex is MouseButton.Left or MouseButton.WheelUp or MouseButton.WheelDown)
+        {
             AcceptEvent();
+            return;
+        }
+        OnPassthroughGuiInput(e);
+    }
+
+    private void OnPassthroughGuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        if (mb.ButtonIndex == MouseButton.Right) { AcceptEvent(); ContextMenuRequested?.Invoke(); }
+        else if (mb.ButtonIndex == MouseButton.Middle) { AcceptEvent(); MiddleClickRequested?.Invoke(); }
     }
 }

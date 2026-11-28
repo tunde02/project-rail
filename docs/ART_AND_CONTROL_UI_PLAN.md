@@ -131,3 +131,44 @@
 2. 기존 `Main.Draw.cs`/`Main.Layout.cs`/`Main.Input.cs`에 남아 있던 대응 `_Draw` 메서드와 수동 히트박스 `Rect2`가 제거된다.
 3. `.\tools\run_checks.ps1` + `.\tools\run_checks.ps1 -Tier godot` 전부 PASS, 게임 빌드 경고 0.
 4. 1080p 100% 및 720p 125%에서 `--dev-shot` 또는 실기 확인으로 잘림·겹침·유령 클릭 없음 확인.
+
+---
+
+## 5. Claude 교차 검토 반영표 (2026-11-28)
+
+- 원문 보고서: `docs/ai-log/assets/control-ui-conversion/cross_review_claude_v1.md` (Claude Opus 5.5 + 하위 에이전트 3개, 대상 `3d3cd3d..229a645`, 총 29건: 높음 3·중간 12·낮음 14)
+
+| # | 심각도 | 지적 요지 | 처리 | 이유·위치 |
+|---|---|---|---|---|
+| 1-1 | **높음** | `EmotionTunerCard`가 우클릭·휠클릭까지 삼킴 | **반영** | `EmotionTunerCard.cs`: 좌클릭·휠만 소비, 우클릭·휠클릭을 `ContextMenuRequested`/`MiddleClickRequested`로 전달(`ActionButton` 포함), `Main.Persistence.cs` 연결 |
+| 1-2 | **높음** | `CutscenePanel`에서 휠클릭 → Collapsed 미동작 | **반영** | `CutscenePanel.cs`: `MiddleClickRequested` 추가, 카드·본문·무대 차단기 2개·버튼 3개 연결 → `Main.Persistence.cs` `CycleViewByMiddleClick` |
+| 1-3 | 중간 | `CrewTab`/`CodexTab` 동적 카드가 우클릭·휠클릭 삼킴 | **반영** | `CrewTab.cs:292`, `CodexTab.cs:349`: 좌클릭 외 이벤트 `OnPassthroughGuiInput` 호출 |
+| 1-4 | 중간 | `CodexTab` `DetailView`가 Stop이라 전달 차단 | **반영** | `CodexTab.tscn:85`: `mouse_filter = 1`(Pass)로 변경 |
+| 1-5 | 낮음~중간 | 탭 내 고정 버튼에 우클릭·휠클릭 전달 누락 | **반영** | `JournalTab.cs`, `CrewTab.cs`, `CodexTab.cs`, `InteriorPanel.cs` 고정 버튼에 `OnPassthroughGuiInput` 연결 |
+| 1-6 | 중간 | `ApplyState` 끝에서 `UpdateControlUiLayout` 미호출(1프레임 지연) | **반영** | `Main.Layout.cs:166`: `ApplyState` 끝에서 `UpdateControlUiLayout(0f)` 호출 |
+| 1-7 | 낮음 | 컷신 중 HUD/배지 우클릭이 메뉴를 열 수 있음 | **반영** | `Main.Input.cs`: `ShowViewContextMenu()`에 `if (_cutscene.IsActive) return;` 가드 추가 |
+| 1-8 | 낮음 | Stop Control 클릭 시 사운드 패널 바깥 클릭 닫기 누락 | **반영** | `Main.Input.cs`: `_Input`에서 툴팁 숨김 및 사운드 패널 바깥 클릭 닫기 처리 |
+| 1-9 | 낮음 | 미사용 상수 `HandleHitDp` 잔존 | **반영** | `Main.cs`: 미사용 `HandleHitDp` 제거 |
+| 1-10 | 낮음 | 단면 드래그 중 튜너 카드/[뷰 리셋] 통과 시 팬 중단 가능 | **보류(실기 확인)** | 실기 체감 확인 후 필요 시 드래그 캡처 보강 |
+| 2-1 | 중간 | `UpdateState` 매 프레임 테마 오버라이드 재호출 | **반영(핵심)** | `CompactHud.cs`: 연료 색상·버튼 강조 캐시 가드로 변경 시에만 오버라이드 호출 |
+| 2-2 | 낮음 | 문자열 → `StringName` 매 프레임 할당 | **반영(핵심)** | `CompactHud.cs`: `static readonly StringName` 상수 도입 |
+| 2-3 | 낮음 | 배율 변경 시 일부 장면 `StyleBox` 미Dispose | **미반영(경미)** | 배율 변경이 드물고 `_ExitTree`에서 전량 해제되어 실제 누수 없음(추후 정리) |
+| 2-4 | 낮음 | `Main.Persistence.cs` 람다 구독 2건 `-=` 없음 | **미반영(경미)** | 발행자가 `Main` 자식으로 수명 동일(실제 누수 없음 확인됨) |
+| 2-5 | 낮음(잠재) | `_ExitTree` 해제 vs `_Ready` 구독 비대칭 | **미반영(잠재)** | 현재 트리 재부착 경로 없음 |
+| 3-1 | 중간 | `HoverTooltipPanel`이 낮은 창에서 밖으로 잘림 | **반영** | `HoverTooltipPanel.cs`: 창 높이 초과 시 `Meta` → `Live` 순 축약 |
+| 3-2 | 중간 | `EmotionTunerCard`가 `[뷰 리셋]`·하단 푸터를 가림 | **반영** | `EmotionTunerCard.cs`: 상단 `topLimitY` 제한 및 높이 부족 시 `_noteLabel` 숨김 |
+| 3-3 | 중간 | `DialogueBubblePanel` 긴 3줄 대사 아래 잘림 가능 | **반영** | `DialogueBubblePanel.cs`: 폭 설정 후 `GetCombinedMinimumSize().Y` 반영 |
+| 3-4 | 중간 | 720p Docked에서 말풍선이 `[▶ 새 장면]`·일지 배지 덮음 | **반영** | `Main.Layout.cs`: 말풍선 표시 중 Docked 배지 우측 한계를 말풍선 좌측으로 제한 |
+| 3-5 | 중간 | 오프라인 정산 배지와 말풍선 우상단 겹침 | **반영** | `Main.Persistence.cs`: 겹칠 때 오프라인 배지를 말풍선 왼쪽으로 이동 |
+| 3-6 | 중간 | 720p Docked에서 상태 배너가 HUD 윗줄 덮음 | **반영** | `Main.Persistence.cs`: HUD 위 여백 부족 시 HUD 오른쪽 상단으로 배치 |
+| 3-7 | 낮음 | 좁은 화면에서 2D 깃발 장식이 컷신 카드 아래 깔림 | **보류(실기 확인)** | 720p 실기 확인 후 필요 시 조정 |
+| 3-8 | 낮음 | 720p 컷신 카드 최소 높이 여유 4px | **보류(실기 확인)** | 720p 실기 확인 후 필요 시 초상화 축소 |
+| 3-9 | 낮음 | `HoverTooltipPanel` autowrap 첫 프레임 높이 오차 가능 | **보류(실기 확인)** | 실기에서 튐 관찰 시 보강 |
+| 3-10 | 낮음 | `HoverTooltipPanel` 제목·태그 clip 없음 | **반영** | `HoverTooltipPanel.cs`: `_titleLabel`/`_tagLabel` `ClipText = true` |
+| 3-11 | 낮음 | `WM_DPICHANGED` 실시간 반영 미확인 | **보류(실기 확인)** | 기존 `VIEW_RENDER_STUDY` 4.4절 알려진 제약과 동일 |
+| 4-1 | **높음** | 다중 역 스냅 시 `profileWidth` 누락으로 중간 뷰 정류장 튐 | **반영** | `ExteriorView.cs:130`: `SnapToCurrentState(sim, scale, viewportSize, profileWidth)` 전달 |
+| 4-2 | 중간 | 정류장 상단 역명판이 중간 뷰 160dp를 초과 | **반영** | `Main.cs:102`: `MediumSizeDp = new(480, 184)`로 상향(아트 3세트 `166dp` 정류장 포함 수용) + `V1_V2_TECH.md` 갱신 |
+| 4-3 | 낮음 | 중간 뷰 역 실루엣 시차 분리 | **보류(실기 확인)** | 실기 감상 후 시차 축소 여부 결정 |
+| 4-4 | 낮음 | `ComputeLocomotiveCameraShiftX` 열차 폭 중복·Clamp 누락 | **반영** | `ExteriorView.cs`: `ComputeTrainTotalWidth` 통합 + `Mathf.Max(12f * scale, ...)` Clamp 공유 |
+| 4-5 | 낮음 | 도착 연출 중 작업 영역 폭 변경 시 프로파일 변동 | **수용(문서화)** | 드문 OS 이벤트로 수용, `V1_V2_TECH.md` 3.2절 기록 |
+| 4-6 | 낮음(문서) | `V1_V2_TECH.md` 3.2절이 구 `CenterX=0` 서술 | **반영** | `docs/V1_V2_TECH.md` 3.2절 카메라 오프셋 방식으로 갱신 |

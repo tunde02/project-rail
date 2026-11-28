@@ -105,17 +105,20 @@ public partial class JournalTab : Control
                     if (_listScroll is not null) _listScroll.ScrollVertical = 0;
                     _lastListSignature = "";
                 };
+                btn.GuiInput += OnPassthroughGuiInput;
             }
         }
         if (_markAllReadBtn is not null)
         {
             _markAllReadBtn.FocusMode = FocusModeEnum.None;
             _markAllReadBtn.Pressed += OnMarkAllRead;
+            _markAllReadBtn.GuiInput += OnPassthroughGuiInput;
         }
         if (_replayBtn is not null)
         {
             _replayBtn.FocusMode = FocusModeEnum.None;
             _replayBtn.Pressed += OnReplayPressed;
+            _replayBtn.GuiInput += OnPassthroughGuiInput;
         }
 
         Visible = false;

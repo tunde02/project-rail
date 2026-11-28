@@ -163,6 +163,7 @@ public partial class Main
 
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
         UpdateBadgeLayout();
+        UpdateControlUiLayout(0f);
         ApplyOverlayStyle();
         _clickThrough = false;
         UpdateHoverAndClickThrough(0.1f, force: true);
@@ -223,7 +224,14 @@ public partial class Main
 
         Rect2 anchor = hasHud ? _hudRect : _expandedRect;
         float rightStartX = anchor.End.X + Px(8);
+        // 720p 등 좁은 화면에서 일반 뷰 말풍선(우측 하단 도킹)이 배지를 덮지 않도록 배지 우측 한계를 말풍선 왼쪽으로 제한한다(교차 검토 3-4).
         float maxRightX = _winSize.X - Px(8);
+        if (hasHud && _bubblePanel is { Visible: true })
+        {
+            float bubbleLeft = _bubblePanel.BubbleRect.Position.X;
+            if (bubbleLeft > rightStartX + Px(72))
+                maxRightX = Mathf.Min(maxRightX, bubbleLeft - Px(6));
+        }
         float bh = Px(28);
         float rowGap = Px(4);
         float colGap = Px(6);

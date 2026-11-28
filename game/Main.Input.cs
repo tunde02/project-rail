@@ -9,12 +9,18 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
+    public override void _Input(InputEvent e)
+    {
+        // Stop Control 위 클릭에서도 툴팁 숨김과 사운드 패널 바깥 클릭 닫기가 일관되게 동작하도록 _Input에서 먼저 처리한다(교차 검토 1-8).
+        if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        _tooltip.Hide();
+        if (_soundPanel is { IsOpen: true } && !_soundPanel.GetGlobalRect().HasPoint(mb.Position))
+            _soundPanel.Close();
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         double now = _clock.Elapsed.TotalSeconds;
-
-        if (e is InputEventMouseButton { Pressed: true })
-            _tooltip.Hide();
 
         // 휠클릭: 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반). 드래그 중이면 무시(V1_V2_TECH 3.5절, 검토 #9).
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
@@ -28,15 +34,6 @@ public partial class Main
         {
             HandleCompactWindowInput(e);
             return;
-        }
-
-        // Phase 3D-2(4.6절 3번): 사운드 슬라이더 패널이 열려 있을 때 패널 밖 클릭으로 닫기(백드롭 없이)
-        if (_soundPanel is { IsOpen: true } && e is InputEventMouseButton { Pressed: true } spMb
-            && !_soundPanel.GetGlobalRect().HasPoint(spMb.Position))
-        {
-            _soundPanel.Close();
-            if (spMb.ButtonIndex == MouseButton.Left)
-                return;
         }
 
         // 1. 컷신 오버레이 활성 시(UI-06 Control이 카드/버튼/무대 입력 전담): 뒤 UI 오작동 방지
@@ -73,5 +70,9 @@ public partial class Main
         _statusToastUntil = now + durationSeconds;
     }
 
-    private void ShowViewContextMenu() => ShowContextPopup(_viewMenu);
+    private void ShowViewContextMenu()
+    {
+        if (_cutscene.IsActive) return;
+        ShowContextPopup(_viewMenu);
+    }
 }

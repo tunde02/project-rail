@@ -99,11 +99,10 @@ public partial class Main : Node2D
     private const float ExpandedHeightRatio = 0.55f;
     private const int LegacyCollapsedDp = 64;
     private static readonly Vector2I CollapsedSizeDp = new(208, 64);
-    private static readonly Vector2I MediumSizeDp = new(480, 160);
+    private static readonly Vector2I MediumSizeDp = new(480, 184);
     private static readonly Vector2 HudDp = new(476, 114);
     private const int MarginDp = 20;
     private const int HandleDp = 22;
-    private const int HandleHitDp = 36;
     private const int FontDp = 11;
     private const int AutoHideGap = 2;
     private const string StoryChapter0ResPath = "res://data/story_ch0.json";

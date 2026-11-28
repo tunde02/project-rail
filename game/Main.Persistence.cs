@@ -312,6 +312,7 @@ public partial class Main
             _cutscenePanel.AdvanceRequested += OnCutsceneAdvance;
             _cutscenePanel.SkipRequested += OnCutsceneSkip;
             _cutscenePanel.LaterRequested += OnCutsceneLater;
+            _cutscenePanel.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_cutscenePanel);
         }
         else
@@ -434,6 +435,8 @@ public partial class Main
             _tunerCard = tunerPacked.Instantiate<EmotionTunerCard>();
             _tunerCard.TuneRequested += OnTunerTuneRequested;
             _tunerCard.ViewSceneRequested += OnTunerViewSceneRequested;
+            _tunerCard.ContextMenuRequested += ShowViewContextMenu;
+            _tunerCard.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_tunerCard);
         }
 
@@ -903,6 +906,18 @@ public partial class Main
                 Vector2 size = _offlineBadge.GetCombinedMinimumSize();
                 float x = MathF.Max(Px(8), _winSize.X - size.X - Px(10));
                 float y = Px(10);
+                // 말풍선이 우측에 떠 있을 때 오프라인 배지와 겹치지 않도록 말풍선 왼쪽으로 밀어 배치한다(교차 검토 3-5).
+                if (_bubblePanel is { Visible: true })
+                {
+                    Rect2 bRect = _bubblePanel.BubbleRect;
+                    var candidate = new Rect2(x, y, size.X, size.Y);
+                    if (candidate.Intersects(bRect))
+                    {
+                        float shiftedX = bRect.Position.X - size.X - Px(8);
+                        if (shiftedX >= Px(8))
+                            x = shiftedX;
+                    }
+                }
                 _offlineBadge.Position = new Vector2(x, y);
             }
         }
@@ -951,8 +966,18 @@ public partial class Main
             float maxBannerW = Mathf.Max(Px(120), _winSize.X - Px(40));
             float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
             float bannerH = Px(22);
-            float bannerY = Mathf.Max(Px(4), _hudRect.Position.Y - bannerH - Px(4));
-            rect = new Rect2(_hudRect.Position.X, bannerY, textW + Px(18), bannerH);
+            float bannerW = textW + Px(18);
+            // 720p 등 HUD 위 여백이 배너보다 좁으면 HUD 윗줄을 덮지 않도록 HUD 오른쪽 상단으로 옮긴다(교차 검토 3-6).
+            if (_hudRect.Position.Y >= bannerH + Px(6))
+            {
+                rect = new Rect2(_hudRect.Position.X, _hudRect.Position.Y - bannerH - Px(4), bannerW, bannerH);
+            }
+            else
+            {
+                float rightX = _hudRect.End.X + Px(8);
+                float availW = Mathf.Max(Px(80), _winSize.X - rightX - Px(8));
+                rect = new Rect2(rightX, Px(6), Mathf.Min(bannerW, availW), bannerH);
+            }
         }
         else if (_expandedRect.Size.X > 1f)
         {

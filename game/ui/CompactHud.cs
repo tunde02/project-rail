@@ -49,6 +49,12 @@ public partial class CompactHud : Control
     private StyleBoxFlat? _handleStyle;
     private StyleBoxFlat? _handleHoverStyle;
 
+    private static readonly StringName SnFontColor = new("font_color");
+    private static readonly StringName SnNormal = new("normal");
+
+    private Color _lastFuelColor = Colors.Transparent;
+    private bool? _lastStayHighlighted;
+    private bool? _lastExteriorHighlighted;
     private float _appliedScale = -1f;
     private float _scale = 1f;
     private float[,]? _barDisplay;
@@ -328,7 +334,11 @@ public partial class CompactHud : Control
             Color fuelCol = sim.MotionState == TrainMotionState.StalledOutOfFuel
                 ? new Color(1f, 0.42f, 0.36f)
                 : (sim.TankRatio < 0.20 ? UiStyle.AlertAmber : UiStyle.ZoneAccent(ZoneType.Fuel));
-            _fuelLabel.AddThemeColorOverride("font_color", fuelCol);
+            if (fuelCol != _lastFuelColor)
+            {
+                _lastFuelColor = fuelCol;
+                _fuelLabel.AddThemeColorOverride(SnFontColor, fuelCol);
+            }
         }
         if (_motionLabel is not null) _motionLabel.Text = motionText;
         if (_handleButton is not null) _handleButton.Text = isDocked ? "▲" : "▼";
@@ -343,19 +353,21 @@ public partial class CompactHud : Control
             }
         }
 
-        ApplyButtonVisual(_stayButton, stayLabel, stayHighlighted);
-        ApplyButtonVisual(_exteriorButton, isExteriorView ? "일반뷰" : "외부뷰", isExteriorView);
+        ApplyButtonVisual(_stayButton, stayLabel, stayHighlighted, ref _lastStayHighlighted);
+        ApplyButtonVisual(_exteriorButton, isExteriorView ? "일반뷰" : "외부뷰", isExteriorView, ref _lastExteriorHighlighted);
 
         _spectrumCanvas?.QueueRedraw();
     }
 
-    private void ApplyButtonVisual(Button? btn, string text, bool highlighted)
+    private void ApplyButtonVisual(Button? btn, string text, bool highlighted, ref bool? lastState)
     {
         if (btn is null) return;
         btn.Text = text;
+        if (lastState == highlighted) return;
+        lastState = highlighted;
         var normal = highlighted ? _miniHighlightStyle : _miniNormalStyle;
-        if (normal is not null) btn.AddThemeStyleboxOverride("normal", normal);
-        btn.AddThemeColorOverride("font_color", highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
+        if (normal is not null) btn.AddThemeStyleboxOverride(SnNormal, normal);
+        btn.AddThemeColorOverride(SnFontColor, highlighted ? new Color(1f, 0.95f, 0.80f) : Colors.White);
     }
 
     private void OnSpectrumDraw()

@@ -61,7 +61,7 @@ public partial class InteriorPanel : Control
         _sellGearBtn = GetNodeOrNull<Button>("FooterPanel/FooterVBox/ActionRow/SellGearBtn");
 
         if (_footerPanel is not null) _footerPanel.GuiInput += OnPassthroughGuiInput;
-        if (_resetBtn is not null) { _resetBtn.FocusMode = FocusModeEnum.None; _resetBtn.Pressed += OnResetPressed; }
+        if (_resetBtn is not null) { _resetBtn.FocusMode = FocusModeEnum.None; _resetBtn.Pressed += OnResetPressed; _resetBtn.GuiInput += OnPassthroughGuiInput; }
         if (_upgradeBtn is not null) { _upgradeBtn.FocusMode = FocusModeEnum.None; _upgradeBtn.Pressed += OnUpgradePressed; _upgradeBtn.GuiInput += OnPassthroughGuiInput; }
         if (_addCabinBtn is not null) { _addCabinBtn.FocusMode = FocusModeEnum.None; _addCabinBtn.Pressed += OnAddCabinPressed; _addCabinBtn.GuiInput += OnPassthroughGuiInput; }
         if (_buyFuelBtn is not null) { _buyFuelBtn.FocusMode = FocusModeEnum.None; _buyFuelBtn.Pressed += OnBuyFuelPressed; _buyFuelBtn.GuiInput += OnPassthroughGuiInput; }
@@ -74,7 +74,7 @@ public partial class InteriorPanel : Control
     public override void _ExitTree()
     {
         if (_footerPanel is not null) _footerPanel.GuiInput -= OnPassthroughGuiInput;
-        if (_resetBtn is not null) _resetBtn.Pressed -= OnResetPressed;
+        if (_resetBtn is not null) { _resetBtn.Pressed -= OnResetPressed; _resetBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_upgradeBtn is not null) { _upgradeBtn.Pressed -= OnUpgradePressed; _upgradeBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_addCabinBtn is not null) { _addCabinBtn.Pressed -= OnAddCabinPressed; _addCabinBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_buyFuelBtn is not null) { _buyFuelBtn.Pressed -= OnBuyFuelPressed; _buyFuelBtn.GuiInput -= OnPassthroughGuiInput; }

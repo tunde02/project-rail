@@ -15,6 +15,7 @@ public partial class CutscenePanel : Control
     public event Action? AdvanceRequested;
     public event Action? SkipRequested;
     public event Action? LaterRequested;
+    public event Action? MiddleClickRequested;
 
     private Control? _stageLeftBlocker;
     private Control? _stageRightBlocker;
@@ -73,22 +74,28 @@ public partial class CutscenePanel : Control
         _skipBtn = GetNodeOrNull<Button>("CardPanel/RootVBox/FooterBar/FooterRow/SkipButton");
         _nextBtn = GetNodeOrNull<Button>("CardPanel/RootVBox/FooterBar/FooterRow/NextButton");
 
+        if (_stageLeftBlocker is not null) _stageLeftBlocker.GuiInput += OnMiddlePassthrough;
+        if (_stageRightBlocker is not null) _stageRightBlocker.GuiInput += OnMiddlePassthrough;
+        if (_cardPanel is not null) _cardPanel.GuiInput += OnMiddlePassthrough;
         if (_bodyArea is not null)
             _bodyArea.GuiInput += OnBodyGuiInput;
         if (_laterBtn is not null)
         {
             _laterBtn.FocusMode = FocusModeEnum.None;
             _laterBtn.Pressed += OnLaterPressed;
+            _laterBtn.GuiInput += OnMiddlePassthrough;
         }
         if (_skipBtn is not null)
         {
             _skipBtn.FocusMode = FocusModeEnum.None;
             _skipBtn.Pressed += OnSkipPressed;
+            _skipBtn.GuiInput += OnMiddlePassthrough;
         }
         if (_nextBtn is not null)
         {
             _nextBtn.FocusMode = FocusModeEnum.None;
             _nextBtn.Pressed += OnNextPressed;
+            _nextBtn.GuiInput += OnMiddlePassthrough;
         }
 
         Visible = false;
@@ -98,10 +105,13 @@ public partial class CutscenePanel : Control
     public override void _ExitTree()
     {
         if (_portraitRect is not null) _portraitRect.Texture = null;
+        if (_stageLeftBlocker is not null) _stageLeftBlocker.GuiInput -= OnMiddlePassthrough;
+        if (_stageRightBlocker is not null) _stageRightBlocker.GuiInput -= OnMiddlePassthrough;
+        if (_cardPanel is not null) _cardPanel.GuiInput -= OnMiddlePassthrough;
         if (_bodyArea is not null) _bodyArea.GuiInput -= OnBodyGuiInput;
-        if (_laterBtn is not null) _laterBtn.Pressed -= OnLaterPressed;
-        if (_skipBtn is not null) _skipBtn.Pressed -= OnSkipPressed;
-        if (_nextBtn is not null) _nextBtn.Pressed -= OnNextPressed;
+        if (_laterBtn is not null) { _laterBtn.Pressed -= OnLaterPressed; _laterBtn.GuiInput -= OnMiddlePassthrough; }
+        if (_skipBtn is not null) { _skipBtn.Pressed -= OnSkipPressed; _skipBtn.GuiInput -= OnMiddlePassthrough; }
+        if (_nextBtn is not null) { _nextBtn.Pressed -= OnNextPressed; _nextBtn.GuiInput -= OnMiddlePassthrough; }
         _kindBadgeStyle?.Dispose(); _kindBadgeStyle = null;
         _portraitStyle?.Dispose(); _portraitStyle = null;
     }
@@ -379,10 +389,25 @@ public partial class CutscenePanel : Control
 
     private void OnBodyGuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        if (mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
             AdvanceRequested?.Invoke();
+        }
+        else if (mb.ButtonIndex == MouseButton.Middle)
+        {
+            AcceptEvent();
+            MiddleClickRequested?.Invoke();
+        }
+    }
+
+    private void OnMiddlePassthrough(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
+        {
+            AcceptEvent();
+            MiddleClickRequested?.Invoke();
         }
     }
 

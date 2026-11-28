@@ -79,8 +79,8 @@ public partial class CrewTab : Control
         _feedbackLabel = GetNodeOrNull<Label>("BgPanel/RootVBox/FeedbackLabel");
 
         if (_bgPanel is not null) _bgPanel.GuiInput += OnPassthroughGuiInput;
-        if (_autoAssignBtn is not null) { _autoAssignBtn.FocusMode = FocusModeEnum.None; _autoAssignBtn.Pressed += OnAutoAssign; }
-        if (_unassignBtn is not null) { _unassignBtn.FocusMode = FocusModeEnum.None; _unassignBtn.Pressed += OnUnassign; }
+        if (_autoAssignBtn is not null) { _autoAssignBtn.FocusMode = FocusModeEnum.None; _autoAssignBtn.Pressed += OnAutoAssign; _autoAssignBtn.GuiInput += OnPassthroughGuiInput; }
+        if (_unassignBtn is not null) { _unassignBtn.FocusMode = FocusModeEnum.None; _unassignBtn.Pressed += OnUnassign; _unassignBtn.GuiInput += OnPassthroughGuiInput; }
 
         Visible = false;
         ApplyScale(1f);
@@ -90,8 +90,8 @@ public partial class CrewTab : Control
     {
         if (_portraitRect is not null) _portraitRect.Texture = null;
         if (_bgPanel is not null) _bgPanel.GuiInput -= OnPassthroughGuiInput;
-        if (_autoAssignBtn is not null) _autoAssignBtn.Pressed -= OnAutoAssign;
-        if (_unassignBtn is not null) _unassignBtn.Pressed -= OnUnassign;
+        if (_autoAssignBtn is not null) { _autoAssignBtn.Pressed -= OnAutoAssign; _autoAssignBtn.GuiInput -= OnPassthroughGuiInput; }
+        if (_unassignBtn is not null) { _unassignBtn.Pressed -= OnUnassign; _unassignBtn.GuiInput -= OnPassthroughGuiInput; }
 
         _bgStyle?.Dispose(); _bgStyle = null;
         _cardStyle?.Dispose(); _cardStyle = null;
@@ -295,6 +295,10 @@ public partial class CrewTab : Control
                 {
                     _selectedCrewId = id;
                     _lastStateSignature = "";
+                }
+                else
+                {
+                    OnPassthroughGuiInput(e);
                 }
             };
 

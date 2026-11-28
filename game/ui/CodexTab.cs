@@ -126,13 +126,14 @@ public partial class CodexTab : Control
             {
                 btn.FocusMode = FocusModeEnum.None;
                 btn.Pressed += () => { _filter = flt; _page = 0; _lastGridSignature = ""; };
+                btn.GuiInput += OnPassthroughGuiInput;
             }
         }
-        if (_prevPageBtn is not null) { _prevPageBtn.FocusMode = FocusModeEnum.None; _prevPageBtn.Pressed += () => { if (_page > 0) { _page--; _lastGridSignature = ""; } }; }
-        if (_nextPageBtn is not null) { _nextPageBtn.FocusMode = FocusModeEnum.None; _nextPageBtn.Pressed += () => { if (_page + 1 < _totalPages) { _page++; _lastGridSignature = ""; } }; }
-        if (_detailPrevBtn is not null) { _detailPrevBtn.FocusMode = FocusModeEnum.None; _detailPrevBtn.Pressed += () => NavigateDetail(-1); }
-        if (_detailNextBtn is not null) { _detailNextBtn.FocusMode = FocusModeEnum.None; _detailNextBtn.Pressed += () => NavigateDetail(+1); }
-        if (_detailCloseBtn is not null) { _detailCloseBtn.FocusMode = FocusModeEnum.None; _detailCloseBtn.Pressed += CloseDetail; }
+        if (_prevPageBtn is not null) { _prevPageBtn.FocusMode = FocusModeEnum.None; _prevPageBtn.Pressed += () => { if (_page > 0) { _page--; _lastGridSignature = ""; } }; _prevPageBtn.GuiInput += OnPassthroughGuiInput; }
+        if (_nextPageBtn is not null) { _nextPageBtn.FocusMode = FocusModeEnum.None; _nextPageBtn.Pressed += () => { if (_page + 1 < _totalPages) { _page++; _lastGridSignature = ""; } }; _nextPageBtn.GuiInput += OnPassthroughGuiInput; }
+        if (_detailPrevBtn is not null) { _detailPrevBtn.FocusMode = FocusModeEnum.None; _detailPrevBtn.Pressed += () => NavigateDetail(-1); _detailPrevBtn.GuiInput += OnPassthroughGuiInput; }
+        if (_detailNextBtn is not null) { _detailNextBtn.FocusMode = FocusModeEnum.None; _detailNextBtn.Pressed += () => NavigateDetail(+1); _detailNextBtn.GuiInput += OnPassthroughGuiInput; }
+        if (_detailCloseBtn is not null) { _detailCloseBtn.FocusMode = FocusModeEnum.None; _detailCloseBtn.Pressed += CloseDetail; _detailCloseBtn.GuiInput += OnPassthroughGuiInput; }
 
         Visible = false;
         ApplyScale(1f);
@@ -361,6 +362,10 @@ public partial class CodexTab : Control
                         _hintToastText = $"잠금 힌트: {captured.UnlockHint}";
                         _hintToastUntil = _lastNow + 4.0;
                     }
+                }
+                else
+                {
+                    OnPassthroughGuiInput(e);
                 }
             };
 
