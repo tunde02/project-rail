@@ -66,6 +66,8 @@ public sealed class ExteriorView
     /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
     private float _railY;
     private float _referenceWidth;
+    private Vector2 _chimneyPos; // x는 창 로컬, y는 레일 기준선 상대 좌표
+    private bool _hasChimneyPos;
 
     /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
     public int BackgroundCommandCount { get; private set; }
@@ -239,13 +241,13 @@ public sealed class ExteriorView
             };
 
         _puffTimer += dt;
-        if (_puffTimer >= spawnInterval && _puffs.Count < 36 && TrainBounds.Size.X > 1f)
+        if (_puffTimer >= spawnInterval && _puffs.Count < 36 && (_hasChimneyPos || TrainBounds.Size.X > 1f))
         {
             _puffTimer = 0f;
             // 굴뚝 위치를 레일 기준 상대 좌표로 저장한다(뷰 전환으로 창 높이가 바뀌어도 연기가 하늘로 떨어져 나가지 않게).
-            bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
-            float chimneyOffsetX = hasSprites ? 38f * scale : 18f * scale;
-            Vector2 chimney = new(TrainBounds.End.X - chimneyOffsetX, TrainBounds.Position.Y + 4f * scale - _railY);
+            Vector2 chimney = _hasChimneyPos
+                ? _chimneyPos
+                : new Vector2(TrainBounds.End.X - 46f * scale, TrainBounds.Position.Y + 2f * scale - _railY);
             float boost = _departBurstTimer > 0f ? 1.45f : 1.0f;
             _puffs.Add(new SteamPuff
             {
@@ -266,6 +268,7 @@ public sealed class ExteriorView
     {
         _puffs.Clear();
         TrainBounds = new Rect2();
+        _hasChimneyPos = false;
     }
 
     public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false)
@@ -750,6 +753,10 @@ public sealed class ExteriorView
 
                 if (zone == ZoneType.Engine)
                 {
+                    // car_engine.png 실측 굴뚝 입구 정중앙(u = 0.7159)
+                    _chimneyPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.7159f, destRect.Position.Y + 2f * scale - railY);
+                    _hasChimneyPos = true;
+
                     float beamAlpha = sim.MotionState == TrainMotionState.StalledOutOfFuel
                         ? 0.08f + 0.08f * Mathf.Sin(_animTime * 4f)
                         : 0.24f + buffLevel * 0.10f;
