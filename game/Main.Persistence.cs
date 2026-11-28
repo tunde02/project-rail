@@ -28,6 +28,8 @@ public partial class Main
     private const string ResourceTabScenePath = "res://ui/ResourceTab.tscn";
     private const string CodexTabScenePath = "res://ui/CodexTab.tscn";
     private const string HoverTooltipScenePath = "res://ui/HoverTooltip.tscn";
+    private const string InteriorPanelScenePath = "res://ui/InteriorPanel.tscn";
+    private const string EmotionTunerCardScenePath = "res://ui/EmotionTunerCard.tscn";
 
     private SaveRepository? _saveRepo;
     private AutosavePolicy _autosavePolicy = new(DateTimeOffset.UtcNow);
@@ -56,6 +58,8 @@ public partial class Main
     private ResourceTab? _resourceTab;
     private CodexTab? _codexTab;
     private HoverTooltipPanel? _tooltipPanel;
+    private InteriorPanel? _interiorPanel;
+    private EmotionTunerCard? _tunerCard;
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -414,6 +418,25 @@ public partial class Main
             _controlLayer.AddChild(_codexTab);
         }
 
+        var interiorPacked = ResourceLoader.Load<PackedScene>(InteriorPanelScenePath);
+        if (interiorPacked is not null)
+        {
+            _interiorPanel = interiorPacked.Instantiate<InteriorPanel>();
+            _interiorPanel.ResetViewRequested += () => { _interior.ResetView(); QueueRedraw(); };
+            _interiorPanel.ContextMenuRequested += ShowViewContextMenu;
+            _interiorPanel.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_interiorPanel);
+        }
+
+        var tunerPacked = ResourceLoader.Load<PackedScene>(EmotionTunerCardScenePath);
+        if (tunerPacked is not null)
+        {
+            _tunerCard = tunerPacked.Instantiate<EmotionTunerCard>();
+            _tunerCard.TuneRequested += OnTunerTuneRequested;
+            _tunerCard.ViewSceneRequested += OnTunerViewSceneRequested;
+            _controlLayer.AddChild(_tunerCard);
+        }
+
         var tooltipPacked = ResourceLoader.Load<PackedScene>(HoverTooltipScenePath);
         if (tooltipPacked is not null)
         {
@@ -765,6 +788,23 @@ public partial class Main
             else
                 _codexTab.Visible = false;
         }
+        bool showInteriorUi = showExpandedShell && _view == ActiveView.InteriorView;
+        if (showInteriorUi)
+            _interior.UpdateViewportRect(_expandedContentRect, _scale);
+        if (_interiorPanel is not null)
+        {
+            if (showInteriorUi)
+                _interiorPanel.UpdateState(_expandedContentRect, _interior, Sim, _buffs, now, _scale);
+            else
+                _interiorPanel.Visible = false;
+        }
+        if (_tunerCard is not null)
+        {
+            if (showInteriorUi && IsTunerCardVisible)
+                _tunerCard.UpdateState(_interior.ViewportRect, EmotionTunerPanel.Evaluate(Story, Sim), now, _scale);
+            else
+                _tunerCard.Visible = false;
+        }
 
         // UI-07: 공통 호버 툴팁 Control
         if (_tooltipPanel is not null)
@@ -1027,6 +1067,16 @@ public partial class Main
         {
             _codexTab.ContextMenuRequested -= ShowViewContextMenu;
             _codexTab.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_interiorPanel is not null)
+        {
+            _interiorPanel.ContextMenuRequested -= ShowViewContextMenu;
+            _interiorPanel.MiddleClickRequested -= CycleViewByMiddleClick;
+        }
+        if (_tunerCard is not null)
+        {
+            _tunerCard.TuneRequested -= OnTunerTuneRequested;
+            _tunerCard.ViewSceneRequested -= OnTunerViewSceneRequested;
         }
         _sessionEndSaveSignal.Dispose();
         ArtAssets.ClearCache();

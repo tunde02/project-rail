@@ -1,0 +1,78 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/InteriorPanel.cs" id="1"]
+
+[node name="InteriorPanel" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="ViewportHintLabel" type="Label" parent="."]
+focus_mode = 0
+mouse_filter = 2
+clip_text = true
+text = "드래그: 이동  |  휠: 확대/축소 (1.00×)  |  칸 클릭: 선택  |  제목 [?] 호버: 구역 설명"
+
+[node name="ResetViewButton" type="Button" parent="."]
+focus_mode = 0
+mouse_filter = 0
+text = "뷰 리셋"
+
+[node name="FeedbackLabel" type="Label" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="FooterPanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="FooterVBox" type="VBoxContainer" parent="FooterPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ZoneHeaderLabel" type="Label" parent="FooterPanel/FooterVBox"]
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="ActionRow" type="HBoxContainer" parent="FooterPanel/FooterVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="UpgradeBtn" type="Button" parent="FooterPanel/FooterVBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+clip_text = true
+text = "효율 업그레이드"
+
+[node name="AddCabinBtn" type="Button" parent="FooterPanel/FooterVBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+clip_text = true
+text = "선실 증설"
+
+[node name="BuyFuelBtn" type="Button" parent="FooterPanel/FooterVBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+clip_text = true
+text = "연료 구매"
+
+[node name="SellGearBtn" type="Button" parent="FooterPanel/FooterVBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+clip_text = true
+text = "톱니 판매"

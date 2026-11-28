@@ -1,0 +1,67 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/EmotionTunerCard.cs" id="1"]
+
+[node name="EmotionTunerCard" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="CardPanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
+
+[node name="VBox" type="VBoxContainer" parent="CardPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HeaderRow" type="HBoxContainer" parent="CardPanel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="EmotionIcon" type="TextureRect" parent="CardPanel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="CardPanel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+clip_text = true
+text = "감정 조율 장치"
+
+[node name="RowsVBox" type="VBoxContainer" parent="CardPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="CompletedL1" type="Label" parent="CardPanel/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="CompletedL2" type="Label" parent="CardPanel/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="NoteLabel" type="Label" parent="CardPanel/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = ""
+
+[node name="ActionButton" type="Button" parent="CardPanel/VBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "감정 조율 실행"

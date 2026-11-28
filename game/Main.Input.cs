@@ -43,11 +43,9 @@ public partial class Main
         if (_cutscene.IsActive)
             return;
 
-        // 2. 구역 상세 탭 2D Pan & Zoom + 감정 조율 카드 입력(UI-09 전환 전까지 유지)
+        // 2. 구역 상세 탭 2D Pan & Zoom 입력(버튼·조율 카드는 InteriorPanel/EmotionTunerCard Control 전담)
         if (_state == DockState.Expanded && _view == ActiveView.InteriorView)
         {
-            if (HandleTunerInput(e, now))
-                return;
             if (_interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
                 QueueRedraw();

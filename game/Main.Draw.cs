@@ -46,7 +46,6 @@ public partial class Main
         {
             DrawRect(_expandedRect, UiStyle.PanelBg);
             _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
-            DrawTunerCard(now);
         }
     }
 

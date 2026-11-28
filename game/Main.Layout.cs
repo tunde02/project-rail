@@ -520,8 +520,9 @@ public partial class Main
             TooltipContent content = default;
             bool found = _view switch
             {
-                ActiveView.InteriorView => !(IsTunerCardVisible && _tuner.CardRect.HasPoint(localMouse))
-                    && _interior.TryGetHoverTooltip(localMouse, Sim, _buffs, _glossary, now, out content),
+                ActiveView.InteriorView => !(IsTunerCardVisible && (_tunerCard?.CardRect.HasPoint(localMouse) ?? false))
+                    && ((_interiorPanel is not null && _interiorPanel.TryGetHoverTooltip(localMouse, _interior, Sim, _buffs, _glossary, now, out content))
+                        || _interior.TryGetHoverTooltip(localMouse, Sim, _buffs, _glossary, now, out content)),
                 ActiveView.ResourceView => _resourceTab is not null
                     && _resourceTab.TryGetHoverTooltip(localMouse, _session, _buffs, _glossary, now, out content),
                 _ => false,
