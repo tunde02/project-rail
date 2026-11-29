@@ -1,0 +1,144 @@
+using DesktopRail.Core;
+using DesktopRail.Core.Story;
+using Godot;
+
+namespace DesktopRail.Game;
+
+/// <summary>
+/// 대화 말풍선·컷신 재생 흐름 제어 및 상태 배너·토스트 표시 계산.
+/// </summary>
+public partial class Main
+{
+    private void OnDialogueBubbleAdvance()
+    {
+        if (_cutscene.IsActive) return;
+        if (_bubble.Advance(_session))
+        {
+            UpdateBadgeLayout();
+            UpdateControlUiLayout(0f);
+            QueueRedraw();
+        }
+    }
+
+    private void OnCutsceneAdvance()
+    {
+        if (!_cutscene.IsActive) return;
+        _cutscene.AdvanceOrComplete(out var completedCut, out bool wasReplay);
+        CompleteOrRefreshCutscene(completedCut, dismissed: false, wasReplay);
+    }
+
+    private void OnCutsceneSkip()
+    {
+        if (!_cutscene.IsActive) return;
+        _cutscene.Skip(out var completedCut, out bool wasReplay);
+        CompleteOrRefreshCutscene(completedCut, dismissed: false, wasReplay);
+    }
+
+    private void OnCutsceneLater()
+    {
+        if (!_cutscene.IsActive) return;
+        if (_cutscene.DismissLater())
+            CompleteOrRefreshCutscene(null, dismissed: true, wasReplay: false);
+    }
+
+    private void CompleteOrRefreshCutscene(NarrativePresentation? completedCut, bool dismissed, bool wasReplay)
+    {
+        if (completedCut is not null)
+        {
+            if (!wasReplay)
+            {
+                _session.CompleteCutscene(completedCut.SourceId);
+                _session.MarkJournalRead(completedCut.EntryId);
+            }
+            FinishCutsceneSession();
+        }
+        else if (dismissed)
+        {
+            FinishCutsceneSession();
+        }
+        UpdateControlUiLayout(0f);
+        QueueRedraw();
+    }
+
+    private void ComputeStatusBanner(double now, out string? text, out Color color, out Rect2 rect)
+    {
+        text = null;
+        color = UiStyle.BrassBright;
+        rect = new Rect2();
+
+        bool hasActiveToast = _statusToastText != null && now <= _statusToastUntil;
+        if (hasActiveToast)
+        {
+            text = _statusToastText;
+            color = UiStyle.BrassBright;
+        }
+        else if (_storyLoadError != null)
+        {
+            text = $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}";
+            color = new Color(1f, 0.55f, 0.32f);
+        }
+        else if (_saveReadOnlyReason != null)
+        {
+            text = $"⚠ {_saveReadOnlyReason}";
+            color = UiStyle.AlertAmber;
+        }
+        else if (_listenerError != null)
+        {
+            text = $"키보드 감지 실패: {_listenerError}";
+            color = new Color(1f, 0.4f, 0.4f);
+        }
+
+        if (text is null) return;
+
+        var font = ArtAssets.LoadUiFont();
+        if (_hudRect.Size.X > 1f)
+        {
+            int fs = Fs(FontDp - 1);
+            float maxBannerW = Mathf.Max(Px(120), _winSize.X - Px(40));
+            float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
+            float bannerH = Px(22);
+            float bannerW = textW + Px(18);
+            // 720p 등 HUD 위 여백이 배너보다 좁으면 HUD 윗줄을 덮지 않도록 HUD 오른쪽 상단으로 옮긴다(교차 검토 3-6).
+            if (_hudRect.Position.Y >= bannerH + Px(6))
+            {
+                rect = new Rect2(_hudRect.Position.X, _hudRect.Position.Y - bannerH - Px(4), bannerW, bannerH);
+            }
+            else
+            {
+                float rightX = _hudRect.End.X + Px(8);
+                float availW = Mathf.Max(Px(80), _winSize.X - rightX - Px(8));
+                rect = new Rect2(rightX, Px(6), Mathf.Min(bannerW, availW), bannerH);
+            }
+        }
+        else if (_expandedRect.Size.X > 1f)
+        {
+            if (!hasActiveToast || (_expandedShell?.HeaderToastDrawn ?? false))
+            {
+                text = null;
+                return;
+            }
+            float bannerH = Px(22);
+            float bannerW = Mathf.Min(_expandedRect.Size.X - Px(24), Px(460));
+            rect = new Rect2(_expandedRect.Position.X + Px(12), _expandedContentRect.Position.Y + Px(2), bannerW, bannerH);
+        }
+        else
+        {
+            text = null;
+        }
+    }
+
+    private void OnCabinQueueProcessed(ZoneType zone, bool succeeded)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        string zoneName = TrainSkin.Active[zone].Name;
+        if (succeeded)
+        {
+            int cabins = Sim.ZoneOf(zone).Cabins;
+            ShowStatusToast($"★ {zoneName} 예약 선실 증설 완료 (선실 {cabins}개)", now, 5.0);
+        }
+        else
+        {
+            ShowStatusToast($"⚠ {zoneName} 예약 선실 증설 보류(자원 부족 — 정차 중 취소 가능)", now, 5.0);
+        }
+    }
+}
