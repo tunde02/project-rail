@@ -179,7 +179,7 @@ public sealed class ExteriorView
 
     private BiomeTheme _theme = BiomeTheme.TwilightDefault;
 
-    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false, BiomeTheme? theme = null)
+    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false, BiomeTheme? theme = null, float? visibleTopY = null)
     {
         _theme = theme ?? BiomeTheme.TwilightDefault;
         BackgroundCommandCount = 0;
@@ -208,7 +208,8 @@ public sealed class ExteriorView
             cameraShiftX: cameraShiftX,
             afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale),
             theme: _theme);
-        canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
+        float borderTop = visibleTopY ?? skyTop;
+        canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);

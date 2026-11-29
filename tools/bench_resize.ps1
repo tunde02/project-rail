@@ -5,7 +5,7 @@
     빠른 검증: .\tools\bench_resize.ps1 -Quick
 #>
 param(
-    [string[]]$Modes = @('default', 'dwm-sync'),
+    [string[]]$Modes = @('default', 'dwm-sync', 'fixed-canvas'),
     [string[]]$Tracks = @('flicker', 'idle-bar', 'idle-expanded', 'cycle-perf'),
     [int]$FlickerSeconds = 405,
     [int]$IdleSeconds = 72,
@@ -238,7 +238,7 @@ for ($runIdx = 1; $runIdx -le $Runs; $runIdx++) {
             switch ($track) {
                 'flicker' {
                     $duration = $FlickerSeconds
-                    $godotArgs += @('--dev-window-mode=cycle', '--dev-cycle-seconds=2', '--dev-flicker-probe', '--dev-probe-region=full', "--dev-perf-seconds=$duration")
+                    $godotArgs += @('--dev-window-mode=cycle', '--dev-cycle-seconds=2', '--dev-flicker-probe', '--dev-probe-region=full', '--dev-anim=off', "--dev-perf-seconds=$duration")
                     $useBackdrop = (-not $NoBackdrop)
                 }
                 'idle-bar' {

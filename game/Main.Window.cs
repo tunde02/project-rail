@@ -14,10 +14,13 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
-    private enum ResizeMode { Default, B2, B2NoCopy, B2Force, DwmSync }
+    private enum ResizeMode { Default, B2, B2NoCopy, B2Force, DwmSync, FixedCanvas }
 
     // 기본은 dwm-sync: 2초 간격 순환 120초(크기 변경 31회) 실측에서 섬광이 default 20회, b2-force 9회, dwm-sync 1회.
     private ResizeMode _resizeMode = ResizeMode.DwmSync;
+
+    private bool IsFixedCanvasMode => _resizeMode == ResizeMode.FixedCanvas;
+    private bool IsFixedCanvasActive => IsFixedCanvasMode && _state is DockState.Docked or DockState.Expanded;
 
     private string ResizeModeName => _resizeMode switch
     {
@@ -25,30 +28,55 @@ public partial class Main
         ResizeMode.B2NoCopy => "b2-nocopy",
         ResizeMode.B2Force => "b2-force",
         ResizeMode.B2 => "b2",
+        ResizeMode.FixedCanvas => "fixed-canvas",
         _ => "dwm-sync",
     };
 
     private bool InitResizeMode(string[] userArgs)
     {
-        string? arg = userArgs.FirstOrDefault(a => a.StartsWith("--dev-resize=", StringComparison.OrdinalIgnoreCase));
-        if (arg is null)
+        // cmd.exe 배치 파일(run.cmd)은 '='를 인자 구분자로 쪼개므로 "--dev-resize=X"와 "--dev-resize X"를 모두 지원한다.
+        string? raw = ReadDevOptionValue(userArgs, "--dev-resize");
+        if (raw is null)
         {
             _resizeMode = ResizeMode.DwmSync;
             return true;
         }
-        string raw = arg["--dev-resize=".Length..].ToLowerInvariant();
-        switch (raw)
+        switch (raw.ToLowerInvariant())
         {
-            case "default": _resizeMode = ResizeMode.Default; return true;
-            case "b2-nocopy": _resizeMode = ResizeMode.B2NoCopy; return true;
-            case "b2-force": _resizeMode = ResizeMode.B2Force; return true;
-            case "b2": _resizeMode = ResizeMode.B2; return true;
-            case "dwm-sync": _resizeMode = ResizeMode.DwmSync; return true;
+            case "default": _resizeMode = ResizeMode.Default; break;
+            case "b2-nocopy": _resizeMode = ResizeMode.B2NoCopy; break;
+            case "b2-force": _resizeMode = ResizeMode.B2Force; break;
+            case "b2": _resizeMode = ResizeMode.B2; break;
+            case "dwm-sync": _resizeMode = ResizeMode.DwmSync; break;
+            case "fixed-canvas": _resizeMode = ResizeMode.FixedCanvas; break;
             default:
-                GD.PushError($"알 수 없는 --dev-resize 모드: '{raw}' (허용: default, b2, b2-nocopy, b2-force, dwm-sync)");
+                GD.PushError($"알 수 없는 --dev-resize 모드: '{raw}' (허용: default, b2, b2-nocopy, b2-force, dwm-sync, fixed-canvas)");
                 GetTree().Quit(2);
                 return false;
         }
+        GD.Print($"resize-mode: {ResizeModeName}");
+        return true;
+    }
+
+    private static string? ReadDevOptionValue(string[] args, string flagName)
+    {
+        string prefix = flagName + "=";
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string v = a[prefix.Length..].Trim();
+                return v.Length > 0 ? v : null;
+            }
+            if (string.Equals(a, flagName, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                string next = args[i + 1].Trim();
+                if (next.Length > 0 && !next.StartsWith("--", StringComparison.Ordinal))
+                    return next;
+            }
+        }
+        return null;
     }
 
     private void ApplyWindowRect(Rect2I win)
@@ -72,7 +100,7 @@ public partial class Main
         bool ok = WindowGeometry.TryGetRect(hwnd, out int nx, out int ny, out _, out _);
         if (ok)
         {
-            if (_resizeMode == ResizeMode.DwmSync)
+            if (_resizeMode is ResizeMode.DwmSync or ResizeMode.FixedCanvas)
                 WindowStyles.WaitForComposition();
             int ox = nx - curPos.X, oy = ny - curPos.Y;
             ok = WindowStyles.SetBounds(hwnd, win.Position.X + ox, win.Position.Y + oy, win.Size.X, win.Size.Y,
@@ -86,7 +114,7 @@ public partial class Main
             DisplayServer.WindowSetPosition(win.Position);
         }
 
-        if (_resizeMode is ResizeMode.B2Force or ResizeMode.DwmSync)
+        if (_resizeMode is ResizeMode.B2Force or ResizeMode.DwmSync or ResizeMode.FixedCanvas)
             Callable.From(ForceDrawAfterResize).CallDeferred();
     }
 

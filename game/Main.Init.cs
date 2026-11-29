@@ -56,6 +56,7 @@ public partial class Main
         WireSessionEndingHook();
         SetupAudio();
         SetupMenus();
+        SetupWorldCanvas();
         SetupControlUi();
         ApplyState(DockState.Docked);
         if (_devStartExpanded)

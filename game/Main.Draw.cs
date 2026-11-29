@@ -11,14 +11,82 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
+    /// <summary>
+    /// 2D 월드 그리기를 담당하는 클리핑 전용 Control 래퍼(교차 검토 #7 2순위).
+    /// Node2D의 CanvasItemSetClip과 달리 Control.ClipContents=true는 GL 시저로 자기 _Draw를 확실히 자른다.
+    /// </summary>
+    private sealed partial class WorldCanvasControl : Control
+    {
+        private readonly Action<CanvasItem> _onDraw;
+        public WorldCanvasControl(Action<CanvasItem> onDraw)
+        {
+            _onDraw = onDraw;
+            Name = "WorldCanvasClip";
+            ClipContents = true;
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+        public override void _Draw() => _onDraw(this);
+    }
+
+    private WorldCanvasControl? _worldCanvas;
+
+    private void SetupWorldCanvas()
+    {
+        _worldCanvas = new WorldCanvasControl(OnWorldCanvasDraw);
+        AddChild(_worldCanvas);
+    }
+
     public override void _Draw()
     {
+        // 실제 2D 그리기는 _worldCanvas.QueueRedraw() -> OnWorldCanvasDraw가 수행한다.
+    }
+
+    private void QueueWorldRedraw()
+    {
+        _worldCanvas?.QueueRedraw();
+    }
+
+    private void OnWorldCanvasDraw(CanvasItem canvas)
+    {
         PerfBeginDraw();
-        DrawFrame();
+        DrawFrame(canvas);
         PerfEndDraw();
     }
 
-    private void DrawFrame()
+    private void ApplyFixedCanvasClipAndFade()
+    {
+        if (_worldCanvas is not null)
+        {
+            if (IsFixedCanvasActive)
+            {
+                float revealH = MathF.Max(1f, _revealAnim.CurrentHeight);
+                _worldCanvas.ClipContents = true;
+                _worldCanvas.Position = new Vector2(0, _winSize.Y - revealH);
+                _worldCanvas.Size = new Vector2(_osWinSize.X, revealH);
+            }
+            else
+            {
+                _worldCanvas.ClipContents = false;
+                _worldCanvas.Position = Vector2.Zero;
+                _worldCanvas.Size = new Vector2(_winSize.X, _winSize.Y);
+            }
+            _worldCanvas.QueueRedraw();
+        }
+
+        // 교차 검토 #2: CanvasLayer는 Main 클립을 상속하지 않으므로 확장 전용 Control은 페이드/즉시 숨김 처리한다.
+        float panelAlpha = IsFixedCanvasActive ? _revealAnim.ExpandedPanelAlpha : 1f;
+        var mod = new Color(1f, 1f, 1f, panelAlpha);
+        if (_expandedShell is not null) _expandedShell.Modulate = mod;
+        if (_journalTab is not null) _journalTab.Modulate = mod;
+        if (_crewTab is not null) _crewTab.Modulate = mod;
+        if (_resourceTab is not null) _resourceTab.Modulate = mod;
+        if (_codexTab is not null) _codexTab.Modulate = mod;
+        if (_interiorPanel is not null) _interiorPanel.Modulate = mod;
+        if (_tunerCard is not null) _tunerCard.Modulate = mod;
+        if (_cutscenePanel is not null) _cutscenePanel.Modulate = mod;
+    }
+
+    private void DrawFrame(CanvasItem canvas)
     {
         double now = _clock.Elapsed.TotalSeconds;
         var brass = UiStyle.Brass;
@@ -27,37 +95,48 @@ public partial class Main
             return; // V2 최소화 뷰 렌더링은 Control 장면(game/ui/MiniTabPanel.tscn, UI-01) 전담.
         if (_state == DockState.Medium)
         {
-            DrawMediumView(brass, now);
+            DrawMediumView(canvas, brass, now);
             return;
         }
 
         var winVec = new Vector2(_winSize.X, _winSize.Y);
-
         var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
 
         // 1. 외부 주행 2D 배경 + 열차
-        var fullViewport = new Rect2(Vector2.Zero, winVec);
-        _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale, theme: theme);
+        // 교차 검토 #1: fixed-canvas에서는 OS 캔버스 전체 높이로 그려 레일 기준선이 1px도 흔들리지 않고,
+        // WorldCanvasControl(ClipContents=true)이 위쪽 여백을 스르륵 자른다.
+        float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
+        var fullViewport = IsFixedCanvasActive
+            ? new Rect2(0, -(_osWinSize.Y - revealH), _osWinSize.X, _osWinSize.Y)
+            : new Rect2(Vector2.Zero, winVec);
+        _exterior.Draw(canvas, fullViewport, Sim, _buffs, now, _scale, theme: theme,
+            visibleTopY: IsFixedCanvasActive ? 0f : null);
 
         // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
+        if (IsFixedCanvasActive)
+            canvas.DrawSetTransform(new Vector2(0, revealH - _winSize.Y));
+
         if (_cutscene.IsActive)
         {
-            _cutscene.DrawStage(this, winVec, _hudRect, _scale, theme);
+            _cutscene.DrawStage(canvas, winVec, _hudRect, _scale, theme);
         }
         else if (_state == DockState.Expanded && _view == ActiveView.InteriorView && _expandedRect.Size.X > 1f)
         {
-            DrawRect(_expandedRect, UiStyle.PanelBg);
-            _interior.Draw(this, _expandedContentRect, Sim, _buffs, now, _scale);
+            canvas.DrawRect(_expandedRect, UiStyle.PanelBg);
+            _interior.Draw(canvas, _expandedContentRect, Sim, _buffs, now, _scale);
         }
+
+        if (IsFixedCanvasActive)
+            canvas.DrawSetTransform(Vector2.Zero);
     }
 
-    private void DrawMediumView(Color brass, double now)
+    private void DrawMediumView(CanvasItem canvas, Color brass, double now)
     {
         var winVec = new Vector2(_winSize.X, _winSize.Y);
         var fullRect = new Rect2(Vector2.Zero, winVec);
 
         var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
-        _exterior.Draw(this, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme);
+        _exterior.Draw(canvas, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme);
 
         int urgentCount = Story.PendingStoryDialogueCount
             + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
@@ -75,7 +154,7 @@ public partial class Main
         {
             borderCol = _mediumHovered ? UiStyle.BrassBright : brass;
         }
-        DrawRect(fullRect, borderCol, filled: false, width: borderW);
+        canvas.DrawRect(fullRect, borderCol, filled: false, width: borderW);
     }
 
     private string FormatMotionShort() => Sim.MotionState switch

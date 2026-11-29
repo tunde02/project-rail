@@ -46,11 +46,12 @@ public partial class Main
 
     private void InitDevPerf(string[] userArgs)
     {
-        _devWindowCycle = userArgs.Contains("--dev-window-mode=cycle");
+        _devWindowCycle = string.Equals(ReadDevOptionValue(userArgs, "--dev-window-mode"), "cycle", StringComparison.OrdinalIgnoreCase);
         _devFlickerProbe = userArgs.Contains("--dev-flicker-probe");
-        _probeFullWindow = userArgs.Contains("--dev-probe-region=full");
-        _devStartExpanded = userArgs.Contains("--dev-start-view=expanded");
-        if (userArgs.Contains("--dev-motion=stopped"))
+        _probeFullWindow = string.Equals(ReadDevOptionValue(userArgs, "--dev-probe-region"), "full", StringComparison.OrdinalIgnoreCase);
+        _devStartExpanded = string.Equals(ReadDevOptionValue(userArgs, "--dev-start-view"), "expanded", StringComparison.OrdinalIgnoreCase);
+        _devAnimEnabled = !string.Equals(ReadDevOptionValue(userArgs, "--dev-anim"), "off", StringComparison.OrdinalIgnoreCase);
+        if (string.Equals(ReadDevOptionValue(userArgs, "--dev-motion"), "stopped", StringComparison.OrdinalIgnoreCase))
         {
             // 정차 상태 측정: 다음 역에 바로 세우고 머무르기로 붙잡아 둔다(외부 뷰는 첫 Update에서 감속 연출 없이 스냅).
             DevJumps.JumpToNextStation(_session);
@@ -58,42 +59,27 @@ public partial class Main
                 Sim.ToggleStay();
             GD.Print($"dev-perf: motion={Sim.MotionState}");
         }
-        _devPerfSeconds = ReadDevNumber(userArgs, "--dev-perf-seconds=", 0, 0, 3600);
-        _devCycleSeconds = ReadDevNumber(userArgs, "--dev-cycle-seconds=", 3.0, 1.0, 60.0);
+        _devPerfSeconds = ReadDevNumber(userArgs, "--dev-perf-seconds", 0, 0, 3600);
+        _devCycleSeconds = ReadDevNumber(userArgs, "--dev-cycle-seconds", 3.0, 1.0, 60.0);
         if (!userArgs.Contains("--dev-perf") && !_devWindowCycle) return;
 
-        string? outDir = ReadDevString(userArgs, "--dev-perf-out=");
-        string label = ReadDevString(userArgs, "--dev-perf-label=") ?? ResizeModeName;
+        string? outDir = ReadDevOptionValue(userArgs, "--dev-perf-out");
+        string label = ReadDevOptionValue(userArgs, "--dev-perf-label") ?? ResizeModeName;
         _perf = new PerfRecorder(label, outDir);
         var rid = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(rid, true);
         _measureRenderTime = true;
         if (_devFlickerProbe) _probe = new ScreenStripProbe();
-        GD.Print($"dev-perf: recording to {_perf.Prefix} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName} start_expanded={_devStartExpanded})");
+        GD.Print($"dev-perf: recording to {_perf.Prefix} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName} anim={_devAnimEnabled} start_expanded={_devStartExpanded})");
     }
 
-    private static string? ReadDevString(string[] args, string prefix)
+    private static double ReadDevNumber(string[] args, string flagName, double fallback, double min, double max)
     {
-        foreach (string a in args)
-        {
-            if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                string val = a[prefix.Length..].Trim();
-                if (val.Length > 0) return val;
-            }
-        }
-        return null;
-    }
-
-    private static double ReadDevNumber(string[] args, string prefix, double fallback, double min, double max)
-    {
-        foreach (string a in args)
-        {
-            if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && double.TryParse(a[prefix.Length..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
-                && !double.IsNaN(v))
-                return Math.Clamp(v, min, max);
-        }
+        string? raw = ReadDevOptionValue(args, flagName);
+        if (raw is not null
+            && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+            && !double.IsNaN(v))
+            return Math.Clamp(v, min, max);
         return fallback;
     }
 
@@ -154,20 +140,20 @@ public partial class Main
         _ => _winSize.Y,
     };
 
-    /// <summary>ApplyState 끝에서 부른다.</summary>
-    private void PerfNoteApply(Vector2I oldSize, double applyMs)
+    /// <summary>ApplyState 끝에서 부른다. oldOsSize는 직전 OS 창 크기다.</summary>
+    private void PerfNoteApply(Vector2I oldOsSize, double applyMs)
     {
         if (_perf is null) return;
         string label = PerfStateLabel();
         int newLogicalH = LogicalVisibleHeightPx();
-        if (label == _perfLastLabel && oldSize == _winSize && newLogicalH == _perfLastLogicalHeight)
+        if (label == _perfLastLabel && oldOsSize == _osWinSize && newLogicalH == _perfLastLogicalHeight)
             return; // 레이아웃만 다시 잡은 호출은 전환으로 세지 않는다
 
         bool isInitial = string.IsNullOrEmpty(_perfLastLabel);
         bool logicalChanged = !isInitial && newLogicalH != _perfLastLogicalHeight;
         string direction = !logicalChanged ? "same" : (newLogicalH > _perfLastLogicalHeight ? "grow" : "shrink");
-        Vector2I reportedOldSize = isInitial ? _winSize : oldSize;
-        int id = _perf.NoteTransition(_clock.Elapsed.TotalSeconds, _perfLastLabel, label, reportedOldSize, _winSize,
+        Vector2I reportedOldSize = isInitial ? _osWinSize : oldOsSize;
+        int id = _perf.NoteTransition(_clock.Elapsed.TotalSeconds, _perfLastLabel, label, reportedOldSize, _osWinSize,
             logicalChanged, direction, ResizeModeName, applyMs,
             Sim.MotionState.ToString(), _exterior.LastSpeedPx);
         _perfLastLabel = label;

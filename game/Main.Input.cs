@@ -14,12 +14,18 @@ public partial class Main
         // Stop Control 위 클릭에서도 툴팁 숨김과 사운드 패널 바깥 클릭 닫기가 일관되게 동작하도록 _Input에서 먼저 처리한다(교차 검토 1-8).
         if (e is not InputEventMouseButton { Pressed: true } mb) return;
         _tooltip.Hide();
-        if (_soundPanel is { IsOpen: true } && !_soundPanel.GetGlobalRect().HasPoint(mb.Position))
+        // 교차 검토 #3: _Input의 mb.Position은 뷰포트 좌표, _soundPanel.GetGlobalRect()는 CanvasLayer 기준 좌표이므로 오프셋을 보정한다.
+        Vector2 layerMouse = mb.Position - new Vector2(0, _canvasOffsetY);
+        if (_soundPanel is { IsOpen: true } && !_soundPanel.GetGlobalRect().HasPoint(layerMouse))
             _soundPanel.Close();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
+        // 교차 검토 #4: Node2D의 _UnhandledInput은 뷰포트 좌표를 받으므로 Main.Position 오프셋을 역적용한다.
+        if (_canvasOffsetY != 0)
+            e = MakeInputLocal(e);
+
         double now = _clock.Elapsed.TotalSeconds;
 
         // 휠클릭: 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반). 드래그 중이면 무시(V1_V2_TECH 3.5절, 검토 #9).
@@ -46,6 +52,7 @@ public partial class Main
             if (_interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
                 QueueRedraw();
+                QueueWorldRedraw();
                 return;
             }
         }

@@ -150,6 +150,10 @@ public partial class Main : Node2D
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
     private Vector2I _winSize;
+    private Vector2I _osWinSize;
+    private int _canvasOffsetY;
+    private readonly HeightRevealAnimator _revealAnim = new();
+    private bool _devAnimEnabled = true;
     private float _fullViewportWidthPx;
     private float _exteriorReturnAlpha;
     private bool _collapsedHovered;
@@ -277,10 +281,18 @@ public partial class Main : Node2D
         SyncForcedCutscene();
 
         float visualDt = (float)Math.Clamp(delta, 0.0, 0.25);
+        if (IsFixedCanvasActive && _revealAnim.Update(visualDt))
+            ApplyFixedCanvasClipAndFade();
+
         _audio?.UpdatePlayback(visualDt);
         UpdateVisualizer(dealt, now, visualDt);
         if (_state != DockState.Collapsed)
-            _exterior.Update(visualDt, Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _simSpeedScale, _fullViewportWidthPx);
+        {
+            var extViewport = IsFixedCanvasActive
+                ? new Vector2(_osWinSize.X, _osWinSize.Y)
+                : new Vector2(_winSize.X, _winSize.Y);
+            _exterior.Update(visualDt, Sim, _scale, extViewport, _simSpeedScale, _fullViewportWidthPx);
+        }
 
         _cutscene.Update(visualDt);
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
@@ -300,12 +312,13 @@ public partial class Main : Node2D
         if (_devDiag && (_diagTimer += delta) >= 3)
         {
             _diagTimer = 0;
-            Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
+            Vector2 osLocal = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
+            Vector2 local = osLocal - new Vector2(0, _canvasOffsetY);
             string levels = string.Join("/", Enumerable.Range(1, 4).Select(g => _buffs[(KeyGroup)g].Level(now).ToString("0.00")));
             GD.Print($"diag t={now:0} state={_state} view={_view} cut={_cutscene.IsActive} motion={Sim.MotionState} " +
                      $"sec={Sim.Section} stops={Sim.SectionStops} coins={Sim.Coins:0} gears={Sim.Gears:0} leg={Sim.LegProgressRatio * 100:0}% " +
                      $"crew={Sim.Crew.Count} unread={Story.UnreadJournalCount} pendingCut={Story.PendingCutsceneCount} bub={Story.PendingBubbleCount} away={_session.IsAway} " +
-                     $"{WindowStyles.Describe(NativeHandle())} clickThrough={_clickThrough} mouseLocal={local} levels={levels} " +
+                     $"{WindowStyles.Describe(NativeHandle())} clickThrough={_clickThrough} osMouse={osLocal} mouseLocal={local} levels={levels} " +
                      $"{_listener?.Describe() ?? "listener=none"}");
         }
         if (_devCycle && (_cycleTimer += delta) >= 4)
@@ -318,6 +331,7 @@ public partial class Main : Node2D
         {
             _redrawTimer = 0;
             QueueRedraw();
+            QueueWorldRedraw();
         }
         else
         {
@@ -327,6 +341,7 @@ public partial class Main : Node2D
             {
                 _redrawTimer = 0;
                 QueueRedraw();
+                QueueWorldRedraw();
             }
         }
     }

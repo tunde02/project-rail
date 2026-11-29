@@ -24,6 +24,7 @@ public partial class Main
     {
         long applyStart = Stopwatch.GetTimestamp();
         Vector2I oldWinSize = _winSize;
+        Vector2I oldOsWinSize = _osWinSize;
         DockState prevState = _state;
         bool wasCollapsed = _state == DockState.Collapsed;
         bool wasMedium = _state == DockState.Medium;
@@ -62,16 +63,50 @@ public partial class Main
             _expandedHeightPx = Math.Max(_expandedHeightPx, expandedH);
         }
 
-        Rect2I win = state switch
+        // 교차 검토 #5: 논리 뷰 크기(logicalRect)와 OS 창 크기(osRect)를 명시적으로 분리한다.
+        Rect2I logicalRect = state switch
         {
             DockState.Collapsed => ResolveCompactWindowRect(collapsedSize, usable, _session.UiSettings.CollapsedTabX, _session.UiSettings.CollapsedTabY, legacyCollapsedSize),
             DockState.Medium => ResolveCompactWindowRect(mediumSize, usable, _session.UiSettings.MediumViewX, _session.UiSettings.MediumViewY),
             DockState.Expanded => BottomStrip(usable, expandedH),
             _ => BottomStrip(usable, dockedH),
         };
-        _winSize = win.Size;
+
+        Rect2I osRect;
+        if (IsFixedCanvasMode && state is DockState.Docked or DockState.Expanded)
+        {
+            // 교차 검토 #11: 상태와 무관한 고정 캔버스 높이 계산
+            int fixedCanvasH = FixedCanvasPolicy.ComputeFixedCanvasHeight(
+                usable.Size.Y, screenSize.Y, ExpandedHeightRatio, _exteriorHeightPercent, Px(340), minDockedH);
+            osRect = BottomStrip(usable, fixedCanvasH);
+            _expandedHeightPx = Math.Max(_expandedHeightPx, fixedCanvasH);
+        }
+        else
+        {
+            osRect = logicalRect;
+        }
+
+        _winSize = logicalRect.Size;
+        _osWinSize = osRect.Size;
+        _canvasOffsetY = _osWinSize.Y - _winSize.Y;
         _fullViewportWidthPx = usable.Size.X;
-        ApplyWindowRect(win);
+        ApplyWindowRect(osRect);
+
+        // 교차 검토 #1·#16: 위치 오프셋은 상태 전환 시 1회 고정하고, 노출(클립) 높이만 애니메이션한다.
+        Position = new Vector2(0, _canvasOffsetY);
+        if (_controlLayer is not null)
+            _controlLayer.Offset = new Vector2(0, _canvasOffsetY);
+
+        if (IsFixedCanvasActive)
+        {
+            bool animate = _devAnimEnabled && !wasCollapsed && !wasMedium && oldWinSize.X > 0;
+            _revealAnim.SetTarget(_winSize.Y, animate);
+        }
+        else
+        {
+            _revealAnim.Snap(_winSize.Y);
+        }
+        ApplyFixedCanvasClipAndFade();
 
         // 10.3절: 오래 접혀 있던 뒤(5초 이상) 펼칠 때만 누적 연출 없이 현재 상태로 스냅한다.
         // 휠클릭 4단계 순환(일반→확대→최소화→중간)으로 최소화를 잠깐 통과할 때는 스냅하지 않아
@@ -84,7 +119,12 @@ public partial class Main
         {
             _exterior.ClearSteamPuffs();
             if (_clock.Elapsed.TotalSeconds - _collapsedEnteredSec >= 5.0)
-                _exterior.SnapToCurrentState(Sim, _scale, new Vector2(_winSize.X, _winSize.Y), _fullViewportWidthPx);
+            {
+                var snapSize = IsFixedCanvasActive
+                    ? new Vector2(_osWinSize.X, _osWinSize.Y)
+                    : new Vector2(_winSize.X, _winSize.Y);
+                _exterior.SnapToCurrentState(Sim, _scale, snapSize, _fullViewportWidthPx);
+            }
         }
         else if (wasMedium != isMedium)
         {
@@ -102,7 +142,7 @@ public partial class Main
         else if (state == DockState.Medium)
         {
             // 검토 #2: 중간 뷰는 전용 _mediumRect를 쓰고 일반/확장/외부 HUD 히트박스를 전부 비워 유령 클릭을 원천 차단한다
-            _mediumRect = new Rect2(0, 0, win.Size.X, win.Size.Y);
+            _mediumRect = new Rect2(0, 0, _winSize.X, _winSize.Y);
             _hudRect = new Rect2();
         }
         else
@@ -114,7 +154,7 @@ public partial class Main
             if (showCompactHud)
             {
                 var hud = HudDp * _scale;
-                _hudRect = new Rect2(Px(MarginDp), Mathf.Max(Px(4), win.Size.Y - hud.Y - Px(8)), hud.X, hud.Y);
+                _hudRect = new Rect2(Px(MarginDp), Mathf.Max(Px(4), _winSize.Y - hud.Y - Px(8)), hud.X, hud.Y);
             }
             else
             {
@@ -124,10 +164,10 @@ public partial class Main
 
             if (isPanelExpanded)
             {
-                float panelW = Mathf.Min(win.Size.X - Px(MarginDp) * 2, Px(920));
+                float panelW = Mathf.Min(_winSize.X - Px(MarginDp) * 2, Px(920));
                 float topPad = Px(10);
                 float bottomPad = Px(8);
-                float panelH = Mathf.Max(Px(120), win.Size.Y - topPad - bottomPad);
+                float panelH = Mathf.Max(Px(120), _winSize.Y - topPad - bottomPad);
                 _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
 
                 // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문 가림 0px 보장
@@ -178,7 +218,7 @@ public partial class Main
         UpdateHoverAndClickThrough(0.1f, force: true);
         UpdateMenus();
         QueueRedraw();
-        PerfNoteApply(oldWinSize, Stopwatch.GetElapsedTime(applyStart).TotalMilliseconds);
+        PerfNoteApply(oldOsWinSize, Stopwatch.GetElapsedTime(applyStart).TotalMilliseconds);
     }
 
     private int UnreadDialogueBadgeCount()
@@ -465,9 +505,10 @@ public partial class Main
     /// </summary>
     private void UpdateHoverAndClickThrough(float dt, bool force = false)
     {
-        Vector2 local = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
-        var windowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
-        bool cursorInWindow = windowRect.HasPoint(local);
+        Vector2 osLocal = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
+        Vector2 local = osLocal - new Vector2(0, _canvasOffsetY);
+        var logicalWindowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
+        bool cursorInWindow = logicalWindowRect.HasPoint(local);
         bool overHudRect = _hudRect.Size.X > 1f && _hudRect.HasPoint(local);
 
         _collapsedHovered = _state == DockState.Collapsed && overHudRect;
@@ -486,6 +527,18 @@ public partial class Main
         {
             clickThrough = !overHudRect && !_miniTabPressed;
         }
+        else if (IsFixedCanvasActive)
+        {
+            bool isDragging = _interior.IsDragging || (_soundPanel?.IsDragging ?? false);
+            clickThrough = FixedCanvasPolicy.ShouldPassClickThrough(
+                isFixedCanvasActive: true,
+                isDragging: isDragging,
+                osMouseX: osLocal.X,
+                osMouseY: osLocal.Y,
+                osWidth: _osWinSize.X,
+                osHeight: _osWinSize.Y,
+                currentVisibleHeight: _revealAnim.CurrentHeight);
+        }
         else
         {
             clickThrough = false;
@@ -495,7 +548,7 @@ public partial class Main
         if (restored && (_devDiag || _devStrokes))
             GD.Print($"style: overlay style was stripped and restored (state={_state})");
         if (_devDiag && (force || clickThrough != _clickThrough))
-            GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} mouseLocal={local}");
+            GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} osMouse={osLocal} mouseLocal={local}");
         _clickThrough = clickThrough;
 
         UpdateHoverTooltip(dt, local, cursorInWindow, _clock.Elapsed.TotalSeconds);

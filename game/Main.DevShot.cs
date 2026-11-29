@@ -388,9 +388,9 @@ public partial class Main
                 error = $"{label}: WS_EX_TRANSPARENT={ex.Transparent}, expected={expectClickThrough.Value}";
                 return false;
             }
-            if (actualSize != host._winSize)
+            if (actualSize != host._osWinSize)
             {
-                error = $"{label}: DisplayServer size {actualSize} != target {host._winSize}";
+                error = $"{label}: DisplayServer size {actualSize} != target {host._osWinSize}";
                 return false;
             }
             if (!WindowGeometry.TryGetRect(hwnd, out _, out _, out int nw, out int nh))
@@ -398,9 +398,9 @@ public partial class Main
                 error = $"{label}: WindowGeometry.TryGetRect failed";
                 return false;
             }
-            if (nw != host._winSize.X || nh != host._winSize.Y)
+            if (nw != host._osWinSize.X || nh != host._osWinSize.Y)
             {
-                error = $"{label}: native rect size ({nw}x{nh}) != target ({host._winSize.X}x{host._winSize.Y})";
+                error = $"{label}: native rect size ({nw}x{nh}) != target ({host._osWinSize.X}x{host._osWinSize.Y})";
                 return false;
             }
             return true;

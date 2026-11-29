@@ -27,4 +27,4 @@ if /i "%~1"=="fast" (
     shift /1
 )
 
-"%GODOT%" --path "%ROOT%game" -- %ARGS% %1 %2 %3 %4 %5
+"%GODOT%" --path "%ROOT%game" -- %ARGS% %1 %2 %3 %4 %5 %6 %7 %8 %9
