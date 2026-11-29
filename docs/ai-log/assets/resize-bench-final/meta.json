@@ -1,0 +1,44 @@
+﻿{
+    "timestamp":  "2026-11-29 22:23:20",
+    "git_commit":  "0e268da",
+    "os":  "Microsoft Windows 11 Pro (10.0.22631)",
+    "cpu":  "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "gpus":  [
+                 {
+                     "name":  "Parsec Virtual Display Adapter",
+                     "resolution":  "x",
+                     "refresh_hz":  null
+                 },
+                 {
+                     "name":  "NVIDIA GeForce RTX 4080 SUPER",
+                     "resolution":  "3440x1440",
+                     "refresh_hz":  59
+                 },
+                 {
+                     "name":  "AMD Radeon(TM) Graphics",
+                     "resolution":  "x",
+                     "refresh_hz":  null
+                 }
+             ],
+    "applied_dpi":  96,
+    "dpi_percent":  100,
+    "modes":  [
+                  "default",
+                  "dwm-sync",
+                  "fixed-canvas"
+              ],
+    "tracks":  [
+                   "flicker",
+                   "idle-bar",
+                   "idle-expanded",
+                   "cycle-perf"
+               ],
+    "runs":  1,
+    "quick":  false,
+    "flicker_seconds":  245,
+    "idle_seconds":  72,
+    "cycle_perf_seconds":  65,
+    "warmup_seconds":  5,
+    "backdrop_enabled":  true,
+    "motion":  "stopped"
+}

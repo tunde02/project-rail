@@ -6,18 +6,17 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 창 위치·크기 적용(docs/VIEW_RENDER_STUDY.md B2, 검토 3·9번).
-/// 기본은 dwm-sync(합성 동기화 리사이즈): 같으면 아무것도 하지 않고, 다르면 다음 DWM 합성 직후(DwmFlush)에 SetWindowPos 한 번으로
-/// 위치와 크기를 함께 바꾼 뒤 Godot DisplayServer가 같은 값을 보고하는지 확인하고(어긋나면 Godot 호출로 되돌림),
-/// 같은 메인 루프 안에서 새 크기 프레임을 바로 내보낸다(ForceDraw).
-/// --dev-resize=default|b2|b2-nocopy|b2-force|dwm-sync로 비교 측정한다.
+/// 창 위치·크기 적용(docs/VIEW_RENDER_STUDY.md, docs/PHASEB_FIXED_CANVAS_PLAN.md).
+/// 기본은 fixed-canvas(고정 크기 투명 창): Docked↔Expanded 전환에서 OS 창 크기를 고정해 리사이즈 섬광을 0%로 없애고,
+/// 위치 오프셋과 GL 시저 클리핑으로 0.20초 스르륵 높이 전환 애니메이션을 제공한다.
+/// --dev-resize=default|b2|b2-nocopy|b2-force|dwm-sync|fixed-canvas로 비교 측정한다.
 /// </summary>
 public partial class Main
 {
     private enum ResizeMode { Default, B2, B2NoCopy, B2Force, DwmSync, FixedCanvas }
 
-    // 기본은 dwm-sync: 2초 간격 순환 120초(크기 변경 31회) 실측에서 섬광이 default 20회, b2-force 9회, dwm-sync 1회.
-    private ResizeMode _resizeMode = ResizeMode.DwmSync;
+    // 기본은 fixed-canvas: 3종 정량 본 측정(61회 전환, 고대비 배경)에서 default 16.4%, dwm-sync 59.0%, fixed-canvas 0.0%.
+    private ResizeMode _resizeMode = ResizeMode.FixedCanvas;
 
     private bool IsFixedCanvasMode => _resizeMode == ResizeMode.FixedCanvas;
     private bool IsFixedCanvasActive => IsFixedCanvasMode && _state is DockState.Docked or DockState.Expanded;
@@ -28,8 +27,8 @@ public partial class Main
         ResizeMode.B2NoCopy => "b2-nocopy",
         ResizeMode.B2Force => "b2-force",
         ResizeMode.B2 => "b2",
-        ResizeMode.FixedCanvas => "fixed-canvas",
-        _ => "dwm-sync",
+        ResizeMode.DwmSync => "dwm-sync",
+        _ => "fixed-canvas",
     };
 
     private bool InitResizeMode(string[] userArgs)
@@ -38,7 +37,7 @@ public partial class Main
         string? raw = ReadDevOptionValue(userArgs, "--dev-resize");
         if (raw is null)
         {
-            _resizeMode = ResizeMode.DwmSync;
+            _resizeMode = ResizeMode.FixedCanvas;
             return true;
         }
         switch (raw.ToLowerInvariant())
