@@ -45,6 +45,7 @@ public partial class AudioController : Node
 
     private AudioStream? _asmrStream;
     private AudioStream? _bgmStream;
+    private string? _loadedBgmKey;
     private float _asmrFade;
     private bool _bgmMissingLogged;
 
@@ -64,6 +65,7 @@ public partial class AudioController : Node
         _session.FuelStalled += OnFuelStalled;
         _session.EmotionUnlocked += OnEmotionUnlocked;
         _session.NarrativeAlert += OnNarrativeAlert;
+        _session.SectionAdvanced += OnSectionAdvanced;
 
         ApplySettings(_session.AudioSettings);
 
@@ -151,6 +153,7 @@ public partial class AudioController : Node
     private void OnFuelStalled(int _) => PlaySfx("fuel_stall");
     private void OnEmotionUnlocked(EmotionUnlockResult _) => PlaySfx("unlock");
     private void OnNarrativeAlert(NarrativePresentation _) => PlaySfx("alert");
+    private void OnSectionAdvanced(int newSection) => SwitchBgmForSection(newSection);
 
     private void EnsureBusesExist()
     {
@@ -200,13 +203,15 @@ public partial class AudioController : Node
 
     private void LoadStreams()
     {
-        _asmrStream = LoadWavStream(AsmrResPath, loop: true);
+        var theme = _session is not null
+            ? SectionPresentation.ThemeFor(_session.Story, _session.Simulation.Section)
+            : BiomeTheme.TwilightDefault;
+
+        _asmrStream = LoadWavStream(theme.AsmrWavPath, loop: true) ?? LoadWavStream(AsmrResPath, loop: true);
         if (_asmrPlayer is not null && _asmrStream is not null)
             _asmrPlayer.Stream = _asmrStream;
 
-        _bgmStream = LoadOptionalBgm(BgmResPath);
-        if (_bgmPlayer is not null && _bgmStream is not null)
-            _bgmPlayer.Stream = _bgmStream;
+        ApplyBgmTheme(theme);
 
         _sfxStreams.Clear();
         RegisterSfx("station_bell", "res://audio/sfx_station_bell.wav");
@@ -231,15 +236,46 @@ public partial class AudioController : Node
             _sfxStreams[key] = stream;
     }
 
-    private AudioStream? LoadOptionalBgm(string resPath)
+    private void SwitchBgmForSection(int section)
     {
-        if (ResourceLoader.Exists(resPath))
+        if (_session is null) return;
+        ApplyBgmTheme(SectionPresentation.ThemeFor(_session.Story, section));
+    }
+
+    private void ApplyBgmTheme(BiomeTheme theme)
+    {
+        string key = $"{theme.BgmOggPath}|{theme.BgmWavPath}";
+        if (string.Equals(_loadedBgmKey, key, StringComparison.Ordinal) && _bgmStream is not null)
+            return;
+
+        AudioStream? next = LoadOptionalBgm(theme.BgmOggPath, theme.BgmWavPath);
+        if (next is null && !string.Equals(theme.BgmOggPath, BgmResPath, StringComparison.Ordinal))
+            next = LoadOptionalBgm(BgmResPath, BgmFallbackWavPath);
+        if (next is null) return;
+
+        bool wasPlaying = _bgmPlayer is { Playing: true };
+        if (_bgmPlayer is not null)
         {
-            var res = ResourceLoader.Load<AudioStream>(resPath);
+            _bgmPlayer.Stop();
+            _bgmPlayer.Stream = next;
+        }
+        if (!ReferenceEquals(_bgmStream, next))
+            _bgmStream?.Dispose();
+        _bgmStream = next;
+        _loadedBgmKey = key;
+        if (wasPlaying && _bgmPlayer is not null)
+            _bgmPlayer.Play();
+    }
+
+    private AudioStream? LoadOptionalBgm(string oggPath, string wavFallbackPath)
+    {
+        if (ResourceLoader.Exists(oggPath))
+        {
+            var res = ResourceLoader.Load<AudioStream>(oggPath);
             if (res is not null) return res;
         }
 
-        string globalPath = ProjectSettings.GlobalizePath(resPath);
+        string globalPath = ProjectSettings.GlobalizePath(oggPath);
         if (!string.IsNullOrWhiteSpace(globalPath) && File.Exists(globalPath))
         {
             var ogg = AudioStreamOggVorbis.LoadFromFile(globalPath);
@@ -250,15 +286,15 @@ public partial class AudioController : Node
             }
         }
 
-        // 최종 .ogg가 없으면 임시 합성 WAV(bgm_main.wav)를 폴백 루프로 로드한다(docs/AUDIO_SFX_CHECKLIST.md AUD-02).
-        var wavFallback = LoadWavStream(BgmFallbackWavPath, loop: true);
+        // 최종 .ogg가 없으면 임시 합성 WAV를 폴백 루프로 로드한다(docs/AUDIO_SFX_CHECKLIST.md AUD-02).
+        var wavFallback = LoadWavStream(wavFallbackPath, loop: true);
         if (wavFallback is not null)
             return wavFallback;
 
         if (!_bgmMissingLogged)
         {
             _bgmMissingLogged = true;
-            GD.PushWarning($"BGM 파일 없음(빈 자리): {resPath} — 조용히 건너뜁니다.");
+            GD.PushWarning($"BGM 파일 없음(빈 자리): {oggPath} — 조용히 건너뜁니다.");
         }
         return null;
     }
@@ -381,6 +417,7 @@ public partial class AudioController : Node
         _session.FuelStalled -= OnFuelStalled;
         _session.EmotionUnlocked -= OnEmotionUnlocked;
         _session.NarrativeAlert -= OnNarrativeAlert;
+        _session.SectionAdvanced -= OnSectionAdvanced;
     }
 
     public override void _ExitTree()

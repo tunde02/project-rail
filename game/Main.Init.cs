@@ -177,24 +177,30 @@ public partial class Main
     {
         loadError = null;
         var chapters = new List<StoryChapterData>();
-        try
+        int sectionCount = EconomyRules.Sections.Count;
+        for (int k = 0; k < sectionCount; k++)
         {
-            string? json = TryReadResOrAdjacentJson(StoryChapter0ResPath, "story_ch0.json");
-            if (!string.IsNullOrWhiteSpace(json))
+            string fileName = $"story_ch{k}.json";
+            string resPath = $"res://data/{fileName}";
+            try
             {
-                var ch0 = StoryScriptLoader.LoadFromJson(json);
-                chapters.Add(ch0);
+                string? json = TryReadResOrAdjacentJson(resPath, fileName);
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    chapters.Add(StoryScriptLoader.LoadFromJson(json));
+                }
+                else if (k == 0)
+                {
+                    loadError = $"{resPath} 파일을 찾을 수 없습니다(PCK/data 폴더 확인 필요).";
+                    GD.PushError($"스토리 대본 로드 실패: {loadError}");
+                }
             }
-            else
+            catch (Exception e)
             {
-                loadError = $"{StoryChapter0ResPath} 파일을 찾을 수 없습니다(PCK/data 폴더 확인 필요).";
-                GD.PushError($"스토리 대본 로드 실패: {loadError}");
+                if (k == 0)
+                    loadError = e.Message;
+                GD.PushError($"스토리 대본 로드 실패({resPath}): {e.Message}");
             }
-        }
-        catch (Exception e)
-        {
-            loadError = e.Message;
-            GD.PushError($"스토리 대본 로드 실패({StoryChapter0ResPath}): {e.Message}");
         }
 
         return chapters;
@@ -203,17 +209,23 @@ public partial class Main
     private static IReadOnlyList<CodexChapterData> LoadCodexChapters()
     {
         var chapters = new List<CodexChapterData>();
-        try
+        int sectionCount = EconomyRules.Sections.Count;
+        for (int k = 0; k < sectionCount; k++)
         {
-            string? json = TryReadResOrAdjacentJson(CodexChapter0ResPath, "codex_ch0.json");
-            if (!string.IsNullOrWhiteSpace(json))
-                chapters.Add(CodexLoader.LoadFromJson(json));
-            else
-                GD.PushWarning($"도감 데이터 파일 없음({CodexChapter0ResPath}): 빈 도감으로 시작합니다.");
-        }
-        catch (Exception e)
-        {
-            GD.PushError($"도감 데이터 로드 실패({CodexChapter0ResPath}): {e.Message}");
+            string fileName = $"codex_ch{k}.json";
+            string resPath = $"res://data/{fileName}";
+            try
+            {
+                string? json = TryReadResOrAdjacentJson(resPath, fileName);
+                if (!string.IsNullOrWhiteSpace(json))
+                    chapters.Add(CodexLoader.LoadFromJson(json));
+                else if (k == 0)
+                    GD.PushWarning($"도감 데이터 파일 없음({resPath}): 빈 도감으로 시작합니다.");
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"도감 데이터 로드 실패({resPath}): {e.Message}");
+            }
         }
 
         return chapters;

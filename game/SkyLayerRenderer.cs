@@ -59,21 +59,23 @@ public sealed class SkyLayerRenderer
     private float _bakedScale = -1f;
     private int _p = 1;
     private int _tileWPx;
+    private BiomeTheme _activeTheme = BiomeTheme.TwilightDefault;
 
     /// <param name="cameraShiftX">중간 뷰 크롭처럼 일반 뷰 화면 전체를 평행 이동할 오프셋(px). 각 층의 패럴랙스 배율을 곱하지 않고 1:1 적용해야 뷰 전환 시 뒷배경이 어긋나지 않는다.</param>
     /// <param name="afterFarRidge">먼 산등성이 층 바로 뒤(도시 실루엣 앞)에 그릴 것. 도착 예고의 원경 역 실루엣에 쓴다.</param>
     /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
     public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
-        float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null)
+        float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null, BiomeTheme? theme = null)
     {
+        var t = theme ?? BiomeTheme.TwilightDefault;
         if (!Mathf.IsEqualApprox(scale, _bakedScale))
             Bake(scale);
 
         int commands = 0;
         int overlap = SkyLayout.RailOverlapArtPixels * _p;
 
-        // 0층: 하늘 도트 배경(sky_twilight.png 우선, 없으면 코드 그라데이션 폴백). 텍스처보다 창이 높으면 맨 위 밤하늘 색으로 이어 칠한다.
-        var skySprite = ArtAssets.LoadWorldSprite("sky_twilight");
+        // 0층: 하늘 도트 배경(BiomeTheme.SkySprite 우선, 없으면 코드 그라데이션 폴백). 텍스처보다 창이 높으면 맨 위 하늘 색으로 이어 칠한다.
+        var skySprite = ArtAssets.LoadWorldSprite(t.SkySprite);
         if (skySprite is not null)
         {
             Vector2 ss = skySprite.GetSize();
@@ -82,7 +84,7 @@ public sealed class SkyLayerRenderer
             float skyTopY = Mathf.Floor(railY + overlap - skyH);
             if (skyTopY > windowTop)
             {
-                canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), new Color(21f / 255f, 18f / 255f, 32f / 255f, 1f));
+                canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), t.SkyTopColor);
                 commands++;
             }
             double skyScroll = scroll * 0.023 - cameraShiftX;
@@ -113,10 +115,11 @@ public sealed class SkyLayerRenderer
 
         // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
         int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
-        var cloudPool = LoadPcgClouds();
-        var cloudsFallback = cloudPool is null ? ArtAssets.LoadWorldSprite("clouds_twilight") : null;
-        var farHorizonSprite = ArtAssets.LoadWorldSprite("far_horizon_twilight") ?? ArtAssets.LoadWorldSprite("far_city_twilight");
-        var cityPool = LoadPcgCities();
+        var cloudPool = LoadPcgClouds(t);
+        var cloudsFallback = cloudPool is null ? ArtAssets.LoadWorldSprite(t.CloudsFallbackSprite) : null;
+        var farHorizonSprite = ArtAssets.LoadWorldSprite(t.FarHorizonSprite) ?? ArtAssets.LoadWorldSprite(t.FarHorizonFallbackSprite);
+        var cityPool = LoadPcgCities(t);
+        _activeTheme = t;
         foreach (var layer in _layers)
         {
             float bottom = railY + layer.BottomOffsetPx;
@@ -190,24 +193,27 @@ public sealed class SkyLayerRenderer
         }
     }
 
-    private static Texture2D[]? LoadPcgClouds()
+    private static Texture2D[]? LoadPcgClouds(BiomeTheme theme)
     {
-        var list = new List<Texture2D>(6);
-        for (int i = 0; i < 6; i++)
+        var list = new List<Texture2D>(theme.CloudCount);
+        for (int i = 0; i < theme.CloudCount; i++)
         {
-            var tex = ArtAssets.LoadWorldSprite($"cloud_pcg_{i}");
+            var tex = ArtAssets.LoadWorldSprite($"{theme.CloudPrefix}{i}");
             if (tex is not null) list.Add(tex);
         }
         return list.Count > 0 ? list.ToArray() : null;
     }
 
-    private static Texture2D[]? LoadPcgCities()
+    private static Texture2D[]? LoadPcgCities(BiomeTheme theme)
     {
-        var landmark = ArtAssets.LoadWorldSprite("city_twilight");
-        if (landmark is null) return null;
-        var residential = ArtAssets.LoadWorldSprite("city_residential") ?? landmark;
-        var industrial = ArtAssets.LoadWorldSprite("city_industrial") ?? residential;
-        return new[] { landmark, residential, industrial };
+        if (theme.CitySprites.Length == 0) return null;
+        var primary = ArtAssets.LoadWorldSprite(theme.CitySprites[0]);
+        if (primary is null) return null;
+        var result = new Texture2D[theme.CitySprites.Length];
+        result[0] = primary;
+        for (int i = 1; i < theme.CitySprites.Length; i++)
+            result[i] = ArtAssets.LoadWorldSprite(theme.CitySprites[i]) ?? result[i - 1];
+        return result;
     }
 
     /// <summary>온전한 AI 도트 구름 6종을 소수 주기(263dp) 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
@@ -272,22 +278,22 @@ public sealed class SkyLayerRenderer
         return cmds;
     }
 
-    private static Texture2D[]? LoadSeamBuildings()
+    private Texture2D[]? LoadSeamBuildings()
     {
-        var list = new List<Texture2D>(4);
-        for (int i = 0; i < 4; i++)
+        var list = new List<Texture2D>(_activeTheme.SeamCount);
+        for (int i = 0; i < _activeTheme.SeamCount; i++)
         {
-            var tex = ArtAssets.LoadWorldSprite($"seam_building_{i}");
+            var tex = ArtAssets.LoadWorldSprite($"{_activeTheme.SeamPrefix}{i}");
             if (tex is not null) list.Add(tex);
         }
         return list.Count > 0 ? list.ToArray() : null;
     }
 
-    /// <summary>산맥에서 분리된 스팀펑크 비행선 2종을 소수 주기(1187dp)로 드문드문(화면당 1~2척) 띄운다.</summary>
+    /// <summary>산맥에서 분리된 스팀펑크 비행선들을 소수 주기(1187dp)로 드문드문(화면당 1~2척) 띄운다.</summary>
     private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale)
     {
-        var s0 = ArtAssets.LoadWorldSprite("airship_0");
-        var s1 = ArtAssets.LoadWorldSprite("airship_1");
+        var s0 = _activeTheme.AirshipSprites.Length > 0 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[0]) : null;
+        var s1 = _activeTheme.AirshipSprites.Length > 1 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[1]) : null;
         if (s0 is null && s1 is null) return 0;
 
         double slotW = Math.Max(480.0, 1187.0 * scale);

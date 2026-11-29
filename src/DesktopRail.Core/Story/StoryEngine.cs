@@ -145,6 +145,25 @@ public sealed partial class StoryEngine
     public StoryChapterData? GetChapterForSection(int section) =>
         _chaptersBySection.TryGetValue(section, out var ch) ? ch : null;
 
+    /// <summary>해당 구간의 챕터 데이터를 반환한다(없으면 null).</summary>
+    public StoryChapterData? GetChapter(int section) =>
+        _chaptersBySection.TryGetValue(section, out var ch) ? ch : null;
+
+    /// <summary>해당 구간의 역 이름을 챕터 JSON(stationNames)에서 우선 조회한다(없으면 null).</summary>
+    public string? ResolveChapterStationName(int section, int stationIndex)
+    {
+        if (!_chaptersBySection.TryGetValue(section, out var ch) || ch.StationNames is not { Count: > 0 } names)
+            return null;
+        int idx = ((stationIndex % names.Count) + names.Count) % names.Count;
+        string name = names[idx];
+        return string.IsNullOrWhiteSpace(name) ? null : name;
+    }
+
+    public string? ResolveChapterStartStationName(int section) =>
+        _chaptersBySection.TryGetValue(section, out var ch) && !string.IsNullOrWhiteSpace(ch.StartStationName)
+            ? ch.StartStationName
+            : null;
+
     public CrewDef? GetCrewDef(string crewId) =>
         !string.IsNullOrWhiteSpace(crewId) && _crewDefsById.TryGetValue(crewId, out var def) ? def : null;
 

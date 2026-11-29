@@ -250,7 +250,7 @@ public partial class CrewTab : Control
         {
             var lbl = new Label
             {
-                Text = "아직 합류한 승무원이 없습니다.\n\n• 0구간 2번째 정류장에서 만난 뒤 다음 정류장: 퇴역 기관보조 '루카' 합류 (무료 즉시 배치)\n• 사연 1(클라라)을 읽은 다음 정류장: 차장 '클라라' 합류\n• 첫 감정 「기쁨」 해금: 조수 '마르타' 합류",
+                Text = "아직 합류한 승무원이 없습니다.\n\n• 정류장 만남과 승객 사연을 진행하면 사연 승무원이 차례로 합류합니다.\n• 구간의 감정을 조율해 해금하면 새 동료가 추가로 합류합니다.\n• 합류한 승무원은 원하는 구역에 자유롭게 배치할 수 있습니다.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
@@ -305,7 +305,7 @@ public partial class CrewTab : Control
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(8f * _scale)));
 
-            Texture2D? portrait = ArtAssets.LoadPortrait("crew", null, member.Name);
+            Texture2D? portrait = ArtAssets.LoadPortrait("crew", null, member.Name, def?.PortraitKey);
             if (portrait is not null)
             {
                 var tr = new TextureRect
@@ -357,7 +357,7 @@ public partial class CrewTab : Control
         }
 
         var def = story.GetCrewDef(selected.Id);
-        Texture2D? portrait = ArtAssets.LoadPortrait("crew", null, selected.Name);
+        Texture2D? portrait = ArtAssets.LoadPortrait("crew", null, selected.Name, def?.PortraitKey);
         if (_portraitRect is not null)
         {
             _portraitRect.Visible = portrait is not null;

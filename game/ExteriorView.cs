@@ -177,8 +177,11 @@ public sealed class ExteriorView
         _hasChimneyPos = false;
     }
 
-    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false)
+    private BiomeTheme _theme = BiomeTheme.TwilightDefault;
+
+    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false, BiomeTheme? theme = null)
     {
+        _theme = theme ?? BiomeTheme.TwilightDefault;
         BackgroundCommandCount = 0;
         float w = viewport.Size.X;
         float h = viewport.Size.Y;
@@ -203,14 +206,15 @@ public sealed class ExteriorView
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
         BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
             cameraShiftX: cameraShiftX,
-            afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale));
+            afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale),
+            theme: _theme);
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
 
         // 5. 석조 아치 고가선 & 침목 레일 (1.0x)
-        DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll - cameraShiftX, scale);
+        DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll - cameraShiftX, scale, _theme);
 
         // 6. 증기 파티클
         DrawSteamPuffs(canvas, railY);
@@ -272,24 +276,24 @@ public sealed class ExteriorView
         float nextX = ox + (float)_snapshot.NextStationX;
 
         // 0) 선로 예고 소품(정류장 왼쪽 끝 기준 고정 오프셋, 화면 밖 자동 컬링)
-        DrawTrackProps(canvas, prevX, railY, sim.CurrentStationName, viewLeft, viewRight, scale, stopped: atStation);
+        DrawTrackProps(canvas, prevX, railY, sim.CurrentStationName, viewLeft, viewRight, scale, stopped: atStation, _theme);
         if (!atStation)
-            DrawTrackProps(canvas, nextX, railY, sim.NextStationName, viewLeft, viewRight, scale, stopped: false);
+            DrawTrackProps(canvas, nextX, railY, sim.NextStationName, viewLeft, viewRight, scale, stopped: false, _theme);
 
         // 1) 이전(또는 현재 정차 중인) 정류장 승강장
         if (prevX + sw + stationMargin >= viewLeft && prevX - stationMargin <= viewRight)
-            DrawSingleStation(canvas, prevX, railY, sw, sim.CurrentStationName, scale);
+            DrawSingleStation(canvas, prevX, railY, sw, sim.CurrentStationName, scale, _theme);
 
         // 2) 다음 정류장 승강장(주행 중 화면 오른쪽 밖에서 자연스럽게 진입)
         if (!atStation && nextX + sw + stationMargin >= viewLeft && nextX - stationMargin <= viewRight)
-            DrawSingleStation(canvas, nextX, railY, sw, sim.NextStationName, scale);
+            DrawSingleStation(canvas, nextX, railY, sw, sim.NextStationName, scale, _theme);
     }
 
     private static float S(float dp, float scale) => SkyLayout.DpToSnappedPx(dp, scale);
 
     private static void DrawTrackProps(
         CanvasItem canvas, float stationX, float railY, string stationName,
-        float viewLeft, float viewRight, float scale, bool stopped)
+        float viewLeft, float viewRight, float scale, bool stopped, BiomeTheme theme)
     {
         float cullPad = 160f * scale;
         foreach (var prop in TrackProjection.StationProps)
@@ -299,12 +303,12 @@ public sealed class ExteriorView
             switch (prop.Kind)
             {
                 case TrackProjection.PropKind.DistanceSign: DrawDistanceSign(canvas, x, railY, stationName, scale); break;
-                case TrackProjection.PropKind.OuterSignal: DrawSignal(canvas, x, railY, scale, 64f, new Color(1f, 0.78f, 0.25f)); break;
+                case TrackProjection.PropKind.OuterSignal: DrawSignal(canvas, x, railY, scale, 64f, new Color(1f, 0.78f, 0.25f), theme); break;
                 case TrackProjection.PropKind.HomeSignal:
-                    DrawSignal(canvas, x, railY, scale, 76f, stopped ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.40f, 0.95f, 0.55f));
+                    DrawSignal(canvas, x, railY, scale, 76f, stopped ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.40f, 0.95f, 0.55f), theme);
                     break;
-                case TrackProjection.PropKind.LampPost: DrawLampPost(canvas, x, railY, scale); break;
-                case TrackProjection.PropKind.PlatformFence: DrawFence(canvas, x - S(40, scale), railY, scale); break;
+                case TrackProjection.PropKind.LampPost: DrawLampPost(canvas, x, railY, scale, theme); break;
+                case TrackProjection.PropKind.PlatformFence: DrawFence(canvas, x - S(40, scale), railY, scale, theme); break;
             }
         }
     }
@@ -327,9 +331,9 @@ public sealed class ExteriorView
             stationName, HorizontalAlignment.Left, pw - S(16, scale), Mathf.Max(8, Mathf.RoundToInt(9f * scale)), new Color(0.95f, 0.88f, 0.70f));
     }
 
-    private static void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp)
+    private static void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp, BiomeTheme theme)
     {
-        var tex = ArtAssets.LoadWorldSprite("prop_signal");
+        var tex = ArtAssets.LoadWorldSprite(theme.PropSignalSprite);
         if (tex is not null)
         {
             Vector2 ts = tex.GetSize();
@@ -358,9 +362,9 @@ public sealed class ExteriorView
         canvas.DrawRect(new Rect2(lampRect.Position.X, lampRect.End.Y + S(4, scale), S(6, scale), S(6, scale)), new Color(0.22f, 0.20f, 0.24f));
     }
 
-    private static void DrawLampPost(CanvasItem canvas, float x, float railY, float scale)
+    private static void DrawLampPost(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
     {
-        var tex = ArtAssets.LoadWorldSprite("prop_lamp");
+        var tex = ArtAssets.LoadWorldSprite(theme.PropLampSprite);
         if (tex is not null)
         {
             Vector2 ts = tex.GetSize();
@@ -381,9 +385,9 @@ public sealed class ExteriorView
         canvas.DrawRect(lampRect, glow);
     }
 
-    private static void DrawFence(CanvasItem canvas, float x, float railY, float scale)
+    private static void DrawFence(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
     {
-        var tex = ArtAssets.LoadWorldSprite("prop_fence");
+        var tex = ArtAssets.LoadWorldSprite(theme.PropFenceSprite);
         if (tex is not null)
         {
             Vector2 ts = tex.GetSize();
@@ -411,21 +415,21 @@ public sealed class ExteriorView
 
         float prevX = ox + (float)_snapshot.PrevSilhouetteX;
         if (prevX + silW >= viewLeft && prevX - silW <= viewRight)
-            DrawSilhouetteAt(canvas, prevX, railY, scale, 1f);
+            DrawSilhouetteAt(canvas, prevX, railY, scale, 1f, _theme);
 
         if (!atStation)
         {
             float nextX = ox + (float)_snapshot.NextSilhouetteX;
             if (nextX + silW >= viewLeft && nextX - silW <= viewRight)
-                DrawSilhouetteAt(canvas, nextX, railY, scale, 1f);
+                DrawSilhouetteAt(canvas, nextX, railY, scale, 1f, _theme);
         }
     }
 
-    private static void DrawSilhouetteAt(CanvasItem canvas, float x, float railY, float scale, float alpha)
+    private static void DrawSilhouetteAt(CanvasItem canvas, float x, float railY, float scale, float alpha, BiomeTheme theme)
     {
         if (alpha <= 0.01f) return;
         x = Mathf.Floor(x);
-        var silTex = ArtAssets.LoadWorldSprite("station_silhouette_twilight");
+        var silTex = ArtAssets.LoadWorldSprite(theme.StationSilhouetteSprite);
         if (silTex is not null)
         {
             Vector2 ts = silTex.GetSize();
@@ -453,9 +457,9 @@ public sealed class ExteriorView
             canvas.DrawRect(new Rect2(x + S(18 + i * 40, scale), baseY - S(52, scale), S(10, scale), S(16, scale)), win);
     }
 
-    private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale)
+    private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale, BiomeTheme theme)
     {
-        var stationTex = ArtAssets.LoadWorldSprite("station_twilight");
+        var stationTex = ArtAssets.LoadWorldSprite(theme.StationSprite);
         if (stationTex is not null)
         {
             // 실기 피드백 A-2: 중간 뷰(196dp)에서도 역명판이 세로로 잘리지 않게 높이를 144dp로 유지하고,
@@ -519,9 +523,9 @@ public sealed class ExteriorView
             HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
     }
 
-    private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale)
+    private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale, BiomeTheme theme)
     {
-        var viaductTex = ArtAssets.LoadWorldSprite("viaduct_twilight");
+        var viaductTex = ArtAssets.LoadWorldSprite(theme.ViaductSprite);
         if (viaductTex is not null)
         {
             Vector2 ts = viaductTex.GetSize();

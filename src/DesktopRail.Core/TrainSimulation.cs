@@ -115,9 +115,17 @@ public sealed partial class TrainSimulation : IStoryHost
         ? 0
         : (CurrentStationIndex + 1) % EconomyRules.SectionStationCounts[Section];
 
-    public string CurrentStationName => IsFirstStop ? "지하 벙커 출발지" : EconomyRules.StationName(Section, CurrentStationIndex);
+    internal Func<int, int, string?>? StationNameResolver { get; set; }
+    internal Func<int, string?>? StartStationNameResolver { get; set; }
 
-    public string NextStationName => EconomyRules.StationName(Section, NextStationIndex);
+    private string ResolveStationName(int section, int stationIndex) =>
+        StationNameResolver?.Invoke(section, stationIndex) ?? EconomyRules.StationName(section, stationIndex);
+
+    public string CurrentStationName => IsFirstStop
+        ? (StartStationNameResolver?.Invoke(Section) ?? "지하 벙커 출발지")
+        : ResolveStationName(Section, CurrentStationIndex);
+
+    public string NextStationName => ResolveStationName(Section, NextStationIndex);
 
     public double CurrentFuelBuyPrice => EconomyRules.FuelBuyPrice(CurrentStationIndex);
 
@@ -316,7 +324,7 @@ public sealed partial class TrainSimulation : IStoryHost
         SectionStops++;
 
         LastArrival = new StationArrivalSummary(
-            EconomyRules.StationName(Section, arrivalStation),
+            ResolveStationName(Section, arrivalStation),
             fare,
             fuelCoins,
             occRate,

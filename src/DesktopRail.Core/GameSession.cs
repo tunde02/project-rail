@@ -25,6 +25,9 @@ public sealed class GameSession
         AudioSettings = audioSettings ?? new AudioSettingsSnapshot();
         UiSettings = uiSettings ?? new UiSettingsSnapshot();
 
+        Simulation.StationNameResolver = Story.ResolveChapterStationName;
+        Simulation.StartStationNameResolver = Story.ResolveChapterStartStationName;
+
         Simulation.StepElapsed += OnStepElapsed;
         Simulation.StationArrived += OnStationArrived;
         Simulation.TrainDeparted += OnTrainDeparted;

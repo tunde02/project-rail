@@ -356,7 +356,7 @@ public partial class CutscenePanel : Control
             var line = cur.Lines[Math.Clamp(cutscene.LineIndex, 0, cur.Lines.Count - 1)];
             bool isNarrator = string.Equals(line.Speaker, "narrator", StringComparison.OrdinalIgnoreCase);
 
-            Texture2D? portrait = isNarrator ? null : ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName);
+            Texture2D? portrait = isNarrator ? null : ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName, line.PortraitKey);
             if (_portraitFrame is not null && _portraitRect is not null)
             {
                 _portraitFrame.Visible = portrait is not null;

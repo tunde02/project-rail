@@ -149,11 +149,11 @@ public sealed class CutsceneOverlay
     }
 
     /// <summary>해금 클라이맥스 양옆 2D 무대(CelebrationStage)만 그린다. 카드 UI는 CutscenePanel(Control)이 그린다.</summary>
-    public void DrawStage(CanvasItem canvas, Vector2 winSize, Rect2 hudRect, float scale)
+    public void DrawStage(CanvasItem canvas, Vector2 winSize, Rect2 hudRect, float scale, BiomeTheme? theme = null)
     {
         if (_current is null) return;
         UpdateLayout(winSize, hudRect, scale);
         if (_stage.Applies(_current))
-            _stage.Draw(canvas, winSize, _panelRect, _current, _lineIndex, scale);
+            _stage.Draw(canvas, winSize, _panelRect, _current, _lineIndex, scale, theme);
     }
 }

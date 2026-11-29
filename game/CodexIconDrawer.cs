@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -11,8 +10,6 @@ namespace DesktopRail.Game;
 /// </summary>
 public static class CodexIconDrawer
 {
-    private static readonly Dictionary<string, Texture2D?> TextureCache = new(StringComparer.Ordinal);
-
     public static void DrawIcon(CanvasItem canvas, Rect2 rect, string iconKey, bool locked, float scale)
     {
         if (rect.Size.X < 6f || rect.Size.Y < 6f) return;
@@ -31,8 +28,8 @@ public static class CodexIconDrawer
             return;
         }
 
-        // 외부 도트 아이콘 PNG가 준비되면 코드 수정 없이 자동 교체
-        if (!string.IsNullOrWhiteSpace(iconKey) && TryGetIconTexture(iconKey) is { } tex)
+        // 외부 도트 아이콘 PNG(res://assets/art/icons/{iconKey}.png)가 준비되면 ArtAssets 단일 캐시로 자동 교체
+        if (!string.IsNullOrWhiteSpace(iconKey) && ArtAssets.LoadIcon(iconKey) is { } tex)
         {
             float pad = MathF.Max(2f, rect.Size.X * 0.08f);
             var texRect = new Rect2(rect.Position.X + pad, rect.Position.Y + pad, rect.Size.X - pad * 2f, rect.Size.Y - pad * 2f);
@@ -77,17 +74,6 @@ public static class CodexIconDrawer
                 DrawFallbackGear(canvas, c, r, lw);
                 break;
         }
-    }
-
-    private static Texture2D? TryGetIconTexture(string iconKey)
-    {
-        if (TextureCache.TryGetValue(iconKey, out var cached))
-            return cached;
-
-        string resPath = $"res://assets/icons/{iconKey}.png";
-        Texture2D? loaded = ResourceLoader.Exists(resPath) ? ResourceLoader.Load<Texture2D>(resPath) : null;
-        TextureCache[iconKey] = loaded;
-        return loaded;
     }
 
     private static void DrawLockedSilhouette(CanvasItem canvas, Rect2 rect, float scale)

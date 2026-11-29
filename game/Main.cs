@@ -106,8 +106,6 @@ public partial class Main : Node2D
     private const int HandleDp = 22;
     private const int FontDp = 11;
     private const int AutoHideGap = 2;
-    private const string StoryChapter0ResPath = "res://data/story_ch0.json";
-    private const string CodexChapter0ResPath = "res://data/codex_ch0.json";
 
     private const string InstanceMutexName = @"Local\DesktopRail.Phase1";
 

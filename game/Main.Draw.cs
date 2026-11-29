@@ -33,14 +33,16 @@ public partial class Main
 
         var winVec = new Vector2(_winSize.X, _winSize.Y);
 
+        var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
+
         // 1. 외부 주행 2D 배경 + 열차
         var fullViewport = new Rect2(Vector2.Zero, winVec);
-        _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale);
+        _exterior.Draw(this, fullViewport, Sim, _buffs, now, _scale, theme: theme);
 
         // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
         if (_cutscene.IsActive)
         {
-            _cutscene.DrawStage(this, winVec, _hudRect, _scale);
+            _cutscene.DrawStage(this, winVec, _hudRect, _scale, theme);
         }
         else if (_state == DockState.Expanded && _view == ActiveView.InteriorView && _expandedRect.Size.X > 1f)
         {
@@ -54,7 +56,8 @@ public partial class Main
         var winVec = new Vector2(_winSize.X, _winSize.Y);
         var fullRect = new Rect2(Vector2.Zero, winVec);
 
-        _exterior.Draw(this, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true);
+        var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
+        _exterior.Draw(this, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme);
 
         int urgentCount = Story.PendingStoryDialogueCount
             + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)

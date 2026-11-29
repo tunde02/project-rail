@@ -68,6 +68,7 @@ public sealed record DialogueLine
     public string Speaker { get; init; } = "narrator";
     public string? SpeakerName { get; init; }
     public string? Mood { get; init; }
+    public string? PortraitKey { get; init; }
     public string Text { get; init; } = "";
     public double? DurationSec { get; init; }
 }
@@ -79,6 +80,7 @@ public sealed record CrewDef
     public string Name { get; init; } = "";
     public string Role { get; init; } = "";
     public ZoneType PreferredZone { get; init; } = ZoneType.Engine;
+    public string? PortraitKey { get; init; }
     public string Summary { get; init; } = "";
 }
 
@@ -195,6 +197,9 @@ public sealed record StoryChapterData
     public string Title { get; init; } = "";
     public bool IsDraft { get; init; }
     public string InitialGirlState { get; init; } = "emotionless";
+    public string? BiomeId { get; init; }
+    public string? StartStationName { get; init; }
+    public List<string>? StationNames { get; init; }
     public List<CrewDef> CrewDefs { get; init; } = new();
     public EmotionDef? Emotion { get; init; }
     public List<StoryEventDef> Events { get; init; } = new();

@@ -168,7 +168,7 @@ public partial class DialogueBubblePanel : Control
         float maxPanelH = Mathf.Max(92f * scale, winSize.Y - margin * 2f);
         float portraitPx = Mathf.Round(Mathf.Clamp(maxPanelH - 28f * scale, 68f * scale, 104f * scale));
 
-        Texture2D? portrait = ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName);
+        Texture2D? portrait = ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName, line.PortraitKey);
         if (_portraitFrame is not null && _portraitRect is not null)
         {
             _portraitFrame.Visible = portrait is not null;

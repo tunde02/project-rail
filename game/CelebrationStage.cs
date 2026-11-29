@@ -75,8 +75,11 @@ public sealed class CelebrationStage
         return true;
     }
 
-    public void Draw(CanvasItem canvas, Vector2 winSize, Rect2 panel, NarrativePresentation current, int lineIndex, float scale)
+    private BiomeTheme _theme = BiomeTheme.TwilightDefault;
+
+    public void Draw(CanvasItem canvas, Vector2 winSize, Rect2 panel, NarrativePresentation current, int lineIndex, float scale, BiomeTheme? theme = null)
     {
+        _theme = theme ?? BiomeTheme.TwilightDefault;
         bool isLast = lineIndex >= current.Lines.Count - 1;
         float reveal = _revealAt < 0 ? 0f : Mathf.Clamp((float)(_time - _revealAt) / 1.2f, 0f, 1f);
         float tune = Mathf.Clamp((float)_time / 2.4f, 0f, 1f);
@@ -112,7 +115,7 @@ public sealed class CelebrationStage
         float t = (float)_time;
         float glow = Mathf.Clamp(tune * 1.2f - 0.2f, 0f, 1f);
         var inner = r.Grow(-2f * scale);
-        var tunerTex = ArtAssets.LoadWorldSprite("stage_tuner");
+        var tunerTex = ArtAssets.LoadWorldSprite(_theme.CelebrationTunerSprite);
         Vector2 c;
         float ring;
 
@@ -171,7 +174,7 @@ public sealed class CelebrationStage
         float t = (float)_time;
         float floorY = r.End.Y - 26f * scale;
         var inner = r.Grow(-2f * scale);
-        var partyTex = ArtAssets.LoadWorldSprite("stage_party");
+        var partyTex = ArtAssets.LoadWorldSprite(_theme.CelebrationPartySprite);
 
         if (partyTex is not null)
         {

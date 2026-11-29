@@ -73,11 +73,27 @@ public static class ArtAssets
     public static Texture2D? LoadIcon(string name) => LoadPath($"res://assets/art/icons/{name}.png");
 
     /// <summary>
-    /// 화자 ID·표정·화자명으로 0구간 초상화 PNG를 로드한다.
+    /// 명시적 portraitKey → 화자·표정 규칙(`girl_{mood}`, `scientist`) → 레거시 이름 폴백 순으로 초상화 PNG를 로드한다.
     /// 매칭되지 않으면 null을 반환해 호출부가 폴백 표시할 수 있게 한다.
     /// </summary>
-    public static Texture2D? LoadPortrait(string? speaker, string? mood = null, string? speakerName = null)
+    public static Texture2D? LoadPortrait(string? speaker, string? mood = null, string? speakerName = null, string? portraitKey = null)
     {
+        if (!string.IsNullOrWhiteSpace(portraitKey))
+        {
+            var direct = LoadPath($"res://assets/art/portraits/{portraitKey.Trim()}.png");
+            if (direct is not null)
+                return direct;
+        }
+
+        string sp = (speaker ?? string.Empty).Trim().ToLowerInvariant();
+        if (sp == "girl" && !string.IsNullOrWhiteSpace(mood))
+        {
+            string moodKey = $"girl_{mood.Trim().ToLowerInvariant()}";
+            var moodTex = LoadPath($"res://assets/art/portraits/{moodKey}.png");
+            if (moodTex is not null)
+                return moodTex;
+        }
+
         string? key = ResolvePortraitKey(speaker, mood, speakerName);
         return key is null ? null : LoadPath($"res://assets/art/portraits/{key}.png");
     }
