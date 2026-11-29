@@ -200,6 +200,19 @@ function Read-TransitionsStats([string]$csvPath, [double]$warmupSec) {
     }
 }
 
+# 벤치마크 실행 중 Windows 모니터 절전(화면 꺼짐)·시스템 절전 방지
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class BenchPowerGuard {
+    public const uint ES_CONTINUOUS = 0x80000000;
+    public const uint ES_SYSTEM_REQUIRED = 0x00000001;
+    public const uint ES_DISPLAY_REQUIRED = 0x00000002;
+    [DllImport("kernel32.dll")]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+}
+"@ -ErrorAction SilentlyContinue | Out-Null
+
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $BenchRoot = Join-Path $RepoRoot ".checks\bench\$Stamp"
 New-Item -ItemType Directory -Path $BenchRoot -Force | Out-Null
@@ -208,10 +221,12 @@ $meta = Get-EnvironmentMeta
 $meta | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $BenchRoot 'meta.json') -Encoding UTF8
 
 Write-Host "=== DesktopRail 벤치마크 시작: $BenchRoot ===" -ForegroundColor Cyan
-Write-Host "모드: $($Modes -join ', ') | 트랙: $($Tracks -join ', ') | 반복: $Runs"
+Write-Host "모드: $($Modes -join ', ') | 트랙: $($Tracks -join ', ') | 반복: $Runs (모니터 절전 자동 방지 ON)"
 
 $RunWarnings = New-Object System.Collections.Generic.List[string]
 
+[void][BenchPowerGuard]::SetThreadExecutionState([BenchPowerGuard]::ES_CONTINUOUS -bor [BenchPowerGuard]::ES_SYSTEM_REQUIRED -bor [BenchPowerGuard]::ES_DISPLAY_REQUIRED)
+try {
 for ($runIdx = 1; $runIdx -le $Runs; $runIdx++) {
     foreach ($mode in $Modes) {
         foreach ($track in $Tracks) {
@@ -309,6 +324,9 @@ for ($runIdx = 1; $runIdx -le $Runs; $runIdx++) {
         }
     }
 }
+} finally {
+    [void][BenchPowerGuard]::SetThreadExecutionState([BenchPowerGuard]::ES_CONTINUOUS)
+}
 
 # === 보고서 집계 (report.md) ===
 function Fmt($val, [string]$fmt = '0.00') {
@@ -391,6 +409,13 @@ if ($Tracks -contains 'flicker') {
                 $g = [double]$sum['flicker_probe_gap']['max_ms']
                 if ($g -gt $maxGap) { $maxGap = $g }
                 $overGap += [int]$sum['flicker_probe_gap']['over_16_7ms_transitions']
+            }
+            $flCsv = Join-Path $dir "${mode}_flicker_flicker.csv"
+            if (Test-Path $flCsv) {
+                $badSamples = @(Import-Csv $flCsv | Where-Object { [int]$_.samples -lt 10 }).Count
+                if ($badSamples -gt 0) {
+                    $RunWarnings.Add("[run$r/$mode/flicker] 탐침 샘플 부족(<10) 전환 ${badSamples}건 감지 (모니터 절전/잠금 의심)")
+                }
             }
         }
         $totP = $gProbed + $sProbed
