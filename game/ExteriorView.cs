@@ -198,11 +198,12 @@ public sealed class ExteriorView
         LastSpeedPx = speedPx;
         _wheelPhase += (speedPx / MathF.Max(1f, 10f * scale)) * dt;
 
-        // 출발 뒤 남겨진 정류장이 선로 속도와 똑같이 왼쪽으로 지나가며 화면 밖으로 퇴장
+        // 출발 뒤 남겨진 정류장과 그 예고 소품들이 선로 속도와 똑같이 왼쪽으로 지나가며 화면 밖으로 퇴장
         if (_hasDepartingStation)
         {
             _departingStationX -= speedPx * dt;
-            if (_departingStationX + _lastStationWidth < -80f * scale - (float)ArrivalPreview.HomeSignalDp * scale)
+            // 모든 예고 요소(창고·가로등·신호기)가 화면 왼쪽 밖으로 완전히 빠져나간 뒤에 비활성화
+            if (_departingStationX + _lastStationWidth < -400f * scale)
                 _hasDepartingStation = false;
         }
         if (_hasDepartingSilhouette)
@@ -357,12 +358,14 @@ public sealed class ExteriorView
         bool atStationNow = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
 
         // 0) 예고 요소(이정표·신호기·가로등·창고·울타리): 정류장과 같은 선로 좌표에 묶여 미끄러지지 않는다.
+        // 정차 순간에 시퀀스 도중 숨겨졌던 요소가 갑자기 나타나지 않도록 _previewMaxDistance를 일관 유지하고,
+        // 출발 시에도 정차 중에 보이던 창고·가로등·신호기가 갑자기 사라지지 않도록 동일하게 퇴장시킨다.
         if (atStationNow)
-            DrawPreviewItems(canvas, ox + (float)_profile.CenterX, railY, sim, scale, double.PositiveInfinity, stopped: true);
+            DrawPreviewItems(canvas, ox + (float)_profile.CenterX, railY, sim, scale, _previewMaxDistance, stopped: true);
         else if (_arrival.Active)
             DrawPreviewItems(canvas, ox + (float)_profile.StationX(_arrival.Tau), railY, sim, scale, _previewMaxDistance, stopped: false);
         if (_hasDepartingStation)
-            DrawPreviewItems(canvas, ox + _departingStationX, railY, sim, scale, (ArrivalPreview.HomeSignalDp + 1) * scale, stopped: false);
+            DrawPreviewItems(canvas, ox + _departingStationX, railY, sim, scale, double.PositiveInfinity, stopped: false);
 
         // 1) 방금 출발해 뒤로 멀어지는 정류장
         if (_hasDepartingStation)

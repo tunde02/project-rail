@@ -358,7 +358,8 @@ public sealed class SkyLayerRenderer
                 bool flip = ((h >> 6) & 1) == 1;
                 Texture2D bTex = flip ? GetFlipped(seamPool[pick]) : seamPool[pick];
                 Vector2 bsz = bTex.GetSize();
-                float bH = (128f + ((h >> 10) % 24)) * scale; // 128~151dp: 양쪽 반쪽 지붕을 충분히 덮는 높이
+                // 뒤 타일 좌우 끝 반쪽 지붕(최대 ~165dp)보다 넉넉히 높고 넓게 덮어 절단선 노출을 완전히 차단한다.
+                float bH = (166f + ((h >> 10) % 22)) * scale; // 166~187dp
                 float bW = bH * (bsz.X / MathF.Max(1f, bsz.Y));
                 float bx = Mathf.Floor(seamX - bW * 0.5f);
                 float by = Mathf.Floor(bottomY - bH);

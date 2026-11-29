@@ -413,10 +413,8 @@ public partial class Main
         switch (decision.TargetStage)
         {
             case ViewCycleStage.Expanded:
-                if (decision.TargetExpanded == ExpandedViewTarget.Exterior)
-                    SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
-                else
-                    SwitchToLastPanelView();
+                // 오너 피드백(2026-11-29): 휠클릭 순환(일반 → 확대)은 직전 패널 열림 여부를 유지하지 않고 항상 확대 외부 주행 뷰를 연다.
+                SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
                 break;
             case ViewCycleStage.Collapsed:
                 CollapseToMiniTab();
