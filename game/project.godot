@@ -18,9 +18,9 @@ run/low_processor_mode=true
 boot_splash/bg_color=Color(0, 0, 0, 0)
 boot_splash/show_image=false
 
-[audio]
+[autoload]
 
-buses/default_bus_layout="res://default_bus_layout.tres"
+MCPRuntime="*uid://bmiwxalywnoeo"
 
 [display]
 
@@ -37,6 +37,10 @@ window/per_pixel_transparency/allowed=true
 [dotnet]
 
 project/assembly_name="DesktopRail.Game"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_mcp_editor/plugin.cfg", "res://addons/godot_mcp_runtime/plugin.cfg")
 
 [rendering]
 
