@@ -84,8 +84,8 @@ public sealed class SkyLayerRenderer
                 canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), new Color(21f / 255f, 18f / 255f, 32f / 255f, 1f));
                 commands++;
             }
-            int shiftSky = SkyLayout.WrapScroll(scroll * 0.02, skyTileW, _p);
-            long firstSkyTile = (long)Math.Floor((scroll * 0.02) / skyTileW);
+            int shiftSky = SkyLayout.WrapScroll(scroll * 0.023, skyTileW, _p);
+            long firstSkyTile = (long)Math.Floor((scroll * 0.023) / skyTileW);
             int skyTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), skyTileW);
             for (int i = 0; i < skyTiles; i++)
             {
@@ -139,14 +139,14 @@ public sealed class SkyLayerRenderer
             }
             if (layer.Def.Name == "far_ridge" && farHorizonSprite is not null)
             {
-                commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 178f * scale,
+                commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 179f * scale,
                     scroll * layer.Def.Factor, Colors.White);
-                commands += DrawSparseAirships(canvas, x, w, railY, scroll * (layer.Def.Factor * 0.85), scale);
+                commands += DrawSparseAirships(canvas, x, w, railY, scroll * 0.173, scale);
                 continue;
             }
             if (layer.Def.Name == "city" && cityPool is not null)
             {
-                commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 460f * scale,
+                commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 461f * scale,
                     scroll * layer.Def.Factor, scale, Colors.White);
                 continue;
             }
@@ -207,10 +207,10 @@ public sealed class SkyLayerRenderer
         return new[] { landmark, residential, industrial };
     }
 
-    /// <summary>온전한 AI 도트 구름 6종을 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
+    /// <summary>온전한 AI 도트 구름 6종을 소수 주기(263dp) 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
     private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale)
     {
-        double slotW = Math.Max(140.0, 260.0 * scale);
+        double slotW = Math.Max(140.0, 263.0 * scale);
         long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
         long lastSlot = (long)Math.Ceiling((scrollPx + w + slotW) / slotW);
         int cmds = 0;
@@ -280,14 +280,14 @@ public sealed class SkyLayerRenderer
         return list.Count > 0 ? list.ToArray() : null;
     }
 
-    /// <summary>산맥에서 분리된 스팀펑크 비행선 2종을 넓은 간격으로 드문드문(화면당 1~2척) 띄운다.</summary>
+    /// <summary>산맥에서 분리된 스팀펑크 비행선 2종을 소수 주기(1187dp)로 드문드문(화면당 1~2척) 띄운다.</summary>
     private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale)
     {
         var s0 = ArtAssets.LoadWorldSprite("airship_0");
         var s1 = ArtAssets.LoadWorldSprite("airship_1");
         if (s0 is null && s1 is null) return 0;
 
-        double slotW = Math.Max(480.0, 1180.0 * scale);
+        double slotW = Math.Max(480.0, 1187.0 * scale);
         long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
         long lastSlot = (long)Math.Ceiling((scrollPx + w + slotW) / slotW);
         int cmds = 0;

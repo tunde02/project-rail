@@ -264,10 +264,25 @@ public partial class AudioController : Node
     }
 
     /// <summary>
-    /// PCK 리소스(ResourceLoader)와 무-import CLI 실행(직접 WAV 파싱)을 모두 지원하는 WAV 로더.
+    /// 디스크 WAV 직접 파싱을 우선(에디터 재임포트 없이 최신 WAV 즉시 반영)하고,
+    /// Export PCK 등 디스크 경로가 없을 때 ResourceLoader로 폴백하는 WAV 로더.
     /// </summary>
     private static AudioStream? LoadWavStream(string resPath, bool loop)
     {
+        string? filePath = ResolveAudioFilePath(resPath);
+        if (filePath is not null)
+        {
+            try
+            {
+                var parsed = ParsePcmWav(File.ReadAllBytes(filePath), loop);
+                if (parsed is not null) return parsed;
+            }
+            catch (Exception e)
+            {
+                GD.PushWarning($"오디오 WAV 로드 실패({resPath}): {e.Message}");
+            }
+        }
+
         if (ResourceLoader.Exists(resPath))
         {
             var loaded = ResourceLoader.Load<AudioStream>(resPath);
@@ -287,18 +302,7 @@ public partial class AudioController : Node
             if (loaded is not null) return loaded;
         }
 
-        string? filePath = ResolveAudioFilePath(resPath);
-        if (filePath is null) return null;
-
-        try
-        {
-            return ParsePcmWav(File.ReadAllBytes(filePath), loop);
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"오디오 WAV 로드 실패({resPath}): {e.Message}");
-            return null;
-        }
+        return null;
     }
 
     private static string? ResolveAudioFilePath(string resPath)

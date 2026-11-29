@@ -96,9 +96,20 @@ public sealed class ExteriorView
         _profile = ArrivalSequence.CreateProfile(scale, 0, _referenceWidth, StationWidthDp * scale);
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
         if (atStation)
+        {
             _arrival.CompleteOnArrival(_profile.TotalSeconds);
+        }
         else
-            _arrival.SnapTo(_profile.TotalSeconds, RemainingArrivalSeconds(sim, _lastSpeedScale));
+        {
+            double rem = RemainingArrivalSeconds(sim, _lastSpeedScale);
+            // 축소 뷰에서 막 출발한 직후(특히 고배속에서 역 간 시간이 시퀀스 길이보다 짧을 때)
+            // 일반 뷰로 복귀하자마자 이미 정류장에 들어가고 있는 연출로 스냅되지 않도록 진행률 65% 미만이면 주행 구간으로 스냅한다.
+            double stationSpan = _profile.TotalSeconds - _profile.PreviewSeconds;
+            if (sim.LegProgressRatio < 0.65 && rem > stationSpan + 4.0)
+                _arrival.Reset();
+            else
+                _arrival.SnapTo(_profile.TotalSeconds, rem);
+        }
         // 스냅은 창이 막 보이거나 오래 비운 뒤라 이미 화면 안에 있는 요소도 그대로 보여 준다.
         _previewMaxDistance = double.PositiveInfinity;
         _silhouetteStartTime = -100f;
@@ -164,14 +175,20 @@ public sealed class ExteriorView
             // 주행·연료 정지 중: 남은 도착 시간이 시퀀스 길이 안으로 들어오면 시퀀스를 진행한다.
             // 진행 속도 = (전체 − tau) / 남은 시간 → 속도가 일정하면 1(배속과 관계없이 같은 화면 연출).
             bool wasActive = _arrival.Active;
-            // 남은 시간이 2분보다 짧으면(첫 역·고배속·출발 직후) 예고를 앞에서부터 건너뛴다.
-            _arrival.Step(dt, total, remaining, initialRate: _speedFactor, maxSkipSeconds: _profile.PreviewSeconds);
+            // 고배속 등 역 간 시간이 시퀀스보다 짧을 때 출발 직후 곧바로 도착 연출에 들어가지 않도록
+            // 진행률 65% 미만이고 감속 구간 밖이면 시퀀스 진입을 지연한다(1배속 2분 연출에는 영향 없음).
+            double stationSpan = _profile.TotalSeconds - _profile.PreviewSeconds;
+            bool deferArrival = !_arrival.Active && sim.LegProgressRatio < 0.65 && remaining > stationSpan + 4.0;
+            if (!deferArrival)
+                _arrival.Step(dt, total, remaining, initialRate: _speedFactor, maxSkipSeconds: _profile.PreviewSeconds);
             if (!wasActive && _arrival.Active)
             {
                 bool skipped = _arrival.StartTau > 1e-6;
-                // 건너뛴 경우: 시작 순간 이미 화면 안에 있을 선로 요소는 숨기고(갑자기 나타나지 않게), 실루엣은 서서히 드러낸다.
+                // 건너뛴 경우에도 화면 오른쪽 밖에서 정상적으로 진입할 수 있는 예고 소품(신호기·가로등·울타리)은
+                // 억지로 숨기지 않고 자연스럽게 흘러 들어오도록 허용한다.
+                double rightEdgeDist = _profile.StationX(_arrival.StartTau) - _referenceWidth;
                 _previewMaxDistance = skipped
-                    ? _profile.Remaining(_arrival.StartTau) - (_profile.EntryX - _profile.CenterX)
+                    ? Math.Max(rightEdgeDist, (ArrivalPreview.HomeSignalDp + 12.0) * scale)
                     : double.PositiveInfinity;
                 _silhouetteStartTime = skipped ? _animTime : -100f;
             }
@@ -233,12 +250,12 @@ public sealed class ExteriorView
         }
 
         float spawnInterval = _departBurstTimer > 0f
-            ? 0.055f
+            ? 0.16f
             : motion switch
             {
-                TrainMotionState.Running => Mathf.Clamp(0.20f / (float)Math.Max(0.4, sim.CurrentSpeedMultiplier * _speedFactor), 0.06f, 0.30f),
-                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => 0.45f,
-                _ => 0.85f,
+                TrainMotionState.Running => Mathf.Clamp(0.48f / (float)Math.Max(0.4, sim.CurrentSpeedMultiplier * _speedFactor), 0.24f, 0.65f),
+                TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation => 1.05f,
+                _ => 1.80f,
             };
 
         _puffTimer += dt;
@@ -402,7 +419,7 @@ public sealed class ExteriorView
                     DrawSignal(canvas, x, railY, scale, 76f, stopped ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.40f, 0.95f, 0.55f));
                     break;
                 case ArrivalPreview.Kind.LampPost: DrawLampPost(canvas, x, railY, scale); break;
-                case ArrivalPreview.Kind.Warehouse: DrawWarehouse(canvas, x, railY, scale); break;
+                case ArrivalPreview.Kind.Warehouse: break; // 오너 피드백(2026-11-29): prop_warehouse 미표시
                 case ArrivalPreview.Kind.PlatformFence: DrawFence(canvas, x - S(40, scale), railY, scale); break;
             }
         }
@@ -684,11 +701,11 @@ public sealed class ExteriorView
         foreach (var p in _puffs)
         {
             float progress = Mathf.Clamp(p.Age / MathF.Max(0.01f, p.Life), 0f, 1f);
-            float alpha = Mathf.Clamp(1f - progress, 0f, 1f) * (hasSprites ? 0.86f : 0.62f);
+            float alpha = Mathf.Clamp(1f - progress, 0f, 1f) * (hasSprites ? 0.78f : 0.62f);
             if (hasSprites)
             {
                 Texture2D frame = progress < 0.22f ? f0! : progress < 0.50f ? f1! : progress < 0.78f ? f2! : f3!;
-                float s = Mathf.Round(p.Size * 2.35f);
+                float s = Mathf.Round(p.Size * 1.95f);
                 var rect = new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s);
                 canvas.DrawTextureRect(frame, rect, tile: false, modulate: new Color(1f, 1f, 1f, alpha));
             }
