@@ -201,7 +201,8 @@ public sealed class ExteriorView
 
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
-        BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll - cameraShiftX, scale,
+        BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
+            cameraShiftX: cameraShiftX,
             afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale));
         canvas.DrawRect(new Rect2(viewport.Position.X, skyTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 

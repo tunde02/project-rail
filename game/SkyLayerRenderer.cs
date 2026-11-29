@@ -60,10 +60,11 @@ public sealed class SkyLayerRenderer
     private int _p = 1;
     private int _tileWPx;
 
+    /// <param name="cameraShiftX">중간 뷰 크롭처럼 일반 뷰 화면 전체를 평행 이동할 오프셋(px). 각 층의 패럴랙스 배율을 곱하지 않고 1:1 적용해야 뷰 전환 시 뒷배경이 어긋나지 않는다.</param>
     /// <param name="afterFarRidge">먼 산등성이 층 바로 뒤(도시 실루엣 앞)에 그릴 것. 도착 예고의 원경 역 실루엣에 쓴다.</param>
     /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
     public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
-        Action<CanvasItem>? afterFarRidge = null)
+        float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null)
     {
         if (!Mathf.IsEqualApprox(scale, _bakedScale))
             Bake(scale);
@@ -84,8 +85,9 @@ public sealed class SkyLayerRenderer
                 canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), new Color(21f / 255f, 18f / 255f, 32f / 255f, 1f));
                 commands++;
             }
-            int shiftSky = SkyLayout.WrapScroll(scroll * 0.023, skyTileW, _p);
-            long firstSkyTile = (long)Math.Floor((scroll * 0.023) / skyTileW);
+            double skyScroll = scroll * 0.023 - cameraShiftX;
+            int shiftSky = SkyLayout.WrapScroll(skyScroll, skyTileW, _p);
+            long firstSkyTile = (long)Math.Floor(skyScroll / skyTileW);
             int skyTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), skyTileW);
             for (int i = 0; i < skyTiles; i++)
             {
@@ -123,35 +125,36 @@ public sealed class SkyLayerRenderer
                 afterFarRidge?.Invoke(canvas);
             if (bottom <= windowTop) continue;
 
+            double layerScroll = scroll * layer.Def.Factor - cameraShiftX;
             if (layer.Def.Name == "cloud_sea")
             {
                 if (cloudPool is not null)
                 {
-                    commands += DrawPcgClouds(canvas, cloudPool, x, w, railY, scroll * layer.Def.Factor, scale);
+                    commands += DrawPcgClouds(canvas, cloudPool, x, w, railY, layerScroll, scale);
                     continue;
                 }
                 if (cloudsFallback is not null)
                 {
                     commands += DrawTiledWorldSprite(canvas, cloudsFallback, x, w, railY - 88f * scale, 172f * scale,
-                        scroll * layer.Def.Factor, new Color(1f, 1f, 1f, 0.90f));
+                        layerScroll, new Color(1f, 1f, 1f, 0.90f));
                     continue;
                 }
             }
             if (layer.Def.Name == "far_ridge" && farHorizonSprite is not null)
             {
                 commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 179f * scale,
-                    scroll * layer.Def.Factor, Colors.White);
-                commands += DrawSparseAirships(canvas, x, w, railY, scroll * 0.173, scale);
+                    layerScroll, Colors.White);
+                commands += DrawSparseAirships(canvas, x, w, railY, scroll * 0.173 - cameraShiftX, scale);
                 continue;
             }
             if (layer.Def.Name == "city" && cityPool is not null)
             {
                 commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 461f * scale,
-                    scroll * layer.Def.Factor, scale, Colors.White);
+                    layerScroll, scale, Colors.White);
                 continue;
             }
 
-            int shift = SkyLayout.WrapScroll(scroll * layer.Def.Factor, _tileWPx, _p);
+            int shift = SkyLayout.WrapScroll(layerScroll, _tileWPx, _p);
             for (int i = 0; i < tiles; i++)
             {
                 float tx = x - shift + i * _tileWPx;
