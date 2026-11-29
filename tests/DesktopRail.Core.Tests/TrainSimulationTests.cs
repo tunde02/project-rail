@@ -310,7 +310,7 @@ public class TrainSimulationTests
         Assert.Equal(0.0, EconomyRules.CrewPlacementCost(1));
         Assert.Equal(0.0, EconomyRules.CrewPlacementCost(5));
 
-        Assert.True(sim.AddCrew("c1", "루카", preferredZone: ZoneType.Engine));
+        Assert.True(sim.AddCrew("c1", "브람", preferredZone: ZoneType.Engine));
         Assert.True(sim.AddCrew("c2", "클라라", preferredZone: ZoneType.Inn));
         Assert.True(sim.AddCrew("c3", "마르타", preferredZone: ZoneType.Workshop));
 

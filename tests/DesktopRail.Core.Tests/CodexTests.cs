@@ -170,7 +170,7 @@ public sealed class CodexTests
         Assert.True(catalog.IsUnlocked("codex_art_mail_bundle", session.Story));
         Assert.False(catalog.IsUnlocked("codex_mat_joy_letter", session.Story));
 
-        // 2정차 루카 만남, 3정차 루카 합류(PHASE3E_TECH 3.4절)라 아직 step 2 전
+        // 2정차 브람 만남, 3정차 브람 합류(PHASE3E_TECH 3.4절)라 아직 step 2 전
         AdvanceToSectionStop(session, 3);
         Assert.False(session.Story.HasReachedStoryStep("ch0_story_1", 2));
 
@@ -198,7 +198,7 @@ public sealed class CodexTests
         session.Start();
         Assert.Equal(1, catalog.CountUnlocked(session.Story));
 
-        // 제때 읽는 사용자 일정(D8 C-1): 루카 만남 2·합류 3, 사연 1(클라라) 1·4·5·6, 클라라 합류 7, 전조 1 10, 사연 2(마르타) 11~14
+        // 제때 읽는 사용자 일정(D8 C-1): 브람 만남 2·합류 3, 사연 1(클라라) 1·4·5·6, 클라라 합류 7, 전조 1 10, 사연 2(마르타) 11~14
         // 사연 1 완료 (6정차): 우편 꾸러미 + 봉인 왁스 (+2 = 3)
         AdvanceToSectionStop(session, 6);
         Assert.Equal(3, catalog.CountUnlocked(session.Story));

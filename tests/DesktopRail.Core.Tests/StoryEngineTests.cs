@@ -60,14 +60,14 @@ public class StoryEngineTests
         Assert.Equal("ch0_story_1", claraJoin.Trigger.AfterStoryConfirmed);
         Assert.Equal(1, claraJoin.Trigger.StopsAfterConfirm);
         Assert.Contains(claraJoin.Effects, e => e.Type == StoryEffectType.AddCrew && e.TargetId == "crew_ch0_mid");
-        // 2026-11-27 오너 실기 피드백: 루카는 2정차에서 만나고(합류 없음), 만남을 읽은 다음 정류장에서 합류
-        var lukaMeet = ch0.Events.Single(e => e.Id == "ch0_luka_meet");
-        Assert.Equal(2, lukaMeet.Trigger.MinSectionStops);
-        Assert.DoesNotContain(lukaMeet.Effects, e => e.Type == StoryEffectType.AddCrew);
-        var lukaJoin = ch0.Events.Single(e => e.Id == "ch0_first_crew");
-        Assert.Equal("ch0_luka_meet", lukaJoin.Trigger.AfterEventConfirmed);
-        Assert.Equal(1, lukaJoin.Trigger.StopsAfterConfirm);
-        Assert.Contains(lukaJoin.Effects, e => e.Type == StoryEffectType.AddCrew && e.TargetId == "crew_ch0_first");
+        // 2026-11-27 오너 실기 피드백: 브람는 2정차에서 만나고(합류 없음), 만남을 읽은 다음 정류장에서 합류
+        var bramMeet = ch0.Events.Single(e => e.Id == "ch0_bram_meet");
+        Assert.Equal(2, bramMeet.Trigger.MinSectionStops);
+        Assert.DoesNotContain(bramMeet.Effects, e => e.Type == StoryEffectType.AddCrew);
+        var bramJoin = ch0.Events.Single(e => e.Id == "ch0_first_crew");
+        Assert.Equal("ch0_bram_meet", bramJoin.Trigger.AfterEventConfirmed);
+        Assert.Equal(1, bramJoin.Trigger.StopsAfterConfirm);
+        Assert.Contains(bramJoin.Effects, e => e.Type == StoryEffectType.AddCrew && e.TargetId == "crew_ch0_first");
         Assert.All(new[] { foreshadow1, claraJoin }, e =>
         {
             Assert.Null(e.Trigger.MaxSectionStops);
@@ -133,7 +133,7 @@ public class StoryEngineTests
         Assert.Contains(StoryScriptLoader.Validate(valid with { Events = eventConfirm }), e => e.Contains("itself"));
         eventConfirm[joinIdx] = eventConfirm[joinIdx] with
         {
-            Trigger = eventConfirm[joinIdx].Trigger with { AfterEventConfirmed = "ch0_luka_meet", AfterStoryConfirmed = "ch0_story_1" },
+            Trigger = eventConfirm[joinIdx].Trigger with { AfterEventConfirmed = "ch0_bram_meet", AfterStoryConfirmed = "ch0_story_1" },
         };
         Assert.Contains(StoryScriptLoader.Validate(valid with { Events = eventConfirm }), e => e.Contains("both"));
 
@@ -256,11 +256,11 @@ public class StoryEngineTests
     }
 
     [Fact]
-    public void LargeSingleAdvance_PreservesLukaFreeFirstCrewOrderAndCarriesOverAcrossSectionAdvance()
+    public void LargeSingleAdvance_PreservesBramFreeFirstCrewOrderAndCarriesOverAcrossSectionAdvance()
     {
         // H-1 / 테스트 공백 #1: 큰 dt(36,000초) 단일 호출에서도 순서가 지켜진다.
-        // 루카는 2정차에서 만나고 그 대화를 읽은 다음 정류장에서, 클라라는 사연 2를 읽은 다음 정류장에서 합류하므로
-        // 읽지 않고 달리기만 하면 아무도 합류하지 않는다. 만남을 읽으면 다음 도착에서 루카가 무료로 자동 배치된다.
+        // 브람는 2정차에서 만나고 그 대화를 읽은 다음 정류장에서, 클라라는 사연 2를 읽은 다음 정류장에서 합류하므로
+        // 읽지 않고 달리기만 하면 아무도 합류하지 않는다. 만남을 읽으면 다음 도착에서 브람가 무료로 자동 배치된다.
         var ch0 = LoadChapter0();
         var session = GameSession.CreateNew(ch0);
         session.Start();
@@ -273,14 +273,14 @@ public class StoryEngineTests
         session.MarkAllJournalRead();
         session.Advance(36_000.0, NoBuff);
         Assert.Empty(session.Simulation.Crew);
-        Assert.True(session.Story.IsPendingStoryDialogue("ch0_luka_meet"));
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_bram_meet"));
 
-        Assert.True(session.MarkJournalRead("ch0_luka_meet"));
+        Assert.True(session.MarkJournalRead("ch0_bram_meet"));
         session.Advance(36_000.0, NoBuff);
 
-        var luka = session.Simulation.Crew.Single(c => c.Id == "crew_ch0_first");
-        Assert.True(luka.IsAssigned);
-        Assert.True(luka.IsPlacementSettled);
+        var bram = session.Simulation.Crew.Single(c => c.Id == "crew_ch0_first");
+        Assert.True(bram.IsAssigned);
+        Assert.True(bram.IsPlacementSettled);
         Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
         Assert.Equal(0.0, session.Simulation.NextStoryCrewPlacementCost, 1e-6);
         // H-1 실증 2(1시간 전 구간 이동 뒤 3600초 합류)는 첫 승무원이 시간 트리거였을 때의 회귀다.
@@ -291,7 +291,7 @@ public class StoryEngineTests
     public void MidStorySaveRestore_ResumesExactNextStepAndRecoversZeroStepCorruption()
     {
         // 테스트 공백 #2: 원본 대본에서 사연 1 step 2 저장 → 복원 → step 3 → step 4 배웅 + 보상 정확 지급
-        // PHASE3E_TECH 3.4절: 2정차 루카 만남, 3정차 루카 합류에 밀려 step 2는 4정차, 확인한 뒤 다음 도착에서 다음 단계
+        // PHASE3E_TECH 3.4절: 2정차 브람 만남, 3정차 브람 합류에 밀려 step 2는 4정차, 확인한 뒤 다음 도착에서 다음 단계
         var ch0 = LoadChapter0();
         var session = GameSession.CreateNew(ch0);
         session.Start();
@@ -331,7 +331,7 @@ public class StoryEngineTests
         session.Start();
         session.Story.CompleteCutscene("ch0_opening");
 
-        // 사연 1 진행 중(step 3)까지 도달 후 스냅샷 저장(2·3정차 루카 만남·합류에 밀려 step 3은 5정차)
+        // 사연 1 진행 중(step 3)까지 도달 후 스냅샷 저장(2·3정차 브람 만남·합류에 밀려 step 3은 5정차)
         AdvanceReadingToSectionStop(session, 5);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 3), session.Story.GetActiveStory(0));
         var snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
@@ -441,10 +441,10 @@ public class StoryEngineTests
         Assert.Same(restored.Story.GetLoadedChapters(), restored.Story.GetLoadedChapters());
 
         // 메타데이터 조회 헬퍼 확인
-        var lukaDef = restored.Story.GetCrewDef("crew_ch0_first");
-        Assert.NotNull(lukaDef);
-        Assert.Equal("루카", lukaDef!.Name);
-        Assert.Equal(ZoneType.Engine, lukaDef.PreferredZone);
+        var bramDef = restored.Story.GetCrewDef("crew_ch0_first");
+        Assert.NotNull(bramDef);
+        Assert.Equal("브람", bramDef!.Name);
+        Assert.Equal(ZoneType.Engine, bramDef.PreferredZone);
 
         var story1 = restored.Story.GetStoryDef("ch0_story_1");
         Assert.NotNull(story1);
@@ -467,7 +467,7 @@ public class StoryEngineTests
         Assert.True(session.Story.CompleteCutscene("ch0_opening"));
         Assert.Contains("opening_done", session.Story.Flags);
 
-        // 2. 도착마다 대화를 읽으며 사연 2개 완료까지 진행(D8 C-1): 루카 만남 2 → 루카 합류 3 → 사연 1(클라라, 1·4·5·6)
+        // 2. 도착마다 대화를 읽으며 사연 2개 완료까지 진행(D8 C-1): 브람 만남 2 → 브람 합류 3 → 사연 1(클라라, 1·4·5·6)
         //    → 클라라 합류 7 → 전조 1 10 → 사연 2(마르타, 11~14). 0구간 14정차
         int guard = 0;
         while (session.Story.CompletedStoryIds.Count < 2 && guard++ < 600)
@@ -484,7 +484,7 @@ public class StoryEngineTests
         Assert.Contains("ch0_foreshadow_2", session.Story.FiredEventIds);
         Assert.Equal("stirring", session.Story.GirlMoodState); // 7정차 observing → 10정차 stirring
 
-        // 3정차 첫 승무원 루카(무료 즉시 배치) + 7정차 클라라(합류 대기) 확인
+        // 3정차 첫 승무원 브람(무료 즉시 배치) + 7정차 클라라(합류 대기) 확인
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned && c.IsPlacementSettled);
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_mid");
 

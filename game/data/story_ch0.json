@@ -8,7 +8,7 @@
   "crewDefs": [
     {
       "id": "crew_ch0_first",
-      "name": "루카",
+      "name": "브람",
       "role": "퇴역 기관보조",
       "preferredZone": "engine",
       "summary": "대정지 이전 고가선 노선을 기억하는 노년의 퇴역 기관보조."
@@ -85,10 +85,10 @@
       ]
     },
     {
-      "id": "ch0_luka_meet",
+      "id": "ch0_bram_meet",
       "kind": "bubble",
       "displayMode": "notification",
-      "title": "첫 만남 — 루카",
+      "title": "첫 만남 — 브람",
       "priority": 80,
       "once": true,
       "bypassAlertCooldown": true,
@@ -103,7 +103,7 @@
       "lines": [
         {
           "speaker": "crew",
-          "speakerName": "루카",
+          "speakerName": "브람",
           "text": "어이, 젊은 양반! 보일러 배기음이 들쭉날쭉하잖나. 늙은 기관보조 손이라도 빌려 쓰게."
         },
         {
@@ -117,20 +117,20 @@
       "id": "ch0_first_crew",
       "kind": "bubble",
       "displayMode": "notification",
-      "title": "첫 번째 동료 — 루카",
+      "title": "첫 번째 동료 — 브람",
       "priority": 80,
       "once": true,
       "bypassAlertCooldown": true,
       "trigger": {
         "type": "onStationArrival",
         "section": 0,
-        "afterEventConfirmed": "ch0_luka_meet",
+        "afterEventConfirmed": "ch0_bram_meet",
         "stopsAfterConfirm": 1
       },
       "lines": [
         {
           "speaker": "crew",
-          "speakerName": "루카",
+          "speakerName": "브람",
           "text": "약속대로 공구 가방 챙겨 왔네! 이 낡은 보일러, 내 손에 맡겨 두면 숨소리부터 달라질 걸세."
         },
         {
@@ -141,7 +141,7 @@
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "허풍이 아니길 바라지, 루카. 승무원 명단에 올려 뒀으니 기관실은 영감한테 맡기마."
+          "text": "허풍이 아니길 바라지, 브람. 승무원 명단에 올려 뒀으니 기관실은 영감한테 맡기마."
         }
       ],
       "effects": [
@@ -292,7 +292,7 @@
         },
         {
           "speaker": "narrator",
-          "text": "문을 열자 클라라가 매달아 둔 종이 장식과 루카가 닦아 놓은 황동 촛대, 그리고 초가 켜진 케이크가 놓여 있다."
+          "text": "문을 열자 클라라가 매달아 둔 종이 장식과 브람가 닦아 놓은 황동 촛대, 그리고 초가 켜진 케이크가 놓여 있다."
         },
         {
           "speaker": "crew",

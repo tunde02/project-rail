@@ -84,7 +84,7 @@ public class TrainSimulationPhase3Tests
 
         // 1번째 승무원: 금화 0G여도 무료(0G) 즉시 배치 + IsPlacementSettled = true (M2)
         Assert.Equal(0.0, sim.NextStoryCrewPlacementCost, Tol);
-        Assert.True(sim.AddCrew("c1", "루카"));
+        Assert.True(sim.AddCrew("c1", "브람"));
         Assert.False(sim.AddCrew("c1", "중복")); // 중복 ID 차단
 
         var c1 = Assert.Single(sim.Crew);
@@ -220,7 +220,7 @@ public class TrainSimulationPhase3Tests
         int mutations = 0;
         sim.StateMutated += () => mutations++;
 
-        Assert.True(sim.AddCrew("c1", "루카", CrewKind.Story, autoAssignIfFree: false));
+        Assert.True(sim.AddCrew("c1", "브람", CrewKind.Story, autoAssignIfFree: false));
         Assert.Equal(1, mutations);
     }
 }

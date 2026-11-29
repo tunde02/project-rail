@@ -46,7 +46,7 @@ public static class EconomyRules
 
     /// <summary>
     /// 구간 0~6의 단일 권위 정의 표(tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11).
-    /// 핵심 사연 총 54개(0구간 C-1: 2×4=정준 12정차, 루카 만남·합류에 밀려 제때 읽으면 14정차).
+    /// 핵심 사연 총 54개(0구간 C-1: 2×4=정준 12정차, 브람 만남·합류에 밀려 제때 읽으면 14정차).
     /// 조율 톱니는 economy_sim.py 재보정(초과 톱니 자동 판매·승무원 무료 반영) 기준.
     /// </summary>
     public static readonly IReadOnlyList<SectionDefinition> Sections = Array.AsReadOnly(new SectionDefinition[]

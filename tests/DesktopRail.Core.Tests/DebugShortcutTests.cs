@@ -56,15 +56,15 @@ public sealed class DebugShortcutTests
         Assert.Equal(4, session.Simulation.SectionStops);
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 1), session.Story.GetActiveStory(0));
 
-        // 점프는 쌓인 대화(사연 1 step 1)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 루카 만남)에 선다
+        // 점프는 쌓인 대화(사연 1 step 1)를 확인 처리한 뒤 다음 핵심 대화 역(5정차, 브람 만남)에 선다
         Assert.True(DevJumps.JumpToNextStoryStop(session));
         Assert.Equal(5, session.Simulation.SectionStops);
-        Assert.Equal("ch0_luka_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
+        Assert.Equal("ch0_bram_meet", session.Story.LastStationArrivalResult?.CoreEntryId);
         Assert.Equal(TrainMotionState.DockedAtStation, session.Simulation.MotionState);
         Assert.True(session.Story.TryPeekBubble(out var bubble));
-        Assert.Equal("ch0_luka_meet", bubble!.EntryId);
+        Assert.Equal("ch0_bram_meet", bubble!.EntryId);
 
-        // 다음 점프는 루카 합류(6정차), 그다음은 사연 1 step 2(7정차)
+        // 다음 점프는 브람 합류(6정차), 그다음은 사연 1 step 2(7정차)
         Assert.True(DevJumps.JumpToNextStoryStop(session));
         Assert.Equal(6, session.Simulation.SectionStops);
         Assert.Equal("ch0_first_crew", session.Story.LastStationArrivalResult?.CoreEntryId);
@@ -83,9 +83,9 @@ public sealed class DebugShortcutTests
         DevJumps.AdvanceElapsed(session, 3600.0);
 
         Assert.Equal(elapsedBefore + 3600.0, session.Simulation.ElapsedSeconds, precision: 6);
-        // 사연 1 단계 1을 읽지 않았으므로(D7) 루카 만남도, 합류도 아직이다
+        // 사연 1 단계 1을 읽지 않았으므로(D7) 브람 만남도, 합류도 아직이다
         Assert.Equal(1, session.Story.PendingStoryDialogueCount);
-        Assert.DoesNotContain("ch0_luka_meet", session.Story.FiredEventIds);
+        Assert.DoesNotContain("ch0_bram_meet", session.Story.FiredEventIds);
         Assert.DoesNotContain("ch0_first_crew", session.Story.FiredEventIds);
         Assert.DoesNotContain(session.Simulation.Crew, c => c.Id == "crew_ch0_first");
     }

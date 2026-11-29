@@ -103,7 +103,7 @@ public sealed record EmotionDef
 /// AfterStoryConfirmed·StopsAfterConfirm: 그 사연의 마지막 단계를 확인한 정차 번호 + StopsAfterConfirm 이후 첫 도착에서 발동한다
 /// (PHASE3E_TECH 3.3절, 1 = 바로 다음 정류장). 사연에 묶인 이벤트는 정차 상한·소급 방지를 쓰지 않는다.
 /// AfterEventConfirmed: 같은 규칙을 이벤트에 쓴다. 그 이벤트의 스토리 대화를 확인한 정차 + StopsAfterConfirm 이후 첫 도착
-/// (예: 루카를 만난 대화를 읽은 다음 정류장에서 합류). AfterStoryConfirmed와 함께 쓰지 않는다.
+/// (예: 브람를 만난 대화를 읽은 다음 정류장에서 합류). AfterStoryConfirmed와 함께 쓰지 않는다.
 /// </summary>
 public sealed record StoryTriggerDef
 {

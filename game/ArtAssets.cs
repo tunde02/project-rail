@@ -144,8 +144,8 @@ public static class ArtAssets
         }
 
         string name = (speakerName ?? string.Empty).Trim();
-        if (name.Contains("루카", StringComparison.Ordinal) || sp.Contains("luka", StringComparison.Ordinal))
-            return "luka";
+        if (name.Contains("브람", StringComparison.Ordinal) || sp.Contains("bram", StringComparison.Ordinal))
+            return "bram";
         if (name.Contains("클라라", StringComparison.Ordinal) || sp.Contains("clara", StringComparison.Ordinal))
             return "clara";
         if (name.Contains("마르타", StringComparison.Ordinal) || sp.Contains("marta", StringComparison.Ordinal))

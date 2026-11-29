@@ -26,7 +26,7 @@ public class SaveSnapshotTests
         session.Advance(483.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
         Assert.True(session.Simulation.TryAddCabin(ZoneType.Inn)); // 정차 중 선실 증설
         session.Advance(96.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 출발 + 부분 주행 + 여관 버프 누적
-        Assert.True(session.Simulation.AddCrew("crew_ch0_first", "루카"));
+        Assert.True(session.Simulation.AddCrew("crew_ch0_first", "브람"));
         session.Simulation.ApplyOffline(1800.0); // 미수령 오프라인 보상 보존
 
         var savedAt = new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
@@ -233,7 +233,7 @@ public class SaveSnapshotTests
             Zones = new(), // 빈 구역 목록
             Crew = new()
             {
-                new CrewMemberSnapshot("c1", "루카", CrewKind.Story, true, (ZoneType)99), // 잘못된 구역
+                new CrewMemberSnapshot("c1", "브람", CrewKind.Story, true, (ZoneType)99), // 잘못된 구역
             },
         };
 

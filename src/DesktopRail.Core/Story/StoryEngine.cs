@@ -593,7 +593,7 @@ public sealed partial class StoryEngine
             if (sim.SectionStops < confirmedAt + Math.Max(1, tr.StopsAfterConfirm)) return false;
         }
 
-        // 이벤트 확인 기준 트리거(예: 루카 만남을 읽은 다음 정류장에서 합류)
+        // 이벤트 확인 기준 트리거(예: 브람 만남을 읽은 다음 정류장에서 합류)
         if (!string.IsNullOrWhiteSpace(tr.AfterEventConfirmed))
         {
             if (!TryGetEventConfirmedStop(tr.AfterEventConfirmed, out int confirmedAt)) return false;
