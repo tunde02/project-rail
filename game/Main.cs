@@ -333,9 +333,9 @@ public partial class Main : Node2D
 
     private void SyncForcedCutscene()
     {
-        // 측정용 뷰 순환·스모크 시나리오 중에는 강제 컷신(55% 고정)이 순환·단언을 막지 않게 억제한다.
+        // 측정(--dev-perf)·뷰 순환·스모크 시나리오 중에는 강제 컷신(55% 고정)이 순환·상주 측정·단언을 막지 않게 억제한다.
         // 최소화·중간 뷰는 작업 방해를 막기 위해 자동 확장을 억제하고 펼칠 때 연다(V1_V2_TECH 3.4절).
-        if (_devWindowCycle || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
+        if (_perf is not null || _devWindowCycle || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);

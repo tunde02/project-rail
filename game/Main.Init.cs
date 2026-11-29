@@ -45,7 +45,7 @@ public partial class Main
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
-        InitResizeMode(userArgs);
+        if (!InitResizeMode(userArgs)) return;
         InitDevPerf(userArgs);
         InitDevShot(userArgs);
         Engine.MaxFps = 30;
@@ -58,6 +58,8 @@ public partial class Main
         SetupMenus();
         SetupControlUi();
         ApplyState(DockState.Docked);
+        if (_devStartExpanded)
+            SwitchToExteriorView(expanded: true, hideHud: true);
         UpdateControlUiLayout(0f);
         SyncForcedCutscene();
         Callable.From(ReleaseStartupFocus).CallDeferred();

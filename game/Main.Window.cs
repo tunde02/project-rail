@@ -7,43 +7,53 @@ namespace DesktopRail.Game;
 
 /// <summary>
 /// 창 위치·크기 적용(docs/VIEW_RENDER_STUDY.md B2, 검토 3·9번).
-/// 기본은 B2(b2-sync): 같으면 아무것도 하지 않고, 다르면 다음 DWM 합성 직후(DwmFlush)에 SetWindowPos 한 번으로
+/// 기본은 dwm-sync(합성 동기화 리사이즈): 같으면 아무것도 하지 않고, 다르면 다음 DWM 합성 직후(DwmFlush)에 SetWindowPos 한 번으로
 /// 위치와 크기를 함께 바꾼 뒤 Godot DisplayServer가 같은 값을 보고하는지 확인하고(어긋나면 Godot 호출로 되돌림),
 /// 같은 메인 루프 안에서 새 크기 프레임을 바로 내보낸다(ForceDraw).
-/// --dev-resize=legacy|b2|b2-nocopy|b2-force|b2-sync로 비교 측정한다.
+/// --dev-resize=default|b2|b2-nocopy|b2-force|dwm-sync로 비교 측정한다.
 /// </summary>
 public partial class Main
 {
-    private enum ResizeMode { Legacy, B2, B2NoCopy, B2Force, B2Sync }
+    private enum ResizeMode { Default, B2, B2NoCopy, B2Force, DwmSync }
 
-    // 기본은 b2-sync: 2초 간격 순환 120초(크기 변경 31회) 실측에서 섬광이 legacy 20회, b2-force 9회, b2-sync 1회.
-    private ResizeMode _resizeMode = ResizeMode.B2Sync;
+    // 기본은 dwm-sync: 2초 간격 순환 120초(크기 변경 31회) 실측에서 섬광이 default 20회, b2-force 9회, dwm-sync 1회.
+    private ResizeMode _resizeMode = ResizeMode.DwmSync;
 
     private string ResizeModeName => _resizeMode switch
     {
-        ResizeMode.Legacy => "legacy",
+        ResizeMode.Default => "default",
         ResizeMode.B2NoCopy => "b2-nocopy",
         ResizeMode.B2Force => "b2-force",
         ResizeMode.B2 => "b2",
-        _ => "b2-sync",
+        _ => "dwm-sync",
     };
 
-    private void InitResizeMode(string[] userArgs)
+    private bool InitResizeMode(string[] userArgs)
     {
         string? arg = userArgs.FirstOrDefault(a => a.StartsWith("--dev-resize=", StringComparison.OrdinalIgnoreCase));
-        _resizeMode = arg?["--dev-resize=".Length..].ToLowerInvariant() switch
+        if (arg is null)
         {
-            "legacy" => ResizeMode.Legacy,
-            "b2-nocopy" => ResizeMode.B2NoCopy,
-            "b2-force" => ResizeMode.B2Force,
-            "b2" => ResizeMode.B2,
-            _ => ResizeMode.B2Sync,
-        };
+            _resizeMode = ResizeMode.DwmSync;
+            return true;
+        }
+        string raw = arg["--dev-resize=".Length..].ToLowerInvariant();
+        switch (raw)
+        {
+            case "default": _resizeMode = ResizeMode.Default; return true;
+            case "b2-nocopy": _resizeMode = ResizeMode.B2NoCopy; return true;
+            case "b2-force": _resizeMode = ResizeMode.B2Force; return true;
+            case "b2": _resizeMode = ResizeMode.B2; return true;
+            case "dwm-sync": _resizeMode = ResizeMode.DwmSync; return true;
+            default:
+                GD.PushError($"알 수 없는 --dev-resize 모드: '{raw}' (허용: default, b2, b2-nocopy, b2-force, dwm-sync)");
+                GetTree().Quit(2);
+                return false;
+        }
     }
 
     private void ApplyWindowRect(Rect2I win)
     {
-        if (_resizeMode == ResizeMode.Legacy)
+        if (_resizeMode == ResizeMode.Default)
         {
             DisplayServer.WindowSetSize(win.Size);
             DisplayServer.WindowSetPosition(win.Position);
@@ -62,7 +72,7 @@ public partial class Main
         bool ok = WindowGeometry.TryGetRect(hwnd, out int nx, out int ny, out _, out _);
         if (ok)
         {
-            if (_resizeMode == ResizeMode.B2Sync)
+            if (_resizeMode == ResizeMode.DwmSync)
                 WindowStyles.WaitForComposition();
             int ox = nx - curPos.X, oy = ny - curPos.Y;
             ok = WindowStyles.SetBounds(hwnd, win.Position.X + ox, win.Position.Y + oy, win.Size.X, win.Size.Y,
@@ -76,7 +86,7 @@ public partial class Main
             DisplayServer.WindowSetPosition(win.Position);
         }
 
-        if (_resizeMode is ResizeMode.B2Force or ResizeMode.B2Sync)
+        if (_resizeMode is ResizeMode.B2Force or ResizeMode.DwmSync)
             Callable.From(ForceDrawAfterResize).CallDeferred();
     }
 

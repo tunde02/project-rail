@@ -26,6 +26,7 @@ public partial class Main
     private PerfRecorder? _perf;
     private bool _devWindowCycle;
     private bool _devFlickerProbe;
+    private bool _devStartExpanded;
     private double _devPerfSeconds;
     private double _devCycleSeconds = 3.0;
     private double _windowCycleTimer;
@@ -38,6 +39,7 @@ public partial class Main
     private double _lastDrawMs;
     private readonly Stopwatch _drawWatch = new();
     private string _perfLastLabel = "";
+    private int _perfLastLogicalHeight;
     private bool _measureRenderTime;
     private bool _probeFullWindow;
     private int _expandedHeightPx;
@@ -47,6 +49,7 @@ public partial class Main
         _devWindowCycle = userArgs.Contains("--dev-window-mode=cycle");
         _devFlickerProbe = userArgs.Contains("--dev-flicker-probe");
         _probeFullWindow = userArgs.Contains("--dev-probe-region=full");
+        _devStartExpanded = userArgs.Contains("--dev-start-view=expanded");
         if (userArgs.Contains("--dev-motion=stopped"))
         {
             // 정차 상태 측정: 다음 역에 바로 세우고 머무르기로 붙잡아 둔다(외부 뷰는 첫 Update에서 감속 연출 없이 스냅).
@@ -59,12 +62,27 @@ public partial class Main
         _devCycleSeconds = ReadDevNumber(userArgs, "--dev-cycle-seconds=", 3.0, 1.0, 60.0);
         if (!userArgs.Contains("--dev-perf") && !_devWindowCycle) return;
 
-        _perf = new PerfRecorder(ResizeModeName);
+        string? outDir = ReadDevString(userArgs, "--dev-perf-out=");
+        string label = ReadDevString(userArgs, "--dev-perf-label=") ?? ResizeModeName;
+        _perf = new PerfRecorder(label, outDir);
         var rid = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(rid, true);
         _measureRenderTime = true;
         if (_devFlickerProbe) _probe = new ScreenStripProbe();
-        GD.Print($"dev-perf: recording to {_perf.Directory} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName})");
+        GD.Print($"dev-perf: recording to {_perf.Prefix} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName} start_expanded={_devStartExpanded})");
+    }
+
+    private static string? ReadDevString(string[] args, string prefix)
+    {
+        foreach (string a in args)
+        {
+            if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string val = a[prefix.Length..].Trim();
+                if (val.Length > 0) return val;
+            }
+        }
+        return null;
     }
 
     private static double ReadDevNumber(string[] args, string prefix, double fallback, double min, double max)
@@ -99,6 +117,7 @@ public partial class Main
             _lastDrawMs,
             renderCpu,
             renderGpu,
+            0.0,
             _exterior.BackgroundCommandCount,
             (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame),
             (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame),
@@ -127,15 +146,32 @@ public partial class Main
         _lastDrawMs = _drawWatch.Elapsed.TotalMilliseconds;
     }
 
+    /// <summary>현재 화면에 보이는 논리 뷰 높이(px). 고정 크기 창 도입 후에도 기존 모드와 동일한 분모로 전환을 센다.</summary>
+    private int LogicalVisibleHeightPx() => _state switch
+    {
+        DockState.Docked => _dockedHeightPx > 0 ? _dockedHeightPx : _winSize.Y,
+        DockState.Expanded => _expandedHeightPx > 0 ? _expandedHeightPx : _winSize.Y,
+        _ => _winSize.Y,
+    };
+
     /// <summary>ApplyState 끝에서 부른다.</summary>
     private void PerfNoteApply(Vector2I oldSize, double applyMs)
     {
         if (_perf is null) return;
         string label = PerfStateLabel();
-        if (label == _perfLastLabel && oldSize == _winSize) return; // 레이아웃만 다시 잡은 호출은 전환으로 세지 않는다
-        int id = _perf.NoteTransition(_clock.Elapsed.TotalSeconds, _perfLastLabel, label, oldSize, _winSize, ResizeModeName, applyMs,
+        int newLogicalH = LogicalVisibleHeightPx();
+        if (label == _perfLastLabel && oldSize == _winSize && newLogicalH == _perfLastLogicalHeight)
+            return; // 레이아웃만 다시 잡은 호출은 전환으로 세지 않는다
+
+        bool isInitial = string.IsNullOrEmpty(_perfLastLabel);
+        bool logicalChanged = !isInitial && newLogicalH != _perfLastLogicalHeight;
+        string direction = !logicalChanged ? "same" : (newLogicalH > _perfLastLogicalHeight ? "grow" : "shrink");
+        Vector2I reportedOldSize = isInitial ? _winSize : oldSize;
+        int id = _perf.NoteTransition(_clock.Elapsed.TotalSeconds, _perfLastLabel, label, reportedOldSize, _winSize,
+            logicalChanged, direction, ResizeModeName, applyMs,
             Sim.MotionState.ToString(), _exterior.LastSpeedPx);
         _perfLastLabel = label;
+        _perfLastLogicalHeight = newLogicalH;
         if (_probeArmed && _probeTransitionMs < 0)
         {
             _probeTransitionMs = ScreenStripProbe.NowMs() - applyMs;

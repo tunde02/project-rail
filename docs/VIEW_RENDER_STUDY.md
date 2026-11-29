@@ -381,8 +381,8 @@ F4는 2.4절을 고치면 사라진다. F1~F3은 창 크기를 바꾸는 한 남
 **한 줄 실행**: 사용자 일반 PowerShell에서 아래 명령을 실행한다. 약 2분 뒤 자동 종료되고, 그동안 화면 하단 창이 2초마다 바뀐다. 마우스·키보드는 건드리지 않는다.
 
 ```powershell
-.\run.cmd perf                        # 기본(b2-sync), 120초, 깜빡임 탐침 켬
-.\run.cmd perf --dev-resize=legacy    # B2 이전 방식과 비교
+.\run.cmd perf                        # 기본(dwm-sync), 120초, 깜빡임 탐침 켬
+.\run.cmd perf --dev-resize=default   # 기본 리사이즈 방식과 비교
 ```
 
 옵션을 직접 조합할 수도 있다(`run.cmd`의 `ARGS` 참고).
@@ -394,7 +394,7 @@ F4는 2.4절을 고치면 사라진다. F1~F3은 창 크기를 바꾸는 한 남
 | `--dev-cycle-seconds=N` | 순환 간격(기본 3초, 1~60) |
 | `--dev-flicker-probe` | 전환 0.3초 전부터 1.1초 동안 화면 캡처(순환 모드 전용). **CPU 수치를 부풀리므로 성능 측정은 이 옵션 없이 한 번 더 잰다** |
 | `--dev-perf-seconds=N` | N초 뒤 자동 종료 |
-| `--dev-resize=MODE` | 창 크기 변경 방식. `legacy`, `b2`, `b2-nocopy`, `b2-force`, `b2-sync`(기본) |
+| `--dev-resize=MODE` | 창 크기 변경 방식. `default`, `b2`, `b2-nocopy`, `b2-force`, `dwm-sync`(기본) |
 
 **결과 위치**: `%APPDATA%\Godot\app_userdata\DesktopRail\perf\perf_<날짜시각>_<방식>_*.{csv,txt}`
 
