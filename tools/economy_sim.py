@@ -36,8 +36,8 @@ import math
 import random
 import sys
 
-# ---- 목표 (GDD 4.4.9, 2026-11-27 D8: 첫 감정 빠른 기준 ~2시간) ----
-TARGET_HOURS = [2.6, 10, 20, 34, 52, 74, 100]
+# ---- 목표 (GDD 4.4.9, 2026-11-29 결정 1-A·2-A: 0구간 5분 정차 + 첫 감정 ~1.5시간) ----
+TARGET_HOURS = [1.5, 10, 20, 34, 52, 74, 100]
 EMOTIONS = ["기쁨", "호기심", "즐거움", "슬픔", "분노", "두려움", "사랑"]
 
 # ---- 하루 사용 패턴 (GDD 4.4.8, 4.4.9) ----
@@ -47,13 +47,14 @@ OFFLINE_RATE = 0.5  # 연료실·공방·여관(금화) 모두 버프 없는 기
 OFFLINE_MAX_HOURS = 12
 
 # ---- 노선과 사연 (GDD 4.4.7) ----
-BASE_STOP_MIN = 12  # 1레벨 속도로 거리 1.0을 가는 시간(분)
-FIRST_STOP_DIST = 0.67  # 오프닝 첫 역만 짧게(약 8분)
-SECTION_DIST = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5]  # 본편 7구간(k = 0~6)
-STORY_LEN = [4, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
+BASE_STOP_MIN = 5  # 1레벨 속도로 거리 1.0을 가는 시간(분, 결정 2-A: 0구간 5분 정차)
+FIRST_STOP_DIST = 0.80  # 오프닝 첫 역만 소폭 단축(약 4분)
+SECTION_DIST = [1.0, 2.4, 3.0, 3.6, 4.2, 4.8, 5.4]  # 본편 7구간(결정 1-A: 0구간만 5분, 1~6구간은 7~9분 유지)
+STORY_LEN = [3, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
-TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 12정차)
-LOCKED_STORIES = {0: 2}  # 0구간 수직 슬라이스 확정(D8, C-1): 핵심 사연 2개 × 4정차(2·3정차 브람 만남·합류에 2정차 밀려 제때 읽으면 14정차)
+TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 15정차)
+LOCKED_STORIES = {0: 3}  # 0구간 확정(2026-11-29): 핵심 사연 3개 × 3정차(2·3정차 브람 만남·합류에 2정차 밀려 제때 읽으면 17정차)
+LOCKED_TUNER = {0: 35}  # 0구간 조율 톱니 고정(결정 2-A: 평균 기준 사연 완료 후 대기 1정차 이내·기관실 Lv2·선실 1회 증설)
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
 # 방치 사용자가 사연 단계가 전달된 뒤 그 대화를 확인하기까지의 실행 시간(분). 0이면 도착한 정차에서 바로 확인한다.
@@ -157,8 +158,8 @@ TANK_HOURS = 8
 ENGINE_STEP = 0.05  # 기관실 속도 배율 = 1 + 0.05(L-1)
 SEATS = 4
 OCCUPANCY = 0.75
-FARE = 5
-STOP_BONUS = 5  # 거리 1.0당, 구간마다 x2
+FARE = 2.8  # 0구간 5분 정차 단축 비례 보정(결정 2-A: 5 -> 2.8)
+STOP_BONUS = 2.5  # 거리 1.0당, 구간마다 x2 (결정 2-A: 5 -> 2.5 동시 보정)
 GEARS_PER_MIN = 0.28
 STORE_HOURS = 3  # 공방 창고: 버프 없는 생산량의 3시간분(PHASE3E_TECH 6절, 목표 2~3시간분)
 CREW_BONUS = 0.2
@@ -649,7 +650,7 @@ def calibrate():
         stories = [max(1, round((r["stops"] / STORY_LEN[i] + 1) / STORY_CYCLE)) for i, r in enumerate(forced)]
     for idx, val in LOCKED_STORIES.items():
         stories[idx] = val
-    tuner = [round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10 for r in forced]
+    tuner = [LOCKED_TUNER.get(i, round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10) for i, r in enumerate(forced)]
     for _ in range(80):
         rec = run(buffs, policy, stories, tuner)
         if len(rec) < len(stories):
@@ -658,7 +659,7 @@ def calibrate():
                 continue
             break
         changed = False
-        new_tuner = [round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10 for r in rec]
+        new_tuner = [LOCKED_TUNER.get(i, round(r["gear_rate_h"] * TUNER_HOURS_OF_GEARS / 10) * 10) for i, r in enumerate(rec)]
         if any(abs(a - b) > 0.1 * b for a, b in zip(new_tuner, tuner)):
             tuner, changed = new_tuner, True
         for i, r in enumerate(rec):

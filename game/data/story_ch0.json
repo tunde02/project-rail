@@ -5,27 +5,37 @@
   "title": "황혼의 구름 고가선",
   "isDraft": false,
   "initialGirlState": "emotionless",
+  "biomeId": "twilight_viaduct",
+  "startStationName": "공방 차고선",
+  "stationNames": [
+    "노을 고가 진입역",
+    "붉은 벽돌 우편소",
+    "황동 종탑 광장역"
+  ],
   "crewDefs": [
     {
       "id": "crew_ch0_first",
       "name": "브람",
       "role": "퇴역 기관보조",
       "preferredZone": "engine",
-      "summary": "대정지 이전 고가선 노선을 기억하는 노년의 퇴역 기관보조."
+      "portraitKey": "bram",
+      "summary": "황혼 고가선 노선을 수십 년간 달린 노년의 퇴역 기관보조."
     },
     {
       "id": "crew_ch0_mid",
       "name": "클라라",
       "role": "고가선 차장 (전 우편배달부)",
       "preferredZone": "inn",
-      "summary": "끊긴 역 사이로 편지를 배달하다 열차의 차장으로 합류한 전 우편배달부."
+      "portraitKey": "clara",
+      "summary": "전용 우편 기관차가 운행 정지된 뒤 과학자의 열차에 합류한 전 우편배달부."
     },
     {
       "id": "crew_ch0_joy",
       "name": "마르타",
       "role": "열차 제과·정비 조수 (전 제빵사)",
       "preferredZone": "workshop",
-      "summary": "황동 종탑 아래 빵집에서 케이크를 굽다 작은 생일 파티를 계기로 합류한 제빵사."
+      "portraitKey": "marta",
+      "summary": "황동 종탑 아래 빵집에서 케이크를 굽다 첫 출고 기념 파티를 계기로 합류한 제빵사."
     }
   ],
   "emotion": {
@@ -33,10 +43,12 @@
     "name": "기쁨",
     "requiredStoryIds": [
       "ch0_story_1",
-      "ch0_story_2"
+      "ch0_story_2",
+      "ch0_story_3"
     ],
     "requiredMaterials": [
       "mat_joy_letter",
+      "mat_joy_melody",
       "mat_joy_candle"
     ],
     "minSectionStops": 0,
@@ -49,7 +61,7 @@
       "id": "ch0_opening",
       "kind": "cutscene",
       "displayMode": "forced",
-      "title": "지하 벙커의 출발",
+      "title": "공방 차고선의 출고",
       "priority": 100,
       "once": true,
       "bypassAlertCooldown": true,
@@ -59,22 +71,22 @@
       "lines": [
         {
           "speaker": "narrator",
-          "text": "오랜 연구 끝에, 태엽으로 움직이는 소녀에게 감정을 불어넣는 이론이 마침내 완성되었다."
+          "text": "선로가 도로처럼 뻗어 있는 증기의 도시. 공방 구석에서 태엽 소녀를 깎아 낸 과학자는, 끝내 감정을 깃들게 할 이론까지 완성해 냈다."
         },
         {
           "speaker": "scientist",
           "mood": "cynical",
-          "text": "세상이 이 지경이 되도록 지하 벙커에만 틀어박혀 있었군. '대정지'라니, 성가시게."
+          "text": "드디어 자작 열차까지 굴리게 됐군. 감정이란 건 공방 안에서 책만 봐선 절대 안 생겨. 선로 위로 나가서 사람들 틈을 굴러야지."
         },
         {
           "speaker": "girl",
           "mood": "neutral",
-          "text": "남은 고철로 조립한 증기 열차입니다. 효율 수치가 매우 비합리적입니다."
+          "text": "그럴싸하게 말씀하시지만, 사실 공방 월세도 같이 벌어야 해서 나오신 거잖아요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "불평은 타서 해. 필요한 부품을 모으려면 이 고가선 끝까지 달려야 하니까."
+          "text": "……쓸데없는 눈치만 먼저 늘었어. 잔말 말고 올라타, 황혼 고가선 첫 주행이다."
         }
       ],
       "effects": [
@@ -104,12 +116,18 @@
         {
           "speaker": "crew",
           "speakerName": "브람",
-          "text": "어이, 젊은 양반! 보일러 배기음이 들쭉날쭉하잖나. 늙은 기관보조 손이라도 빌려 쓰게."
+          "portraitKey": "bram",
+          "text": "어이, 거기 자작 기관차! 보일러 배기음이 엇박자로 튀잖나. 이대로 고가선 타면 오르막에서 김 다 빠질 걸세."
         },
         {
           "speaker": "scientist",
           "mood": "cynical",
-          "text": "무임승차는 사양이다만, 기관실 손이 모자란 건 사실이지. 첫 자리는 공짜로 내주마."
+          "text": "남의 보일러에 참견이 많으시군. ……뭐, 손이 모자란 건 사실이니 다음 역까지 공구 챙겨 오시든가."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "아까부터 굴뚝 쪽에서 쇠 긁히는 소리가 나긴 했어요. 한 번 봐 주시면 정말 감사하겠어요."
         }
       ]
     },
@@ -131,17 +149,18 @@
         {
           "speaker": "crew",
           "speakerName": "브람",
-          "text": "약속대로 공구 가방 챙겨 왔네! 이 낡은 보일러, 내 손에 맡겨 두면 숨소리부터 달라질 걸세."
+          "portraitKey": "bram",
+          "text": "약속대로 연장 가방 메고 왔네! 이 녀석, 낡은 밸브만 손봐 줘도 숨소리가 한결 부드러워질 걸세."
         },
         {
           "speaker": "girl",
           "mood": "neutral",
-          "text": "기관실 인원이 늘어나며 열차 운행 효율이 상승했습니다. 합리적인 영입입니다."
+          "text": "아저씨가 오셔서 다행이에요. 선생님이 렌치 드실 때마다 나사가 하나씩 남아서 조금 걱정됐거든요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "허풍이 아니길 바라지, 브람. 승무원 명단에 올려 뒀으니 기관실은 영감한테 맡기마."
+          "text": "다 들린다, 이 녀석아. 영감님, 기관실은 통째로 맡길 테니 뜯을 땐 내 허락부터 받아."
         }
       ],
       "effects": [
@@ -155,7 +174,7 @@
       "id": "ch0_first_stall_tutorial",
       "kind": "tutorial",
       "displayMode": "forced",
-      "title": "잠시 멈춘 선로 위에서",
+      "title": "선로 위 잠깐의 휴식",
       "priority": 90,
       "once": true,
       "bypassAlertCooldown": true,
@@ -167,17 +186,17 @@
         {
           "speaker": "scientist",
           "mood": "cynical",
-          "text": "석탄이 바닥났군. 걱정 마라, 연료실이 10분치만 채우면 열차는 스스로 다시 출발한다."
+          "text": "이런, 석탄이 바닥났군. 괜찮아, 비상 선로에 세워 두면 연료실이 10분치만 채우고 알아서 다시 굴러간다."
         },
         {
           "speaker": "scientist",
           "mood": "neutral",
-          "text": "연료실을 업그레이드하거나 역에서 석탄을 사 두면 덜 멈출 거다. 지금은 잠깐 쉬어 가지."
+          "text": "다음부턴 역에서 석탄을 미리 사 두지. 지금은 잠깐 쉬어 가자."
         },
         {
           "speaker": "girl",
           "mood": "neutral",
-          "text": "멈춰 있으니 황혼 구름이 천천히 지나갑니다. 비효율적이지만, 나쁘지 않은 정적입니다."
+          "text": "출발 전에 연료 게이지 보시라고 했는데…… 그래도 괜찮아요. 멈춰 있으니까 노을이 천천히 흘러가는 게 잘 보여요."
         }
       ],
       "effects": [
@@ -188,44 +207,10 @@
       ]
     },
     {
-      "id": "ch0_foreshadow_1",
-      "kind": "foreshadow",
+      "id": "ch0_clara_join",
+      "kind": "bubble",
       "displayMode": "notification",
-      "title": "전조 1 — 낯선 입꼬리",
-      "priority": 85,
-      "once": true,
-      "bypassAlertCooldown": true,
-      "trigger": {
-        "type": "onStationArrival",
-        "section": 0,
-        "afterStoryConfirmed": "ch0_story_1",
-        "stopsAfterConfirm": 4
-      },
-      "girlStateAfter": "stirring",
-      "lines": [
-        {
-          "speaker": "girl",
-          "mood": "curious",
-          "text": "아까 그 승강장 사람들은 종이 몇 장을 읽었을 뿐인데 안면 근육이 위로 당겨졌습니다. 물리적 이득은 없었는데요."
-        },
-        {
-          "speaker": "scientist",
-          "mood": "warm",
-          "text": "그걸 미소라고 부른다. 물리적 이득이 없어도 사람은 원래 그래. 편지를 전해 준 보람은 있었겠군."
-        }
-      ],
-      "effects": [
-        {
-          "type": "setFlag",
-          "targetId": "ch0_foreshadow_1_done"
-        }
-      ]
-    },
-    {
-      "id": "ch0_foreshadow_2",
-      "kind": "foreshadow",
-      "displayMode": "notification",
-      "title": "전조 2 — 태엽의 울림과 클라라의 합류",
+      "title": "새 차장 — 클라라",
       "priority": 85,
       "once": true,
       "bypassAlertCooldown": true,
@@ -235,22 +220,22 @@
         "afterStoryConfirmed": "ch0_story_1",
         "stopsAfterConfirm": 1
       },
-      "girlStateAfter": "observing",
       "lines": [
-        {
-          "speaker": "girl",
-          "mood": "curious",
-          "text": "가슴 안쪽 태엽이 평소보다 4퍼센트 빠르게 돕니다. 윤활유가 부족한 걸까요."
-        },
         {
           "speaker": "crew",
           "speakerName": "클라라",
-          "text": "고장이 아닐걸요! 저, 우편 가방 챙겨 왔어요. 이 열차 차장으로 같이 다녀도 되죠?"
+          "portraitKey": "clara",
+          "text": "선생님! 제 우편차 수리비가 새 차 값만큼 나온다지 뭐예요. 혹시 이 열차에 차장 자리 비어 있으면…… 저 여기서 일해도 될까요?"
         },
         {
           "speaker": "scientist",
-          "mood": "cynical",
-          "text": "객차가 꽤 시끄러워지겠군. 일손은 필요하니 승무원 명단에 올려 두마."
+          "mood": "warm",
+          "text": "운임 계산이랑 승객 응대를 맡아 주면 나야 손 덜고 좋지. 좋아, 오늘부터 객차는 자네 담당이야."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "잘 부탁해요, 클라라 씨. 이제 열차 안이 전보다 훨씬 따뜻해지겠네요."
         }
       ],
       "effects": [
@@ -260,7 +245,75 @@
         },
         {
           "type": "setFlag",
-          "targetId": "ch0_foreshadow_2_done"
+          "targetId": "girl_state_observing"
+        }
+      ],
+      "girlStateAfter": "observing"
+    },
+    {
+      "id": "ch0_foreshadow_1",
+      "kind": "foreshadow",
+      "displayMode": "notification",
+      "title": "전조 1 — 낯선 콧노래",
+      "priority": 85,
+      "once": true,
+      "bypassAlertCooldown": true,
+      "trigger": {
+        "type": "onStationArrival",
+        "section": 0,
+        "afterStoryConfirmed": "ch0_story_1",
+        "stopsAfterConfirm": 3
+      },
+      "lines": [
+        {
+          "speaker": "scientist",
+          "mood": "neutral",
+          "text": "잠깐, 방금 너 콧노래 흥얼거리지 않았어?"
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "제가요? 아뇨, 그냥 선로 이음매 박자에 맞춰서 숨을 뱉었을 뿐이에요. ……근데 선생님, 왜 그렇게 흐뭇한 표정이세요?"
+        }
+      ],
+      "effects": [
+        {
+          "type": "setFlag",
+          "targetId": "girl_state_stirring"
+        }
+      ],
+      "girlStateAfter": "stirring"
+    },
+    {
+      "id": "ch0_foreshadow_2",
+      "kind": "foreshadow",
+      "displayMode": "notification",
+      "title": "전조 2 — 입꼬리의 변화",
+      "priority": 85,
+      "once": true,
+      "bypassAlertCooldown": true,
+      "trigger": {
+        "type": "onStationArrival",
+        "section": 0,
+        "afterStoryConfirmed": "ch0_story_2",
+        "stopsAfterConfirm": 1
+      },
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "어, 아가씨! 방금 창밖 보면서 살짝 웃으신 것 같은데요?"
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "그랬나요? 저도 모르게 올라갔나 봐요. 이상하게 창밖 노을이 아까보다 예뻐 보여서요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "예뻐 보였다라…… 조율 장치 준비할 때가 다 됐군."
         }
       ]
     },
@@ -268,8 +321,8 @@
       "id": "ch0_joy_climax",
       "kind": "cutscene",
       "displayMode": "notification",
-      "title": "첫 번째 감정 — 기쁨",
-      "priority": 200,
+      "title": "공방 바깥의 첫 번째 웃음",
+      "priority": 100,
       "once": true,
       "bypassAlertCooldown": true,
       "trigger": {
@@ -278,47 +331,50 @@
       "lines": [
         {
           "speaker": "narrator",
-          "text": "공방의 감정 조율 장치가 맞물리며, 두 개의 조각이 따뜻한 호박빛으로 녹아든다."
-        },
-        {
-          "speaker": "girl",
-          "mood": "surprised",
-          "text": "가슴 안쪽이 이상할 만큼 가볍습니다. 안경 너머 세상이 조금 더 밝아 보입니다. 이게 무엇입니까?"
+          "text": "편지의 밀랍 인장, 엇박자 오르골의 빗살, 그리고 작은 황동 초. 세 조각이 공방의 감정 조율 장치 안에서 따뜻한 호박빛으로 녹아든다."
         },
         {
           "speaker": "scientist",
           "mood": "neutral",
-          "text": "이론대로 성공한 거다. '기쁨'이라고 부르는 반응이지. 확인 끝났으면 객차 쪽으로 나와 봐."
+          "text": "수치는 전부 안정권이야. 이론상으론 지금부터 네 회로에 첫 번째 감정—「기쁨」이 흘러들어가야 해. ……어때, 뭔가 달라진 것 같아?"
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "글쎄요. 가슴 쪽이 아까보다 조금 따뜻해진 것 같긴 한데…… 아직은 잘 모르겠어요."
         },
         {
           "speaker": "narrator",
-          "text": "문을 열자 클라라가 매달아 둔 종이 장식과 브람가 닦아 놓은 황동 촛대, 그리고 초가 켜진 케이크가 놓여 있다."
+          "text": "바로 그 순간, 닫혀 있던 객차 문이 활짝 열리며 종이 장식과 노란 촛불 빛이 쏟아져 들어온다."
+        },
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "허허, 이론만 떠들던 양반이 끝내 해냈구먼! 자, 다들 박수 쳐!"
+        },
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "첫 출고 기념 파티예요! 마르타 씨가 공방 화덕에서 케이크까지 몰래 구워 두셨답니다!"
         },
         {
           "speaker": "crew",
           "speakerName": "마르타",
-          "text": "부탁하신 대로 작은 케이크 구워 왔어요! 다음 선로에도 같이 타고 가기로 했으니, 첫 선물이라고 생각해 줘요."
-        },
-        {
-          "speaker": "girl",
-          "mood": "curious",
-          "text": "촛불이 켜진 케이크. 저번에 들은 '생일'과 같은 형식입니다. 오늘을 그 날짜로 정하신 겁니까?"
-        },
-        {
-          "speaker": "scientist",
-          "mood": "warm",
-          "text": "마르타 씨한테 케이크만 부탁했는데 다들 거들더군. 오늘 같은 날은 그냥 넘기기 아쉽잖아. 날짜 적어 두고, 초 녹기 전에 불어."
+          "portraitKey": "marta",
+          "text": "초가 다 녹기 전에 소원 빌어야죠. 아가씨, 이 선로에 나온 걸 축하해요!"
         },
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "…고맙습니다. 오늘 날짜, 정확히 기록해 두겠습니다. 저도 모르게 입꼬리가 올라갑니다."
+          "text": "……다들, 일부러 이렇게 준비해 주신 거예요? 선생님, 이번엔 이론이 정말 맞았나 봐요. 저 지금…… 엄청 기뻐요."
         }
       ],
       "effects": [
         {
           "type": "setFlag",
-          "targetId": "emotion_joy_seen"
+          "targetId": "joy_climax_done"
         }
       ]
     }
@@ -326,65 +382,59 @@
   "passengerStories": [
     {
       "id": "ch0_story_1",
-      "title": "끊긴 선로의 우편배달부",
+      "title": "발 묶인 우편배달부",
       "passengerName": "클라라",
       "passengerRole": "고가선 우편배달부",
       "startAtSectionStop": 1,
-      "priority": 50,
+      "priority": 60,
       "steps": [
         {
           "stepIndex": 1,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
               "speaker": "passenger",
               "speakerName": "클라라",
-              "text": "잠깐만요! 미배달 우편물이 산더미예요. 다음 역까지 같이 가도 될까요?"
+              "portraitKey": "clara",
+              "text": "저기, 혹시 황혼 고가선 끝까지 가시나요? 제 전용 우편 기관차가 어제 차축이 나가서 운행 정지를 먹었거든요…… 편지 가방만이라도 좀 태워 주실 수 있을까요?"
+            },
+            {
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "선생님, 객차에 자리가 많이 비어 있잖아요. 같이 모시고 가요."
             }
           ],
           "effects": []
         },
         {
           "stepIndex": 2,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
               "speaker": "passenger",
               "speakerName": "클라라",
-              "text": "기차가 멈춘 뒤로 다들 이웃 역 소식을 몰랐거든요. 안부 편지 한 통에 얼굴이 확 펴져요."
+              "portraitKey": "clara",
+              "text": "와, 이 열차 직접 만드셨다고요? 제 낡은 우편차보다 흔들림이 훨씬 적은걸요. 덕분에 우편소에 밀린 봉투 절반은 벌써 돌렸어요!"
+            },
+            {
+              "speaker": "scientist",
+              "mood": "cynical",
+              "text": "당연하지, 내 설계니까. 그런데 요즘 같은 시대에 아직도 종이 편지를 그렇게 악착같이 배달하나?"
             }
           ],
           "effects": []
         },
         {
           "stepIndex": 3,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
-              "speaker": "girl",
-              "mood": "curious",
-              "text": "종이 몇 장을 전달했을 뿐인데 심박수가 올라갔습니다. 정보 가치 대비 과잉 반응입니다."
+              "speaker": "passenger",
+              "speakerName": "클라라",
+              "portraitKey": "clara",
+              "text": "마지막 편지까지 무사히 전했어요! 받는 분이 봉투를 보자마자 환하게 웃으시던걸요. 이 작은 밀랍 인장, 고마운 표시로 아가씨께 드릴게요."
             },
             {
-              "speaker": "passenger",
-              "speakerName": "클라라",
-              "text": "후후, 살아 있다는 소식만큼 큰 기쁨이 어디 있겠어요."
-            }
-          ],
-          "effects": []
-        },
-        {
-          "stepIndex": 4,
-          "isFarewell": true,
-          "bypassAlertCooldown": true,
-          "lines": [
-            {
-              "speaker": "passenger",
-              "speakerName": "클라라",
-              "text": "덕분에 전부 배달했어요! 이 봉인 왁스 조각을 드릴게요. 정리 끝나면 열차에 다시 찾아올게요!"
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "고맙습니다, 클라라 씨. 종이 한 장에 사람이 저렇게 환하게 웃을 수 있다는 게 참 신기해요. 잘 간직할게요."
             }
           ],
           "effects": [
@@ -402,65 +452,126 @@
     },
     {
       "id": "ch0_story_2",
-      "title": "불 꺼진 빵집의 제빵사",
-      "passengerName": "마르타",
-      "passengerRole": "황동 종탑 아래 빵집 제빵사",
-      "startAtSectionStop": 9,
-      "priority": 50,
+      "title": "엇박자 오르골",
+      "passengerName": "테오",
+      "passengerRole": "악기점 수리공",
+      "startAtSectionStop": 7,
+      "priority": 60,
       "steps": [
         {
           "stepIndex": 1,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
               "speaker": "passenger",
-              "speakerName": "마르타",
-              "text": "실례해요, 바구니가 좀 뜨겁죠? 황동 종탑역 손주에게 줄 작은 케이크를 갓 구웠거든요."
+              "speakerName": "테오",
+              "text": "실례합니다, 작업대 좀 잠시 빌려도 될까요? 할아버지께 물려받은 회중 오르골인데, 출근길 열차 진동 때문에 자꾸 한 박자씩 어긋나네요."
+            },
+            {
+              "speaker": "scientist",
+              "mood": "cynical",
+              "text": "태엽 장력이 늘어져서 그렇군. 1분이면 고쳐 줄 테니 이리 줘 봐."
             }
           ],
           "effects": []
         },
         {
           "stepIndex": 2,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
               "speaker": "passenger",
-              "speakerName": "마르타",
-              "text": "대정지 뒤로는 다들 생일도 잊고 살았어요. 그래도 태어난 날을 축하하는 건 포기할 수 없죠."
+              "speakerName": "테오",
+              "text": "어, 소리가 완벽하게 딱딱 맞아떨어지네요! 그런데 이상하게…… 예전처럼 할아버지가 콧노래 부르던 느낌이 안 나요. 살짝 늘어지던 그 박자가 좋았는데."
+            },
+            {
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "선생님, 완벽하게 고쳐 드렸는데 오히려 어긋난 쪽을 더 그리워하시네요. 사람은 참 알기 어려워요."
             }
           ],
           "effects": []
         },
         {
           "stepIndex": 3,
-          "isFarewell": false,
-          "bypassAlertCooldown": false,
           "lines": [
             {
-              "speaker": "girl",
-              "mood": "curious",
-              "text": "생일이란 조립 완료 일자를 뜻합니까. 저에게는 기록된 날짜가 없습니다."
+              "speaker": "passenger",
+              "speakerName": "테오",
+              "text": "하하, 일부러 살짝 느슨하게 풀어 주시니 이제야 딱 그 소리네요! 감사해서 여분 오르골 빗살 하나 놓고 갈게요. 완벽하지 않아도 듣기 좋은 소리가 있나 봐요."
             },
             {
-              "speaker": "scientist",
-              "mood": "warm",
-              "text": "조립 날짜를 생일이라고 부르진 않는다. 굳이 필요하다면, 나중에 적당한 날로 정해 두지."
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "조금 어긋나 있어도 마음이 놓이는 소리라니…… 방금 그 멜로디가 아직도 귀에 남아 있어요."
+            }
+          ],
+          "effects": [
+            {
+              "type": "grantMemoryFragments",
+              "amount": 2
+            },
+            {
+              "type": "grantMaterial",
+              "targetId": "mat_joy_melody"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch0_story_3",
+      "title": "식어 가는 오븐의 제빵사",
+      "passengerName": "마르타",
+      "passengerRole": "황동 종탑 아래 빵집 제빵사",
+      "startAtSectionStop": 13,
+      "priority": 60,
+      "steps": [
+        {
+          "stepIndex": 1,
+          "lines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "마르타",
+              "portraitKey": "marta",
+              "text": "어머, 이 열차 공방 칸에 화덕 열기가 꽤 훈훈하네요! 종탑 아래 빵집 주인 마르타예요. 요즘 다들 개인 열차 타고 휙휙 지나가 버려서, 모처럼 갓 구운 빵 냄새 좀 풍겨 보려고 탔답니다."
+            },
+            {
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "따뜻하고 달콤한 냄새가 나요. 기관실 쪽에서도 브람 아저씨가 고개를 내밀고 계세요."
             }
           ],
           "effects": []
         },
         {
-          "stepIndex": 4,
-          "isFarewell": true,
-          "bypassAlertCooldown": true,
+          "stepIndex": 2,
           "lines": [
             {
               "speaker": "passenger",
               "speakerName": "마르타",
-              "text": "무사히 도착했네요! 이 밀랍 초 조각을 드릴게요. 좋은 날이 오면 꼭 불을 붙여 보세요."
+              "portraitKey": "marta",
+              "text": "아가씨는 어떤 빵을 제일 좋아해요? 아, 먹지 못한다고요? 그래도 괜찮아요. 생일 케이크는 먹기 전에 초에 불 붙이고 둘러앉는 그 순간이 제일 맛있거든요."
+            },
+            {
+              "speaker": "scientist",
+              "mood": "warm",
+              "text": "기념일이라…… 그러고 보니 네가 공방에서 처음 눈을 뜬 날도 제대로 챙겨 준 적이 없군."
+            }
+          ],
+          "effects": []
+        },
+        {
+          "stepIndex": 3,
+          "lines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "마르타",
+              "portraitKey": "marta",
+              "text": "반죽이 아주 노릇하게 잘 부풀었어요! 여기 작은 황동 초 하나 챙겨 두세요. 누군가에게 처음으로 '축하한다'고 말해 줄 날이 곧 올 것 같거든요."
+            },
+            {
+              "speaker": "girl",
+              "mood": "neutral",
+              "text": "감사해요, 마르타 씨. ……선생님, 저한테도 출고 날짜는 기록부에 적혀 있긴 한데, 혹시 기억하고 계세요?"
             }
           ],
           "effects": [
@@ -479,7 +590,7 @@
   ],
   "ambientPools": [
     {
-      "id": "ch0_ambient_stations",
+      "id": "ch0_ambient_main",
       "entries": [
         {
           "stationIndex": 0,
@@ -487,8 +598,7 @@
           "line": {
             "speaker": "girl",
             "mood": "neutral",
-            "text": "벙커 외곽 간이역입니다. 낡은 풍향계가 서풍을 가리키고 있습니다.",
-            "durationSec": 5.5
+            "text": "노을 고가 진입역이에요. 퇴근길 개인 열차들이 옆 선로로 줄지어 지나가고 있어요."
           }
         },
         {
@@ -496,22 +606,26 @@
           "girlStates": [],
           "line": {
             "speaker": "scientist",
-            "mood": "cynical",
-            "text": "간이역 승강장에 잡초가 무성하군. 그래도 레일 볼트는 멀쩡하다.",
-            "durationSec": 5.5
+            "mood": "neutral",
+            "text": "고가선 합류 구간은 늘 붐비는군. 신호등 색부터 잘 봐 둬."
           }
         },
         {
           "stationIndex": 0,
-          "girlStates": [
-            "observing",
-            "stirring"
-          ],
+          "girlStates": [],
           "line": {
             "speaker": "girl",
-            "mood": "curious",
-            "text": "처음 떠났던 간이역이 다시 보입니다. 같은 풍경인데 어쩐지 온도가 다릅니다.",
-            "durationSec": 6.0
+            "mood": "neutral",
+            "text": "승강장 가로등에 불이 들어오기 시작했어요. 황동 기둥이 노을빛을 받아서 반짝여요."
+          }
+        },
+        {
+          "stationIndex": 1,
+          "girlStates": [],
+          "line": {
+            "speaker": "scientist",
+            "mood": "neutral",
+            "text": "붉은 벽돌 우편소는 늘 분주하군. 석탄 시세부터 확인해 두자."
           }
         },
         {
@@ -520,168 +634,91 @@
           "line": {
             "speaker": "girl",
             "mood": "neutral",
-            "text": "노을빛 아치 정류장입니다. 석조 교각 아래 구름 밀도가 짙습니다.",
-            "durationSec": 5.5
+            "text": "우편소 앞에서 작은 화물 기관차들이 짐을 부리고 있어요. 다들 바빠 보이네요."
           }
         },
         {
           "stationIndex": 1,
+          "girlStates": [],
+          "line": {
+            "speaker": "passenger",
+            "speakerName": "우편소 직원",
+            "text": "자작 기관차 치고는 아주 매끈하게 빠졌네요! 안전 운행하세요!"
+          }
+        },
+        {
+          "stationIndex": 2,
+          "girlStates": [],
+          "line": {
+            "speaker": "girl",
+            "mood": "neutral",
+            "text": "황동 종탑 광장역에 도착했어요. 시계탑 아래서 빵 굽는 냄새가 여기까지 올라오네요."
+          }
+        },
+        {
+          "stationIndex": 2,
           "girlStates": [],
           "line": {
             "speaker": "scientist",
             "mood": "warm",
-            "text": "이 정류장 가스등 빛깔이 꽤 괜찮지 않나. 황동에 반사되는 노을이 볼만하다.",
-            "durationSec": 6.0
-          }
-        },
-        {
-          "stationIndex": 1,
-          "girlStates": [
-            "observing",
-            "stirring"
-          ],
-          "line": {
-            "speaker": "girl",
-            "mood": "curious",
-            "text": "아치 정류장 승객들이 열차를 보고 손을 흔들었습니다. 답례 각도를 계산 중입니다.",
-            "durationSec": 6.0
+            "text": "종탑 시계가 정각을 치는군. 잠깐 숨 돌리고 다시 출발하지."
           }
         },
         {
           "stationIndex": 2,
           "girlStates": [],
           "line": {
-            "speaker": "girl",
-            "mood": "neutral",
-            "text": "황동 종탑 중앙역입니다. 거대한 시계탑 바늘은 대정지 시각에 멈춰 있습니다.",
-            "durationSec": 6.0
+            "speaker": "passenger",
+            "speakerName": "광장 상인",
+            "text": "오늘 저녁은 구름이 낮게 깔렸네. 고가선 위 바람이 제법 선선하겠어."
           }
         },
         {
-          "stationIndex": 2,
-          "girlStates": [],
-          "line": {
-            "speaker": "scientist",
-            "mood": "cynical",
-            "text": "중앙역은 여전히 사람이 북적이는군. 석탄 시세부터 확인해 두는 게 좋겠다.",
-            "durationSec": 5.5
-          }
-        },
-        {
-          "stationIndex": 2,
-          "girlStates": [
-            "stirring"
-          ],
-          "line": {
-            "speaker": "girl",
-            "mood": "curious",
-            "text": "종탑 아래 광장에 불이 하나둘 켜집니다. 열차가 지나갈 때마다 불빛이 늘어납니다.",
-            "durationSec": 6.0
-          }
-        }
-      ]
-    },
-    {
-      "id": "ch0_ambient_general",
-      "entries": [
-        {
-          "stationIndex": null,
-          "girlStates": [],
-          "line": {
-            "speaker": "girl",
-            "mood": "neutral",
-            "text": "고가선 아래로 붉은 구름 바다가 흐릅니다. 주행 진동은 허용 범위 안입니다.",
-            "durationSec": 5.5
-          }
-        },
-        {
-          "stationIndex": null,
-          "girlStates": [],
-          "line": {
-            "speaker": "scientist",
-            "mood": "cynical",
-            "text": "보일러 압력 양호. 작업에 집중해라, 열차는 내가 알아서 굴릴 테니.",
-            "durationSec": 5.5
-          }
-        },
-        {
-          "stationIndex": null,
-          "girlStates": [],
-          "line": {
-            "speaker": "girl",
-            "mood": "neutral",
-            "text": "객차 창문에 증기가 맺혔다가 사라집니다. 외기 온도가 내려가고 있습니다.",
-            "durationSec": 5.5
-          }
-        },
-        {
-          "stationIndex": null,
-          "girlStates": [],
-          "line": {
-            "speaker": "scientist",
-            "mood": "neutral",
-            "text": "공방 톱니가 차곡차곡 쌓이는 소리가 들리는군. 꽤 쓸만한 작업실이야.",
-            "durationSec": 5.5
-          }
-        },
-        {
-          "stationIndex": null,
           "girlStates": [
             "emotionless"
           ],
           "line": {
             "speaker": "girl",
             "mood": "neutral",
-            "text": "사람들의 표정 변화는 규칙성이 낮아 예측이 어렵습니다. 표본을 더 수집하겠습니다.",
-            "durationSec": 6.0
+            "text": "창밖 구름 색이 조금씩 짙어지고 있어요. 공방 창문으로 보던 것보다 훨씬 넓네요."
           }
         },
         {
-          "stationIndex": null,
           "girlStates": [
-            "observing",
-            "stirring"
+            "emotionless"
           ],
           "line": {
             "speaker": "girl",
-            "mood": "curious",
-            "text": "기차 소리를 듣고 창문을 여는 사람들이 늘었습니다. 조금 신기한 현상입니다.",
-            "durationSec": 6.0
+            "mood": "neutral",
+            "text": "선로 이음매를 지날 때마다 규칙적인 소리가 나요. 공방 시계 소리랑 조금 닮았어요."
           }
         },
         {
-          "stationIndex": null,
           "girlStates": [
-            "observing",
-            "stirring"
+            "observing"
           ],
           "line": {
-            "speaker": "scientist",
-            "mood": "warm",
-            "text": "요즘 창밖을 보는 시간이 늘었군. 표본 수집이라면 적당히 해 둬.",
-            "durationSec": 5.5
+            "speaker": "girl",
+            "mood": "neutral",
+            "text": "승강장에 서 있는 사람들은 표정이 다 달라요. 같은 저녁인데도 저마다 다른 이야기를 품고 있나 봐요."
           }
         },
         {
-          "stationIndex": null,
           "girlStates": [
             "stirring"
           ],
           "line": {
             "speaker": "girl",
-            "mood": "curious",
-            "text": "공방의 조율 장치가 희미하게 공명합니다. 머지않아 무언가 바뀔 것 같습니다.",
-            "durationSec": 6.0
+            "mood": "neutral",
+            "text": "열차 안이 전보다 시끌벅적해졌어요. ……이상하게 그 소리가 싫지 않네요."
           }
         },
         {
-          "stationIndex": null,
           "girlStates": [],
           "line": {
             "speaker": "scientist",
             "mood": "cynical",
-            "text": "벙커에 틀어박혀 있던 시절보다 바깥 공기가 낫긴 하군. 아주 조금.",
-            "durationSec": 5.5
+            "text": "보일러 압력은 안정적이군. 다음 역까지는 거뜬하겠어."
           }
         }
       ]

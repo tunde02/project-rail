@@ -184,7 +184,7 @@ public sealed class EmotionTunerPanelTests
 
         Assert.Equal(3, reveal);
         Assert.Equal("narrator", climax.Lines[reveal].Speaker);
-        Assert.Contains("케이크", climax.Lines[reveal].Text);
+        Assert.Contains("객차 문", climax.Lines[reveal].Text);
 
         // 해설이 하나뿐이면 절반 지점에서 연다.
         var lines = new[]
@@ -324,19 +324,19 @@ public sealed class EmotionTunerPanelTests
         session.Start();
         session.Simulation.GrantResources(0, EconomyRules.EmotionTunerGears[0]);
         session.SetAway(true);
-        for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_2#step4"); guard++)
+        for (int guard = 0; guard < 80 && !session.Story.Journal.Any(j => j.EntryId == "ch0_story_3#step3"); guard++)
         {
             AcknowledgeAllBubbles(session);
             Assert.True(DevJumps.JumpToNextStation(session));
         }
         session.SetAway(false);
 
-        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_2#step4"));
+        Assert.True(session.Story.IsPendingStoryDialogue("ch0_story_3#step3"));
         var blocked = EmotionTunerPanel.Evaluate(session.Story, session.Simulation);
         Assert.Equal(EmotionTunerPhase.Gathering, blocked.Phase);
-        Assert.Equal(1, blocked.Status!.CompletedStories);
-        Assert.Equal(1, blocked.Status.CollectedMaterials);
-        Assert.Equal("핵심 사연 진행 중 (1/2)", blocked.Status.BlockReason);
+        Assert.Equal(2, blocked.Status!.CompletedStories);
+        Assert.Equal(2, blocked.Status.CollectedMaterials);
+        Assert.Equal("핵심 사연 진행 중 (2/3)", blocked.Status.BlockReason);
         double gears = session.Simulation.Gears;
         Assert.Equal(EmotionUnlockFailure.StoriesIncomplete, session.TryUnlockCurrentEmotion().Failure);
         Assert.Equal(gears, session.Simulation.Gears);
@@ -410,7 +410,7 @@ public sealed class EmotionTunerPanelTests
         // 테스트 8: 15d9cab 회귀(1구간 이상 정류장 이름은 GDD 구간 번호 그대로).
         Assert.Equal("1구간 1번 정류장", EconomyRules.StationName(1, 0));
         Assert.Equal("6구간 6번 정류장", EconomyRules.StationName(6, 5));
-        Assert.Equal("벙커 외곽 간이역", EconomyRules.StationName(0, 0));
+        Assert.Equal("노을 고가 진입역", EconomyRules.StationName(0, 0));
     }
 
     [Fact]

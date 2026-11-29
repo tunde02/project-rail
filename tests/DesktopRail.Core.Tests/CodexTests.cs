@@ -51,11 +51,11 @@ public sealed class CodexTests
 
         Assert.Equal("ch0", codex.ChapterId);
         Assert.Equal(0, codex.Section);
-        Assert.Equal(5, codex.Entries.Count);
+        Assert.Equal(7, codex.Entries.Count);
 
         var catalog = new CodexCatalog(codex);
-        Assert.Equal(2, catalog.GetFiltered(CodexCategory.Material).Count);
-        Assert.Equal(3, catalog.GetFiltered(CodexCategory.Artifact).Count);
+        Assert.Equal(3, catalog.GetFiltered(CodexCategory.Material).Count);
+        Assert.Equal(4, catalog.GetFiltered(CodexCategory.Artifact).Count);
         Assert.Equal("codex_art_girl_clockwork", catalog.Entries[0].Id);
         Assert.All(catalog.Entries, e =>
         {
@@ -198,19 +198,19 @@ public sealed class CodexTests
         session.Start();
         Assert.Equal(1, catalog.CountUnlocked(session.Story));
 
-        // 제때 읽는 사용자 일정(D8 C-1): 브람 만남 2·합류 3, 사연 1(클라라) 1·4·5·6, 클라라 합류 7, 전조 1 10, 사연 2(마르타) 11~14
-        // 사연 1 완료 (6정차): 우편 꾸러미 + 봉인 왁스 (+2 = 3)
-        AdvanceToSectionStop(session, 6);
+        // 제때 읽는 사용자 일정(3×3): 브람 만남 2·합류 3, 사연 1(클라라) 1·4·5, 클라라 합류 6, 전조 1 8, 사연 2(테오) 9·10·11, 전조 2 12, 사연 3(마르타) 15·16·17
+        // 사연 1 완료 (5정차): 편지 가방 + 봉인 왁스 (+2 = 3)
+        AdvanceToSectionStop(session, 5);
         Assert.Equal(3, catalog.CountUnlocked(session.Story));
 
-        // 사연 2 시작 (11정차): 생일 케이크 해금 (+1 = 4)
+        // 사연 2 완료 (11정차): 회중 오르골 + 오르골 빗살 (+2 = 5)
         AdvanceToSectionStop(session, 11);
-        Assert.Equal(4, catalog.CountUnlocked(session.Story));
-        Assert.True(catalog.IsUnlocked("codex_art_birthday_cake", session.Story));
-
-        // 사연 2 완료 (14정차): 밀랍 초 조각 해금 (+1 = 5)
-        AdvanceToSectionStop(session, 14);
         Assert.Equal(5, catalog.CountUnlocked(session.Story));
+        Assert.True(catalog.IsUnlocked("codex_art_music_box", session.Story));
+
+        // 사연 3 완료 (17정차): 작은 케이크 + 황동 초 (+2 = 7)
+        AdvanceToSectionStop(session, 17);
+        Assert.Equal(7, catalog.CountUnlocked(session.Story));
         Assert.All(catalog.Entries, e => Assert.True(catalog.IsUnlocked(e, session.Story)));
     }
 

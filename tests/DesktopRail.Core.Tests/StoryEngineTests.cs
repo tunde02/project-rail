@@ -49,14 +49,14 @@ public class StoryEngineTests
         // M-3 / 테스트 공백 #6: EconomyRules 단일 권위 일정 정합 단언
         Assert.Equal(EconomyRules.SectionCoreStoryCounts[0], ch0.PassengerStories.Count);
         Assert.All(ch0.PassengerStories, s => Assert.Equal(EconomyRules.SectionStoryLengths[0], s.Steps.Count));
-        Assert.Equal(new[] { 1, 9 }, ch0.PassengerStories.Select(s => s.StartAtSectionStop).ToArray());
+        Assert.Equal(new[] { 1, 7, 13 }, ch0.PassengerStories.Select(s => s.StartAtSectionStop).ToArray());
         var lastStory = ch0.PassengerStories[^1];
         Assert.Equal(EconomyRules.RequiredSectionStops(0), lastStory.StartAtSectionStop + lastStory.Steps.Count - 1);
-        // PHASE3E_TECH 3.3절 + D8(C-1): 전조 1은 사연 1 확인 + 4정차, 클라라 합류(전조 2)는 사연 1 확인 다음 정류장
+        // 결정 1-A·2-A (3×3): 전조 1은 사연 1 확인 + 3정차, 클라라 합류는 사연 1 확인 다음 정류장
         var foreshadow1 = ch0.Events.Single(e => e.Id == "ch0_foreshadow_1");
         Assert.Equal("ch0_story_1", foreshadow1.Trigger.AfterStoryConfirmed);
-        Assert.Equal(4, foreshadow1.Trigger.StopsAfterConfirm);
-        var claraJoin = ch0.Events.Single(e => e.Id == "ch0_foreshadow_2");
+        Assert.Equal(3, foreshadow1.Trigger.StopsAfterConfirm);
+        var claraJoin = ch0.Events.Single(e => e.Id == "ch0_clara_join");
         Assert.Equal("ch0_story_1", claraJoin.Trigger.AfterStoryConfirmed);
         Assert.Equal(1, claraJoin.Trigger.StopsAfterConfirm);
         Assert.Contains(claraJoin.Effects, e => e.Type == StoryEffectType.AddCrew && e.TargetId == "crew_ch0_mid");
@@ -149,7 +149,7 @@ public class StoryEngineTests
 
         // L8: 사연 일정 겹침 검출
         var stories = valid.PassengerStories.ToList();
-        stories[1] = stories[1] with { StartAtSectionStop = 4 }; // story_1(1..4)과 겹침
+        stories[1] = stories[1] with { StartAtSectionStop = 3 }; // story_1(1..3)과 겹침
         var overlapping = valid with { PassengerStories = stories };
         Assert.Contains(StoryScriptLoader.Validate(overlapping), e => e.Contains("overlap"));
 
@@ -219,9 +219,9 @@ public class StoryEngineTests
         // 오프닝 직후 t=0에서 쿨다운 시작
         Assert.Equal(0.0, session.Story.CaptureSnapshot().LastAlertElapsedSeconds, 1e-6);
 
-        // M-4: 부재 모드에서 t=605s 첫 역 도착 + 연료 정지 튜토리얼(L-7)이 발생해도 쿨다운(LastAlertElapsedSeconds=0) 비소비
+        // M-4: 부재 모드에서 t=245s 첫 역 도착이 발생해도 쿨다운(LastAlertElapsedSeconds=0) 비소비
         session.SetAway(true);
-        session.Advance(605.0, NoBuff);
+        session.Advance(245.0, NoBuff);
         Assert.Equal(1, session.Simulation.SectionStops);
         // 피드백 2차(15.2절): 부재 중 도착한 스토리 대화는 무음으로 대기열에 쌓였다가 복귀 뒤 알림으로 확인받는다.
         Assert.Equal(1, session.Story.PendingBubbleCount);
@@ -234,11 +234,11 @@ public class StoryEngineTests
         session.SetAway(false);
         Assert.True(session.AcknowledgeBubble(awayBubble.EntryId));
 
-        // 부재 해제 후 600초 쿨다운 창 안(t=605+300=905s, 부재 중 소비했더라면 무음이었을 시점)에 비바이패스 정차 발생 → 소리 정상 재생
+        // 부재 해제 후 300초 쿨다운 창 밖(t=245+100=345s, 부재 중 소비했더라면 무음이었을 시점)에 비바이패스 정차 발생 → 소리 정상 재생
         session.SetAway(false);
-        session.Advance(300.0, NoBuff);
+        session.Advance(100.0, NoBuff);
         var syntheticArrival = new StationArrivalEventArgs(
-            0, 2, 2, 1, new StationArrivalSummary("노을빛 아치 정류장", 10, 0, 0.6, 1.0));
+            0, 2, 2, 1, new StationArrivalSummary("붉은 벽돌 우편소", 10, 0, 0.6, 1.0));
         session.Story.OnStationArrived(session.Simulation, syntheticArrival);
 
         Assert.True(session.Story.TryPeekBubble(out var bubble));
@@ -246,10 +246,10 @@ public class StoryEngineTests
         Assert.Equal(session.Simulation.ElapsedSeconds, session.Story.CaptureSnapshot().LastAlertElapsedSeconds, 1e-6);
         Assert.True(session.AcknowledgeBubble(bubble.EntryId));
 
-        // 직후 100초 뒤(600초 창 내부) 비바이패스 도착은 쿨다운 적용되어 무음 확인
-        session.Advance(100.0, NoBuff);
+        // 직후 50초 뒤(300초 창 내부) 비바이패스 도착은 쿨다운 적용되어 무음 확인
+        session.Advance(50.0, NoBuff);
         var withinCooldownArrival = new StationArrivalEventArgs(
-            0, 3, 3, 2, new StationArrivalSummary("황동 종탑 중앙역", 10, 0, 0.9, 1.0));
+            0, 3, 3, 2, new StationArrivalSummary("황동 종탑 광장역", 10, 0, 0.9, 1.0));
         session.Story.OnStationArrived(session.Simulation, withinCooldownArrival);
         Assert.True(session.Story.TryPeekBubble(out var quietBubble));
         Assert.False(quietBubble!.PlayAlertSound);
@@ -336,9 +336,7 @@ public class StoryEngineTests
         Assert.Equal(new ActiveStoryProgress("ch0_story_1", 3), session.Story.GetActiveStory(0));
         var snap = session.CaptureSnapshot(DateTimeOffset.UtcNow);
 
-        // 대본 수정 시뮬레이션(M3):
-        // (1) 사연 1 스텝을 4→2로 축소 (저장된 CurrentStep=3이 스텝 수를 초과 → 자동 완료 + 재료 보전)
-        // (2) 이미 지난 정차(12정차)에 대한 SkipRetroactiveOnRestore 전조 이벤트
+        // 사연 1 스텝을 3→2로 축소 (저장된 CurrentStep=3이 스텝 수를 초과 → 자동 완료 + 재료 보전)
         var editedStories = ch0.PassengerStories.ToList();
         var s1 = editedStories[0];
         editedStories[0] = s1 with
@@ -346,7 +344,7 @@ public class StoryEngineTests
             Steps = new()
             {
                 s1.Steps[0],
-                s1.Steps[1] with { IsFarewell = true, Effects = s1.Steps[3].Effects },
+                s1.Steps[1] with { IsFarewell = true, Effects = s1.Steps[2].Effects },
             },
         };
         // 사연 확인 트리거(3.3절)는 소급 방지를 쓰지 않으므로, 소급 방지 규칙은 정차 번호 트리거로 바꾼 전조로 확인한다
@@ -401,9 +399,9 @@ public class StoryEngineTests
         session.Start();
         session.Story.CompleteCutscene("ch0_opening");
 
-        // 사연 2개 완료 → 기쁨 해금(Notification 컷신 Priority=200 큐 적재)
+        // 사연 3개 완료 → 기쁨 해금(Notification 컷신 Priority=100 큐 적재)
         int guard = 0;
-        while (session.Story.CompletedStoryIds.Count < 2 && guard++ < 600)
+        while (session.Story.CompletedStoryIds.Count < 3 && guard++ < 600)
         {
             session.Advance(60.0, NoBuff);
             ConfirmAll(session);
@@ -467,22 +465,22 @@ public class StoryEngineTests
         Assert.True(session.Story.CompleteCutscene("ch0_opening"));
         Assert.Contains("opening_done", session.Story.Flags);
 
-        // 2. 도착마다 대화를 읽으며 사연 2개 완료까지 진행(D8 C-1): 브람 만남 2 → 브람 합류 3 → 사연 1(클라라, 1·4·5·6)
-        //    → 클라라 합류 7 → 전조 1 10 → 사연 2(마르타, 11~14). 0구간 14정차
+        // 2. 도착마다 대화를 읽으며 사연 3개 완료까지 진행(결정 1-A·2-A 3×3): 0구간 17정차
         int guard = 0;
-        while (session.Story.CompletedStoryIds.Count < 2 && guard++ < 600)
+        while (session.Story.CompletedStoryIds.Count < 3 && guard++ < 600)
         {
             session.Advance(60.0, NoBuff);
             ConfirmAll(session);
         }
 
-        Assert.Equal(14, session.Simulation.SectionStops);
-        Assert.Equal(2, session.Story.CompletedStoryIds.Count);
-        Assert.Equal(2, session.Story.CollectedMaterials.Count);
-        Assert.Equal(5, session.Story.MemoryFragments); // 2 + 3
+        Assert.Equal(17, session.Simulation.SectionStops);
+        Assert.Equal(3, session.Story.CompletedStoryIds.Count);
+        Assert.Equal(3, session.Story.CollectedMaterials.Count);
+        Assert.Equal(7, session.Story.MemoryFragments); // 2 + 2 + 3
+        Assert.Contains("ch0_clara_join", session.Story.FiredEventIds);
         Assert.Contains("ch0_foreshadow_1", session.Story.FiredEventIds);
         Assert.Contains("ch0_foreshadow_2", session.Story.FiredEventIds);
-        Assert.Equal("stirring", session.Story.GirlMoodState); // 7정차 observing → 10정차 stirring
+        Assert.Equal("stirring", session.Story.GirlMoodState);
 
         // 3정차 첫 승무원 브람(무료 즉시 배치) + 7정차 클라라(합류 대기) 확인
         Assert.Contains(session.Simulation.Crew, c => c.Id == "crew_ch0_first" && c.IsAssigned && c.IsPlacementSettled);
@@ -510,7 +508,7 @@ public class StoryEngineTests
         Assert.Equal("ch0_joy_climax", climax!.SourceId);
         Assert.Equal(CutsceneDisplayMode.Notification, climax.DisplayMode);
         Assert.Contains(climax.Lines, l => l.Speaker == "scientist" && l.Text.Contains("기쁨"));
-        Assert.Contains(climax.Lines, l => l.Speaker == "crew" && l.SpeakerName == "마르타" && l.Text.Contains("케이크"));
+        Assert.Contains(climax.Lines, l => l.Speaker == "crew" && l.SpeakerName == "마르타" && l.Text.Contains("축하"));
         Assert.Contains(climax.Lines, l => l.Speaker == "girl" && l.Mood == "smile");
 
         // 중복 해금 차단

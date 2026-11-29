@@ -14,13 +14,13 @@ public class CoreCleanupTests
     {
         var expected = new SectionDefinition[]
         {
-            new(0, 1.00, 3,  2, 4, "joy",        140.0),
-            new(1, 1.25, 4,  5, 5, "curiosity", 1890.0),
-            new(2, 1.50, 4,  8, 5, "delight",   4780.0),
-            new(3, 1.75, 5,  8, 6, "sadness",   7300.0),
-            new(4, 2.00, 5, 11, 6, "anger",    15380.0),
-            new(5, 2.25, 6, 10, 7, "fear",     29910.0),
-            new(6, 2.50, 6, 10, 8, "love",     38420.0),
+            new(0, 1.00, 3,  3, 3, "joy",           35.0),
+            new(1, 2.40, 4,  7, 5, "curiosity",   1770.0),
+            new(2, 3.00, 4,  9, 5, "delight",     4780.0),
+            new(3, 3.60, 5,  9, 6, "sadness",     7030.0),
+            new(4, 4.20, 5, 12, 6, "anger",      14450.0),
+            new(5, 4.80, 6, 11, 7, "fear",       28330.0),
+            new(6, 5.40, 6, 11, 8, "love",       36680.0),
         };
 
         Assert.Equal(expected.Length, EconomyRules.Sections.Count);
@@ -30,7 +30,7 @@ public class CoreCleanupTests
             Assert.Equal(expected[i], EconomyRules.Sections[i]);
         }
 
-        Assert.Equal(54, EconomyRules.Sections.Sum(s => s.CoreStoryCount));
+        Assert.Equal(62, EconomyRules.Sections.Sum(s => s.CoreStoryCount));
         Assert.Equal(33, EconomyRules.Sections.Sum(s => s.StationCount));
 
         Assert.Equal(EconomyRules.Sections.Select(s => s.Distance), EconomyRules.SectionDistances);

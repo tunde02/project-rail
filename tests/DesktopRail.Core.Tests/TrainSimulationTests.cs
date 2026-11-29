@@ -24,16 +24,16 @@ public class TrainSimulationTests
     public void FirstStationArrival_SettlesFareBonusAndSurplusFuel()
     {
         var sim = new TrainSimulation();
-        // 첫 역 거리 0.67, 1레벨 속도 1.0 → 0.67 * 12분 = 8.04분 = 482.4초
-        for (int s = 0; s < 483; s++)
+        // 첫 역 거리 0.80, 1레벨 속도 1.0 → 0.80 * 5분 = 4.00분 = 240초
+        for (int s = 0; s < 241; s++)
             sim.Tick(1.0, NoBuff);
 
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
         Assert.Equal(1, sim.TotalStops);
         Assert.NotNull(sim.LastArrival);
 
-        // 운임 = 4석 * (0.75 * 1.0) * 0.67 * 5 * 1.0 + 5 * 0.67 * 1 = 10.05 + 3.35 = 13.40
-        Assert.Equal(13.40, sim.LastArrival!.FareEarned, 1e-3);
+        // 운임 = 4석 * (0.75 * 1.0) * 0.80 * 2.8 * 1.0 + 2.5 * 0.80 * 1 = 6.72 + 2.00 = 8.72
+        Assert.Equal(8.72, sim.LastArrival!.FareEarned, 1e-3);
         Assert.Equal(sim.LastArrival.TotalCoins, sim.Coins, 1e-3);
         Assert.InRange(sim.DwellRemainingSeconds, 58.0, 60.0);
     }
@@ -42,7 +42,7 @@ public class TrainSimulationTests
     public void DwellAndStayMode_ControlDeparture()
     {
         var sim = new TrainSimulation();
-        for (int s = 0; s < 483; s++)
+        for (int s = 0; s < 241; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
@@ -99,7 +99,7 @@ public class TrainSimulationTests
         Assert.False(sim.CanAddCabin(ZoneType.Engine));
 
         // 첫 역 도착 후 정차 중 선실 증설 가능(레벨 조건 없음)
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.True(sim.IsDockedAtStation);
         Assert.True(sim.CanAddCabin(ZoneType.Inn));
 
@@ -147,7 +147,7 @@ public class TrainSimulationTests
         Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c1", ZoneType.Fuel));
         Assert.Equal(CrewAssignResult.Success, sim.TryAssignCrew("c2", ZoneType.Fuel));
 
-        sim.Tick(483.0, NoBuff); // 정차
+        sim.Tick(241.0, NoBuff); // 정차
         sim.ToggleStay();
         double prevProd = sim.FuelProductionPerMin(1.0);
         for (int c = 2; c <= 15; c++)
@@ -173,7 +173,7 @@ public class TrainSimulationTests
         Assert.Equal(0.0, sim.TryBuyFuel(50), Tol);
 
         // 첫 역 도착 후 정차 중 구매 가능 (0번 역 시세 1.0 → 단가 2.0)
-        for (int s = 0; s < 483; s++)
+        for (int s = 0; s < 241; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
@@ -190,7 +190,7 @@ public class TrainSimulationTests
         string expectedFirst = EconomyRules.StationName(0, 0);
         Assert.Equal(expectedFirst, sim.NextStationName);
 
-        sim.Tick(604.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.Equal(expectedFirst, sim.CurrentStationName);
         Assert.Equal(expectedFirst, sim.LastArrival!.StationName);
         Assert.Equal(EconomyRules.StationName(0, 1), sim.NextStationName);
@@ -243,7 +243,7 @@ public class TrainSimulationTests
         Assert.Equal(0.0, running.CoinsEarned);
 
         // 첫 역 도착(정차 중)
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.True(sim.IsDockedAtStation);
 
         double coinsBefore = sim.Coins;
@@ -271,14 +271,14 @@ public class TrainSimulationTests
         sim.GrantResources(0, sim.GearStorageCapacity);
         double gearsAtCap = sim.Gears;
 
-        // 10분 주행 → 초과 톱니는 SurplusGears로 적립되고 창고는 유지
-        sim.Tick(400.0, NoBuff);
+        // 3분 주행 → 초과 톱니는 SurplusGears로 적립되고 창고는 유지
+        sim.Tick(180.0, NoBuff);
         Assert.Equal(gearsAtCap, sim.Gears, 1e-6);
         Assert.True(sim.SurplusGears > 0.0);
 
-        // 첫 역 도착(483초) 시 초과 톱니가 자동 판매되어 금화로 정산
+        // 첫 역 도착(240초) 시 초과 톱니가 자동 판매되어 금화로 정산
         double expectedSurplus = sim.SurplusGears;
-        sim.Tick(83.0, NoBuff);
+        sim.Tick(60.0, NoBuff);
         Assert.Equal(0.0, sim.SurplusGears, 1e-6);
         Assert.NotNull(sim.LastArrival);
         Assert.True(sim.LastArrival!.GearSoldCoins >= expectedSurplus * EconomyRules.GearSellPrice(0) - 1e-3);
@@ -297,7 +297,7 @@ public class TrainSimulationTests
         Assert.Equal(1, sim.ZoneOf(ZoneType.Workshop).Cabins);
 
         // 첫 역 도착 시 자동 증설되고 예약 해제
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.Equal(2, sim.ZoneOf(ZoneType.Workshop).Cabins);
         Assert.False(sim.IsCabinQueued(ZoneType.Workshop));
     }
@@ -339,7 +339,7 @@ public class TrainSimulationTests
         var results = new List<(ZoneType Zone, bool Ok)>();
         sim.CabinQueueProcessed += (z, ok) => results.Add((z, ok));
 
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.True(sim.IsDockedAtStation);
         Assert.Equal(2, sim.ZoneOf(ZoneType.Inn).Cabins);
         Assert.Equal(1, sim.ZoneOf(ZoneType.Workshop).Cabins);

@@ -111,12 +111,12 @@ public sealed class DebugShortcutTests
         var session = GameSession.CreateNew(LoadStoryCh0(), catalog);
         session.Start();
 
-        // PHASE3E_TECH 3.4절 + D8(C-1): 점프 중 뜬 대화는 자동 확인하고, 필수 사연 2개가 모두 완료될 때까지(제때 읽으면 14정차) 간다
+        // 결정 1-A·2-A (3×3): 점프 중 뜬 대화는 자동 확인하고, 필수 사연 3개가 모두 완료될 때까지(제때 읽으면 17정차) 간다
         Assert.True(DevJumps.JumpToSectionClimaxReady(session));
-        Assert.Equal(14, session.Simulation.SectionStops);
-        Assert.Equal(2, session.Story.CompletedStoryIds.Count);
-        Assert.Equal(2, session.Story.CollectedMaterials.Count);
-        Assert.Equal(5, catalog.CountUnlocked(session.Story));
+        Assert.Equal(17, session.Simulation.SectionStops);
+        Assert.Equal(3, session.Story.CompletedStoryIds.Count);
+        Assert.Equal(3, session.Story.CollectedMaterials.Count);
+        Assert.Equal(7, catalog.CountUnlocked(session.Story));
         Assert.Equal(0, session.Story.PendingStoryDialogueCount);
 
         var tuner = session.Story.GetEmotionTunerStatus(session.Simulation);

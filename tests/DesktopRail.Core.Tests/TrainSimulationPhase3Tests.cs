@@ -31,7 +31,7 @@ public class TrainSimulationPhase3Tests
         sim.GrantResources(1_000_000, 1_000_000);
 
         // 0구간 첫 역 도착 후 1구간으로 전환
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.Equal(1, sim.SectionStops);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
@@ -186,7 +186,7 @@ public class TrainSimulationPhase3Tests
         Assert.False(sim.HasPendingOfflineRewards);
 
         // 다음 Tick에서도 창고 초과 톱니가 깎이지 않고 보존되며, 첫 역에서 SurplusFuel 판매됨
-        sim.Tick(483.0, NoBuff);
+        sim.Tick(241.0, NoBuff);
         Assert.True(sim.Gears >= gearCapBefore + expectedOfflineGears - 1e-6);
         Assert.True(sim.LastArrival!.FuelSoldCoins >= 310.0 * EconomyRules.FuelSellPrice - 1e-3);
 

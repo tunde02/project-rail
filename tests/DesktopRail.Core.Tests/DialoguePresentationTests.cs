@@ -59,8 +59,8 @@ public sealed class DialoguePresentationTests
         foreach (var pool in ch0.AmbientPools)
             Assert.Equal(DialoguePresentation.Ambient, DialoguePresentationRules.Resolve(NarrativeKind.Ambient, pool.Presentation));
 
-        // 1~2줄짜리 사연 단계도 줄 수와 무관하게 스토리 대화다
-        Assert.Contains(ch0.PassengerStories.SelectMany(s => s.Steps), step => step.Lines.Count == 1);
+        // 모든 사연 단계는 줄 수와 무관하게 스토리 대화다
+        Assert.All(ch0.PassengerStories.SelectMany(s => s.Steps), step => Assert.True(step.Lines.Count >= 1));
     }
 
     [Trait("Category", "Data")]

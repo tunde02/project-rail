@@ -219,7 +219,7 @@ public sealed class UpgradePreviewTests
         {
             var sim = new TrainSimulation(0);
             sim.GrantResources(10_000_000, 10_000_000);
-            sim.Tick(483.0, NoBuff); // 정차 중
+            sim.Tick(241.0, NoBuff); // 정차 중
 
             var preview = sim.GetAddCabinPreview(zone, zoneBuff: 1.0, engineBuff: 1.0);
             Assert.False(preview.IsEngineFixed);

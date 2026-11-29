@@ -38,26 +38,26 @@ public sealed record SectionDefinition(
 /// </summary>
 public static class EconomyRules
 {
-    public const double BaseStopMinutes = 12.0;     // 1레벨 속도로 거리 1.0 주행 시간(분, 2026-11-27 D8·④ 재보정)
-    public const double FirstStopDistance = 0.67;   // 오프닝 첫 역 거리(약 8분)
+    public const double BaseStopMinutes = 5.0;      // 1레벨 속도로 거리 1.0 주행 시간(분, 2026-11-29 결정 2-A: 0구간 5분 정차)
+    public const double FirstStopDistance = 0.80;   // 오프닝 첫 역 거리(약 4분)
     public const double DwellSeconds = 60.0;        // 정류장 자동 정차 시간(1분)
 
     public const int StoryCycleMultiplier = 2;
 
     /// <summary>
     /// 구간 0~6의 단일 권위 정의 표(tools/economy_sim.py, GDD 4.4.1·4.4.6~4.4.8·4.4.11).
-    /// 핵심 사연 총 54개(0구간 C-1: 2×4=정준 12정차, 브람 만남·합류에 밀려 제때 읽으면 14정차).
-    /// 조율 톱니는 economy_sim.py 재보정(초과 톱니 자동 판매·승무원 무료 반영) 기준.
+    /// 핵심 사연 총 62개(0구간 결정 1-A·2-A: 3×3=정준 15정차, 브람 만남·합류에 밀려 제때 읽으면 17정차).
+    /// 조율 톱니는 0구간 고정(35), 1~6구간 economy_sim.py 보정 기준.
     /// </summary>
     public static readonly IReadOnlyList<SectionDefinition> Sections = Array.AsReadOnly(new SectionDefinition[]
     {
-        new(0, 1.00, 3,  2, 4, "joy",        140.0),
-        new(1, 1.25, 4,  5, 5, "curiosity", 1890.0),
-        new(2, 1.50, 4,  8, 5, "delight",   4780.0),
-        new(3, 1.75, 5,  8, 6, "sadness",   7300.0),
-        new(4, 2.00, 5, 11, 6, "anger",    15380.0),
-        new(5, 2.25, 6, 10, 7, "fear",     29910.0),
-        new(6, 2.50, 6, 10, 8, "love",     38420.0),
+        new(0, 1.00, 3,  3, 3, "joy",           35.0),
+        new(1, 2.40, 4,  7, 5, "curiosity",   1770.0),
+        new(2, 3.00, 4,  9, 5, "delight",     4780.0),
+        new(3, 3.60, 5,  9, 6, "sadness",     7030.0),
+        new(4, 4.20, 5, 12, 6, "anger",      14450.0),
+        new(5, 4.80, 6, 11, 7, "fear",       28330.0),
+        new(6, 5.40, 6, 11, 8, "love",       36680.0),
     });
 
     /// <summary>구간 k(0~6)의 정의를 범위 보정(Clamp)해 반환한다.</summary>
@@ -84,7 +84,7 @@ public static class EconomyRules
     public const double OfflineMaxSeconds = OfflineMaxHours * 3600.0; // 43,200초
     public const double OfflineReportMinSeconds = 300.0;      // 오프라인 정산 비모달 HUD 배지 표시 기준 5분(오너 결정 4)
     public const double LockGraceSeconds = 3600.0;            // 화면 잠금 60분 이하는 실행 중 간주
-    public const double AlertCooldownSeconds = 600.0;         // 일반 도착 알림 최소 간격 10분(GDD 4.4.1)
+    public const double AlertCooldownSeconds = 300.0;         // 일반 도착 알림 최소 간격 5분(0구간 5분 정차 맞춰 단축, 이전 600초)
 
     public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
     public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
@@ -99,8 +99,8 @@ public static class EconomyRules
 
     public const double BaseSeats = 4.0;
     public const double BaseOccupancy = 0.75;
-    public const double UnitFare = 5.0;
-    public const double StopBonusBase = 5.0;        // 거리 1.0당 금화 5, 구간마다 ×2
+    public const double UnitFare = 2.8;             // 0구간 5분 정차 단축 비례 보정(결정 2-A: 5 -> 2.8)
+    public const double StopBonusBase = 2.5;        // 거리 1.0당 금화 2.5, 구간마다 ×2 (결정 2-A: 5 -> 2.5 동시 보정)
 
     public const double GearsPerMin = 0.28;
     public const double StoreHours = 3.0;           // 공방 창고: 버프 제외 생산의 3시간분(PHASE3E_TECH 6절 재보정)
@@ -241,9 +241,9 @@ public static class EconomyRules
         {
             return idx switch
             {
-                0 => "벙커 외곽 간이역",
-                1 => "노을빛 아치 정류장",
-                _ => "황동 종탑 중앙역",
+                0 => "노을 고가 진입역",
+                1 => "붉은 벽돌 우편소",
+                _ => "황동 종탑 광장역",
             };
         }
         return $"{def.Index}구간 {idx + 1}번 정류장";

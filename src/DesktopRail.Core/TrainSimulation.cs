@@ -122,7 +122,7 @@ public sealed partial class TrainSimulation : IStoryHost
         StationNameResolver?.Invoke(section, stationIndex) ?? EconomyRules.StationName(section, stationIndex);
 
     public string CurrentStationName => IsFirstStop
-        ? (StartStationNameResolver?.Invoke(Section) ?? "지하 벙커 출발지")
+        ? (StartStationNameResolver?.Invoke(Section) ?? "공방 차고선")
         : ResolveStationName(Section, CurrentStationIndex);
 
     public string NextStationName => ResolveStationName(Section, NextStationIndex);

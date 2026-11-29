@@ -23,7 +23,7 @@ public class SaveSnapshotTests
 
         session.Simulation.GrantResources(50_000, 5_000);
         for (int i = 0; i < 9; i++) Assert.True(session.Simulation.TryUpgrade(ZoneType.Inn));
-        session.Advance(483.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
+        session.Advance(241.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
         Assert.True(session.Simulation.TryAddCabin(ZoneType.Inn)); // 정차 중 선실 증설
         session.Advance(96.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 출발 + 부분 주행 + 여관 버프 누적
         Assert.True(session.Simulation.AddCrew("crew_ch0_first", "브람"));
