@@ -133,6 +133,7 @@
 | 49 | 11-28 | [토큰 사용 측정과 절감 구조](2026-11-28_토큰-사용-측정과-절감-구조.md) | Claude(데스크탑 앱 메인) + Gemini 검토 | 1ace131 전후 토큰 측정(커밋당 Orca 5.6M·단일 앱 5.1M, Orca 자동 메시지가 34%) → 긴 출력 축약 훅·검토 묶음·워커 보고 형식·중간 인계·측정 도구. Gemini 교차 검토 15건 → 반영 13·일부 2 |
 | 50 | 11-29 | [황혼 배경 PCG 다중 에셋(A안) 및 기관차 증기 4프레임](2026-11-29_황혼-배경-pcg-다중-에셋과-증기-4프레임.md) | Gemini(Antigravity 메인 + `image-generator`) | 그린 스크린 크로마키 13종 PNG(`cloud_pcg_0..5`·`city_residential/industrial`·`far_horizon_twilight`·`steam_puff_0..3`) 생성·추출 및 `SkyLayerRenderer` PCG 풀·`ExteriorView` 증기 4f 연동, 3440px·2배 확대 검수·경고 0 |
 | 51 | 11-29 | [외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링](2026-11-29_외부뷰-단일진실소스-선로투영-리팩터링.md) | Gemini(Antigravity 메인) | 이중 상태 머신(`ArrivalSequence`/`ArrivalPreview`) 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`TrackProjection`) 도입, `ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·경고 0 |
+| 52 | 11-29 | [콘텐츠 확장 대비 구조 개편·5분/1.5h 페이싱 재조정 및 0구간 신규 3×3 스토리](2026-11-29_콘텐츠-확장-구조-개편과-0구간-스토리-페이싱-재조정.md) | Gemini(Antigravity 메인) + Claude Opus 교차 검토(11회차) | 자원 실측(CPU 0.13%·RAM 343MB) + SRP 재분석 + Claude 검토 20건 반영(18 즉시·2 오너 결정 1-A/2-A): `Main.Persistence` 3파일 분리·다장 로더·`portraitKey`·`BiomeTheme`·`루카→브람` 전수 개명·0구간 5분/1.5h 3×3 스토리(B'안) 및 도감 개편, 288/288 PASS·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

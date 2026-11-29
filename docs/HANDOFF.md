@@ -1,4 +1,4 @@
-# 인수인계 (2026-11-28 갱신, 처음 작성 2026-11-24)
+# 인수인계 (2026-11-29 갱신, 처음 작성 2026-11-24)
 
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
@@ -40,6 +40,7 @@
     3. ~~**도트 한글 폰트 적용**: 상업용 무료 도트 한글 폰트(둥근모꼴/갈무리 등) 검토·도입 및 전체 Control UI 테마(`ThemeDB`/공용 폰트) 적용.~~ **완료**(11-28, **Galmuri11 v2.40.4 (OFL-1.1)** `game/assets/fonts/Galmuri11.ttf` + `OFL-1.1-Galmuri.txt` 도입, `ArtAssets.LoadUiFont()`/`LoadUiTheme()` 비안티앨리어싱 도트 렌더링 + `ThemeDB.FallbackFont` 기호 폴백 체인, 전체 13개 Control 장면·팝업 메뉴·2D 렌더러 6곳 일괄 적용, `ClearCache()` 정리, 컷신·HUD·확장 탭 3종 육안 검수·데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
     4. ~~**대본 `[초안]` 정리 및 BGM/SFX 보강**: `game/data/story_ch0.json` `[초안]` 태그 34곳 제거·대사/도감 감상문 최종 다듬기 + `bgm_main.ogg`/SFX 보강.~~ **완료**(11-29, `story_ch0.json` 33곳·`codex_ch0.json` 5곳 `[초안]` 제거 및 `isDraft: false`·승무원 요약 다듬기·`StoryEngineTests` 단언 갱신 + `docs/AUDIO_SFX_CHECKLIST.md` 전수 체크리스트 `AUD-01~AUD-20` 작성 + `bgm_main.wav` 황혼 오르골 루프 및 신규 SFX 7종 생성·`AudioController`/UI 전량 연결, 데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
     5. ~~**외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링**:~~ **완료**(11-29, 구형 `ArrivalSequence`/`ArrivalPreview` 이중 상태 머신 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`src/DesktopRail.Core/TrackProjection.cs`) 도입, `game/ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·빌드 경고 0)
+    6. ~~**콘텐츠 확장 대비 구조 개편(단계 0~2) + `루카→브람` 개명 + 0구간 5분/1.5h 3×3 스토리·경제 개편(단계 3)**:~~ **완료**(11-29, Claude 교차 검토 11회차 20건 반영 + 오너 결정 1-A·2-A + B'안 대사 채택: `Main.Persistence` 3파일 순수 분리(`5fa1e82`) · 다장 로더/`portraitKey`/`BiomeTheme`/`SectionPresentation`/`CodexIconDrawer` 통합(`eb817f2`) · `luka→bram` 전수 변경(`faf39c2`) · 0구간 5분 정차/1.5h 컷신/3×3 신규 스토리·도감·GDD 동기화(`c26df98`), 데이터 9 + 시뮬레이션 279 = 288/288 PASS·게임 빌드 경고 0)
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -51,8 +52,8 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
-- ① 데이터 9개 + ② 시뮬레이션 293개 = 302개 통과 + ③ Godot 스모크 4개 통과(Phase 3D + Core 정리 + V1·V2 완료)
-- 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
+- ① 데이터 9개 + ② 시뮬레이션 279개 = 288개 통과 + ③ Godot 스모크 4개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
+- 게임 빌드 경고 0, KeyProbe `--selftest` PASS(백그라운드 비포커스 실행 시 환경 제약으로 실패할 수 있음), 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
 - **사용자 메모리**(`~/.claude/projects/.../memory/`)는 옮겨지지 않는다. 핵심은 `AGENTS.md`와 아래 3절에 옮겨 두었다.
@@ -115,16 +116,18 @@
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-1. **수직 슬라이스 마감 4단계 (2026-11-28~29 — 1·2(PCG 보강 포함)·3·4 전량 완료!)**:
-   - ~~① 열차 바퀴 회전 애니메이션(완료)~~ → ~~② 생일 파티 무대·황혼 배경(PCG 모듈러 다중 에셋 A안)·선로 소품·기관차 증기 4f(완료)~~ → ~~③ 도트 한글 폰트 적용(완료)~~ → ~~④ 대본 `[초안]` 정리 및 BGM/SFX 보강·전수 체크리스트(완료)~~.
-   - 다음 권장: 오너 실기 통합 점검(`.\run.cmd fast` / `.\run.cmd story`) 후 본편 확장(1구간 `story_ch1` 대본·추가 바이옴·최종 음원 교체) 진입.
-2. **남은 선택 `owner-check` 항목 (기회 될 때)**:
-   - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구.
-   - *(A-1~A-7, B-1~B-4 11항목은 2026-11-28 전부 확인·피드백 2건 반영 완료)*
-3. **시안 보완 — 이미지 생성 (보류/별도 진행)**:
-   - **캐릭터 v3 확정 완료**: 초상화 `docs/moodboard/char_3_portraits_v3g.jpg`, 전신 `docs/moodboard/char_3_fullbody_v3j.jpg`(안경 있음) · `docs/moodboard/char_3_fullbody_v3j_noglasses.jpg`(안경 없음) 확정(상세는 `docs/MOODBOARD.md` 4절).
-   - 후속 미완료 시안: 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 연료실·기관실 확대 단면, 시설 레벨별 설비 비교.
-4. **수직 슬라이스 뒤로 미룬 것**: 대본 `[초안]` 표기 34곳 제거(Gemini 대본 확정 때), `story_ch1` 실제 대본으로 다장 H1 검증, 경제 열린 질문 2개(플레이테스트), B4·`IPanelTab`·`Main` 전체 분리·`NarrativeInbox` 분리, `EconomyRules` 호출부(`SectionDistances.Length` → `Sections.Count`) 정리, 도트 PNG 에셋 실제 교체.
+1. **수직 슬라이스 최종 실기 점검 (`.\run.cmd story` / `.\run.cmd fast`)**:
+   - 새 0구간 3×3 스토리(클라라·테오·마르타, B'안 소녀 말투, `브람` 초상화), 5분 정차·1.5h 컷신 리듬 체감 확인.
+   - `TrackProjection` 출발·도착 감속, 일반↔중간 뷰 뒷배경 일치, 6프레임 증기 v2(v1 4프레임 복귀 여부), 고속 주행 역 접근 연출 비중, 기존 세이브 로드 직후 패럴랙스 점프 여부 확인.
+2. **본편 확장 진입 (1구간 「호기심」)**:
+   - `game/data/story_ch1.json` · `codex_ch1.json` 작성 및 0→1구간 다장 전환 실기 검증.
+   - `docs/BIOME_PROPOSALS.md` v2 기반 1구간 바이옴 아트 제작 후 `game/BiomeTheme.cs` 등록.
+   - `docs/AUDIO_SFX_CHECKLIST.md`(`AUD-01~20`) 기준 임시 합성 WAV → 최종 음원 교체 및 구간별 BGM 추가.
+3. **남은 선택 `owner-check` 항목 (기회 될 때)**:
+   - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구, 5~10분 장기 방치 시 RAM(Working Set) GC 회수 확인.
+4. **보류·후속 항목**:
+   - 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 안경 on/off 옵션, 신규 승객(테오 등) 초상화 추가 여부.
+   - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시).
 
 ## 6. 참고: 이번 세션에서 배운 것
 - Godot `WindowSetMousePassthrough`는 Windows에서 영역 밖을 그리지 않는다. `ScreenGetScale`은 Windows에서 늘 1.0이다. `StatusIndicator`에 메뉴를 붙이면 `Pressed`가 오지 않는다(모두 Godot 문서로 확인).
