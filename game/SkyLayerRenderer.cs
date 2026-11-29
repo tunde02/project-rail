@@ -85,12 +85,15 @@ public sealed class SkyLayerRenderer
                 commands++;
             }
             int shiftSky = SkyLayout.WrapScroll(scroll * 0.02, skyTileW, _p);
+            long firstSkyTile = (long)Math.Floor((scroll * 0.02) / skyTileW);
             int skyTiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), skyTileW);
             for (int i = 0; i < skyTiles; i++)
             {
                 float tx = x - shiftSky + i * skyTileW;
                 if (tx >= x + w) break;
-                canvas.DrawTextureRect(skySprite, new Rect2(tx, skyTopY, skyTileW, Mathf.Ceil(skyH)), tile: false);
+                bool flip = ((firstSkyTile + i) & 1L) != 0;
+                Texture2D tex = flip ? GetFlipped(skySprite) : skySprite;
+                canvas.DrawTextureRect(tex, new Rect2(tx, skyTopY, skyTileW, Mathf.Ceil(skyH)), tile: false);
                 commands++;
             }
         }
@@ -136,14 +139,15 @@ public sealed class SkyLayerRenderer
             }
             if (layer.Def.Name == "far_ridge" && farHorizonSprite is not null)
             {
-                commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 205f * scale,
+                commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 178f * scale,
                     scroll * layer.Def.Factor, Colors.White);
+                commands += DrawSparseAirships(canvas, x, w, railY, scroll * (layer.Def.Factor * 0.85), scale);
                 continue;
             }
             if (layer.Def.Name == "city" && cityPool is not null)
             {
                 commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 460f * scale,
-                    scroll * layer.Def.Factor, Colors.White);
+                    scroll * layer.Def.Factor, scale, Colors.White);
                 continue;
             }
 
@@ -265,8 +269,57 @@ public sealed class SkyLayerRenderer
         return cmds;
     }
 
-    /// <summary>구시가지·주택가·산업 지구 3종 완성 도트 타일을 공통 타일 폭 + 좌우 반전 PCG 조합으로 연속 배치한다.</summary>
-    private int DrawPcgCities(CanvasItem canvas, Texture2D[] pool, float x, float w, float bottomY, float targetTileW, double scrollPx, Color modulate)
+    private static Texture2D[]? LoadSeamBuildings()
+    {
+        var list = new List<Texture2D>(4);
+        for (int i = 0; i < 4; i++)
+        {
+            var tex = ArtAssets.LoadWorldSprite($"seam_building_{i}");
+            if (tex is not null) list.Add(tex);
+        }
+        return list.Count > 0 ? list.ToArray() : null;
+    }
+
+    /// <summary>산맥에서 분리된 스팀펑크 비행선 2종을 넓은 간격으로 드문드문(화면당 1~2척) 띄운다.</summary>
+    private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale)
+    {
+        var s0 = ArtAssets.LoadWorldSprite("airship_0");
+        var s1 = ArtAssets.LoadWorldSprite("airship_1");
+        if (s0 is null && s1 is null) return 0;
+
+        double slotW = Math.Max(480.0, 1180.0 * scale);
+        long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
+        long lastSlot = (long)Math.Ceiling((scrollPx + w + slotW) / slotW);
+        int cmds = 0;
+
+        for (long slot = firstSlot; slot <= lastSlot; slot++)
+        {
+            uint h = HashSlot(slot + 313);
+            // 약 35% 슬롯은 비워 비행선이 너무 자주 보이지 않게 유지
+            if ((h % 10) is 0 or 3 or 7) continue;
+
+            Texture2D baseTex = ((h & 1) == 0 && s0 is not null) ? s0 : (s1 ?? s0!);
+            bool flip = ((h >> 4) & 1) == 1;
+            Texture2D tex = flip ? GetFlipped(baseTex) : baseTex;
+            Vector2 sz = tex.GetSize();
+
+            float drawH = (((h & 1) == 0) ? 36f : 24f) * scale * (0.85f + ((h >> 8) % 25) / 100f);
+            float drawW = drawH * (sz.X / MathF.Max(1f, sz.Y));
+            float jitterX = (((h >> 14) % 100) / 100f - 0.5f) * (float)slotW * 0.45f;
+            float drawX = x + (float)(slot * slotW - scrollPx) + jitterX;
+            if (drawX + drawW < x - 20f || drawX > x + w + 20f) continue;
+
+            float altDp = 152f + ((h >> 20) % 68);
+            float drawY = Mathf.Floor(railY - altDp * scale - drawH);
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(drawX), drawY, Mathf.Ceil(drawW), Mathf.Ceil(drawH)),
+                tile: false, modulate: new Color(1f, 1f, 1f, 0.92f));
+            cmds++;
+        }
+        return cmds;
+    }
+
+    /// <summary>구시가지·주택가·산업 지구 3종 완성 도트 타일을 PCG 조합하고, 타일 경계선 위에 독립 건물(Seam Masking)을 겹쳐 이음새를 완전히 가린다.</summary>
+    private int DrawPcgCities(CanvasItem canvas, Texture2D[] pool, float x, float w, float bottomY, float targetTileW, double scrollPx, float scale, Color modulate)
     {
         int tileW = Mathf.RoundToInt(Mathf.Max(160f, targetTileW));
         long firstTile = (long)Math.Floor(scrollPx / tileW);
@@ -289,6 +342,29 @@ public sealed class SkyLayerRenderer
             float drawTop = Mathf.Floor(bottomY - drawH);
             canvas.DrawTextureRect(tex, new Rect2(tx, drawTop, tileW, Mathf.Ceil(drawH)), tile: false, modulate: modulate);
             cmds++;
+        }
+
+        // Seam Masking: 타일 경계선(tx) 바로 위에 사방이 온전한 독립 스팀펑크 건물 4종 중 1채를 앞줄에 겹쳐 반쪽 지붕 절단선을 완전히 숨긴다.
+        var seamPool = LoadSeamBuildings();
+        if (seamPool is not null)
+        {
+            for (int i = 0; i <= count; i++)
+            {
+                float seamX = x - shift + i * tileW;
+                if (seamX < x - 140f * scale || seamX > x + w + 140f * scale) continue;
+                long ti = firstTile + i;
+                uint h = HashSlot(ti + 521);
+                int pick = (int)(h % (uint)seamPool.Length);
+                bool flip = ((h >> 6) & 1) == 1;
+                Texture2D bTex = flip ? GetFlipped(seamPool[pick]) : seamPool[pick];
+                Vector2 bsz = bTex.GetSize();
+                float bH = (128f + ((h >> 10) % 24)) * scale; // 128~151dp: 양쪽 반쪽 지붕을 충분히 덮는 높이
+                float bW = bH * (bsz.X / MathF.Max(1f, bsz.Y));
+                float bx = Mathf.Floor(seamX - bW * 0.5f);
+                float by = Mathf.Floor(bottomY - bH);
+                canvas.DrawTextureRect(bTex, new Rect2(bx, by, Mathf.Ceil(bW), Mathf.Ceil(bH)), tile: false, modulate: modulate);
+                cmds++;
+            }
         }
         return cmds;
     }
