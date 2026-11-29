@@ -52,6 +52,7 @@ public sealed class SkyLayerRenderer
 
     private readonly List<BakedLayer> _layers = new();
     private readonly List<SkyLayout.SkyBand> _bands = new(64);
+    private readonly Dictionary<Texture2D, Texture2D> _flippedCache = new();
     private ImageTexture? _gradient;
     private int _gradientH;
     private Color _skyTopColor;
@@ -107,9 +108,10 @@ public sealed class SkyLayerRenderer
 
         // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
         int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
-        var cloudsSprite = ArtAssets.LoadWorldSprite("clouds_twilight");
-        var farCitySprite = ArtAssets.LoadWorldSprite("far_city_twilight");
-        var citySprite = ArtAssets.LoadWorldSprite("city_twilight");
+        var cloudPool = LoadPcgClouds();
+        var cloudsFallback = cloudPool is null ? ArtAssets.LoadWorldSprite("clouds_twilight") : null;
+        var farHorizonSprite = ArtAssets.LoadWorldSprite("far_horizon_twilight") ?? ArtAssets.LoadWorldSprite("far_city_twilight");
+        var cityPool = LoadPcgCities();
         foreach (var layer in _layers)
         {
             float bottom = railY + layer.BottomOffsetPx;
@@ -118,21 +120,29 @@ public sealed class SkyLayerRenderer
                 afterFarRidge?.Invoke(canvas);
             if (bottom <= windowTop) continue;
 
-            if (layer.Def.Name == "cloud_sea" && cloudsSprite is not null)
+            if (layer.Def.Name == "cloud_sea")
             {
-                commands += DrawTiledWorldSprite(canvas, cloudsSprite, x, w, railY - 88f * scale, 172f * scale,
-                    scroll * layer.Def.Factor, new Color(1f, 1f, 1f, 0.90f));
-                continue;
+                if (cloudPool is not null)
+                {
+                    commands += DrawPcgClouds(canvas, cloudPool, x, w, railY, scroll * layer.Def.Factor, scale);
+                    continue;
+                }
+                if (cloudsFallback is not null)
+                {
+                    commands += DrawTiledWorldSprite(canvas, cloudsFallback, x, w, railY - 88f * scale, 172f * scale,
+                        scroll * layer.Def.Factor, new Color(1f, 1f, 1f, 0.90f));
+                    continue;
+                }
             }
-            if (layer.Def.Name == "far_ridge" && farCitySprite is not null)
+            if (layer.Def.Name == "far_ridge" && farHorizonSprite is not null)
             {
-                commands += DrawTiledWorldSprite(canvas, farCitySprite, x, w, bottom, 158f * scale,
+                commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 205f * scale,
                     scroll * layer.Def.Factor, Colors.White);
                 continue;
             }
-            if (layer.Def.Name == "city" && citySprite is not null)
+            if (layer.Def.Name == "city" && cityPool is not null)
             {
-                commands += DrawTiledWorldSprite(canvas, citySprite, x, w, bottom, 112f * scale,
+                commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 460f * scale,
                     scroll * layer.Def.Factor, Colors.White);
                 continue;
             }
@@ -147,6 +157,140 @@ public sealed class SkyLayerRenderer
             }
         }
         return commands;
+    }
+
+    private Texture2D GetFlipped(Texture2D src)
+    {
+        if (_flippedCache.TryGetValue(src, out var cached))
+            return cached;
+        using var img = src.GetImage();
+        if (img is null) return src;
+        img.FlipX();
+        var flipped = ImageTexture.CreateFromImage(img);
+        _flippedCache[src] = flipped;
+        return flipped;
+    }
+
+    private static uint HashSlot(long index)
+    {
+        unchecked
+        {
+            uint h = (uint)(index * 73856093L ^ 0x5BD1E995L);
+            h ^= h >> 15;
+            h *= 0x2C1B3C6Du;
+            h ^= h >> 12;
+            return h;
+        }
+    }
+
+    private static Texture2D[]? LoadPcgClouds()
+    {
+        var list = new List<Texture2D>(6);
+        for (int i = 0; i < 6; i++)
+        {
+            var tex = ArtAssets.LoadWorldSprite($"cloud_pcg_{i}");
+            if (tex is not null) list.Add(tex);
+        }
+        return list.Count > 0 ? list.ToArray() : null;
+    }
+
+    private static Texture2D[]? LoadPcgCities()
+    {
+        var landmark = ArtAssets.LoadWorldSprite("city_twilight");
+        if (landmark is null) return null;
+        var residential = ArtAssets.LoadWorldSprite("city_residential") ?? landmark;
+        var industrial = ArtAssets.LoadWorldSprite("city_industrial") ?? residential;
+        return new[] { landmark, residential, industrial };
+    }
+
+    /// <summary>온전한 AI 도트 구름 6종을 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
+    private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale)
+    {
+        double slotW = Math.Max(140.0, 260.0 * scale);
+        long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
+        long lastSlot = (long)Math.Ceiling((scrollPx + w + slotW) / slotW);
+        int cmds = 0;
+
+        for (long slot = firstSlot; slot <= lastSlot; slot++)
+        {
+            uint h = HashSlot(slot + 19);
+            // 약 20% 슬롯을 비워 하늘 숨통 확보
+            if ((h % 10) is 0 or 5) continue;
+
+            int kind = (int)((h >> 4) % (uint)pool.Length);
+            bool flip = ((h >> 9) & 1) == 1;
+            Texture2D tex = flip ? GetFlipped(pool[kind]) : pool[kind];
+            Vector2 sz = tex.GetSize();
+
+            float sizeMul = 0.78f + ((h >> 11) % 38) / 100f; // 0.78 ~ 1.15
+            float drawW = (sz.X / 440f) * 188f * scale * sizeMul;
+            float drawH = drawW * (sz.Y / MathF.Max(1f, sz.X));
+
+            float jitterX = (((h >> 17) % 100) / 100f - 0.5f) * (float)slotW * 0.44f;
+            float drawX = x + (float)(slot * slotW - scrollPx) + jitterX;
+            if (drawX + drawW < x - 24f || drawX > x + w + 24f) continue;
+
+            float bandDp = ((h >> 23) & 1) == 0 ? 116f : 196f;
+            float jitterY = (((h >> 25) % 100) / 100f - 0.5f) * 42f;
+            float drawY = Mathf.Floor(railY - (bandDp + jitterY) * scale - drawH);
+            float alpha = ((h >> 23) & 1) == 0 ? 0.90f : 0.78f;
+
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(drawX), drawY, Mathf.Ceil(drawW), Mathf.Ceil(drawH)),
+                tile: false, modulate: new Color(1f, 1f, 1f, alpha));
+            cmds++;
+        }
+        return cmds;
+    }
+
+    /// <summary>원경 산맥·수도교·비행선 타일을 짝/홀 좌우 반전으로 교차해 실효 주기를 2배로 넓힌다.</summary>
+    private int DrawAlternatingHorizon(CanvasItem canvas, Texture2D sprite, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)
+    {
+        Vector2 sz = sprite.GetSize();
+        int tileW = Mathf.RoundToInt(Mathf.Max(128f, drawH * (sz.X / MathF.Max(1f, sz.Y))));
+        long firstTile = (long)Math.Floor(scrollPx / tileW);
+        int count = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
+        int shift = SkyLayout.WrapScroll(scrollPx, tileW, _p);
+        float drawTop = Mathf.Floor(bottomY - drawH);
+        int cmds = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            float tx = x - shift + i * tileW;
+            if (tx >= x + w) break;
+            bool flip = ((firstTile + i) & 1L) != 0;
+            Texture2D tex = flip ? GetFlipped(sprite) : sprite;
+            canvas.DrawTextureRect(tex, new Rect2(tx, drawTop, tileW, Mathf.Ceil(drawH)), tile: false, modulate: modulate);
+            cmds++;
+        }
+        return cmds;
+    }
+
+    /// <summary>구시가지·주택가·산업 지구 3종 완성 도트 타일을 공통 타일 폭 + 좌우 반전 PCG 조합으로 연속 배치한다.</summary>
+    private int DrawPcgCities(CanvasItem canvas, Texture2D[] pool, float x, float w, float bottomY, float targetTileW, double scrollPx, Color modulate)
+    {
+        int tileW = Mathf.RoundToInt(Mathf.Max(160f, targetTileW));
+        long firstTile = (long)Math.Floor(scrollPx / tileW);
+        int count = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), tileW);
+        int shift = SkyLayout.WrapScroll(scrollPx, tileW, _p);
+        int cmds = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            float tx = x - shift + i * tileW;
+            if (tx >= x + w) break;
+            long ti = firstTile + i;
+            uint h = HashSlot(ti + 109);
+            // 시계탑/천문대 구시가지(0)는 4타일당 1회, 나머지는 주택가(1)와 산업 지구(2) 교차
+            int pick = ((ti % 4 + 4) % 4 == 1) ? 0 : (1 + (int)((ti + (h & 1)) & 1));
+            bool flip = ((h >> 5) & 1) == 1;
+            Texture2D tex = flip ? GetFlipped(pool[pick]) : pool[pick];
+            Vector2 sz = tex.GetSize();
+            float drawH = tileW * (sz.Y / MathF.Max(1f, sz.X));
+            float drawTop = Mathf.Floor(bottomY - drawH);
+            canvas.DrawTextureRect(tex, new Rect2(tx, drawTop, tileW, Mathf.Ceil(drawH)), tile: false, modulate: modulate);
+            cmds++;
+        }
+        return cmds;
     }
 
     private int DrawTiledWorldSprite(CanvasItem canvas, Texture2D sprite, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)

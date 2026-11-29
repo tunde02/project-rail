@@ -672,12 +672,29 @@ public sealed class ExteriorView
 
     private void DrawSteamPuffs(CanvasItem canvas, float railY)
     {
+        var f0 = ArtAssets.LoadWorldSprite("steam_puff_0");
+        var f1 = ArtAssets.LoadWorldSprite("steam_puff_1");
+        var f2 = ArtAssets.LoadWorldSprite("steam_puff_2");
+        var f3 = ArtAssets.LoadWorldSprite("steam_puff_3");
+        bool hasSprites = f0 is not null && f1 is not null && f2 is not null && f3 is not null;
+
         foreach (var p in _puffs)
         {
-            float alpha = Mathf.Clamp(1f - p.Age / p.Life, 0f, 1f) * 0.62f;
-            var col = new Color(0.95f, 0.90f, 0.84f, alpha);
-            float s = Mathf.Round(p.Size);
-            canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s), col);
+            float progress = Mathf.Clamp(p.Age / MathF.Max(0.01f, p.Life), 0f, 1f);
+            float alpha = Mathf.Clamp(1f - progress, 0f, 1f) * (hasSprites ? 0.86f : 0.62f);
+            if (hasSprites)
+            {
+                Texture2D frame = progress < 0.22f ? f0! : progress < 0.50f ? f1! : progress < 0.78f ? f2! : f3!;
+                float s = Mathf.Round(p.Size * 2.35f);
+                var rect = new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s);
+                canvas.DrawTextureRect(frame, rect, tile: false, modulate: new Color(1f, 1f, 1f, alpha));
+            }
+            else
+            {
+                var col = new Color(0.95f, 0.90f, 0.84f, alpha);
+                float s = Mathf.Round(p.Size);
+                canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s), col);
+            }
         }
     }
 
