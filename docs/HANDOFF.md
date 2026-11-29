@@ -39,6 +39,7 @@
        - 2차 PCG 보강(11-29, 오너 결정 A안 완료): `cloud_pcg_0..5.png`(온전한 개별 도트 구름 6종, 절단면 0px) + `city_residential.png`(주택가·돌다리) + `city_industrial.png`(공장·급수탑·크레인) + `far_horizon_twilight.png`(3겹 황혼 산맥·수도교·비행선 2척) + `steam_puff_0..3.png`(기관차 증기 4프레임) 13종 PNG 추출 및 `SkyLayerRenderer`(PCG 풀 조합)·`ExteriorView`(증기 4f) 연동 완료. 3440px 전체 폭·증기 2배 확대 육안 검수·데이터 9/9·시뮬레이션 293/293·빌드 경고 0.
     3. ~~**도트 한글 폰트 적용**: 상업용 무료 도트 한글 폰트(둥근모꼴/갈무리 등) 검토·도입 및 전체 Control UI 테마(`ThemeDB`/공용 폰트) 적용.~~ **완료**(11-28, **Galmuri11 v2.40.4 (OFL-1.1)** `game/assets/fonts/Galmuri11.ttf` + `OFL-1.1-Galmuri.txt` 도입, `ArtAssets.LoadUiFont()`/`LoadUiTheme()` 비안티앨리어싱 도트 렌더링 + `ThemeDB.FallbackFont` 기호 폴백 체인, 전체 13개 Control 장면·팝업 메뉴·2D 렌더러 6곳 일괄 적용, `ClearCache()` 정리, 컷신·HUD·확장 탭 3종 육안 검수·데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
     4. ~~**대본 `[초안]` 정리 및 BGM/SFX 보강**: `game/data/story_ch0.json` `[초안]` 태그 34곳 제거·대사/도감 감상문 최종 다듬기 + `bgm_main.ogg`/SFX 보강.~~ **완료**(11-29, `story_ch0.json` 33곳·`codex_ch0.json` 5곳 `[초안]` 제거 및 `isDraft: false`·승무원 요약 다듬기·`StoryEngineTests` 단언 갱신 + `docs/AUDIO_SFX_CHECKLIST.md` 전수 체크리스트 `AUD-01~AUD-20` 작성 + `bgm_main.wav` 황혼 오르골 루프 및 신규 SFX 7종 생성·`AudioController`/UI 전량 연결, 데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
+    5. ~~**외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링**:~~ **완료**(11-29, 구형 `ArrivalSequence`/`ArrivalPreview` 이중 상태 머신 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`src/DesktopRail.Core/TrackProjection.cs`) 도입, `game/ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·빌드 경고 0)
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |

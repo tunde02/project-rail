@@ -1,7 +1,8 @@
 namespace DesktopRail.Core;
 
 /// <summary>
-/// 외부 주행 뷰 정차 연출의 공용 상수(선로 기준 스크롤 속도, 감속 시간). 옛 접근·감속 공식 함수는 2분 도착 시퀀스(ArrivalSequence)로 대체되어 제거했다.
+/// 외부 주행 뷰 선로 투영의 공용 상수(기준 스크롤 속도, 감속 시간).
+/// 좌표 투영과 S-커브 가감속은 <see cref="TrackProjection"/>에서 처리한다.
 /// </summary>
 public static class StationApproachMath
 {
