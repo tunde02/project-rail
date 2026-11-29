@@ -104,8 +104,9 @@ public sealed class ExteriorView
             double rem = RemainingArrivalSeconds(sim, _lastSpeedScale);
             // 축소 뷰에서 막 출발한 직후(특히 고배속에서 역 간 시간이 시퀀스 길이보다 짧을 때)
             // 일반 뷰로 복귀하자마자 이미 정류장에 들어가고 있는 연출로 스냅되지 않도록 진행률 65% 미만이면 주행 구간으로 스냅한다.
-            double stationSpan = _profile.TotalSeconds - _profile.PreviewSeconds;
-            if (sim.LegProgressRatio < 0.65 && rem > stationSpan + 4.0)
+            // 3440px 울트라와이드+고배속(20x)에서는 역 간 전체 시간(~35초)이 stationSpan(~40초)보다 짧으므로
+            // rem 비교 없이 진행률 65% 미만이면 무조건 탁 트인 주행 구간으로 스냅한다(1배속 2분 연출 시점에는 이미 ~80% 이상).
+            if (sim.LegProgressRatio < 0.65)
                 _arrival.Reset();
             else
                 _arrival.SnapTo(_profile.TotalSeconds, rem);
@@ -175,10 +176,9 @@ public sealed class ExteriorView
             // 주행·연료 정지 중: 남은 도착 시간이 시퀀스 길이 안으로 들어오면 시퀀스를 진행한다.
             // 진행 속도 = (전체 − tau) / 남은 시간 → 속도가 일정하면 1(배속과 관계없이 같은 화면 연출).
             bool wasActive = _arrival.Active;
-            // 고배속 등 역 간 시간이 시퀀스보다 짧을 때 출발 직후 곧바로 도착 연출에 들어가지 않도록
-            // 진행률 65% 미만이고 감속 구간 밖이면 시퀀스 진입을 지연한다(1배속 2분 연출에는 영향 없음).
-            double stationSpan = _profile.TotalSeconds - _profile.PreviewSeconds;
-            bool deferArrival = !_arrival.Active && sim.LegProgressRatio < 0.65 && remaining > stationSpan + 4.0;
+            // 고배속 등 역 간 시간이 짧은 상태에서 출발 직후 곧바로 정류장 도착 연출에 들어가지 않도록
+            // 진행률 65% 미만이면 시퀀스 진입을 지연한다(1배속 2분 연출에는 이미 ~80% 이상이라 영향 없음).
+            bool deferArrival = !_arrival.Active && sim.LegProgressRatio < 0.65;
             if (!deferArrival)
                 _arrival.Step(dt, total, remaining, initialRate: _speedFactor, maxSkipSeconds: _profile.PreviewSeconds);
             if (!wasActive && _arrival.Active)
