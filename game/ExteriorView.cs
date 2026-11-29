@@ -558,24 +558,34 @@ public sealed class ExteriorView
         }
     }
 
+    private static readonly string[] SteamPuffV2Names =
+    {
+        "steam_puff_v2_0", "steam_puff_v2_1", "steam_puff_v2_2",
+        "steam_puff_v2_3", "steam_puff_v2_4", "steam_puff_v2_5",
+    };
+
+    private static readonly string[] SteamPuffV1Names =
+    {
+        "steam_puff_0", "steam_puff_1", "steam_puff_2", "steam_puff_3",
+    };
+
     private void DrawSteamPuffs(CanvasItem canvas, float railY)
     {
-        var f0 = ArtAssets.LoadWorldSprite("steam_puff_0");
-        var f1 = ArtAssets.LoadWorldSprite("steam_puff_1");
-        var f2 = ArtAssets.LoadWorldSprite("steam_puff_2");
-        var f3 = ArtAssets.LoadWorldSprite("steam_puff_3");
-        bool hasSprites = f0 is not null && f1 is not null && f2 is not null && f3 is not null;
+        // v2 6프레임 시트 우선 사용(v1 4프레임 에셋은 되돌릴 수 있도록 보존)
+        Texture2D[]? frames = LoadSteamFrames(SteamPuffV2Names) ?? LoadSteamFrames(SteamPuffV1Names);
+        bool hasSprites = frames is not null;
 
         foreach (var p in _puffs)
         {
             float progress = Mathf.Clamp(p.Age / MathF.Max(0.01f, p.Life), 0f, 1f);
-            float alpha = Mathf.Clamp(1f - progress, 0f, 1f) * (hasSprites ? 0.78f : 0.62f);
+            float alpha = Mathf.Clamp(1f - progress * progress, 0f, 1f) * (hasSprites ? 0.84f : 0.62f);
             if (hasSprites)
             {
-                Texture2D frame = progress < 0.22f ? f0! : progress < 0.50f ? f1! : progress < 0.78f ? f2! : f3!;
-                float s = Mathf.Round(p.Size * 1.95f);
+                int idx = Math.Clamp((int)(progress * frames!.Length), 0, frames.Length - 1);
+                float sizeScale = frames.Length >= 6 ? 2.20f : 1.95f;
+                float s = Mathf.Round(p.Size * sizeScale);
                 var rect = new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s);
-                canvas.DrawTextureRect(frame, rect, tile: false, modulate: new Color(1f, 1f, 1f, alpha));
+                canvas.DrawTextureRect(frames[idx], rect, tile: false, modulate: new Color(1f, 1f, 1f, alpha));
             }
             else
             {
@@ -584,6 +594,18 @@ public sealed class ExteriorView
                 canvas.DrawRect(new Rect2(Mathf.Round(p.Pos.X - s * 0.5f), Mathf.Round(railY + p.Pos.Y - s * 0.5f), s, s), col);
             }
         }
+    }
+
+    private static Texture2D[]? LoadSteamFrames(string[] names)
+    {
+        var list = new Texture2D[names.Length];
+        for (int i = 0; i < names.Length; i++)
+        {
+            var tex = ArtAssets.LoadWorldSprite(names[i]);
+            if (tex is null) return null;
+            list[i] = tex;
+        }
+        return list;
     }
 
     private void DrawTrain(CanvasItem canvas, float startX, float totalW, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale)
