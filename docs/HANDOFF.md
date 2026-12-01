@@ -1,4 +1,4 @@
-# 인수인계 (2026-11-29 갱신, 처음 작성 2026-11-24)
+# 인수인계 (2026-12-01 갱신, 처음 작성 2026-11-24)
 
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
@@ -41,6 +41,7 @@
     4. ~~**대본 `[초안]` 정리 및 BGM/SFX 보강**: `game/data/story_ch0.json` `[초안]` 태그 34곳 제거·대사/도감 감상문 최종 다듬기 + `bgm_main.ogg`/SFX 보강.~~ **완료**(11-29, `story_ch0.json` 33곳·`codex_ch0.json` 5곳 `[초안]` 제거 및 `isDraft: false`·승무원 요약 다듬기·`StoryEngineTests` 단언 갱신 + `docs/AUDIO_SFX_CHECKLIST.md` 전수 체크리스트 `AUD-01~AUD-20` 작성 + `bgm_main.wav` 황혼 오르골 루프 및 신규 SFX 7종 생성·`AudioController`/UI 전량 연결, 데이터 9/9·시뮬레이션 293/293·빌드 경고 0)
     5. ~~**외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링**:~~ **완료**(11-29, 구형 `ArrivalSequence`/`ArrivalPreview` 이중 상태 머신 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`src/DesktopRail.Core/TrackProjection.cs`) 도입, `game/ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·빌드 경고 0)
     6. ~~**콘텐츠 확장 대비 구조 개편(단계 0~2) + `루카→브람` 개명 + 0구간 5분/1.5h 3×3 스토리·경제 개편(단계 3)**:~~ **완료**(11-29, Claude 교차 검토 11회차 20건 반영 + 오너 결정 1-A·2-A + B'안 대사 채택: `Main.Persistence` 3파일 순수 분리(`5fa1e82`) · 다장 로더/`portraitKey`/`BiomeTheme`/`SectionPresentation`/`CodexIconDrawer` 통합(`eb817f2`) · `luka→bram` 전수 변경(`faf39c2`) · 0구간 5분 정차/1.5h 컷신/3×3 신규 스토리·도감·GDD 동기화(`c26df98`), 데이터 9 + 시뮬레이션 279 = 288/288 PASS·게임 빌드 경고 0)
+    7. ~~**뷰 전환 렌더링 3종 정량 비교(Phase A/B) 및 고정 크기 투명 창(`fixed-canvas`) 기본 승격**:~~ **완료**(11-29, Claude 교차 검토 12·13회차 18+16건 반영: `perf_sysmon.ps1`/`bench_resize.ps1` 구축·모드명 `default/dwm-sync` 통일(`300e721`) · `fixed-canvas`+`WorldCanvasControl` GL 시저 클리핑·0.20초 스르륵 전환·황동 테두리·`cmd.exe` `=` 분리 대응(`c6296df`) · 모니터 절전 방지(`0e268da`) · 3종 본 측정 61회 확정(섬광 `default` 16.4%·`dwm-sync` 59.0% → `fixed-canvas` **0.0%**, `apply_ms` p95 8.46→**1.39ms**, 대가 VRAM +42.3MB·총 GPU 3D +3.6%p) 및 기본 승격(`fe83c2b`), 데이터 9 + 시뮬레이션 289 = **298/298 PASS**·게임 빌드 경고 0)
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -52,7 +53,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
-- ① 데이터 9개 + ② 시뮬레이션 279개 = 288개 통과 + ③ Godot 스모크 4개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
+- ① 데이터 9개 + ② 시뮬레이션 289개 = 298개 통과 + ③ Godot 스모크 4개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS(백그라운드 비포커스 실행 시 환경 제약으로 실패할 수 있음), 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
