@@ -246,6 +246,7 @@ public partial class Main
         private int _step;
         private double _nextAt = 0.35;
         private Vector2I _dockedSize;
+        private float _dockedReveal;
         private Vector2I _expandedSize;
         private Vector2I _collapsedSize;
         private Vector2I _mediumSize;
@@ -272,6 +273,7 @@ public partial class Main
                 case 1:
                     if (!AssertWindowState(host, "Docked", expectClickThrough: false, out _dockedSize, out message))
                         return SmokeStepResult.Failed;
+                    _dockedReveal = host._revealAnim.CurrentHeight;
                     host.SwitchToInteriorView();
                     _step = 2;
                     _nextAt = elapsedSeconds + 0.4;
@@ -280,9 +282,12 @@ public partial class Main
                 case 2:
                     if (!AssertWindowState(host, "Expanded", expectClickThrough: false, out _expandedSize, out message))
                         return SmokeStepResult.Failed;
-                    if (_expandedSize.Y <= _dockedSize.Y)
+                    // fixed-canvas에서는 OS 창 크기가 상태와 무관하게 같고, 노출 높이(_revealAnim)가 늘어난다.
+                    float expandedReveal = host._revealAnim.CurrentHeight;
+                    bool grew = host.IsFixedCanvasActive ? expandedReveal > _dockedReveal : _expandedSize.Y > _dockedSize.Y;
+                    if (!grew)
                     {
-                        message = $"expected Expanded.Y ({_expandedSize.Y}) > Docked.Y ({_dockedSize.Y})";
+                        message = $"expected Expanded to grow (size {_expandedSize.Y} vs {_dockedSize.Y}, reveal {expandedReveal} vs {_dockedReveal})";
                         return SmokeStepResult.Failed;
                     }
                     host.CollapseToMiniTab();
@@ -383,6 +388,10 @@ public partial class Main
                 error = $"{label}: overlay style mismatch (ex=0x{ex.Raw:X} layered={ex.Layered} tool={ex.ToolWindow} noActivate={ex.NoActivate} app={ex.AppWindow})";
                 return false;
             }
+            // fixed-canvas에서는 클릭 투과가 실제 마우스 위치(투명 여백 위인지)에 달려 있어 상태만으로 기대값을 정할 수 없다.
+            // 투과 토글 자체는 SetClickThrough 왕복 검사가 맡는다.
+            if (host.IsFixedCanvasActive && label != "Collapsed")
+                expectClickThrough = null;
             if (expectClickThrough.HasValue && ex.Transparent != expectClickThrough.Value)
             {
                 error = $"{label}: WS_EX_TRANSPARENT={ex.Transparent}, expected={expectClickThrough.Value}";
