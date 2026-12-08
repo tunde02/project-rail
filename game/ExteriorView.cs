@@ -235,10 +235,11 @@ public sealed partial class ExteriorView
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
-        // 3.5. 하늘/배경 기상(유성우) + 희귀 풍경(C-6)
+        // 3.5. 하늘/배경 기상(유성우) + 희귀 풍경(C-6) — railY·worldOriginX·refW 기준 독립 좌표
+        float worldOriginX = viewport.Position.X + cameraShiftX;
         if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
-            DrawMeteorShower(canvas, viewport, borderTop, railY, scale, weatherIntensity);
-        DrawRareSighting(canvas, viewport, borderTop, railY, scale, rareSighting, rareSightingProgress);
+            DrawMeteorShower(canvas, viewport, worldOriginX, refW, railY, scale, weatherIntensity);
+        DrawRareSighting(canvas, viewport, worldOriginX, refW, railY, scale, rareSighting, rareSightingProgress);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
@@ -255,9 +256,9 @@ public sealed partial class ExteriorView
         // 8. 전경 동적 파티클(하부 실린더 증기, 제동 스파크, 굴뚝 불티)
         DrawDynamicParticles(canvas, railY);
 
-        // 9. 전경 희귀 기상(가랑비 DrawMultiline 1회 / 반딧불이)
+        // 9. 전경 희귀 기상(가랑비 / 반딧불이) — railY·worldOriginX·refW 기준 독립 좌표
         if (weatherIntensity > 0.01f && weather is WeatherKind.LightRain or WeatherKind.Fireflies)
-            DrawForegroundWeather(canvas, viewport, borderTop, railY, scale, weather, weatherIntensity);
+            DrawForegroundWeather(canvas, viewport, worldOriginX, refW, railY, scale, weather, weatherIntensity);
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)

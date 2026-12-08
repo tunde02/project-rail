@@ -54,3 +54,6 @@ __pycache__/
 
 # 검증 스크립트 결과(tools/run_checks.ps1)
 .checks/
+
+# 프로젝트 로컬 서드파티 스킬 (patch-gg/pixelfx)
+.agents/skills/pixelfx/

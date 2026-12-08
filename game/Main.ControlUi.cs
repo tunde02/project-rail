@@ -174,7 +174,7 @@ public partial class Main
             _expandedShell.TalkPressed += OpenGirlCasualChat;
             _expandedShell.StayPressed += OnCompactStayPressed;
             _expandedShell.ExteriorPressed += OnExpandedExteriorPressed;
-            _expandedShell.CloseLeftPressed += SwitchToNormalBar;
+            _expandedShell.CloseLeftPressed += OnExpandedPanelCloseLeft;
             _expandedShell.CloseRightPressed += () => ApplyState(DockState.Collapsed);
             _expandedShell.ContextMenuRequested += ShowViewContextMenu;
             _expandedShell.MiddleClickRequested += CycleViewByMiddleClick;
@@ -835,7 +835,7 @@ public partial class Main
             _expandedShell.TalkPressed -= OpenGirlCasualChat;
             _expandedShell.StayPressed -= OnCompactStayPressed;
             _expandedShell.ExteriorPressed -= OnExpandedExteriorPressed;
-            _expandedShell.CloseLeftPressed -= SwitchToNormalBar;
+            _expandedShell.CloseLeftPressed -= OnExpandedPanelCloseLeft;
             _expandedShell.ContextMenuRequested -= ShowViewContextMenu;
             _expandedShell.MiddleClickRequested -= CycleViewByMiddleClick;
         }

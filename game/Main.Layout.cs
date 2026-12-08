@@ -404,6 +404,7 @@ public partial class Main
     private void SwitchToNormalBar()
     {
         DismissNonForcedCutsceneIfOpen();
+        _panelOpenedFromExterior = false;
         _view = ActiveView.NormalBar;
         _hideHudInExterior = false;
         ApplyState(DockState.Docked);
@@ -412,6 +413,7 @@ public partial class Main
     private void SwitchToExteriorView(bool expanded, bool hideHud = true)
     {
         DismissNonForcedCutsceneIfOpen();
+        _panelOpenedFromExterior = false;
         if (IsPanelExpandedView)
             _lastPanelView = _view;
         if (expanded)
@@ -427,11 +429,23 @@ public partial class Main
     private void SwitchToPanelView(ActiveView panelView)
     {
         DismissNonForcedCutsceneIfOpen();
+        if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
+            _panelOpenedFromExterior = true;
+        else if (!IsPanelExpandedView)
+            _panelOpenedFromExterior = false;
         _view = panelView;
         _lastPanelView = panelView;
         _lastExpandedTarget = ExpandedViewTarget.Panel;
         _hideHudInExterior = false;
         ApplyState(DockState.Expanded);
+    }
+
+    private void OnExpandedPanelCloseLeft()
+    {
+        if (_panelOpenedFromExterior)
+            SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
+        else
+            SwitchToNormalBar();
     }
 
     /// <summary>휠클릭 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, docs/V1_V2_TECH.md 2.2·3.5절).</summary>

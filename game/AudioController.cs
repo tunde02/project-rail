@@ -33,7 +33,7 @@ public partial class AudioController : Node
 
     private static AudioController? _activeInstance;
 
-    public static void TryPlaySfx(string key) => _activeInstance?.PlaySfx(key);
+    public static void TryPlaySfx(string key, float volumeLinear = 1.0f) => _activeInstance?.PlaySfx(key, volumeLinear);
 
     private GameSession? _session;
     private Func<double>? _clockSeconds;
@@ -187,7 +187,7 @@ public partial class AudioController : Node
         PlaySfx("ui_click");
     }
 
-    public void PlaySfx(string key)
+    public void PlaySfx(string key, float volumeLinear = 1.0f)
     {
         if (_session is null || _session.IsAway) return;
         if (!_sfxStreams.TryGetValue(key, out var stream)) return;
@@ -198,6 +198,8 @@ public partial class AudioController : Node
         var player = _sfxPool[_sfxPoolCursor % _sfxPool.Count];
         _sfxPoolCursor = (_sfxPoolCursor + 1) % _sfxPool.Count;
         player.Stream = stream;
+        var (db, _) = AudioMath.LinearToDbOrMute(Math.Clamp(volumeLinear, 0.01f, 1.0f), muted: false);
+        player.VolumeDb = db;
         player.Play();
     }
 

@@ -75,7 +75,7 @@ public partial class Main
             if (postcard is not null)
             {
                 bool newlyCollected = _session.DiscoverPostcard(postcard.Id);
-                AudioController.TryPlaySfx(newlyCollected ? "unlock" : "ui_click");
+                AudioController.TryPlaySfx(newlyCollected ? "unlock" : "ui_click", newlyCollected ? 0.28f : 0.65f);
                 if (newlyCollected)
                     ShowStatusToast($"★ 희귀 풍경 엽서 수집: {postcard.Title} (도감에서 확인)", now, 5.5);
 

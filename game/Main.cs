@@ -164,6 +164,7 @@ public partial class Main : Node2D
     private ActiveView _lastPanelView = ActiveView.InteriorView;
     private ExpandedViewTarget _lastExpandedTarget = ExpandedViewTarget.Panel;
     private bool _lastExteriorHideHud = true;
+    private bool _panelOpenedFromExterior;
     private ViewSnapshot? _preCutsceneState;
     private static readonly int[] ExteriorHeightOptions = { 40, 45, 50, 55, 60 };
     private int _exteriorHeightPercent = 45; // 확장 창 높이(패널 5탭·외부 주행 뷰 공용, 기본 45%, 5% 간격)
@@ -309,7 +310,7 @@ public partial class Main : Node2D
             rng: _rng);
         if (autoPostcard is not null && _session.DiscoverPostcard(autoPostcard.Id))
         {
-            AudioController.TryPlaySfx("unlock");
+            AudioController.TryPlaySfx("unlock", 0.28f);
             ShowStatusToast($"★ 희귀 풍경 엽서 수집: {autoPostcard.Title} (도감에서 확인)", now, 5.5);
         }
 
