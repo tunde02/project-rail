@@ -226,19 +226,24 @@ public sealed partial class ExteriorView
 
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
+        // 3.5. 도시 실루엣 뒤 하늘 효과(유성우, 시계탑 너머 불꽃놀이) — railY·worldOriginX·refW 기준 독립 좌표
+        float worldOriginX = viewport.Position.X + cameraShiftX;
         BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
             cameraShiftX: cameraShiftX,
-            afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale),
+            afterFarRidge: c =>
+            {
+                if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
+                    DrawMeteorShower(c, viewport, worldOriginX, refW, railY, scale, weatherIntensity);
+                DrawSkyBackdropSighting(c, worldOriginX, refW, railY, scale, rareSighting, rareSightingProgress);
+                DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale);
+            },
             theme: _theme,
             atmosphere: atmo,
             animTime: _animTime);
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
-        // 3.5. 하늘/배경 기상(유성우) + 희귀 풍경(C-6) — railY·worldOriginX·refW 기준 독립 좌표
-        float worldOriginX = viewport.Position.X + cameraShiftX;
-        if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
-            DrawMeteorShower(canvas, viewport, worldOriginX, refW, railY, scale, weatherIntensity);
+        // 3.6. 도시 실루엣 앞 희귀 풍경(C-6: 비행선·철새·급행열차)
         DrawRareSighting(canvas, viewport, worldOriginX, refW, railY, scale, rareSighting, rareSightingProgress);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
@@ -259,6 +264,9 @@ public sealed partial class ExteriorView
         // 9. 전경 희귀 기상(가랑비 / 반딧불이) — railY·worldOriginX·refW 기준 독립 좌표
         if (weatherIntensity > 0.01f && weather is WeatherKind.LightRain or WeatherKind.Fireflies)
             DrawForegroundWeather(canvas, viewport, worldOriginX, refW, railY, scale, weather, weatherIntensity);
+
+        // 효과가 꺼진 뒤 한동안 쓰지 않은 pixelfx 시트 텍스처를 내린다.
+        PixelFxSheet.Sweep();
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)

@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "rain_tile.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2048,
+   "h": 1600
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "rain-tile",
+    "from": 0,
+    "to": 79,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/rain-tile",
+   "name": "Rain tile (drizzle)",
+   "fps": 20,
+   "loop": true,
+   "frames": 80,
+   "frameSize": [
+    256,
+    160
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "columns": 8
+  }
+ }
+}

@@ -36,7 +36,8 @@
   - `Night`는 틴트로 표현하고, `Morning`/`Day`는 하늘 0층만 코드 그라데이션(`_gradient`)을 시간대별로 교체하고 나머지 층은 15% 이하 중성 보간 + 하늘 0층 최대 휘도 상한으로 눈부심을 방지한다.
 - **희귀 기상(`WeatherDirector`)** (검토 #11·#12):
   - `Clear` 유지 **45~90분**(시간당 1회 미만) 뒤 **25~35분(평균 30분)**간 `LightRain` / `Fireflies`(`Twilight`/`Night`) / `MeteorShower`(`Night`, 낮은 가중치) 발동. 전환 4초 보간.
-  - 그리기 최적화: 빗줄기는 `DrawMultiline` 1회, 반딧불이·불꽃은 배치 호출, `_p` 격자 스냅, 최소화·부재 중 그리기 생략. 완료 조건에 비 활성 유휴 CPU 측정 포함.
+  - 그리기: 2.6절(pixelfx 스프라이트 시트). 최소화·부재 중 그리기 생략. 완료 조건에 비 활성 유휴 CPU 측정 포함.
+  - (이전) 빗줄기 `DrawMultiline` 1회·반딧불이·불꽃 배치 호출·`_p` 격자 스냅의 코드 도형 그리기. 2.6절로 바꿨다.
 
 ### 2.2 A-2. 포모도로 "집중 주행" 모드 & 오늘의 타자 리포트
 
@@ -77,6 +78,22 @@
 - **UI**: 기존 `CodexTab.tscn`에 필터 버튼(`물건 | 승객 | 풍경 엽서`) 추가.
 
 ---
+
+### 2.6 희귀 날씨·풍경 그림: pixelfx 스프라이트 시트 (2026-12-08)
+
+- **바꾼 이유**: 오너 요청("pixelfx 스킬을 사용하여 아름답게 다시 꾸며보기, 지속시간은 지금과 동일하게"). 이전 그리기는 pixelfx 기법을 흉내 낸 코드 도형(`DrawCircle` 반투명 원·`DrawLine`)이라 pixelfx가 꼽는 "부드러운 그라데이션, 벡터 느낌" 약점이 그대로였다. 또 불꽃이 레일 위 100dp 남짓에서 작게 터져 확대 뷰(하늘 약 650px)에서는 지붕·구름과 섞여 보였다.
+- **방식**: pixelfx(`patch-gg/pixelfx`, `.agents/skills/pixelfx/`, 저장소 밖)로 효과를 만들고 투명 시트(`game/assets/fx/*.png` + `*.json`의 `meta.pixelfx`)로 굽는다. Godot는 `PixelFxSheet`로 프레임만 그린다. pixelfx가 Godot 같은 엔진에 권하는 방식이고, 색 단계·디더·빛 버퍼가 원본 그대로 나온다.
+  - 이 게임 전용 효과 원본: `tools/pixelfx/fx/rail/*.js`(가로·세로가 이어지는 비 타일, 레일 물보라 띠, 반딧불이 한 마리, 유성, 철새, 비행선, 급행 기관차·객차). 불꽃은 pixelfx 기본 `explosions/firework-burst`(색 3종)·`firework-rocket`.
+  - 굽기: `node tools/pixelfx/fx.mjs sheets`(표 `SHEETS`에 파일 이름·fps·옵션). 미리보기·검사: `fx.mjs render|check <이름>`. 공통 작업 조건은 `tools/pixelfx/BRIEF.md`.
+  - 도트 1칸 = 화면 `round(2*scale)`px(장면 도트와 같은 정수 배율, 최근접 필터). 위치는 계속 `railY`·`worldOriginX`·`refW` 기준이라 뷰 전환 때 튀지 않는다.
+- **배치**(`ExteriorView.Weather.cs`·`ExteriorView.Sightings.cs`):
+  - 가랑비: 256x160 비 타일을 레일 위 하늘 전체에 가로·세로로 깔고, 레일 윗면에 물보라 띠를 깐다.
+  - 반딧불이: 처음엔 타일로 깔았으나 512px마다 같은 무늬가 되풀이되어 버렸다. 한 마리 시트(깊이 3종 + 두 번 깜빡임) 110개체가 각자 경로·위상·잔상으로 뜬다(55%는 레일~지붕 높이).
+  - 유성우·불꽃놀이: **도시 실루엣 뒤**(`SkyLayerRenderer`의 `afterFarRidge` 시점)에 그린다. 일반 뷰에서는 지붕 바로 위(레일 위 82~92도트)에서, 확대 뷰에서는 하늘 높이(190~300도트)에서 보인다. 불꽃은 20초 13발 일정표를 반복하며 회차마다 색·위치·좌우가 바뀐다.
+  - 비행선 3척(선두 + 작은 호위 2척)·철새 15마리 V자·급행열차(기관차 + 객차 5량)는 실루엣 앞에 그린다.
+- **지속 시간**: `WeatherDirector`(25~35분)·`PostcardCatalog.DurationSeconds`(70~150초)는 바꾸지 않았다. 그리기는 진행률에 각 엽서의 `DurationSeconds`를 곱한 실제 경과 초를 쓴다.
+- **메모리**: 시트는 효과가 켜진 동안만 올리고 8초간 안 쓰면 내린다(`PixelFxSheet.Sweep`). 켜진 동안 VRAM은 불꽃놀이 약 63MB(시트 4장), 가랑비 약 15MB, 유성우 약 11MB, 나머지 1MB 이하다. 저장소에 들어가는 PNG는 모두 합쳐 약 3MB다.
+- **확인 도구**: `--dev-capture=<초,초,...>`와 `--dev-shot-out=<접두>`를 주면 그 시각마다 화면을 저장하고 끝낸다. 캡처 중에는 강제 컷신이 뜨지 않는다.
 
 ## 3. 세이브 스냅샷 확장안 (`SchemaVersion = 2`)
 

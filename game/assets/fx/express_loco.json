@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "express_loco.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 408,
+   "h": 232
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "express-loco",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/express-loco",
+   "name": "Express engine",
+   "fps": 15,
+   "loop": true,
+   "frames": 12,
+   "frameSize": [
+    136,
+    58
+   ],
+   "pivot": [
+    16,
+    55
+   ],
+   "columns": 3
+  }
+ }
+}

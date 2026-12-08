@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "airship.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 750,
+   "h": 540
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "airship",
+    "from": 0,
+    "to": 29,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/airship",
+   "name": "Brass airship",
+   "fps": 15,
+   "loop": true,
+   "frames": 30,
+   "frameSize": [
+    150,
+    90
+   ],
+   "pivot": [
+    84,
+    40
+   ],
+   "columns": 5
+  }
+ }
+}
