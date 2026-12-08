@@ -144,6 +144,8 @@ public partial class Main : Node2D
     private readonly DesktopRail.Core.Companion.RareSightingDirector _rareSightingDirector = new();
     private DesktopRail.Core.Companion.AtmosphereTint _currentAtmosphere = DesktopRail.Core.Companion.AtmosphereTint.NeutralTwilight;
     private double? _devTimeHours;
+    private bool _devWeatherForced;
+    private bool _devSightingForced;
     private double _lastAmbientEventSec = -1000.0;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
@@ -276,7 +278,7 @@ public partial class Main : Node2D
             deltaSeconds: delta,
             nowSeconds: now,
             lastAmbientSeconds: ref _lastAmbientEventSec,
-            isCompanionUnlocked: _devTimeHours.HasValue || _session.IsCompanionUnlocked,
+            isCompanionUnlocked: _devWeatherForced || _session.IsCompanionUnlocked,
             isAway: _session.IsAway,
             isInGarage: _session.IsInGarage,
             isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,
@@ -294,7 +296,7 @@ public partial class Main : Node2D
             deltaSeconds: delta,
             nowSeconds: now,
             lastAmbientSeconds: ref _lastAmbientEventSec,
-            isCompanionUnlocked: _devTimeHours.HasValue || _session.IsCompanionUnlocked,
+            isCompanionUnlocked: _devSightingForced || _session.IsCompanionUnlocked,
             isAway: _session.IsAway,
             isInGarage: _session.IsInGarage,
             isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,

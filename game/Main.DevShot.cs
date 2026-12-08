@@ -48,26 +48,44 @@ public partial class Main
             ["save-roundtrip"] = () => new SaveRoundtripSmokeScenario(),
         };
 
+    private static bool TryMatchDevArg(string[] userArgs, ref int index, string optionName, out string value)
+    {
+        string arg = userArgs[index];
+        string prefix = optionName + "=";
+        if (arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            value = arg[prefix.Length..].Trim();
+            return true;
+        }
+        // Windows cmd.exe(run.cmd)는 '='를 인자 구분자로 분리하므로 "--opt value" 형태도 함께 받는다.
+        if (string.Equals(arg, optionName, StringComparison.OrdinalIgnoreCase) && index + 1 < userArgs.Length)
+        {
+            value = userArgs[++index].Trim();
+            return true;
+        }
+        value = "";
+        return false;
+    }
+
     private void InitDevShot(string[] userArgs)
     {
         string? smokeName = null;
-        foreach (string arg in userArgs)
+        for (int i = 0; i < userArgs.Length; i++)
         {
-            if (arg.StartsWith("--dev-smoke=", StringComparison.OrdinalIgnoreCase))
-                smokeName = arg["--dev-smoke=".Length..].Trim();
-            else if (arg.StartsWith("--dev-shot-out=", StringComparison.Ordinal))
-                _devShotOut = arg["--dev-shot-out=".Length..];
-            else if (_devStoryMode && arg.StartsWith("--dev-shot=", StringComparison.Ordinal))
-                _devShot = arg["--dev-shot=".Length..];
-            else if (arg.StartsWith("--dev-time=", StringComparison.OrdinalIgnoreCase))
+            if (TryMatchDevArg(userArgs, ref i, "--dev-smoke", out string smokeVal))
+                smokeName = smokeVal;
+            else if (TryMatchDevArg(userArgs, ref i, "--dev-shot-out", out string shotOutVal))
+                _devShotOut = shotOutVal;
+            else if (_devStoryMode && TryMatchDevArg(userArgs, ref i, "--dev-shot", out string shotVal))
+                _devShot = shotVal;
+            else if (TryMatchDevArg(userArgs, ref i, "--dev-time", out string timeVal))
             {
-                if (DesktopRail.Core.Companion.AtmosphereDirector.TryParseDevTime(arg["--dev-time=".Length..], out double h))
+                if (DesktopRail.Core.Companion.AtmosphereDirector.TryParseDevTime(timeVal, out double h))
                     _devTimeHours = h;
             }
-            else if (arg.StartsWith("--dev-weather=", StringComparison.OrdinalIgnoreCase))
+            else if (TryMatchDevArg(userArgs, ref i, "--dev-weather", out string weatherVal))
             {
-                string w = arg["--dev-weather=".Length..].Trim().ToLowerInvariant();
-                var kind = w switch
+                var kind = weatherVal.ToLowerInvariant() switch
                 {
                     "rain" or "lightrain" => DesktopRail.Core.Companion.WeatherKind.LightRain,
                     "fireflies" => DesktopRail.Core.Companion.WeatherKind.Fireflies,
@@ -75,12 +93,23 @@ public partial class Main
                     _ => DesktopRail.Core.Companion.WeatherKind.Clear,
                 };
                 if (kind != DesktopRail.Core.Companion.WeatherKind.Clear)
+                {
                     _weatherDirector.ForceWeather(kind, 600.0);
+                    _devWeatherForced = true;
+                }
             }
-            else if (arg.StartsWith("--dev-sighting=", StringComparison.OrdinalIgnoreCase))
+            else if (TryMatchDevArg(userArgs, ref i, "--dev-sighting", out string sightingVal))
             {
-                string sid = arg["--dev-sighting=".Length..].Trim();
-                _rareSightingDirector.ForceSpawn(sid);
+                string sid = sightingVal.ToLowerInvariant() switch
+                {
+                    "airship" => DesktopRail.Core.Companion.PostcardCatalog.AirshipFleetId,
+                    "birds" => DesktopRail.Core.Companion.PostcardCatalog.SunsetBirdsId,
+                    "fireworks" => DesktopRail.Core.Companion.PostcardCatalog.ClocktowerFireworksId,
+                    "express" => DesktopRail.Core.Companion.PostcardCatalog.ExpressPassId,
+                    _ => sightingVal,
+                };
+                if (_rareSightingDirector.ForceSpawn(sid))
+                    _devSightingForced = true;
             }
         }
 
