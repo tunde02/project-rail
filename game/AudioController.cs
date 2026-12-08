@@ -23,6 +23,7 @@ public partial class AudioController : Node
     public const string BusSfx = "SFX";
 
     private const string AsmrResPath = "res://audio/asmr_rail_loop.wav";
+    private const string RainAsmrResPath = "res://audio/asmr_rain_loop.wav";
     private const string BgmResPath = "res://audio/bgm_main.ogg";
     private const string BgmFallbackWavPath = "res://audio/bgm_main.wav";
     private const int SfxPoolSize = 6;
@@ -39,11 +40,13 @@ public partial class AudioController : Node
     private readonly Dictionary<string, AudioStream> _sfxStreams = new(StringComparer.Ordinal);
 
     private AudioStreamPlayer? _asmrPlayer;
+    private AudioStreamPlayer? _rainAsmrPlayer;
     private AudioStreamPlayer? _bgmPlayer;
     private readonly List<AudioStreamPlayer> _sfxPool = new(SfxPoolSize);
     private int _sfxPoolCursor;
 
     private AudioStream? _asmrStream;
+    private AudioStream? _rainAsmrStream;
     private AudioStream? _bgmStream;
     private string? _loadedBgmKey;
     private float _asmrFade;
@@ -84,7 +87,7 @@ public partial class AudioController : Node
         ApplyBus(BusSfx, settings.SfxVolume, settings.SfxMuted);
     }
 
-    public void UpdatePlayback(float dt)
+    public void UpdatePlayback(float dt, float rainIntensity = 0f)
     {
         if (_session is null) return;
 
@@ -111,6 +114,23 @@ public partial class AudioController : Node
             else if (_asmrPlayer.Playing)
             {
                 _asmrPlayer.Stop();
+            }
+        }
+
+        // 희귀 기상(가랑비) 빗소리 ASMR 레이어
+        if (_rainAsmrPlayer is not null && _rainAsmrStream is not null)
+        {
+            float effRain = (!_session.IsInGarage && !_session.IsAway) ? Math.Clamp(rainIntensity, 0f, 1f) : 0f;
+            if (effRain > 0.01f)
+            {
+                if (!_rainAsmrPlayer.Playing)
+                    _rainAsmrPlayer.Play();
+                var (db, _) = AudioMath.LinearToDbOrMute(effRain * 0.65f, muted: false);
+                _rainAsmrPlayer.VolumeDb = db;
+            }
+            else if (_rainAsmrPlayer.Playing)
+            {
+                _rainAsmrPlayer.Stop();
             }
         }
 
@@ -184,6 +204,12 @@ public partial class AudioController : Node
             AddChild(_asmrPlayer);
         }
 
+        if (_rainAsmrPlayer is null)
+        {
+            _rainAsmrPlayer = new AudioStreamPlayer { Name = "RainAsmrPlayer", Bus = BusAsmr };
+            AddChild(_rainAsmrPlayer);
+        }
+
         if (_bgmPlayer is null)
         {
             _bgmPlayer = new AudioStreamPlayer { Name = "BgmPlayer", Bus = BusBgm };
@@ -210,6 +236,10 @@ public partial class AudioController : Node
         _asmrStream = LoadWavStream(theme.AsmrWavPath, loop: true) ?? LoadWavStream(AsmrResPath, loop: true);
         if (_asmrPlayer is not null && _asmrStream is not null)
             _asmrPlayer.Stream = _asmrStream;
+
+        _rainAsmrStream = LoadWavStream(RainAsmrResPath, loop: true);
+        if (_rainAsmrPlayer is not null && _rainAsmrStream is not null)
+            _rainAsmrPlayer.Stream = _rainAsmrStream;
 
         ApplyBgmTheme(theme);
 
@@ -430,6 +460,11 @@ public partial class AudioController : Node
             _asmrPlayer.Stop();
             _asmrPlayer.Stream = null;
         }
+        if (_rainAsmrPlayer is not null && GodotObject.IsInstanceValid(_rainAsmrPlayer))
+        {
+            _rainAsmrPlayer.Stop();
+            _rainAsmrPlayer.Stream = null;
+        }
         if (_bgmPlayer is not null && GodotObject.IsInstanceValid(_bgmPlayer))
         {
             _bgmPlayer.Stop();
@@ -446,6 +481,8 @@ public partial class AudioController : Node
         _sfxPool.Clear();
         _asmrStream?.Dispose();
         _asmrStream = null;
+        _rainAsmrStream?.Dispose();
+        _rainAsmrStream = null;
         _bgmStream?.Dispose();
         _bgmStream = null;
         foreach (var s in _sfxStreams.Values)

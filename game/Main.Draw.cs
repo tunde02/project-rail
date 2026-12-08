@@ -110,7 +110,10 @@ public partial class Main
             ? new Rect2(0, -(_osWinSize.Y - revealH), _osWinSize.X, _osWinSize.Y)
             : new Rect2(Vector2.Zero, winVec);
         _exterior.Draw(canvas, fullViewport, Sim, _buffs, now, _scale, theme: theme,
-            visibleTopY: IsFixedCanvasActive ? 0f : null);
+            visibleTopY: IsFixedCanvasActive ? 0f : null,
+            atmosphere: _currentAtmosphere,
+            weather: _weatherDirector.ActiveKind,
+            weatherIntensity: _weatherDirector.Intensity);
 
         // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
         if (IsFixedCanvasActive)
@@ -136,7 +139,10 @@ public partial class Main
         var fullRect = new Rect2(Vector2.Zero, winVec);
 
         var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
-        _exterior.Draw(canvas, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme);
+        _exterior.Draw(canvas, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme,
+            atmosphere: _currentAtmosphere,
+            weather: _weatherDirector.ActiveKind,
+            weatherIntensity: _weatherDirector.Intensity);
 
         int urgentCount = Story.PendingStoryDialogueCount
             + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)

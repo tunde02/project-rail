@@ -59,6 +59,24 @@ public partial class Main
                 _devShotOut = arg["--dev-shot-out=".Length..];
             else if (_devStoryMode && arg.StartsWith("--dev-shot=", StringComparison.Ordinal))
                 _devShot = arg["--dev-shot=".Length..];
+            else if (arg.StartsWith("--dev-time=", StringComparison.OrdinalIgnoreCase))
+            {
+                if (DesktopRail.Core.Companion.AtmosphereDirector.TryParseDevTime(arg["--dev-time=".Length..], out double h))
+                    _devTimeHours = h;
+            }
+            else if (arg.StartsWith("--dev-weather=", StringComparison.OrdinalIgnoreCase))
+            {
+                string w = arg["--dev-weather=".Length..].Trim().ToLowerInvariant();
+                var kind = w switch
+                {
+                    "rain" or "lightrain" => DesktopRail.Core.Companion.WeatherKind.LightRain,
+                    "fireflies" => DesktopRail.Core.Companion.WeatherKind.Fireflies,
+                    "meteor" or "meteorshower" => DesktopRail.Core.Companion.WeatherKind.MeteorShower,
+                    _ => DesktopRail.Core.Companion.WeatherKind.Clear,
+                };
+                if (kind != DesktopRail.Core.Companion.WeatherKind.Clear)
+                    _weatherDirector.ForceWeather(kind, 600.0);
+            }
         }
 
         if (!string.IsNullOrEmpty(smokeName))

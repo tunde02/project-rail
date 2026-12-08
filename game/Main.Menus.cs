@@ -110,6 +110,7 @@ public partial class Main
         // 4) 표시 · 환경 설정
         _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
+        _viewMenu.AddCheckItem("현실 시각 하늘", (int)ViewMenuId.ToggleRealTimeSky);
         _viewMenu.AddCheckItem("자율 미니 잡담", (int)ViewMenuId.ToggleAutonomousChatter);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
@@ -461,6 +462,14 @@ public partial class Main
             bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
             _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
+            int skyIdx = _viewMenu.GetItemIndex((int)ViewMenuId.ToggleRealTimeSky);
+            if (skyIdx >= 0 && _session != null)
+            {
+                bool unlocked = _session.IsCompanionUnlocked;
+                bool isReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                _viewMenu.SetItemDisabled(skyIdx, !unlocked);
+                _viewMenu.SetItemChecked(skyIdx, unlocked && isReal);
+            }
             int chatterIdx = _viewMenu.GetItemIndex((int)ViewMenuId.ToggleAutonomousChatter);
             if (chatterIdx >= 0 && _session != null)
             {
@@ -629,6 +638,18 @@ public partial class Main
                 if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
                     _lastExteriorHideHud = _hideHudInExterior;
                 ApplyState(_state);
+                break;
+            case ViewMenuId.ToggleRealTimeSky:
+                if (_session.IsCompanionUnlocked)
+                {
+                    bool curReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                    string nextMode = curReal
+                        ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
+                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime;
+                    _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
+                    ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "현실 시각 연동 하늘을 켰습니다.", _clock.Elapsed.TotalSeconds, 3.0);
+                    QueueRedraw();
+                }
                 break;
             case ViewMenuId.ToggleAutonomousChatter:
                 if (_session.IsCompanionUnlocked)

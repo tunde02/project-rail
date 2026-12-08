@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DesktopRail.Core;
+using DesktopRail.Core.Companion;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -182,10 +183,25 @@ public sealed partial class ExteriorView
     }
 
     private BiomeTheme _theme = BiomeTheme.TwilightDefault;
+    private Color _nearTint = Colors.White;
 
-    public void Draw(CanvasItem canvas, Rect2 viewport, TrainSimulation sim, BuffSet buffs, double now, float scale, bool focusLocomotive = false, BiomeTheme? theme = null, float? visibleTopY = null)
+    public void Draw(
+        CanvasItem canvas,
+        Rect2 viewport,
+        TrainSimulation sim,
+        BuffSet buffs,
+        double now,
+        float scale,
+        bool focusLocomotive = false,
+        BiomeTheme? theme = null,
+        float? visibleTopY = null,
+        AtmosphereTint? atmosphere = null,
+        WeatherKind weather = WeatherKind.Clear,
+        float weatherIntensity = 0f)
     {
         _theme = theme ?? BiomeTheme.TwilightDefault;
+        var atmo = atmosphere ?? AtmosphereTint.NeutralTwilight;
+        _nearTint = new Color(atmo.NearLayer.R, atmo.NearLayer.G, atmo.NearLayer.B, 1f);
         BackgroundCommandCount = 0;
         float w = viewport.Size.X;
         float h = viewport.Size.Y;
@@ -211,9 +227,15 @@ public sealed partial class ExteriorView
         BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
             cameraShiftX: cameraShiftX,
             afterFarRidge: c => DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale),
-            theme: _theme);
+            theme: _theme,
+            atmosphere: atmo,
+            animTime: _animTime);
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
+
+        // 3.5. 하늘/배경 기상(유성우)
+        if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
+            DrawMeteorShower(canvas, viewport, borderTop, railY, scale, weatherIntensity);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
@@ -229,6 +251,10 @@ public sealed partial class ExteriorView
 
         // 8. 전경 동적 파티클(하부 실린더 증기, 제동 스파크, 굴뚝 불티)
         DrawDynamicParticles(canvas, railY);
+
+        // 9. 전경 희귀 기상(가랑비 DrawMultiline 1회 / 반딧불이)
+        if (weatherIntensity > 0.01f && weather is WeatherKind.LightRain or WeatherKind.Fireflies)
+            DrawForegroundWeather(canvas, viewport, borderTop, railY, scale, weather, weatherIntensity);
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)
@@ -299,7 +325,7 @@ public sealed partial class ExteriorView
 
     private static float S(float dp, float scale) => SkyLayout.DpToSnappedPx(dp, scale);
 
-    private static void DrawTrackProps(
+    private void DrawTrackProps(
         CanvasItem canvas, float stationX, float railY, string stationName,
         float viewLeft, float viewRight, float scale, bool stopped, BiomeTheme theme)
     {
@@ -339,7 +365,7 @@ public sealed partial class ExteriorView
             stationName, HorizontalAlignment.Left, pw - S(16, scale), Mathf.Max(8, Mathf.RoundToInt(9f * scale)), new Color(0.95f, 0.88f, 0.70f));
     }
 
-    private static void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp, BiomeTheme theme)
+    private void DrawSignal(CanvasItem canvas, float x, float railY, float scale, float heightDp, Color lamp, BiomeTheme theme)
     {
         var tex = ArtAssets.LoadWorldSprite(theme.PropSignalSprite);
         if (tex is not null)
@@ -348,7 +374,7 @@ public sealed partial class ExteriorView
             float h = S(heightDp, scale);
             float w = h * (ts.X / MathF.Max(1f, ts.Y));
             var rect = new Rect2(Mathf.Floor(x - w * 0.45f), Mathf.Floor(railY - h), Mathf.Round(w), Mathf.Round(h));
-            canvas.DrawTextureRect(tex, rect, tile: false);
+            canvas.DrawTextureRect(tex, rect, tile: false, modulate: _nearTint);
             var lampPos = new Vector2(rect.Position.X + rect.Size.X * 0.64f, rect.Position.Y + rect.Size.Y * 0.125f);
             float lr = Mathf.Max(2.2f, 2.8f * scale);
             canvas.DrawCircle(lampPos, lr * 2.1f, new Color(lamp.R, lamp.G, lamp.B, 0.25f));
@@ -370,7 +396,7 @@ public sealed partial class ExteriorView
         canvas.DrawRect(new Rect2(lampRect.Position.X, lampRect.End.Y + S(4, scale), S(6, scale), S(6, scale)), new Color(0.22f, 0.20f, 0.24f));
     }
 
-    private static void DrawLampPost(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
+    private void DrawLampPost(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
     {
         var tex = ArtAssets.LoadWorldSprite(theme.PropLampSprite);
         if (tex is not null)
@@ -380,7 +406,7 @@ public sealed partial class ExteriorView
             float w = h * (ts.X / MathF.Max(1f, ts.Y));
             var rect = new Rect2(Mathf.Floor(x - w * 0.65f), Mathf.Floor(railY - h), Mathf.Round(w), Mathf.Round(h));
             canvas.DrawCircle(new Vector2(rect.Position.X + rect.Size.X * 0.26f, rect.Position.Y + rect.Size.Y * 0.34f), 11f * scale, new Color(1f, 0.78f, 0.40f, 0.18f));
-            canvas.DrawTextureRect(tex, rect, tile: false);
+            canvas.DrawTextureRect(tex, rect, tile: false, modulate: _nearTint);
             return;
         }
 
@@ -393,7 +419,7 @@ public sealed partial class ExteriorView
         canvas.DrawRect(lampRect, glow);
     }
 
-    private static void DrawFence(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
+    private void DrawFence(CanvasItem canvas, float x, float railY, float scale, BiomeTheme theme)
     {
         var tex = ArtAssets.LoadWorldSprite(theme.PropFenceSprite);
         if (tex is not null)
@@ -401,7 +427,7 @@ public sealed partial class ExteriorView
             Vector2 ts = tex.GetSize();
             float fh = S(22, scale);
             float fw = fh * (ts.X / MathF.Max(1f, ts.Y));
-            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(x), Mathf.Floor(railY - fh), Mathf.Round(fw), Mathf.Round(fh)), tile: false);
+            canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(x), Mathf.Floor(railY - fh), Mathf.Round(fw), Mathf.Round(fh)), tile: false, modulate: _nearTint);
             return;
         }
 
@@ -465,7 +491,7 @@ public sealed partial class ExteriorView
             canvas.DrawRect(new Rect2(x + S(18 + i * 40, scale), baseY - S(52, scale), S(10, scale), S(16, scale)), win);
     }
 
-    private static void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale, BiomeTheme theme)
+    private void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale, BiomeTheme theme)
     {
         var stationTex = ArtAssets.LoadWorldSprite(theme.StationSprite);
         if (stationTex is not null)
@@ -479,7 +505,7 @@ public sealed partial class ExteriorView
             float drawX = stationX + (sw - drawW) * 0.5f + 38f * scale;
             float drawY = railY - drawH + 8f * scale;
             var destRect = new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Floor(drawW), Mathf.Floor(drawH));
-            canvas.DrawTextureRect(stationTex, destRect, tile: false);
+            canvas.DrawTextureRect(stationTex, destRect, tile: false, modulate: _nearTint);
 
             // 상단 역명판은 스프라이트 프레임 위에 넉넉한 황동 테두리 박스를 얹어 한국어 역명이 가로·세로로 잘리지 않게 표시한다.
             var font = ArtAssets.LoadUiFont();
@@ -531,7 +557,7 @@ public sealed partial class ExteriorView
             HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
     }
 
-    private static void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale, BiomeTheme theme)
+    private void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale, BiomeTheme theme)
     {
         var viaductTex = ArtAssets.LoadWorldSprite(theme.ViaductSprite);
         if (viaductTex is not null)
@@ -541,7 +567,7 @@ public sealed partial class ExteriorView
             double tileW = Math.Max(64.0 * scale, tileH * (ts.X / MathF.Max(1f, ts.Y)));
             float shift = (float)(scroll - Math.Floor(scroll / tileW) * tileW);
             for (float vx = x - shift; vx < x + w + (float)tileW; vx += (float)tileW)
-                canvas.DrawTextureRect(viaductTex, new Rect2(Mathf.Floor(vx), Mathf.Floor(railY), Mathf.Ceil((float)tileW), Mathf.Ceil(tileH)), tile: false);
+                canvas.DrawTextureRect(viaductTex, new Rect2(Mathf.Floor(vx), Mathf.Floor(railY), Mathf.Ceil((float)tileW), Mathf.Ceil(tileH)), tile: false, modulate: _nearTint);
             return;
         }
 
@@ -690,6 +716,7 @@ public sealed partial class ExteriorView
                 // 버프 활성 시 은은한 온기 하이라이트
                 var look = TrainSkin.Active[zone];
                 Color tint = Colors.White.Lerp(look.WindowLit.Lightened(0.45f), buffLevel * 0.14f);
+                tint = new Color(tint.R * _nearTint.R, tint.G * _nearTint.G, tint.B * _nearTint.B, tint.A);
                 canvas.DrawTextureRect(sprite, destRect, tile: false, modulate: tint);
                 DrawCarAmbientGlow(canvas, destRect, zone, buffLevel, scale);
                 TrainWheelAnimator.DrawAnimatedWheels(canvas, destRect, zone, _scroll, scale, tint);

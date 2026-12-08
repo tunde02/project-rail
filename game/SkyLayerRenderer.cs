@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DesktopRail.Core;
+using DesktopRail.Core.Companion;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -65,18 +66,27 @@ public sealed class SkyLayerRenderer
     /// <param name="afterFarRidge">먼 산등성이 층 바로 뒤(도시 실루엣 앞)에 그릴 것. 도착 예고의 원경 역 실루엣에 쓴다.</param>
     /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
     public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
-        float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null, BiomeTheme? theme = null)
+        float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null, BiomeTheme? theme = null,
+        AtmosphereTint? atmosphere = null, float animTime = 0f)
     {
         var t = theme ?? BiomeTheme.TwilightDefault;
+        var atmo = atmosphere ?? AtmosphereTint.NeutralTwilight;
         if (!Mathf.IsEqualApprox(scale, _bakedScale))
             Bake(scale);
+
+        Color skyTint = ToColor(atmo.SkyLayer);
+        Color farTint = ToColor(atmo.FarLayer);
+        Color midTint = ToColor(atmo.MidLayer);
 
         int commands = 0;
         int overlap = SkyLayout.RailOverlapArtPixels * _p;
 
-        // 0층: 하늘 도트 배경(BiomeTheme.SkySprite 우선, 없으면 코드 그라데이션 폴백). 텍스처보다 창이 높으면 맨 위 하늘 색으로 이어 칠한다.
+        // 0층: 하늘 도트 배경(BiomeTheme.SkySprite 우선, 없으면 코드 그라데이션 폴백).
+        // Morning/Day에서는 저휘도 코드 그라데이션을 ProceduralSkyBlend로 부드럽게 교체/블렌딩하고
+        // 위쪽 채우기(SkyTopColor)도 같은 톤으로 맞춰 띠(seam)와 눈부심을 방지한다(교차 검토 #2).
         var skySprite = ArtAssets.LoadWorldSprite(t.SkySprite);
-        if (skySprite is not null)
+        float procBlend = Mathf.Clamp(atmo.ProceduralSkyBlend, 0f, 1f);
+        if (skySprite is not null && procBlend < 0.995f)
         {
             Vector2 ss = skySprite.GetSize();
             float skyH = 440f * scale;
@@ -84,7 +94,9 @@ public sealed class SkyLayerRenderer
             float skyTopY = Mathf.Floor(railY + overlap - skyH);
             if (skyTopY > windowTop)
             {
-                canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), t.SkyTopColor);
+                Color baseTop = MultiplyRgb(t.SkyTopColor, atmo.SkyTop);
+                Color topCol = procBlend > 0.005f ? baseTop.Lerp(ToColor(atmo.SkyGradTop), procBlend) : baseTop;
+                canvas.DrawRect(new Rect2(x, windowTop, w, skyTopY - windowTop), topCol);
                 commands++;
             }
             double skyScroll = scroll * 0.023 - cameraShiftX;
@@ -97,21 +109,30 @@ public sealed class SkyLayerRenderer
                 if (tx >= x + w) break;
                 bool flip = ((firstSkyTile + i) & 1L) != 0;
                 Texture2D tex = flip ? GetFlipped(skySprite) : skySprite;
-                canvas.DrawTextureRect(tex, new Rect2(tx, skyTopY, skyTileW, Mathf.Ceil(skyH)), tile: false);
+                canvas.DrawTextureRect(tex, new Rect2(tx, skyTopY, skyTileW, Mathf.Ceil(skyH)), tile: false, modulate: skyTint);
                 commands++;
             }
+            if (procBlend > 0.005f)
+                commands += DrawProceduralSkyBands(canvas, x, windowTop, railY + overlap, w, atmo, procBlend);
+        }
+        else if (procBlend >= 0.995f)
+        {
+            commands += DrawProceduralSkyBands(canvas, x, windowTop, railY + overlap, w, atmo, 1f);
         }
         else
         {
             float gradTop = railY + overlap - _gradientH;
             if (gradTop > windowTop)
             {
-                canvas.DrawRect(new Rect2(x, windowTop, w, gradTop - windowTop), _skyTopColor);
+                canvas.DrawRect(new Rect2(x, windowTop, w, gradTop - windowTop), MultiplyRgb(_skyTopColor, atmo.SkyTop));
                 commands++;
             }
-            canvas.DrawTextureRect(_gradient!, new Rect2(x, gradTop, w, _gradientH), tile: false);
+            canvas.DrawTextureRect(_gradient!, new Rect2(x, gradTop, w, _gradientH), tile: false, modulate: skyTint);
             commands++;
         }
+
+        if (atmo.StarOpacity > 0.25f)
+            commands += DrawNightStars(canvas, x, windowTop, railY, w, scale, atmo.StarOpacity, animTime);
 
         // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
         int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
@@ -133,27 +154,27 @@ public sealed class SkyLayerRenderer
             {
                 if (cloudPool is not null)
                 {
-                    commands += DrawPcgClouds(canvas, cloudPool, x, w, railY, layerScroll, scale);
+                    commands += DrawPcgClouds(canvas, cloudPool, x, w, railY, layerScroll, scale, farTint);
                     continue;
                 }
                 if (cloudsFallback is not null)
                 {
                     commands += DrawTiledWorldSprite(canvas, cloudsFallback, x, w, railY - 88f * scale, 172f * scale,
-                        layerScroll, new Color(1f, 1f, 1f, 0.90f));
+                        layerScroll, new Color(farTint.R, farTint.G, farTint.B, 0.90f));
                     continue;
                 }
             }
             if (layer.Def.Name == "far_ridge" && farHorizonSprite is not null)
             {
                 commands += DrawAlternatingHorizon(canvas, farHorizonSprite, x, w, bottom, 179f * scale,
-                    layerScroll, Colors.White);
-                commands += DrawSparseAirships(canvas, x, w, railY, scroll * 0.173 - cameraShiftX, scale);
+                    layerScroll, farTint);
+                commands += DrawSparseAirships(canvas, x, w, railY, scroll * 0.173 - cameraShiftX, scale, farTint);
                 continue;
             }
             if (layer.Def.Name == "city" && cityPool is not null)
             {
                 commands += DrawPcgCities(canvas, cityPool, x, w, bottom, 461f * scale,
-                    layerScroll, scale, Colors.White);
+                    layerScroll, scale, midTint);
                 continue;
             }
 
@@ -162,11 +183,62 @@ public sealed class SkyLayerRenderer
             {
                 float tx = x - shift + i * _tileWPx;
                 if (tx >= x + w) break;
-                canvas.DrawTexture(layer.Texture, new Vector2(tx, top));
+                canvas.DrawTexture(layer.Texture, new Vector2(tx, top), midTint);
                 commands++;
             }
         }
         return commands;
+    }
+
+    private static Color ToColor(RgbColor c, float a = 1f) => new(c.R, c.G, c.B, a);
+
+    private static Color MultiplyRgb(Color baseCol, RgbColor tint) =>
+        new(baseCol.R * tint.R, baseCol.G * tint.G, baseCol.B * tint.B, baseCol.A);
+
+    private int DrawProceduralSkyBands(CanvasItem canvas, float x, float windowTop, float bottomY, float w, AtmosphereTint atmo, float alpha)
+    {
+        const int bands = 12;
+        float totalH = MathF.Max(1f, bottomY - windowTop);
+        float bandH = totalH / bands;
+        Color topC = ToColor(atmo.SkyGradTop, alpha);
+        Color midC = ToColor(atmo.SkyGradMid, alpha);
+        Color horC = ToColor(atmo.SkyGradHorizon, alpha);
+
+        for (int i = 0; i < bands; i++)
+        {
+            float t = (i + 0.5f) / bands;
+            Color col = t < 0.55f
+                ? topC.Lerp(midC, t / 0.55f)
+                : midC.Lerp(horC, (t - 0.55f) / 0.45f);
+            float y0 = Mathf.Floor(windowTop + i * bandH);
+            float y1 = i == bands - 1 ? Mathf.Ceil(bottomY) : Mathf.Ceil(windowTop + (i + 1) * bandH);
+            canvas.DrawRect(new Rect2(x, y0, w, MathF.Max(1f, y1 - y0)), col);
+        }
+        return bands;
+    }
+
+    private int DrawNightStars(CanvasItem canvas, float x, float windowTop, float railY, float w, float scale, float starOpacity, float animTime)
+    {
+        float skySpan = MathF.Max(24f, (railY - 40f * scale) - windowTop);
+        float dotPx = MathF.Max(1f, _p);
+        int count = Math.Clamp((int)(w / (38f * scale)), 10, 48);
+        int cmds = 0;
+        for (int i = 0; i < count; i++)
+        {
+            uint h = HashSlot(i * 97L + 13L);
+            float sx = x + ((h & 0xFFFF) / 65535f) * w;
+            float sy = windowTop + 6f * scale + (((h >> 16) & 0xFF) / 255f) * MathF.Min(skySpan, 240f * scale);
+            if (sy > railY - 46f * scale) continue;
+            float twinkle = 0.55f + 0.45f * MathF.Sin(animTime * (1.4f + (h % 5) * 0.35f) + i * 1.7f);
+            float a = MathF.Min(0.92f, (starOpacity - 0.2f) * 1.15f * twinkle);
+            if (a <= 0.05f) continue;
+            Color col = (h % 4 == 0)
+                ? new Color(1.0f, 0.94f, 0.78f, a)
+                : new Color(0.84f, 0.90f, 1.0f, a);
+            canvas.DrawRect(new Rect2(Mathf.Floor(sx), Mathf.Floor(sy), dotPx, dotPx), col);
+            cmds++;
+        }
+        return cmds;
     }
 
     private Texture2D GetFlipped(Texture2D src)
@@ -217,7 +289,7 @@ public sealed class SkyLayerRenderer
     }
 
     /// <summary>온전한 AI 도트 구름 6종을 소수 주기(263dp) 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
-    private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale)
+    private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale, Color tint)
     {
         double slotW = Math.Max(140.0, 263.0 * scale);
         long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
@@ -249,7 +321,7 @@ public sealed class SkyLayerRenderer
             float alpha = ((h >> 23) & 1) == 0 ? 0.90f : 0.78f;
 
             canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(drawX), drawY, Mathf.Ceil(drawW), Mathf.Ceil(drawH)),
-                tile: false, modulate: new Color(1f, 1f, 1f, alpha));
+                tile: false, modulate: new Color(tint.R, tint.G, tint.B, alpha));
             cmds++;
         }
         return cmds;
@@ -290,7 +362,7 @@ public sealed class SkyLayerRenderer
     }
 
     /// <summary>산맥에서 분리된 스팀펑크 비행선들을 소수 주기(1187dp)로 드문드문(화면당 1~2척) 띄운다.</summary>
-    private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale)
+    private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale, Color tint)
     {
         var s0 = _activeTheme.AirshipSprites.Length > 0 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[0]) : null;
         var s1 = _activeTheme.AirshipSprites.Length > 1 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[1]) : null;
@@ -321,7 +393,7 @@ public sealed class SkyLayerRenderer
             float altDp = 152f + ((h >> 20) % 68);
             float drawY = Mathf.Floor(railY - altDp * scale - drawH);
             canvas.DrawTextureRect(tex, new Rect2(Mathf.Floor(drawX), drawY, Mathf.Ceil(drawW), Mathf.Ceil(drawH)),
-                tile: false, modulate: new Color(1f, 1f, 1f, 0.92f));
+                tile: false, modulate: new Color(tint.R, tint.G, tint.B, 0.92f));
             cmds++;
         }
         return cmds;

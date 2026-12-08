@@ -57,6 +57,7 @@ public partial class Main : Node2D
         ToggleStay,
         DepartNow,
         ToggleHud,
+        ToggleRealTimeSky,
         ToggleAutonomousChatter,
         SoundSettings,
         ToMedium,
@@ -139,6 +140,9 @@ public partial class Main : Node2D
     private GirlChatCatalog _girlChat = GirlChatCatalog.Empty;
     private GirlChatCatalog _ambientChatter = GirlChatCatalog.Empty;
     private DesktopRail.Core.Companion.AmbientChatterScheduler _ambientChatterScheduler = new(GirlChatCatalog.Empty);
+    private readonly DesktopRail.Core.Companion.WeatherDirector _weatherDirector = new();
+    private DesktopRail.Core.Companion.AtmosphereTint _currentAtmosphere = DesktopRail.Core.Companion.AtmosphereTint.NeutralTwilight;
+    private double? _devTimeHours;
     private double _lastAmbientEventSec = -1000.0;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
@@ -259,6 +263,29 @@ public partial class Main : Node2D
 
         bool isCompactOrPanel = _state is DockState.Collapsed or DockState.Medium || IsPanelExpandedView;
         bool allowTwoLines = _state == DockState.Expanded && _view == ActiveView.ExteriorView;
+
+        double localHours = _devTimeHours ?? (DateTime.Now.Hour + DateTime.Now.Minute / 60.0);
+        string skyMode = _devTimeHours.HasValue
+            ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime
+            : _session.CompanionSettings.SkyTimeMode;
+        _currentAtmosphere = DesktopRail.Core.Companion.AtmosphereDirector.Evaluate(
+            skyMode, localHours, _devTimeHours.HasValue || _session.IsCompanionUnlocked);
+
+        bool weatherStarted = _weatherDirector.Update(
+            deltaSeconds: delta,
+            nowSeconds: now,
+            lastAmbientSeconds: ref _lastAmbientEventSec,
+            isCompanionUnlocked: _devTimeHours.HasValue || _session.IsCompanionUnlocked,
+            isAway: _session.IsAway,
+            isInGarage: _session.IsInGarage,
+            isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,
+            isCutsceneActive: _cutscene.IsActive,
+            isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
+            phase: _currentAtmosphere.Phase,
+            rng: _rng);
+        if (weatherStarted && _session.CompanionSettings.AutonomousChatterEnabled)
+            _ambientChatterScheduler.RequestTrigger("weather_start");
+
         _ambientChatterScheduler.Update(
             deltaSeconds: delta,
             nowSeconds: now,
@@ -325,7 +352,7 @@ public partial class Main : Node2D
         if (IsFixedCanvasActive && _revealAnim.Update(visualDt))
             ApplyFixedCanvasClipAndFade();
 
-        _audio?.UpdatePlayback(visualDt);
+        _audio?.UpdatePlayback(visualDt, _weatherDirector.IsRainAudioActive ? _weatherDirector.Intensity : 0f);
         UpdateVisualizer(dealt, now, visualDt);
         if (_state != DockState.Collapsed)
         {
