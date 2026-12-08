@@ -64,7 +64,50 @@ public partial class Main
             GetTree().CreateTimer(0.5).Timeout += () => GD.Print($"after click 0.5s: state={_state} {WindowStyles.Describe(NativeHandle())}");
         }
 
-        // 3. 배경 우클릭으로 뷰 컨텍스트 메뉴 열기
+        // 3. 희귀 풍경(C-6) 좌클릭 시 즉시 수집 + 소녀 코멘트(D-C2)
+        if (mb.ButtonIndex == MouseButton.Left
+            && _view is ActiveView.NormalBar or ActiveView.ExteriorView
+            && _rareSightingDirector.IsActive
+            && _exterior.RareSightingBounds.Size.X > 1f
+            && _exterior.RareSightingBounds.Grow(Px(10)).HasPoint(mb.Position))
+        {
+            var postcard = _rareSightingDirector.TryClickActive();
+            if (postcard is not null)
+            {
+                bool newlyCollected = _session.DiscoverPostcard(postcard.Id);
+                AudioController.TryPlaySfx(newlyCollected ? "unlock" : "ui_click");
+                if (newlyCollected)
+                    ShowStatusToast($"★ 희귀 풍경 엽서 수집: {postcard.Title} (도감에서 확인)", now, 5.5);
+
+                if (CanOpenGirlChat && !_bubble.IsCasualOpen)
+                {
+                    var line = new DesktopRail.Core.Story.DialogueLine
+                    {
+                        Speaker = "girl",
+                        Mood = _session.IsCompanionUnlocked ? "smile" : "neutral",
+                        Text = postcard.GirlComment,
+                    };
+                    var pres = new DesktopRail.Core.Story.NarrativePresentation(
+                        EntryId: $"casual:postcard:{postcard.Id}",
+                        SourceId: postcard.Id,
+                        Kind: DesktopRail.Core.Story.NarrativeKind.Bubble,
+                        DisplayMode: DesktopRail.Core.Story.CutsceneDisplayMode.Notification,
+                        Title: postcard.Title,
+                        Lines: new[] { line },
+                        PlayAlertSound: false,
+                        OccurredAtElapsedSeconds: Sim.ElapsedSeconds,
+                        Priority: 0,
+                        Presentation: DesktopRail.Core.Story.DialoguePresentation.Ambient);
+                    if (_bubble.OpenCasual(pres, Story.GirlMoodState, Story.PendingStoryDialogueCount))
+                        _bubble.Update(0f, _session, canDisplay: true);
+                }
+                UpdateControlUiLayout(0f);
+                QueueRedraw();
+                return;
+            }
+        }
+
+        // 4. 배경 우클릭으로 뷰 컨텍스트 메뉴 열기
         if (mb.ButtonIndex == MouseButton.Right)
         {
             ShowViewContextMenu();

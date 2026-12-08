@@ -77,6 +77,11 @@ public partial class Main
                 if (kind != DesktopRail.Core.Companion.WeatherKind.Clear)
                     _weatherDirector.ForceWeather(kind, 600.0);
             }
+            else if (arg.StartsWith("--dev-sighting=", StringComparison.OrdinalIgnoreCase))
+            {
+                string sid = arg["--dev-sighting=".Length..].Trim();
+                _rareSightingDirector.ForceSpawn(sid);
+            }
         }
 
         if (!string.IsNullOrEmpty(smokeName))

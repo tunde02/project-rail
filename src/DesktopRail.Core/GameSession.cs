@@ -186,6 +186,20 @@ public sealed class GameSession
         MarkDirty();
     }
 
+    /// <summary>희귀 풍경 엽서를 수집 목록에 기록한다. 새로 수집되었으면 true를 반환한다.</summary>
+    public bool DiscoverPostcard(string postcardId)
+    {
+        if (PostcardCatalog.FindById(postcardId) is null)
+            return false;
+        if (CompanionSettings.DiscoveredPostcardIds.Contains(postcardId))
+            return false;
+
+        var next = new List<string>(CompanionSettings.DiscoveredPostcardIds) { postcardId };
+        CompanionSettings = CompanionSettings with { DiscoveredPostcardIds = next };
+        MarkDirty();
+        return true;
+    }
+
     /// <summary>오늘의 물리 키 입력 카운트를 누적한다(문자 내용은 기록하지 않음).</summary>
     public void RecordDailyKeystrokes(int count, DateTimeOffset utcNow)
     {

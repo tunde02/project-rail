@@ -197,7 +197,9 @@ public sealed partial class ExteriorView
         float? visibleTopY = null,
         AtmosphereTint? atmosphere = null,
         WeatherKind weather = WeatherKind.Clear,
-        float weatherIntensity = 0f)
+        float weatherIntensity = 0f,
+        PostcardDefinition? rareSighting = null,
+        double rareSightingProgress = 0.0)
     {
         _theme = theme ?? BiomeTheme.TwilightDefault;
         var atmo = atmosphere ?? AtmosphereTint.NeutralTwilight;
@@ -233,9 +235,10 @@ public sealed partial class ExteriorView
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
-        // 3.5. 하늘/배경 기상(유성우)
+        // 3.5. 하늘/배경 기상(유성우) + 희귀 풍경(C-6)
         if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
             DrawMeteorShower(canvas, viewport, borderTop, railY, scale, weatherIntensity);
+        DrawRareSighting(canvas, viewport, borderTop, railY, scale, rareSighting, rareSightingProgress);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);

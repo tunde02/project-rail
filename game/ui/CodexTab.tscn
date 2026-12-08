@@ -43,6 +43,11 @@ layout_mode = 2
 focus_mode = 0
 text = "물건"
 
+[node name="FilterPostcard" type="Button" parent="BgPanel/ListView/TopBar/TopHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "풍경 엽서"
+
 [node name="Spacer" type="Control" parent="BgPanel/ListView/TopBar/TopHBox"]
 layout_mode = 2
 size_flags_horizontal = 3

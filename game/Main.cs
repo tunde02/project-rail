@@ -141,6 +141,7 @@ public partial class Main : Node2D
     private GirlChatCatalog _ambientChatter = GirlChatCatalog.Empty;
     private DesktopRail.Core.Companion.AmbientChatterScheduler _ambientChatterScheduler = new(GirlChatCatalog.Empty);
     private readonly DesktopRail.Core.Companion.WeatherDirector _weatherDirector = new();
+    private readonly DesktopRail.Core.Companion.RareSightingDirector _rareSightingDirector = new();
     private DesktopRail.Core.Companion.AtmosphereTint _currentAtmosphere = DesktopRail.Core.Companion.AtmosphereTint.NeutralTwilight;
     private double? _devTimeHours;
     private double _lastAmbientEventSec = -1000.0;
@@ -285,6 +286,30 @@ public partial class Main : Node2D
             rng: _rng);
         if (weatherStarted && _session.CompanionSettings.AutonomousChatterEnabled)
             _ambientChatterScheduler.RequestTrigger("weather_start");
+
+        bool sightingExposed = _view is ActiveView.NormalBar or ActiveView.ExteriorView
+            && _state is not (DockState.Collapsed or DockState.Medium)
+            && !_cutscene.IsActive;
+        _rareSightingDirector.Update(
+            deltaSeconds: delta,
+            nowSeconds: now,
+            lastAmbientSeconds: ref _lastAmbientEventSec,
+            isCompanionUnlocked: _devTimeHours.HasValue || _session.IsCompanionUnlocked,
+            isAway: _session.IsAway,
+            isInGarage: _session.IsInGarage,
+            isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,
+            isCutsceneActive: _cutscene.IsActive,
+            isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
+            isExposedInViewport: sightingExposed,
+            phase: _currentAtmosphere.Phase,
+            discoveredIds: _session.CompanionSettings.DiscoveredPostcardIds,
+            autoCollectedPostcard: out var autoPostcard,
+            rng: _rng);
+        if (autoPostcard is not null && _session.DiscoverPostcard(autoPostcard.Id))
+        {
+            AudioController.TryPlaySfx("unlock");
+            ShowStatusToast($"★ 희귀 풍경 엽서 수집: {autoPostcard.Title} (도감에서 확인)", now, 5.5);
+        }
 
         _ambientChatterScheduler.Update(
             deltaSeconds: delta,

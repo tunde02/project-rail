@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using DesktopRail.Core;
 using DesktopRail.Core.Codex;
+using DesktopRail.Core.Companion;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -18,13 +19,14 @@ public partial class CodexTab : Control
     private const int FilterAll = 0;
     private const int FilterMaterial = 1;
     private const int FilterArtifact = 2;
+    private const int FilterPostcard = 3;
 
     private PanelContainer? _bgPanel;
     private VBoxContainer? _listView;
     private PanelContainer? _topBar;
     private HBoxContainer? _topHBox;
     private Label? _countLabel;
-    private readonly Button?[] _filterBtns = new Button?[3];
+    private readonly Button?[] _filterBtns = new Button?[4];
     private Button? _prevPageBtn;
     private Label? _pageLabel;
     private Button? _nextPageBtn;
@@ -61,6 +63,7 @@ public partial class CodexTab : Control
     private int _page;
     private int _totalPages = 1;
     private string? _detailEntryId;
+    private string? _detailPostcardId;
     private string? _detailFallbackIconKey;
     private string? _hintToastText;
     private double _hintToastUntil;
@@ -71,11 +74,12 @@ public partial class CodexTab : Control
     private float _scale = 1f;
     private string _lastGridSignature = "";
 
-    public bool IsDetailOpen => _detailEntryId is not null;
+    public bool IsDetailOpen => _detailEntryId is not null || _detailPostcardId is not null;
 
     public void CloseDetail()
     {
         _detailEntryId = null;
+        _detailPostcardId = null;
         if (_noteScroll is not null) _noteScroll.ScrollVertical = 0;
         _lastGridSignature = "";
     }
@@ -93,6 +97,7 @@ public partial class CodexTab : Control
         _filterBtns[0] = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/FilterAll");
         _filterBtns[1] = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/FilterMat");
         _filterBtns[2] = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/FilterArt");
+        _filterBtns[3] = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/FilterPostcard");
         _prevPageBtn = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/PrevPageBtn");
         _pageLabel = GetNodeOrNull<Label>("BgPanel/ListView/TopBar/TopHBox/PageLabel");
         _nextPageBtn = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/NextPageBtn");
@@ -119,7 +124,7 @@ public partial class CodexTab : Control
         if (_bgPanel is not null) _bgPanel.GuiInput += OnPassthroughGuiInput;
         if (_bigIconFallback is not null) _bigIconFallback.Draw += OnBigIconFallbackDraw;
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < _filterBtns.Length; i++)
         {
             int flt = i;
             if (_filterBtns[i] is { } btn)
@@ -222,7 +227,7 @@ public partial class CodexTab : Control
         if (_pageLabel is not null) { _pageLabel.AddThemeFontSizeOverride("font_size", ctrlFs); _pageLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary); }
         if (_hintLabel is not null) { _hintLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, scale, 8)); _hintLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright); }
 
-        foreach (var b in new[] { _filterBtns[0], _filterBtns[1], _filterBtns[2], _prevPageBtn, _nextPageBtn, _detailPrevBtn, _detailNextBtn, _detailCloseBtn })
+        foreach (var b in new[] { _filterBtns[0], _filterBtns[1], _filterBtns[2], _filterBtns[3], _prevPageBtn, _nextPageBtn, _detailPrevBtn, _detailNextBtn, _detailCloseBtn })
         {
             if (b is null) continue;
             b.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, scale, 8));
@@ -266,6 +271,20 @@ public partial class CodexTab : Control
         var codex = session.Codex;
         var story = session.Story;
 
+        if (_detailPostcardId is not null)
+        {
+            var pc = PostcardCatalog.FindById(_detailPostcardId);
+            if (pc is null || !session.CompanionSettings.DiscoveredPostcardIds.Contains(pc.Id))
+                CloseDetail();
+            else
+            {
+                if (_listView is not null) _listView.Visible = false;
+                if (_detailView is not null) _detailView.Visible = true;
+                UpdatePostcardDetail(pc, session);
+                return;
+            }
+        }
+
         if (_detailEntryId is not null)
         {
             var entry = codex.GetEntry(_detailEntryId);
@@ -292,9 +311,16 @@ public partial class CodexTab : Control
             else artCount++;
         }
 
-        if (_countLabel is not null) _countLabel.Text = $"도감 수집 {unlockedCount} / {totalCount}";
-        string[] fltLabels = { $"전체 ({totalCount})", $"재료 ({matCount})", $"물건 ({artCount})" };
-        for (int i = 0; i < 3; i++)
+        int postcardTotal = PostcardCatalog.All.Length;
+        int postcardUnlocked = session.CompanionSettings.DiscoveredPostcardIds.Count;
+        if (_countLabel is not null)
+        {
+            _countLabel.Text = _filter == FilterPostcard
+                ? $"풍경 엽서 {postcardUnlocked} / {postcardTotal}"
+                : $"도감 수집 {unlockedCount} / {totalCount}";
+        }
+        string[] fltLabels = { $"전체 ({totalCount})", $"재료 ({matCount})", $"물건 ({artCount})", $"풍경 엽서 ({postcardUnlocked}/{postcardTotal})" };
+        for (int i = 0; i < _filterBtns.Length; i++)
         {
             if (_filterBtns[i] is { } btn)
             {
@@ -306,6 +332,12 @@ public partial class CodexTab : Control
 
         int cols = contentRect.Size.X < 580f * scale ? 3 : 4;
         if (_cardGrid is not null) _cardGrid.Columns = cols;
+
+        if (_filter == FilterPostcard)
+        {
+            UpdatePostcardGrid(session, now, cols);
+            return;
+        }
 
         var filtered = BuildFiltered(session);
         int pageSize = cols * 2;
@@ -433,6 +465,142 @@ public partial class CodexTab : Control
         }
     }
 
+    private void UpdatePostcardGrid(GameSession session, double now, int cols)
+    {
+        var all = PostcardCatalog.All;
+        int pageSize = cols * 2;
+        _totalPages = Math.Max(1, (all.Length + pageSize - 1) / pageSize);
+        _page = Math.Clamp(_page, 0, _totalPages - 1);
+
+        if (_prevPageBtn is not null) { _prevPageBtn.Disabled = _page <= 0; _prevPageBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
+        if (_nextPageBtn is not null) { _nextPageBtn.Disabled = _page + 1 >= _totalPages; _nextPageBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
+        if (_pageLabel is not null) _pageLabel.Text = $"{_page + 1} / {_totalPages}";
+
+        if (_hintBar is not null && _hintLabel is not null)
+        {
+            bool showHint = _hintToastText is not null && now <= _hintToastUntil;
+            _hintBar.Visible = showHint;
+            if (showHint) _hintLabel.Text = _hintToastText!;
+        }
+
+        var discovered = session.CompanionSettings.DiscoveredPostcardIds;
+        string sig = $"postcards|{_page}|{cols}|{string.Join(",", discovered)}|{_scale:0.00}";
+        if (sig == _lastGridSignature || _cardGrid is null) return;
+        _lastGridSignature = sig;
+
+        ClearChildren(_cardGrid);
+        int start = _page * pageSize;
+        for (int slot = 0; slot < pageSize; slot++)
+        {
+            int idx = start + slot;
+            if (idx >= all.Length) break;
+            var pc = all[idx];
+            bool unlocked = discovered.Contains(pc.Id);
+
+            var card = new PanelContainer
+            {
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsVertical = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Stop,
+            };
+            card.AddThemeStyleboxOverride("panel", unlocked ? _cardStyle : _lockedCardStyle);
+            var captured = pc;
+            bool capturedUnlocked = unlocked;
+            card.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    if (capturedUnlocked)
+                    {
+                        _detailPostcardId = captured.Id;
+                        if (_noteScroll is not null) _noteScroll.ScrollVertical = 0;
+                        _lastGridSignature = "";
+                    }
+                    else
+                    {
+                        _hintToastText = $"목격 힌트: {captured.UnlockHint}";
+                        _hintToastUntil = _lastNow + 4.0;
+                    }
+                }
+                else
+                {
+                    OnPassthroughGuiInput(e);
+                }
+            };
+
+            var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+            vbox.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(4f * _scale)));
+
+            Texture2D? iconTex = ArtAssets.LoadIcon("station_lantern");
+            float icPx = Mathf.Round(36f * _scale);
+            if (iconTex is not null)
+            {
+                var tr = new TextureRect
+                {
+                    Texture = iconTex,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    CustomMinimumSize = new Vector2(icPx, icPx),
+                    SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+                    Modulate = unlocked ? UiStyle.BrassBright : new Color(0.15f, 0.14f, 0.22f, 0.90f),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                vbox.AddChild(tr);
+            }
+
+            var nameLbl = new Label
+            {
+                Text = unlocked ? pc.Title : "???",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            nameLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.8f, _scale, 8));
+            nameLbl.AddThemeColorOverride("font_color", unlocked ? UiStyle.TextPrimary : UiStyle.TextMuted);
+
+            var subLbl = new Label
+            {
+                Text = unlocked ? "희귀 풍경 엽서" : pc.UnlockHint,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            subLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.2f, _scale, 7));
+            subLbl.AddThemeColorOverride("font_color", unlocked ? UiStyle.TextSecondary : new Color(0.50f, 0.49f, 0.58f));
+
+            vbox.AddChild(nameLbl);
+            vbox.AddChild(subLbl);
+            card.AddChild(vbox);
+            _cardGrid.AddChild(card);
+        }
+    }
+
+    private void UpdatePostcardDetail(PostcardDefinition pc, GameSession session)
+    {
+        Texture2D? tex = ArtAssets.LoadIcon("station_lantern");
+        if (_bigIconRect is not null && _bigIconFallback is not null)
+        {
+            _bigIconRect.Visible = tex is not null;
+            _bigIconFallback.Visible = false;
+            if (tex is not null) _bigIconRect.Texture = tex;
+        }
+        if (_catLabel is not null)
+        {
+            _catLabel.Text = "희귀 풍경 엽서";
+            _catLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+        }
+        if (_passengerLabel is not null)
+            _passengerLabel.Visible = false;
+        if (_entryName is not null) _entryName.Text = pc.Title;
+        if (_entrySummary is not null) _entrySummary.Text = pc.Summary;
+        if (_noteLabel is not null) _noteLabel.Text = pc.GirlNote;
+
+        bool canStep = session.CompanionSettings.DiscoveredPostcardIds.Count > 1;
+        if (_detailPrevBtn is not null) { _detailPrevBtn.Disabled = !canStep; _detailPrevBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
+        if (_detailNextBtn is not null) { _detailNextBtn.Disabled = !canStep; _detailNextBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
+        if (_detailCloseBtn is not null) { _detailCloseBtn.AddThemeStyleboxOverride("normal", _btnActiveStyle); _detailCloseBtn.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.80f)); }
+    }
+
     private void UpdateDetail(CodexEntryDef entry, GameSession session)
     {
         Texture2D? tex = ArtAssets.LoadIcon(entry.IconKey);
@@ -480,7 +648,18 @@ public partial class CodexTab : Control
 
     private void NavigateDetail(int delta)
     {
-        if (_lastSession is null || _detailEntryId is null) return;
+        if (_lastSession is null) return;
+        if (_detailPostcardId is not null)
+        {
+            var ids = _lastSession.CompanionSettings.DiscoveredPostcardIds;
+            if (ids.Count <= 1) return;
+            int idx = ids.IndexOf(_detailPostcardId);
+            if (idx < 0) return;
+            _detailPostcardId = ids[(idx + delta + ids.Count) % ids.Count];
+            if (_noteScroll is not null) _noteScroll.ScrollVertical = 0;
+            return;
+        }
+        if (_detailEntryId is null) return;
         var unlocked = BuildUnlocked(_lastSession);
         if (unlocked.Count <= 1) return;
         int cur = unlocked.FindIndex(e => string.Equals(e.Id, _detailEntryId, StringComparison.Ordinal));

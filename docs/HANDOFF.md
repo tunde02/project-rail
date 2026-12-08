@@ -48,8 +48,8 @@
         - ~~**단위 1 (공통 기반 + `A-2` 포모도로 집중 주행 & 일일 타자 리포트)**~~: **완료**(12-08, `SaveGameSnapshot` v2 + `SanitizeCompanion`·`CompanionGate`·`AmbientEventBudget`·`FocusTimer`·`DailyStatsTracker`·`FocusTimerChip.tscn`·우클릭 집중 메뉴·`ResourceTab` 오늘의 운행 기록, 데이터 11 + 시뮬레이션 300 = **311/311 PASS**·빌드 경고 0)
         - ~~**단위 2 (`A-3` 승무원·소녀 자율 미니 잡담)**~~: **완료**(12-08, `ambient_chatter.json` 29종·`GirlChatCatalog` `trigger`/`maxLines`/`requiredCrewIds` 검증 확장·`AmbientChatterScheduler`·`MiniChatterBubble.tscn` 클릭 투과/노출 영역 클램프/일반 뷰 1줄 제한·우클릭 자율 미니 잡담 토글, 데이터 12 + 시뮬레이션 304 = **316/316 PASS**·빌드 경고 0)
         - ~~**단위 3 (`A-1` 현실 시각 하늘 4구간 + 희귀 날씨)**~~: **완료**(12-08, `AtmosphereDirector` 4구간 `06/12/18/22` 경계 ±30분 보간·`SkyLayerRenderer`/`ExteriorView` 전 층 `AtmosphereTint` 전달 + `Morning/Day` 저휘도 코드 그라데이션·`WeatherDirector` 45~90분 쿨다운/4초 보간·`ExteriorView.Weather.cs` `DrawMultiline` 빗줄기/반딧불이/유성우·`asmr_rain_loop.wav` 빗소리 ASMR·우클릭 `현실 시각 하늘` 토글·`--dev-time`/`--dev-weather`, 데이터 12 + 시뮬레이션 310 = **322/322 PASS**·빌드 경고 0)
-        - **단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**: 다음 착수! 노출 50%+ 자동 수집 + 클릭 시 소녀 코멘트(D-C2), `CodexTab` 엽서 필터
-        - **단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**: 금화 전용(`economy_sim` 근거), 1차 합성 오르골 루프 3곡(D-C3), 2플레이어 크로스페이드, `SoundPanel` UI
+        - ~~**단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**~~: **완료**(12-08, `PostcardCatalog` 4종·`RareSightingDirector` 노출 50%+ 자동 수집/클릭 즉시 수집 + 소녀 코멘트(D-C2)·`ExteriorView.Sightings.cs` 4종 렌더·`CodexTab` `풍경 엽서` 필터 및 상세 감상문·`--dev-sighting`, 데이터 12 + 시뮬레이션 314 = **326/326 PASS**·빌드 경고 0)
+        - **단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**: 다음 착수! 금화 전용(`economy_sim` 근거), 1차 합성 오르골 루프 3곡(D-C3), 2플레이어 크로스페이드, `SoundPanel` UI
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |

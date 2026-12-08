@@ -113,7 +113,9 @@ public partial class Main
             visibleTopY: IsFixedCanvasActive ? 0f : null,
             atmosphere: _currentAtmosphere,
             weather: _weatherDirector.ActiveKind,
-            weatherIntensity: _weatherDirector.Intensity);
+            weatherIntensity: _weatherDirector.Intensity,
+            rareSighting: _rareSightingDirector.Active,
+            rareSightingProgress: _rareSightingDirector.Progress);
 
         // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
         if (IsFixedCanvasActive)
@@ -142,7 +144,9 @@ public partial class Main
         _exterior.Draw(canvas, fullRect, Sim, _buffs, now, _scale, focusLocomotive: true, theme: theme,
             atmosphere: _currentAtmosphere,
             weather: _weatherDirector.ActiveKind,
-            weatherIntensity: _weatherDirector.Intensity);
+            weatherIntensity: _weatherDirector.Intensity,
+            rareSighting: _rareSightingDirector.Active,
+            rareSightingProgress: _rareSightingDirector.Progress);
 
         int urgentCount = Story.PendingStoryDialogueCount
             + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
