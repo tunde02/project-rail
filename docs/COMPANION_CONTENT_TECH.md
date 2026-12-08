@@ -35,7 +35,7 @@
   - Core가 `AtmosphereTint(SkyTop, SkyLayer, FarLayer, MidLayer, NearLayer)`를 계산하고, `SkyLayerRenderer`(하늘 위 `SkyTopColor` 채우기 사각형 포함)와 `ExteriorView` 근경(고가교·정류장·열차·소품) 모두 같은 값을 `modulate`로 받는다(구운 텍스처 재굽기 0).
   - `Night`는 틴트로 표현하고, `Morning`/`Day`는 하늘 0층만 코드 그라데이션(`_gradient`)을 시간대별로 교체하고 나머지 층은 15% 이하 중성 보간 + 하늘 0층 최대 휘도 상한으로 눈부심을 방지한다.
 - **희귀 기상(`WeatherDirector`)** (검토 #11·#12):
-  - `Clear` 유지 **45~90분**(시간당 1회 미만) 뒤 4~8분간 `LightRain` / `Fireflies`(`Twilight`/`Night`) / `MeteorShower`(`Night`, 낮은 가중치) 발동. 전환 4초 보간.
+  - `Clear` 유지 **45~90분**(시간당 1회 미만) 뒤 **25~35분(평균 30분)**간 `LightRain` / `Fireflies`(`Twilight`/`Night`) / `MeteorShower`(`Night`, 낮은 가중치) 발동. 전환 4초 보간.
   - 그리기 최적화: 빗줄기는 `DrawMultiline` 1회, 반딧불이·불꽃은 배치 호출, `_p` 격자 스냅, 최소화·부재 중 그리기 생략. 완료 조건에 비 활성 유휴 CPU 측정 포함.
 
 ### 2.2 A-2. 포모도로 "집중 주행" 모드 & 오늘의 타자 리포트

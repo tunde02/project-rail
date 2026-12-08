@@ -26,27 +26,33 @@ public class RareSightingTests
     public void RareSightingDirector_AutoCollectsAt50PercentExposureAndNotBefore()
     {
         var director = new RareSightingDirector(new Random(1));
-        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // Duration = 18s
+        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // Duration = 70s
         double lastAmbient = 0.0;
         var discovered = Array.Empty<string>();
+        double now = 100.0;
 
-        // 8초 노출(44% < 50%) — 아직 미수집
-        director.Update(4.0, 100.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c0);
-        director.Update(4.0, 104.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c1);
-        Assert.Null(c0);
-        Assert.Null(c1);
+        // 32초 노출(45.7% < 50%) — 아직 미수집
+        for (int i = 0; i < 8; i++)
+        {
+            director.Update(4.0, now, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cPre);
+            now += 4.0;
+            Assert.Null(cPre);
+        }
         Assert.True(director.IsActive);
 
-        // 2초 추가 노출(55.5%) — 50% 돌파 시 자동 수집!
-        director.Update(2.0, 106.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c2);
-        Assert.NotNull(c2);
-        Assert.Equal(PostcardCatalog.ExpressPassId, c2!.Id);
+        // 4초 추가 노출(51.4%) — 50% 돌파 시 자동 수집!
+        director.Update(4.0, now, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cCollect);
+        now += 4.0;
+        Assert.NotNull(cCollect);
+        Assert.Equal(PostcardCatalog.ExpressPassId, cCollect!.Id);
 
-        // 남은 시간(8초) 경과 — 중복 수집 없이 종료
-        director.Update(4.0, 110.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c3);
-        director.Update(4.5, 114.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c4);
-        Assert.Null(c3);
-        Assert.Null(c4);
+        // 남은 시간(36초) 경과 — 중복 수집 없이 종료
+        for (int i = 0; i < 9; i++)
+        {
+            director.Update(4.0, now, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cPost);
+            now += 4.0;
+            Assert.Null(cPost);
+        }
         Assert.False(director.IsActive);
     }
 
@@ -54,20 +60,24 @@ public class RareSightingTests
     public void RareSightingDirector_NotCollectedIfNotExposed()
     {
         var director = new RareSightingDirector(new Random(2));
-        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // 18s
+        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // 70s
         double lastAmbient = 0.0;
         var discovered = Array.Empty<string>();
+        double now = 100.0;
 
-        // 12초 비노출(4s×3) + 6초 노출(3s×2, 33% < 50%) → 수집 안 됨
-        for (int i = 0; i < 3; i++)
+        // 44초 비노출(4s×11) + 28초 노출(4s×7, 40% < 50%) → 수집 안 됨
+        for (int i = 0; i < 11; i++)
         {
-            director.Update(4.0, 100.0 + i * 4.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: false, DayPhase.Twilight, discovered, out var cOff);
+            director.Update(4.0, now, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: false, DayPhase.Twilight, discovered, out var cOff);
+            now += 4.0;
             Assert.Null(cOff);
         }
-        director.Update(3.0, 112.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cOn1);
-        director.Update(3.5, 115.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cOn2);
-        Assert.Null(cOn1);
-        Assert.Null(cOn2);
+        for (int i = 0; i < 7; i++)
+        {
+            director.Update(4.0, now, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cOn);
+            now += 4.0;
+            Assert.Null(cOn);
+        }
         Assert.False(director.IsActive);
     }
 

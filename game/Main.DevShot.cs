@@ -94,7 +94,7 @@ public partial class Main
                 };
                 if (kind != DesktopRail.Core.Companion.WeatherKind.Clear)
                 {
-                    _weatherDirector.ForceWeather(kind, 600.0);
+                    _weatherDirector.ForceWeather(kind, 1800.0);
                     _devWeatherForced = true;
                 }
             }

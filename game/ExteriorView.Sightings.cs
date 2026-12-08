@@ -302,10 +302,15 @@ public sealed partial class ExteriorView
         float w = MathF.Max(320f * scale, refW);
         float baseX = worldOriginX + w * 0.62f;
         float baseY = railY - 96f * scale;
-        float totalDur = 20.0f;
-        float curSec = t * totalDur;
+        // 총 120초 동안 20초 7발 피날레 시퀀스를 6회 반복(매 사이클 위치·시드 살짝 변주)
+        const float cycleDur = 20.0f;
+        float totalSec = t * 120.0f;
+        int cycleIdx = (int)(totalSec / cycleDur);
+        float curSec = totalSec % cycleDur;
+        float cycleShiftX = ((cycleIdx % 3) - 1) * 28f * scale;
+        uint cycleSeedOffset = (uint)(cycleIdx * 997);
 
-        // 7발의 다채로운 불꽃 시퀀스 (구형 이중 국화 + 황금 야자수 로켓 + 피날레 3연발!)
+        // 7발의 다채로운 불꽃 시퀀스 (구형 이중 국화 + 황금 야자수 로켓 + 피날레 대형 국화)
         ReadOnlySpan<(float t0, float oxDp, float oyDp, int rampIdx, bool isPalm, float sizeMul, uint seed)> shells =
             stackalloc (float, float, float, int, bool, float, uint)[]
         {
@@ -324,15 +329,17 @@ public sealed partial class ExteriorView
             float age = curSec - sh.t0;
             if (age < 0f || age > 4.2f) continue;
 
-            float cx = baseX + sh.oxDp * scale;
+            float cx = baseX + cycleShiftX + sh.oxDp * scale;
             float cy = baseY + sh.oyDp * scale;
+            int rampIdx = (sh.rampIdx + cycleIdx) % FwColorRamps.Length;
+            uint seed = sh.seed + cycleSeedOffset;
             if (sh.isPalm)
-                DrawFireworkPalmRocket(canvas, cx, cy, railY, age, scale, sh.sizeMul, sh.seed);
+                DrawFireworkPalmRocket(canvas, cx, cy, railY, age, scale, sh.sizeMul, seed);
             else
-                DrawFireworkSphereBurst(canvas, cx, cy, railY, age, scale, FwColorRamps[sh.rampIdx], sh.sizeMul, sh.seed);
+                DrawFireworkSphereBurst(canvas, cx, cy, railY, age, scale, FwColorRamps[rampIdx], sh.sizeMul, seed);
         }
 
-        RareSightingBounds = new Rect2(baseX - 135f * scale, baseY - 56f * scale, 275f * scale, 112f * scale);
+        RareSightingBounds = new Rect2(baseX + cycleShiftX - 135f * scale, baseY - 56f * scale, 275f * scale, 112f * scale);
     }
 
     private void DrawFireworkSphereBurst(
@@ -635,16 +642,19 @@ public sealed partial class ExteriorView
     }
 
     // -------------------------------------------------------------------------
-    // 4. 반대편 급행열차 교차 (여유로운 18초 통과 + 3량 특급 + 다층 전조등 + 승객 실루엣 + 불티/증기)
+    // 4. 반대편 급행열차 교차 (70초 동안 5량 대륙횡단 특급이 2회 여유롭게 교차 통과)
     // -------------------------------------------------------------------------
     private void DrawExpressPass(CanvasItem canvas, float worldOriginX, float refW, float railY, float scale, float t)
     {
         float w = MathF.Max(320f * scale, refW);
         float locoW = 92f * scale;
         float carW = 92f * scale;
-        float trainW = locoW + 3f * (carW + 4f * scale);
+        const int carCount = 5;
+        float trainW = locoW + carCount * (carW + 4f * scale);
         float trainH = 32f * scale;
-        float x = worldOriginX + w + 32f * scale - (w + trainW + 84f * scale) * t;
+        // 70초를 2개 통과 구간(각 35초)으로 나누어 자연스러운 특급 속도로 2편성 교차
+        float passT = (t * 2f) % 1f;
+        float x = worldOriginX + w + 32f * scale - (w + trainW + 84f * scale) * passT;
         float y = Mathf.Floor(railY - trainH - 3f * scale);
         float p = MathF.Max(1.5f, Mathf.Round(2f * scale));
 
@@ -678,8 +688,8 @@ public sealed partial class ExteriorView
         canvas.DrawRect(new Rect2(x + 60f * scale, y + 10f * scale, 22f * scale, 10f * scale), cWin);
         canvas.DrawRect(new Rect2(x + 4f * scale, y + trainH * 0.68f, locoW - 4f * scale, 2.6f * scale), cBrass);
 
-        // 3) 특급 객차 3량 (지붕 하이라이트 + 창문 실내등 글로우 + 승객 실루엣)
-        for (int car = 0; car < 3; car++)
+        // 3) 특급 객차 5량 (지붕 하이라이트 + 창문 실내등 글로우 + 승객 실루엣)
+        for (int car = 0; car < carCount; car++)
         {
             float cx = Mathf.Floor(x + locoW + 4f * scale + car * (carW + 4f * scale));
             canvas.DrawRect(new Rect2(cx, y + 3f * scale, carW, trainH - 5f * scale), cOutline);

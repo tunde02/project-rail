@@ -11,15 +11,15 @@ public enum WeatherKind
 
 /// <summary>
 /// 희귀 기상 연출 스케줄러(Godot 비의존, COMPANION_CONTENT_TECH.md 2.1절, 교차 검토 #10·#11).
-/// - Clear 45~90분 유지(시간당 1회 미만) 뒤 4~8분간 기상 발동, 전환 4초 보간.
+/// - Clear 45~90분 유지(시간당 1회 미만) 뒤 25~35분(평균 30분)간 기상 발동, 전환 4초 보간.
 /// - 부재·차고·최소화 중에는 타이머를 정지하고, 발동 시 AmbientEventBudget(90초 간격)을 공유한다.
 /// </summary>
 public sealed class WeatherDirector
 {
     public const double ClearMinSec = 45.0 * 60.0;
     public const double ClearMaxSec = 90.0 * 60.0;
-    public const double ActiveMinSec = 4.0 * 60.0;
-    public const double ActiveMaxSec = 8.0 * 60.0;
+    public const double ActiveMinSec = 25.0 * 60.0;
+    public const double ActiveMaxSec = 35.0 * 60.0;
     public const double TransitionSec = 4.0;
 
     private double _clearCountdownSec;
@@ -35,7 +35,7 @@ public sealed class WeatherDirector
     public float Intensity { get; private set; }
     public bool IsRainAudioActive => ActiveKind == WeatherKind.LightRain && Intensity > 0.01f;
 
-    public void ForceWeather(WeatherKind kind, double durationSeconds = 300.0)
+    public void ForceWeather(WeatherKind kind, double durationSeconds = 1800.0)
     {
         if (kind == WeatherKind.Clear)
         {
