@@ -46,8 +46,8 @@
     9. ~~**전조등 다층 그라데이션(1-A) 및 열차 4량 동적 애니메이션**:~~ **완료**(12-08, `0fbbc1e`·`a904023`·`0c0f251`: `ExteriorView.Effects.cs` 분리, 3계층 Vertex Color 전조등 + 부유 먼지, 이음매 서스펜션 파동, 하부 실린더 증기, 제동 스파크·불티, 호스 흔들림, 4량 스프라이트 좌표 기반 전용 디테일 — 연료실 화구 불꽃/깃발·여관 랜턴/실루엣·공방 4톱니 회전/작업 불꽃·기관차 운전실/안전 밸브 김/황동 돔 광택)
     10. **장기 방치 동반자 콘텐츠 5종 (`docs/COMPANION_CONTENT_TECH.md`, Claude 검토 15회차 18건 반영, D-C1~D-C3 확정)**:
         - ~~**단위 1 (공통 기반 + `A-2` 포모도로 집중 주행 & 일일 타자 리포트)**~~: **완료**(12-08, `SaveGameSnapshot` v2 + `SanitizeCompanion`·`CompanionGate`·`AmbientEventBudget`·`FocusTimer`·`DailyStatsTracker`·`FocusTimerChip.tscn`·우클릭 집중 메뉴·`ResourceTab` 오늘의 운행 기록, 데이터 11 + 시뮬레이션 300 = **311/311 PASS**·빌드 경고 0)
-        - **단위 2 (`A-3` 승무원·소녀 자율 미니 잡담)**: 다음 세션 즉시 착수! (`ambient_chatter.json`, `AmbientChatterScheduler`, `MiniChatterBubble.tscn` — 일반 뷰 1줄·노출 영역 클램프)
-        - **단위 3 (`A-1` 현실 시각 하늘 4구간 + 희귀 날씨)**: 3a(시간대 `AtmosphereTint` 전 층 전달 + DevShot 4구간 검수) → 3b(비·반딧불이·유성우 + 빗소리 ASMR + 유휴 CPU 측정)
+        - ~~**단위 2 (`A-3` 승무원·소녀 자율 미니 잡담)**~~: **완료**(12-08, `ambient_chatter.json` 29종·`GirlChatCatalog` `trigger`/`maxLines`/`requiredCrewIds` 검증 확장·`AmbientChatterScheduler`·`MiniChatterBubble.tscn` 클릭 투과/노출 영역 클램프/일반 뷰 1줄 제한·우클릭 자율 미니 잡담 토글, 데이터 12 + 시뮬레이션 304 = **316/316 PASS**·빌드 경고 0)
+        - **단위 3 (`A-1` 현실 시각 하늘 4구간 + 희귀 날씨)**: 다음 착수! 3a(시간대 `AtmosphereTint` 전 층 전달 + DevShot 4구간 검수) → 3b(비·반딧불이·유성우 + 빗소리 ASMR + 유휴 CPU 측정)
         - **단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**: 노출 50%+ 자동 수집 + 클릭 시 소녀 코멘트(D-C2), `CodexTab` 엽서 필터
         - **단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**: 금화 전용(`economy_sim` 근거), 1차 합성 오르골 루프 3곡(D-C3), 2플레이어 크로스페이드, `SoundPanel` UI
 

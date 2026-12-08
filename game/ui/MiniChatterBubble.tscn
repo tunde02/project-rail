@@ -1,0 +1,45 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/MiniChatterBubble.cs" id="1"]
+
+[node name="MiniChatterBubble" type="Control"]
+visible = false
+focus_mode = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BubblePanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 2
+
+[node name="HBox" type="HBoxContainer" parent="BubblePanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PortraitFrame" type="PanelContainer" parent="BubblePanel/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="PortraitRect" type="TextureRect" parent="BubblePanel/HBox/PortraitFrame"]
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextVBox" type="VBoxContainer" parent="BubblePanel/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="SpeakerLabel" type="Label" parent="BubblePanel/HBox/TextVBox"]
+layout_mode = 2
+mouse_filter = 2
+text = "태엽 소녀"
+
+[node name="BodyLabel" type="Label" parent="BubblePanel/HBox/TextVBox"]
+layout_mode = 2
+mouse_filter = 2
+autowrap_mode = 3
+text = ""

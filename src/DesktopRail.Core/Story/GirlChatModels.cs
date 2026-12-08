@@ -12,6 +12,8 @@ public sealed record GirlChatEntry
     public int? MaxSection { get; init; }
     public List<string> RequiredFlags { get; init; } = new();
     public List<string> RequiredCrewIds { get; init; } = new();
+    public string? Trigger { get; init; }
+    public int? MaxLines { get; init; }
     public int Weight { get; init; } = 1;
     public List<DialogueLine> Lines { get; init; } = new();
 }

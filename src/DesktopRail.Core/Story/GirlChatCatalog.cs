@@ -28,6 +28,11 @@ public sealed class GirlChatCatalog
         "morning", "afternoon", "evening", "late_night",
     };
 
+    public static readonly HashSet<string> ValidAmbientTriggerTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "interval", "keystrokes_1000", "weather_start", "focus_completed",
+    };
+
     private readonly IReadOnlyList<GirlChatEntry> _entries;
     private readonly Queue<string> _recentIds = new();
     private const int MaxRecentMemory = 6;
@@ -61,7 +66,26 @@ public sealed class GirlChatCatalog
         return LoadFromJson(File.ReadAllText(path));
     }
 
-    public static void Validate(GirlChatData data)
+    public static GirlChatCatalog LoadAmbientFromJson(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("Ambient chatter JSON is empty.");
+
+        var data = JsonSerializer.Deserialize<GirlChatData>(json, JsonOptions)
+            ?? throw new InvalidDataException("Failed to deserialize ambient chatter JSON.");
+
+        Validate(data, isAmbient: true);
+        return new GirlChatCatalog(data.Entries.AsReadOnly());
+    }
+
+    public static GirlChatCatalog LoadAmbientFromFile(string path)
+    {
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Ambient chatter file not found: {path}", path);
+        return LoadAmbientFromJson(File.ReadAllText(path));
+    }
+
+    public static void Validate(GirlChatData data, bool isAmbient = false)
     {
         if (data.SchemaVersion != 1)
             throw new InvalidDataException($"Unsupported girl chat schemaVersion: {data.SchemaVersion}");
@@ -80,11 +104,36 @@ public sealed class GirlChatCatalog
             if (entry.Weight <= 0)
                 throw new InvalidDataException($"Girl chat entry '{entry.Id}' has non-positive weight: {entry.Weight}.");
 
+            if (!string.IsNullOrWhiteSpace(entry.Trigger) && !ValidAmbientTriggerTokens.Contains(entry.Trigger))
+                throw new InvalidDataException($"Girl chat entry '{entry.Id}' has unknown trigger '{entry.Trigger}'.");
+
+            if (entry.MaxLines.HasValue)
+            {
+                if (entry.MaxLines.Value is < 1 or > 2)
+                    throw new InvalidDataException($"Girl chat entry '{entry.Id}' has invalid maxLines: {entry.MaxLines.Value}.");
+                if (entry.Lines.Count > entry.MaxLines.Value)
+                    throw new InvalidDataException($"Girl chat entry '{entry.Id}' has {entry.Lines.Count} lines exceeding maxLines={entry.MaxLines.Value}.");
+            }
+
+            if (isAmbient)
+            {
+                if (entry.Lines.Count > 2)
+                    throw new InvalidDataException($"Ambient chatter entry '{entry.Id}' has {entry.Lines.Count} lines (max 2).");
+                if (string.IsNullOrWhiteSpace(entry.Trigger))
+                    throw new InvalidDataException($"Ambient chatter entry '{entry.Id}' must specify a trigger.");
+            }
+
+            bool hasCrewSpeaker = false;
             foreach (var line in entry.Lines)
             {
                 if (string.IsNullOrWhiteSpace(line.Speaker) || string.IsNullOrWhiteSpace(line.Text))
                     throw new InvalidDataException($"Girl chat entry '{entry.Id}' has an empty speaker or text.");
+                if (string.Equals(line.Speaker, "crew", StringComparison.OrdinalIgnoreCase))
+                    hasCrewSpeaker = true;
             }
+            if (isAmbient && hasCrewSpeaker && (entry.RequiredCrewIds is null || entry.RequiredCrewIds.Count == 0))
+                throw new InvalidDataException($"Ambient chatter entry '{entry.Id}' has a crew speaker but no requiredCrewIds.");
+
             foreach (var m in entry.MotionStates ?? new())
             {
                 if (!ValidMotionTokens.Contains(m))
@@ -120,7 +169,11 @@ public sealed class GirlChatCatalog
     }
 
     /// <summary>현재 컨텍스트에 맞는 일상 대화 후보 목록을 반환한다.</summary>
-    public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx)
+    public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx) =>
+        GetMatchingEntries(ctx, triggerFilter: null, maxAllowedLines: null);
+
+    /// <summary>트리거·최대 줄 수 필터를 포함해 현재 컨텍스트에 맞는 후보 목록을 반환한다.</summary>
+    public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx, string? triggerFilter, int? maxAllowedLines)
     {
         string motion = MotionStateToken(ctx.MotionState);
         string timeBand = TimeBandToken(ctx.LocalHour);
@@ -129,6 +182,11 @@ public sealed class GirlChatCatalog
         for (int i = 0; i < _entries.Count; i++)
         {
             var e = _entries[i];
+            if (triggerFilter is not null
+                && !string.Equals(e.Trigger ?? "interval", triggerFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (maxAllowedLines.HasValue && e.Lines.Count > maxAllowedLines.Value)
+                continue;
             if (e.MinSection.HasValue && ctx.Section < e.MinSection.Value) continue;
             if (e.MaxSection.HasValue && ctx.Section > e.MaxSection.Value) continue;
 
@@ -168,9 +226,13 @@ public sealed class GirlChatCatalog
     }
 
     /// <summary>현재 컨텍스트에 맞는 일상 대화 하나를 최근 중복을 피해 선택한다.</summary>
-    public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng = null)
+    public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng = null) =>
+        PickNext(ctx, rng, triggerFilter: null, maxAllowedLines: null);
+
+    /// <summary>트리거·최대 줄 수 필터를 적용해 최근 중복을 피해 대사 하나를 선택한다.</summary>
+    public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng, string? triggerFilter, int? maxAllowedLines)
     {
-        var candidates = GetMatchingEntries(ctx);
+        var candidates = GetMatchingEntries(ctx, triggerFilter, maxAllowedLines);
         if (candidates.Count == 0)
             return null;
 

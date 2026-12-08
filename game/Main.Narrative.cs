@@ -20,6 +20,21 @@ public partial class Main
         && !_bubble.IsOpen
         && _girlChat.Entries.Count > 0;
 
+    private GirlChatContext BuildGirlChatContext()
+    {
+        var crewIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < Sim.Crew.Count; i++)
+            crewIds.Add(Sim.Crew[i].Id);
+
+        return new GirlChatContext(
+            GirlMoodState: Story.GirlMoodState,
+            MotionState: Sim.MotionState,
+            Section: Sim.Section,
+            Flags: Story.Flags,
+            CrewIds: crewIds,
+            LocalHour: DateTime.Now.Hour);
+    }
+
     private void OpenGirlCasualChat()
     {
         if (!CanOpenGirlChat)
@@ -38,17 +53,7 @@ public partial class Main
         if (now - _casualClosedAtSec < CasualReopenCooldownSec)
             return;
 
-        var crewIds = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < Sim.Crew.Count; i++)
-            crewIds.Add(Sim.Crew[i].Id);
-
-        var ctx = new GirlChatContext(
-            GirlMoodState: Story.GirlMoodState,
-            MotionState: Sim.MotionState,
-            Section: Sim.Section,
-            Flags: Story.Flags,
-            CrewIds: crewIds,
-            LocalHour: DateTime.Now.Hour);
+        var ctx = BuildGirlChatContext();
 
         var entry = _girlChat.PickNext(ctx, _rng);
         if (entry is null)
@@ -104,6 +109,10 @@ public partial class Main
                 Presentation: DialoguePresentation.Ambient);
             if (_bubble.OpenCasual(pres, Story.GirlMoodState, Story.PendingStoryDialogueCount))
                 _bubble.Update(0f, _session, canDisplay: true);
+        }
+        else if (_session.IsCompanionUnlocked && _session.CompanionSettings.AutonomousChatterEnabled)
+        {
+            _ambientChatterScheduler.RequestTrigger("focus_completed");
         }
 
         UpdateMenus();

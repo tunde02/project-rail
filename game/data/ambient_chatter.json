@@ -1,0 +1,448 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "amb_girl_morning",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "timeBands": ["morning"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "아침 공기가 상쾌하네요! 오늘도 기분 좋게 달려 봐요."
+        }
+      ]
+    },
+    {
+      "id": "amb_girl_afternoon",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "timeBands": ["afternoon"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "오후 햇살이 창틀 황동에 반짝거려요. 잠깐 기지개라도 켜실래요?"
+        }
+      ]
+    },
+    {
+      "id": "amb_girl_evening",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "timeBands": ["evening"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "고가선 너머로 노을이 깔리고 있어요. 오늘 하루도 고생 많으셨어요."
+        }
+      ]
+    },
+    {
+      "id": "amb_girl_night",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "timeBands": ["late_night"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "밤이 깊었네요. 전조등 불빛이 선로 위를 조용히 비추고 있어요."
+        }
+      ]
+    },
+    {
+      "id": "amb_girl_running",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "덜컹거리는 선로 박자가 꼭 흥겨운 오르골 같지 않나요?"
+        }
+      ]
+    },
+    {
+      "id": "amb_girl_docked",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "motionStates": ["docked", "staying"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "승강장에서 따뜻한 빵 냄새가 올라와요. 잠깐 쉬어 가기 딱 좋네요."
+        }
+      ]
+    },
+    {
+      "id": "amb_scientist_tea",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "보일러 압력 정상, 톱니 유격 정상. ……차나 한 잔 더 끓여야겠군."
+        }
+      ]
+    },
+    {
+      "id": "amb_scientist_gauge",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "자작 기관차 치고는 꽤 매끄럽게 구르는걸. 이만하면 합격점이야."
+        }
+      ]
+    },
+    {
+      "id": "amb_bram_steam",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_first"],
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "허허, 오늘 배기음 박자가 아주 고르구먼. 화실 불빛도 딱 알맞아."
+        }
+      ]
+    },
+    {
+      "id": "amb_bram_oil",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "이음매마다 기름칠을 새로 해 뒀네. 한동안은 삐걱거릴 일 없을 걸세."
+        }
+      ]
+    },
+    {
+      "id": "amb_clara_mail",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "객실 차표 정리 끝! 창가 자리에 햇빛이 잘 들어서 손님들이 좋아하세요."
+        }
+      ]
+    },
+    {
+      "id": "amb_clara_station",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "motionStates": ["docked", "staying"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "승강장 우편함이 반짝반짝하네요. 출발 전에 편지 한 통 챙겨 갈게요!"
+        }
+      ]
+    },
+    {
+      "id": "amb_marta_biscuit",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "마르타",
+          "portraitKey": "marta",
+          "text": "버터 비스킷이 노릇하게 구워졌어요! 공방이랑 기관실에도 나눠 드릴게요."
+        }
+      ]
+    },
+    {
+      "id": "amb_marta_coffee",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "timeBands": ["morning", "afternoon"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "마르타",
+          "portraitKey": "marta",
+          "text": "따뜻한 홍차에 설탕 조금 타 두었어요. 쉬실 때 한 모금 하세요."
+        }
+      ]
+    },
+    {
+      "id": "amb_duo_girl_scientist",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 2,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님, 오늘 콧노래 흥얼거리신 거 다 들었어요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "……그건 배기음 주파수를 귀로 점검한 거다. 오해 마."
+        }
+      ]
+    },
+    {
+      "id": "amb_duo_bram_girl",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 2,
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "아가씨, 오늘따라 태엽 소리가 경쾌하구먼!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "브람 아저씨가 기름칠을 꼼꼼히 해 주신 덕분이에요."
+        }
+      ]
+    },
+    {
+      "id": "amb_duo_clara_girl",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 2,
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "방금 지나온 다리 밑에 흰 고양이가 낮잠 자고 있었어요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "어머, 다음 바퀴 돌 때는 저도 창가에 붙어서 꼭 찾아볼게요."
+        }
+      ]
+    },
+    {
+      "id": "amb_duo_marta_girl",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 2,
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "마르타",
+          "portraitKey": "marta",
+          "text": "다음엔 시나몬 롤을 구워 볼까 하는데, 향이 괜찮을까요?"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "열차 안이 달콤한 냄새로 가득 차겠네요! 정말 기대돼요."
+        }
+      ]
+    },
+    {
+      "id": "amb_duo_bram_marta",
+      "title": "자율 잡담",
+      "trigger": "interval",
+      "maxLines": 2,
+      "requiredCrewIds": ["crew_ch0_first", "crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "마르타 양, 기관실까지 빵 냄새가 솔솔 넘어와서 일을 못 하겠네!"
+        },
+        {
+          "speaker": "crew",
+          "speakerName": "마르타",
+          "portraitKey": "marta",
+          "text": "호호, 방금 막 꺼낸 걸로 브람 씨 몫부터 따로 챙겨 뒀어요."
+        }
+      ]
+    },
+    {
+      "id": "amb_keys_girl",
+      "title": "자율 잡담",
+      "trigger": "keystrokes_1000",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "벌써 천 타를 넘기셨어요! 타자 박자에 맞춰 열차도 신나게 달리고 있답니다."
+        }
+      ]
+    },
+    {
+      "id": "amb_keys_scientist",
+      "title": "자율 잡담",
+      "trigger": "keystrokes_1000",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "손가락이 아주 부지런하군. 덕택에 톱니랑 증기 효율이 쭉쭉 올라간다."
+        }
+      ]
+    },
+    {
+      "id": "amb_keys_bram",
+      "title": "자율 잡담",
+      "trigger": "keystrokes_1000",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "오호, 타자 박자가 석탄 삽질보다 빠르구먼! 이 기세면 언덕도 거뜬하겠어."
+        }
+      ]
+    },
+    {
+      "id": "amb_keys_clara",
+      "title": "자율 잡담",
+      "trigger": "keystrokes_1000",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "우와, 오늘 페이스가 정말 좋으시네요! 손목도 가끔 쭉 풀어 주세요."
+        }
+      ]
+    },
+    {
+      "id": "amb_focus_girl",
+      "title": "자율 잡담",
+      "trigger": "focus_completed",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "집중 주행 완주 축하드려요! 잠깐 숨 고르면서 차 한 모금 하세요."
+        }
+      ]
+    },
+    {
+      "id": "amb_focus_bram",
+      "title": "자율 잡담",
+      "trigger": "focus_completed",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "브람",
+          "portraitKey": "bram",
+          "text": "훌륭한 구간 주행이었네! 기관차도 사람도 잠깐 식혀 줘야 오래 가는 법이지."
+        }
+      ]
+    },
+    {
+      "id": "amb_focus_marta",
+      "title": "자율 잡담",
+      "trigger": "focus_completed",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "마르타",
+          "portraitKey": "marta",
+          "text": "수고 많으셨어요! 휴식 시간에 맞춰 따뜻한 과자를 준비해 뒀답니다."
+        }
+      ]
+    },
+    {
+      "id": "amb_weather_girl",
+      "title": "자율 잡담",
+      "trigger": "weather_start",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "어머, 창밖 풍경이 달라졌어요! 잠깐 고개 들어 바깥을 구경해 보세요."
+        }
+      ]
+    },
+    {
+      "id": "amb_weather_scientist",
+      "title": "자율 잡담",
+      "trigger": "weather_start",
+      "maxLines": 1,
+      "lines": [
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "고가선 위 날씨는 늘 변덕스럽지. ……뭐, 나쁘지 않은 구경거리군."
+        }
+      ]
+    },
+    {
+      "id": "amb_weather_clara",
+      "title": "자율 잡담",
+      "trigger": "weather_start",
+      "maxLines": 1,
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "crew",
+          "speakerName": "클라라",
+          "portraitKey": "clara",
+          "text": "와, 이런 풍경은 자주 못 보는데! 차창 너머로 정말 예쁘네요."
+        }
+      ]
+    }
+  ]
+}

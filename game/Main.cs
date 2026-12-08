@@ -57,6 +57,7 @@ public partial class Main : Node2D
         ToggleStay,
         DepartNow,
         ToggleHud,
+        ToggleAutonomousChatter,
         SoundSettings,
         ToMedium,
         Collapse,
@@ -136,6 +137,9 @@ public partial class Main : Node2D
     private readonly CutsceneOverlay _cutscene = new();
     private readonly DialogueBubble _bubble = new();
     private GirlChatCatalog _girlChat = GirlChatCatalog.Empty;
+    private GirlChatCatalog _ambientChatter = GirlChatCatalog.Empty;
+    private DesktopRail.Core.Companion.AmbientChatterScheduler _ambientChatterScheduler = new(GirlChatCatalog.Empty);
+    private double _lastAmbientEventSec = -1000.0;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     private UiGlossary _glossary = null!;
@@ -252,6 +256,24 @@ public partial class Main : Node2D
             OnFocusTimerCompleted();
         else if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.BreakCompleted)
             OnFocusBreakCompleted();
+
+        bool isCompactOrPanel = _state is DockState.Collapsed or DockState.Medium || IsPanelExpandedView;
+        bool allowTwoLines = _state == DockState.Expanded && _view == ActiveView.ExteriorView;
+        _ambientChatterScheduler.Update(
+            deltaSeconds: delta,
+            nowSeconds: now,
+            lastAmbientSeconds: ref _lastAmbientEventSec,
+            isCompanionUnlocked: _session.IsCompanionUnlocked,
+            autonomousEnabled: _session.CompanionSettings.AutonomousChatterEnabled,
+            isAway: _session.IsAway,
+            isInGarage: _session.IsInGarage,
+            isCompactOrMinimized: isCompactOrPanel,
+            isCutsceneActive: _cutscene.IsActive,
+            isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
+            allowTwoLines: allowTwoLines,
+            keystrokesToday: _session.DailyStats.KeystrokesToday,
+            ctx: BuildGirlChatContext(),
+            rng: _rng);
 
         bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
         double prevPendingOfflineSec = Sim.PendingOfflineSeconds;

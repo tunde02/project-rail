@@ -27,6 +27,7 @@ public partial class Main
     private const string InteriorPanelScenePath = "res://ui/InteriorPanel.tscn";
     private const string EmotionTunerCardScenePath = "res://ui/EmotionTunerCard.tscn";
     private const string FocusTimerChipScenePath = "res://ui/FocusTimerChip.tscn";
+    private const string MiniChatterBubbleScenePath = "res://ui/MiniChatterBubble.tscn";
 
 
     private CanvasLayer? _controlLayer;
@@ -47,6 +48,7 @@ public partial class Main
     private InteriorPanel? _interiorPanel;
     private EmotionTunerCard? _tunerCard;
     private FocusTimerChip? _focusChip;
+    private MiniChatterBubble? _miniChatter;
 
 
     private void SetupControlUi()
@@ -253,9 +255,17 @@ public partial class Main
             _controlLayer.AddChild(_focusChip);
         }
 
+        var miniChatterPacked = ResourceLoader.Load<PackedScene>(MiniChatterBubbleScenePath);
+        if (miniChatterPacked is not null)
+        {
+            _miniChatter = miniChatterPacked.Instantiate<MiniChatterBubble>();
+            _controlLayer.AddChild(_miniChatter);
+        }
+
         // HudOverlays(배지·DEV)·DialogueBubblePanel·CutscenePanel·HoverTooltipPanel이 확장 탭보다 위에 표시되도록 Z-order 정렬
         if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
         if (_focusChip is not null) _controlLayer.MoveChild(_focusChip, _controlLayer.GetChildCount() - 1);
+        if (_miniChatter is not null) _controlLayer.MoveChild(_miniChatter, _controlLayer.GetChildCount() - 1);
         if (_bubblePanel is not null) _controlLayer.MoveChild(_bubblePanel, _controlLayer.GetChildCount() - 1);
         if (_cutscenePanel is not null) _controlLayer.MoveChild(_cutscenePanel, _controlLayer.GetChildCount() - 1);
         if (_offlineBadge is not null) _controlLayer.MoveChild(_offlineBadge, _controlLayer.GetChildCount() - 1);
@@ -649,6 +659,7 @@ public partial class Main
             _offlineBadge?.HideReport();
             _soundPanel?.CloseImmediate();
             if (_focusChip is not null) _focusChip.Visible = false;
+            if (_miniChatter is not null) _miniChatter.Visible = false;
             return;
         }
 
@@ -660,6 +671,29 @@ public partial class Main
             if (_offlineBadge is { Visible: true })
                 rightX = MathF.Min(rightX, _offlineBadge.Position.X - Px(8));
             _focusChip.UpdateState(_session.FocusTimer, DateTimeOffset.UtcNow, winVec, _scale, rightX);
+        }
+
+        if (_miniChatter is not null)
+        {
+            bool canShowMiniChatter = _view is ActiveView.NormalBar or ActiveView.ExteriorView
+                && !_cutscene.IsActive
+                && !_bubble.IsOpen
+                && !_bubble.IsCasualOpen;
+            if (canShowMiniChatter && _ambientChatterScheduler.IsActive)
+            {
+                bool isPureExterior = _view == ActiveView.ExteriorView && _hideHudInExterior;
+                _miniChatter.UpdateState(
+                    _ambientChatterScheduler,
+                    winVec,
+                    _exterior.TrainBounds,
+                    isPureExterior ? new Rect2() : _hudRect,
+                    _focusChip?.ChipRect ?? new Rect2(),
+                    _scale);
+            }
+            else
+            {
+                _miniChatter.Visible = false;
+            }
         }
 
         if (_offlineBadge is not null)

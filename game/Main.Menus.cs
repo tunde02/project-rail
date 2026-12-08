@@ -110,6 +110,7 @@ public partial class Main
         // 4) 표시 · 환경 설정
         _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
+        _viewMenu.AddCheckItem("자율 미니 잡담", (int)ViewMenuId.ToggleAutonomousChatter);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
         // 5) 종료
@@ -460,6 +461,13 @@ public partial class Main
             bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
             _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
+            int chatterIdx = _viewMenu.GetItemIndex((int)ViewMenuId.ToggleAutonomousChatter);
+            if (chatterIdx >= 0 && _session != null)
+            {
+                bool unlocked = _session.IsCompanionUnlocked;
+                _viewMenu.SetItemDisabled(chatterIdx, !unlocked);
+                _viewMenu.SetItemChecked(chatterIdx, unlocked && _session.CompanionSettings.AutonomousChatterEnabled);
+            }
         }
         if (_miniMenu != null)
         {
@@ -621,6 +629,16 @@ public partial class Main
                 if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
                     _lastExteriorHideHud = _hideHudInExterior;
                 ApplyState(_state);
+                break;
+            case ViewMenuId.ToggleAutonomousChatter:
+                if (_session.IsCompanionUnlocked)
+                {
+                    bool next = !_session.CompanionSettings.AutonomousChatterEnabled;
+                    _session.UpdateCompanionSettings(_session.CompanionSettings with { AutonomousChatterEnabled = next });
+                    if (!next)
+                        _ambientChatterScheduler.Dismiss();
+                    ShowStatusToast(next ? "자율 미니 잡담을 켰습니다." : "자율 미니 잡담을 껐습니다.", _clock.Elapsed.TotalSeconds, 2.5);
+                }
                 break;
             case ViewMenuId.ToMedium:
                 SwitchToMediumView();

@@ -30,6 +30,7 @@
     <None Include="..\..\game\data\codex_ch0.json" Link="data\codex_ch0.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\data\ui_glossary.json" Link="data\ui_glossary.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\data\girl_chat.json" Link="data\girl_chat.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\game\data\ambient_chatter.json" Link="data\ambient_chatter.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
