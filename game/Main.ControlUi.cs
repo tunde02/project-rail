@@ -132,6 +132,8 @@ public partial class Main
             _soundPanel = soundPacked.Instantiate<SoundPanel>();
             _soundPanel.SettingsPreviewed += OnSoundPanelPreviewed;
             _soundPanel.SettingsCommitted += OnSoundPanelCommitted;
+            _soundPanel.MusicTrackSelected += OnMusicTrackSelected;
+            _soundPanel.MusicTrackPurchaseRequested += OnMusicTrackPurchaseRequested;
             _controlLayer.AddChild(_soundPanel);
         }
         else
@@ -367,6 +369,12 @@ public partial class Main
             _soundPanel.Close();
         else
         {
+            _soundPanel.SnapMusicCursorToSelected(_session.CompanionSettings.SelectedTrackId);
+            _soundPanel.SyncMusicBox(
+                _session.IsCompanionUnlocked,
+                _session.CompanionSettings.UnlockedTrackIds,
+                _session.CompanionSettings.SelectedTrackId,
+                Sim.Coins);
             _soundPanel.Open(_session.AudioSettings);
             UpdateControlUiLayout(0f);
         }
@@ -377,6 +385,35 @@ public partial class Main
 
     private void OnSoundPanelCommitted(AudioSettingsSnapshot settings) =>
         ApplyAudioSettingsFromUi(settings, commit: true);
+
+    private void OnMusicTrackSelected(string? trackId)
+    {
+        if (_session is null) return;
+        if (_session.SelectMusicTrack(trackId))
+        {
+            _audio?.RefreshActiveBgm();
+            AudioController.TryPlaySfx("ui_click");
+            string name = DesktopRail.Core.Companion.MusicBoxCatalog.FindById(trackId)?.Title ?? "기본 구간 BGM";
+            ShowStatusToast($"오르골 재생: {name}", _clock.Elapsed.TotalSeconds, 3.0);
+        }
+    }
+
+    private void OnMusicTrackPurchaseRequested(string trackId)
+    {
+        if (_session is null) return;
+        if (_session.TryPurchaseMusicTrack(trackId, out string? failReason))
+        {
+            _audio?.RefreshActiveBgm();
+            AudioController.TryPlaySfx("unlock");
+            string name = DesktopRail.Core.Companion.MusicBoxCatalog.FindById(trackId)?.Title ?? trackId;
+            ShowStatusToast($"★ 오르골 악보 구매: {name} (잔액 {Sim.Coins:N0} 금화)", _clock.Elapsed.TotalSeconds, 4.5);
+        }
+        else
+        {
+            AudioController.TryPlaySfx("denied");
+            ShowStatusToast($"⚠ {failReason ?? "구매할 수 없습니다."}", _clock.Elapsed.TotalSeconds, 3.5);
+        }
+    }
 
 
     private void UpdateControlUiLayout(float dt = 0f)
@@ -733,6 +770,11 @@ public partial class Main
         if (_soundPanel is { IsOpen: true })
         {
             bool compact = _state == DockState.Docked;
+            _soundPanel.SyncMusicBox(
+                _session.IsCompanionUnlocked,
+                _session.CompanionSettings.UnlockedTrackIds,
+                _session.CompanionSettings.SelectedTrackId,
+                Sim.Coins);
             _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact);
         }
     }
@@ -745,6 +787,8 @@ public partial class Main
         {
             _soundPanel.SettingsPreviewed -= OnSoundPanelPreviewed;
             _soundPanel.SettingsCommitted -= OnSoundPanelCommitted;
+            _soundPanel.MusicTrackSelected -= OnMusicTrackSelected;
+            _soundPanel.MusicTrackPurchaseRequested -= OnMusicTrackPurchaseRequested;
         }
         if (_mediumOverlay is not null)
         {

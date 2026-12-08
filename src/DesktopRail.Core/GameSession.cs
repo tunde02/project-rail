@@ -200,6 +200,62 @@ public sealed class GameSession
         return true;
     }
 
+    /// <summary>금화 전용으로 오르골 악보를 구매·해금한다(COMPANION_CONTENT_TECH.md 2.4절, 교차 검토 #3).</summary>
+    public bool TryPurchaseMusicTrack(string trackId, out string? failReason)
+    {
+        failReason = null;
+        if (!IsCompanionUnlocked)
+        {
+            failReason = "첫 감정 「기쁨」 해금 후에 오르골 악보를 구매할 수 있습니다.";
+            return false;
+        }
+        var track = MusicBoxCatalog.FindById(trackId);
+        if (track is null)
+        {
+            failReason = "알 수 없는 악보입니다.";
+            return false;
+        }
+        if (CompanionSettings.UnlockedTrackIds.Contains(track.Id))
+        {
+            failReason = "이미 보유한 악보입니다.";
+            return false;
+        }
+        if (!Simulation.TrySpendCoins(track.CoinCost))
+        {
+            failReason = $"금화가 부족합니다 (필요 {track.CoinCost:N0} 금화).";
+            return false;
+        }
+
+        var nextUnlocked = new List<string>(CompanionSettings.UnlockedTrackIds) { track.Id };
+        CompanionSettings = CompanionSettings with
+        {
+            UnlockedTrackIds = nextUnlocked,
+            SelectedTrackId = track.Id,
+        };
+        MarkDirty();
+        return true;
+    }
+
+    /// <summary>재생할 오르골 악보를 선택한다. null이면 구간 기본 BGM으로 복귀한다.</summary>
+    public bool SelectMusicTrack(string? trackId)
+    {
+        if (string.IsNullOrWhiteSpace(trackId))
+        {
+            if (CompanionSettings.SelectedTrackId is null) return true;
+            CompanionSettings = CompanionSettings with { SelectedTrackId = null };
+            MarkDirty();
+            return true;
+        }
+
+        if (!IsCompanionUnlocked) return false;
+        if (!CompanionSettings.UnlockedTrackIds.Contains(trackId)) return false;
+        if (string.Equals(CompanionSettings.SelectedTrackId, trackId, StringComparison.Ordinal)) return true;
+
+        CompanionSettings = CompanionSettings with { SelectedTrackId = trackId };
+        MarkDirty();
+        return true;
+    }
+
     /// <summary>오늘의 물리 키 입력 카운트를 누적한다(문자 내용은 기록하지 않음).</summary>
     public void RecordDailyKeystrokes(int count, DateTimeOffset utcNow)
     {

@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using DesktopRail.Core;
 using DesktopRail.Core.Audio;
+using DesktopRail.Core.Companion;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -18,6 +21,8 @@ public partial class SoundPanel : PanelContainer
 
     public event Action<AudioSettingsSnapshot>? SettingsPreviewed;
     public event Action<AudioSettingsSnapshot>? SettingsCommitted;
+    public event Action<string?>? MusicTrackSelected;
+    public event Action<string>? MusicTrackPurchaseRequested;
     public event Action? CloseRequested;
 
     public bool IsOpen { get; private set; }
@@ -45,6 +50,19 @@ public partial class SoundPanel : PanelContainer
     private CheckBox _keyClickCheck = null!;
     private Button _compactCloseBtn = null!;
     private ChannelRow[] _rows = Array.Empty<ChannelRow>();
+
+    // B-5 오르골 주크박스 1줄 UI
+    private HBoxContainer _musicBoxRow = null!;
+    private Label _musicPrefixLabel = null!;
+    private Button _musicPrevBtn = null!;
+    private Label _musicTitleLabel = null!;
+    private Button _musicNextBtn = null!;
+    private Button _musicActionBtn = null!;
+    private int _musicCursor; // 0 = 기본 구간 BGM, 1..N = MusicBoxCatalog.All[i-1]
+    private bool _musicUnlocked;
+    private IReadOnlyCollection<string> _unlockedTrackIds = Array.Empty<string>();
+    private string? _selectedTrackId;
+    private double _currentCoins;
 
     private float _appliedScale = -1f;
     private bool _compactMode;
@@ -124,6 +142,35 @@ public partial class SoundPanel : PanelContainer
         _compactCloseBtn = CreateCloseButton();
         _compactCloseBtn.Visible = false;
         _compactRow2.AddChild(_compactCloseBtn);
+
+        // B-5 오르골 주크박스 1줄(「기쁨」 해금 후 노출, COMPANION_CONTENT_TECH.md 2.4절)
+        _musicBoxRow = new HBoxContainer { Name = "MusicBoxRow", Visible = false };
+        _musicBoxRow.AddThemeConstantOverride("separation", 5);
+        _rootBox.AddChild(_musicBoxRow);
+
+        _musicPrefixLabel = new Label { Text = "오르골:" };
+        _musicBoxRow.AddChild(_musicPrefixLabel);
+
+        _musicPrevBtn = new Button { Text = "◀", FocusMode = FocusModeEnum.None };
+        _musicPrevBtn.Pressed += () => StepMusicCursor(-1);
+        _musicBoxRow.AddChild(_musicPrevBtn);
+
+        _musicTitleLabel = new Label
+        {
+            Text = "기본 구간 BGM",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            ClipText = true,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _musicBoxRow.AddChild(_musicTitleLabel);
+
+        _musicNextBtn = new Button { Text = "▶", FocusMode = FocusModeEnum.None };
+        _musicNextBtn.Pressed += () => StepMusicCursor(+1);
+        _musicBoxRow.AddChild(_musicNextBtn);
+
+        _musicActionBtn = new Button { Text = "재생 중", FocusMode = FocusModeEnum.None };
+        _musicActionBtn.Pressed += OnMusicActionPressed;
+        _musicBoxRow.AddChild(_musicActionBtn);
     }
 
     private Button CreateCloseButton()
@@ -349,6 +396,16 @@ public partial class SoundPanel : PanelContainer
         StyleSmallButton(_headerCloseBtn, bodyFont, scale, 22f);
         StyleSmallButton(_compactCloseBtn, bodyFont, scale, 22f);
 
+        _musicBoxRow.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(4f * scale)));
+        _musicPrefixLabel.AddThemeFontSizeOverride("font_size", bodyFont);
+        _musicPrefixLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+        _musicTitleLabel.AddThemeFontSizeOverride("font_size", bodyFont);
+        _musicTitleLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+        _musicTitleLabel.CustomMinimumSize = new Vector2(118f * scale, 0);
+        StyleSmallButton(_musicPrevBtn, bodyFont, scale, 22f);
+        StyleSmallButton(_musicNextBtn, bodyFont, scale, 22f);
+        StyleSmallButton(_musicActionBtn, bodyFont, scale, 78f);
+
         float nameW = (compact ? 42f : 44f) * scale;
         float sliderW = (compact ? 92f : 120f) * scale;
         float valW = (compact ? 34f : 36f) * scale;
@@ -369,6 +426,104 @@ public partial class SoundPanel : PanelContainer
         }
 
         ResetSize();
+    }
+
+    public void SyncMusicBox(bool companionUnlocked, IReadOnlyCollection<string> unlockedTrackIds, string? selectedTrackId, double currentCoins)
+    {
+        if (!_layoutBuilt) return;
+        _musicUnlocked = companionUnlocked;
+        _unlockedTrackIds = unlockedTrackIds ?? Array.Empty<string>();
+        _selectedTrackId = selectedTrackId;
+        _currentCoins = currentCoins;
+
+        _musicBoxRow.Visible = companionUnlocked;
+        if (!companionUnlocked) return;
+
+        int totalSlots = 1 + MusicBoxCatalog.All.Length;
+        _musicCursor = ((_musicCursor % totalSlots) + totalSlots) % totalSlots;
+        RefreshMusicBoxLabels();
+    }
+
+    public void SnapMusicCursorToSelected(string? selectedTrackId)
+    {
+        if (string.IsNullOrWhiteSpace(selectedTrackId))
+        {
+            _musicCursor = 0;
+            return;
+        }
+        for (int i = 0; i < MusicBoxCatalog.All.Length; i++)
+        {
+            if (string.Equals(MusicBoxCatalog.All[i].Id, selectedTrackId, StringComparison.Ordinal))
+            {
+                _musicCursor = i + 1;
+                return;
+            }
+        }
+        _musicCursor = 0;
+    }
+
+    private void StepMusicCursor(int delta)
+    {
+        int totalSlots = 1 + MusicBoxCatalog.All.Length;
+        _musicCursor = ((_musicCursor + delta) % totalSlots + totalSlots) % totalSlots;
+        if (_musicCursor == 0)
+        {
+            MusicTrackSelected?.Invoke(null);
+        }
+        else
+        {
+            var track = MusicBoxCatalog.All[_musicCursor - 1];
+            if (_unlockedTrackIds.Contains(track.Id))
+                MusicTrackSelected?.Invoke(track.Id);
+        }
+        RefreshMusicBoxLabels();
+    }
+
+    private void OnMusicActionPressed()
+    {
+        if (!_musicUnlocked) return;
+        if (_musicCursor == 0)
+        {
+            MusicTrackSelected?.Invoke(null);
+            return;
+        }
+        var track = MusicBoxCatalog.All[_musicCursor - 1];
+        if (_unlockedTrackIds.Contains(track.Id))
+            MusicTrackSelected?.Invoke(track.Id);
+        else
+            MusicTrackPurchaseRequested?.Invoke(track.Id);
+    }
+
+    private void RefreshMusicBoxLabels()
+    {
+        if (_musicCursor == 0)
+        {
+            _musicTitleLabel.Text = "기본 구간 BGM";
+            bool isSelected = string.IsNullOrWhiteSpace(_selectedTrackId);
+            _musicActionBtn.Text = isSelected ? "재생 중" : "재생";
+            _musicActionBtn.Disabled = isSelected;
+            return;
+        }
+
+        var track = MusicBoxCatalog.All[_musicCursor - 1];
+        bool owned = _unlockedTrackIds.Contains(track.Id);
+        bool playing = string.Equals(_selectedTrackId, track.Id, StringComparison.Ordinal);
+        _musicTitleLabel.Text = owned ? track.Title : $"[잠금] {track.Title}";
+
+        if (owned)
+        {
+            _musicActionBtn.Text = playing ? "재생 중" : "재생";
+            _musicActionBtn.Disabled = playing;
+        }
+        else
+        {
+            long rem = Math.Max(0L, (long)Math.Floor(_currentCoins) - track.CoinCost);
+            bool canAfford = _currentCoins + 1e-9 >= track.CoinCost;
+            _musicActionBtn.Text = canAfford
+                ? $"구매 {track.CoinCost:N0}G (잔 {rem:N0})"
+                : $"필요 {track.CoinCost:N0}G";
+            _musicActionBtn.Disabled = !canAfford;
+        }
     }
 
     private static void StyleSmallButton(Button btn, int fontSize, float scale, float minWidthDp)

@@ -29,6 +29,7 @@ public partial class AudioController : Node
     private const int SfxPoolSize = 6;
     private const float AsmrFadeOutSeconds = 1.0f;
     private const float AsmrFadeInSeconds = 0.4f;
+    private const float BgmCrossfadeSeconds = 1.2f;
 
     private static AudioController? _activeInstance;
 
@@ -42,14 +43,17 @@ public partial class AudioController : Node
     private AudioStreamPlayer? _asmrPlayer;
     private AudioStreamPlayer? _rainAsmrPlayer;
     private AudioStreamPlayer? _bgmPlayer;
+    private AudioStreamPlayer? _bgmFadeOutPlayer;
     private readonly List<AudioStreamPlayer> _sfxPool = new(SfxPoolSize);
     private int _sfxPoolCursor;
 
     private AudioStream? _asmrStream;
     private AudioStream? _rainAsmrStream;
     private AudioStream? _bgmStream;
+    private AudioStream? _bgmFadeOutStream;
     private string? _loadedBgmKey;
     private float _asmrFade;
+    private float _bgmCrossfade = 1f;
     private bool _bgmMissingLogged;
 
     public void Initialize(GameSession session, Func<double> clockSeconds)
@@ -134,7 +138,7 @@ public partial class AudioController : Node
             }
         }
 
-        // BGM: 부재·차고 중 정지, 복귀 시 재개(빈 자리면 무시)
+        // BGM: 부재·차고 중 정지, 복귀 시 재개 + 오르골/구간 전환 크로스페이드(교차 검토 #7)
         if (_bgmPlayer is not null && _bgmStream is not null)
         {
             bool wantBgm = AmbientPlaybackPolicy.ShouldPlayBgm(_session.IsInGarage, _session.IsAway);
@@ -142,6 +146,35 @@ public partial class AudioController : Node
                 _bgmPlayer.Play();
             else if (!wantBgm && _bgmPlayer.Playing)
                 _bgmPlayer.Stop();
+
+            if (_bgmCrossfade < 1f)
+            {
+                _bgmCrossfade = MathF.Min(1f, _bgmCrossfade + dt / BgmCrossfadeSeconds);
+                var (inDb, _) = AudioMath.LinearToDbOrMute(_bgmCrossfade, muted: false);
+                _bgmPlayer.VolumeDb = inDb;
+
+                if (_bgmFadeOutPlayer is not null)
+                {
+                    float outVol = MathF.Max(0f, 1f - _bgmCrossfade);
+                    if (wantBgm && outVol > 0.01f)
+                    {
+                        var (outDb, _) = AudioMath.LinearToDbOrMute(outVol, muted: false);
+                        _bgmFadeOutPlayer.VolumeDb = outDb;
+                    }
+                    else
+                    {
+                        StopAndDisposeFadeOutBgm();
+                    }
+                }
+            }
+            else if (_bgmFadeOutPlayer is { Playing: true })
+            {
+                StopAndDisposeFadeOutBgm();
+            }
+            else
+            {
+                _bgmPlayer.VolumeDb = 0f;
+            }
         }
     }
 
@@ -216,6 +249,12 @@ public partial class AudioController : Node
             AddChild(_bgmPlayer);
         }
 
+        if (_bgmFadeOutPlayer is null)
+        {
+            _bgmFadeOutPlayer = new AudioStreamPlayer { Name = "BgmFadeOutPlayer", Bus = BusBgm };
+            AddChild(_bgmFadeOutPlayer);
+        }
+
         if (_sfxPool.Count == 0)
         {
             for (int i = 0; i < SfxPoolSize; i++)
@@ -266,6 +305,12 @@ public partial class AudioController : Node
             _sfxStreams[key] = stream;
     }
 
+    public void RefreshActiveBgm()
+    {
+        if (_session is null) return;
+        ApplyBgmTheme(SectionPresentation.ThemeFor(_session.Story, _session.Simulation.Section));
+    }
+
     private void SwitchBgmForSection(int section)
     {
         if (_session is null) return;
@@ -274,27 +319,65 @@ public partial class AudioController : Node
 
     private void ApplyBgmTheme(BiomeTheme theme)
     {
-        string key = $"{theme.BgmOggPath}|{theme.BgmWavPath}";
+        string? selectedTrack = (_session is not null && _session.IsCompanionUnlocked)
+            ? _session.CompanionSettings.SelectedTrackId
+            : null;
+
+        string oggPath = theme.BgmOggPath;
+        string wavPath = theme.BgmWavPath;
+        if (MusicTrackPresentation.TryGetAudioPaths(selectedTrack, out string trackOgg, out string trackWav))
+        {
+            oggPath = trackOgg;
+            wavPath = trackWav;
+        }
+
+        string key = $"{oggPath}|{wavPath}";
         if (string.Equals(_loadedBgmKey, key, StringComparison.Ordinal) && _bgmStream is not null)
             return;
 
-        AudioStream? next = LoadOptionalBgm(theme.BgmOggPath, theme.BgmWavPath);
-        if (next is null && !string.Equals(theme.BgmOggPath, BgmResPath, StringComparison.Ordinal))
+        AudioStream? next = LoadOptionalBgm(oggPath, wavPath);
+        if (next is null && !string.Equals(oggPath, BgmResPath, StringComparison.Ordinal))
             next = LoadOptionalBgm(BgmResPath, BgmFallbackWavPath);
         if (next is null) return;
 
         bool wasPlaying = _bgmPlayer is { Playing: true };
+        if (wasPlaying && _bgmStream is not null && _bgmFadeOutPlayer is not null && !ReferenceEquals(_bgmStream, next))
+        {
+            StopAndDisposeFadeOutBgm();
+            _bgmFadeOutStream = _bgmStream;
+            _bgmFadeOutPlayer.Stream = _bgmFadeOutStream;
+            _bgmFadeOutPlayer.VolumeDb = _bgmPlayer!.VolumeDb;
+            _bgmFadeOutPlayer.Play(_bgmPlayer.GetPlaybackPosition());
+            _bgmCrossfade = 0f;
+        }
+        else
+        {
+            if (!ReferenceEquals(_bgmStream, next))
+                _bgmStream?.Dispose();
+            _bgmCrossfade = 1f;
+        }
+
         if (_bgmPlayer is not null)
         {
             _bgmPlayer.Stop();
             _bgmPlayer.Stream = next;
+            _bgmPlayer.VolumeDb = _bgmCrossfade < 1f ? -40f : 0f;
         }
-        if (!ReferenceEquals(_bgmStream, next))
-            _bgmStream?.Dispose();
         _bgmStream = next;
         _loadedBgmKey = key;
         if (wasPlaying && _bgmPlayer is not null)
             _bgmPlayer.Play();
+    }
+
+    private void StopAndDisposeFadeOutBgm()
+    {
+        if (_bgmFadeOutPlayer is not null && GodotObject.IsInstanceValid(_bgmFadeOutPlayer))
+        {
+            _bgmFadeOutPlayer.Stop();
+            _bgmFadeOutPlayer.Stream = null;
+        }
+        _bgmFadeOutStream?.Dispose();
+        _bgmFadeOutStream = null;
     }
 
     private AudioStream? LoadOptionalBgm(string oggPath, string wavFallbackPath)
@@ -470,6 +553,7 @@ public partial class AudioController : Node
             _bgmPlayer.Stop();
             _bgmPlayer.Stream = null;
         }
+        StopAndDisposeFadeOutBgm();
         foreach (var p in _sfxPool)
         {
             if (GodotObject.IsInstanceValid(p))

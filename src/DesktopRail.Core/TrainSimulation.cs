@@ -553,6 +553,20 @@ public sealed partial class TrainSimulation : IStoryHost
         return new SpendResult(true, SpendFailureReason.None, amount, Gears);
     }
 
+    /// <summary>금화 소비 가능 여부 검사(오르골 악보 등 금화 전용 소비처).</summary>
+    public bool CanSpendCoins(double amount) =>
+        amount > 0.0 && !double.IsNaN(amount) && !double.IsInfinity(amount) && Coins + 1e-9 >= amount;
+
+    /// <summary>오르골 악보 등 외부 금화 전용 소비처에서 금화를 안전하게 차감한다.</summary>
+    public bool TrySpendCoins(double amount)
+    {
+        if (!CanSpendCoins(amount))
+            return false;
+        Coins = Math.Max(0.0, Coins - amount);
+        StateMutated?.Invoke();
+        return true;
+    }
+
     /// <summary>
     /// 승무원을 합류시킨다(중복 ID 차단).
     /// 2026-11-28 오너 결정: 승무원 배치는 전면 무료이며, 합류 시 선호 구역(빈 자리 없으면 추천 구역)에 즉시 자동 배치한다.
