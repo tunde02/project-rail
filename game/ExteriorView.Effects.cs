@@ -190,14 +190,8 @@ public sealed partial class ExteriorView
         switch (zone)
         {
             case ZoneType.Engine:
-            {
-                // 기관차 화실 하부 레일 반사광(따뜻한 주황빛 명멸)
-                var fireboxPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.26f, destRect.End.Y - 9f * scale);
-                float r = (13f + buffLevel * 5f) * scale;
-                canvas.DrawCircle(fireboxPos, r, new Color(1.0f, 0.52f, 0.18f, alpha * 0.85f));
-                canvas.DrawCircle(fireboxPos, r * 0.45f, new Color(1.0f, 0.80f, 0.36f, alpha * 0.95f));
+                DrawEngineCarAlive(canvas, destRect, buffLevel, scale);
                 break;
-            }
             case ZoneType.Fuel:
                 DrawFuelCarAlive(canvas, destRect, buffLevel, scale);
                 break;
@@ -207,6 +201,92 @@ public sealed partial class ExteriorView
             case ZoneType.Workshop:
                 DrawWorkshopCarAlive(canvas, destRect, buffLevel, scale);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// 기관차(car_engine.png):
+    /// - 운전실 창문 2개 내부 화실 불빛 일렁임 + 기관사 실루엣 + 느린 창문 빛 반사
+    /// - 상단 황동 안전 밸브/기적에서 간헐적으로 새어 나오는 가는 압력 김
+    /// - 황동 돔 2개 위를 은은하게 스치는 광택 반짝임 + 화실 하부 반사광
+    /// </summary>
+    private void DrawEngineCarAlive(CanvasItem canvas, Rect2 r, float buffLevel, float scale)
+    {
+        float flicker = 0.76f + 0.24f * Mathf.Sin(_animTime * 5.2f);
+        float alpha = (0.08f + buffLevel * 0.12f) * flicker;
+
+        // 1) 화실 하부 레일 반사광(따뜻한 주황빛 명멸)
+        var fireboxPos = new Vector2(r.Position.X + r.Size.X * 0.26f, r.End.Y - 9f * scale);
+        float fr = (13f + buffLevel * 5f) * scale;
+        canvas.DrawCircle(fireboxPos, fr, new Color(1.0f, 0.52f, 0.18f, alpha * 0.85f));
+        canvas.DrawCircle(fireboxPos, fr * 0.45f, new Color(1.0f, 0.80f, 0.36f, alpha * 0.95f));
+
+        // 2) 운전실 창문 2개(u=0.194, 0.280 / v=0.30..0.46): 화실 불빛 + 기관사 실루엣 + 느린 반사광
+        float[] cabUs = { 0.194f, 0.280f };
+        float cabTopY = r.Position.Y + r.Size.Y * 0.305f;
+        float cabH = r.Size.Y * 0.155f;
+        float cabW = r.Size.X * 0.060f;
+        var cabSilCol = new Color(0.28f, 0.13f, 0.08f, 0.58f);
+
+        for (int i = 0; i < cabUs.Length; i++)
+        {
+            float cx = r.Position.X + r.Size.X * cabUs[i];
+            float wx = cx - cabW * 0.5f;
+            var wRect = new Rect2(wx, cabTopY, cabW, cabH);
+
+            // 화실 쪽에서 비치는 따뜻한 주황빛 호흡
+            float cabPulse = 0.70f + 0.30f * Mathf.Sin(_animTime * (4.8f + buffLevel * 3f) + i * 1.3f);
+            canvas.DrawRect(wRect, new Color(1.0f, 0.68f, 0.26f, (0.09f + buffLevel * 0.11f) * cabPulse));
+
+            // 오른쪽(앞쪽) 운전실 창문에 전방을 주시하며 가끔 움직이는 기관사 실루엣
+            if (i == 1)
+            {
+                float lean = Mathf.Sin(_animTime * 1.4f) > 0.65f ? 1.1f * scale : 0f;
+                float headR = MathF.Max(1.4f, 1.9f * scale);
+                float sx = cx + 0.5f * scale + lean * 0.4f;
+                float sy = cabTopY + cabH * 0.46f + lean * 0.35f;
+                canvas.DrawCircle(new Vector2(sx, sy), headR, cabSilCol);
+                canvas.DrawRect(new Rect2(sx - headR * 1.15f, sy + headR * 0.7f, headR * 2.3f, cabTopY + cabH - (sy + headR * 0.7f)), cabSilCol);
+            }
+
+            DrawWindowGlintSlide(canvas, wRect, 0.05f + i * 0.06f, scale, new Color(1.0f, 0.94f, 0.78f, 0.24f));
+        }
+
+        // 3) 상단 황동 안전 밸브/기적(u=0.408, v=0.085)에서 간헐적으로 피어오르는 가는 압력 김
+        float valveCycle = (_animTime * (0.22f + buffLevel * 0.18f)) % 1.0f;
+        if (valveCycle < 0.32f)
+        {
+            float vt = valveCycle / 0.32f; // 0..1
+            var valveOrigin = new Vector2(r.Position.X + r.Size.X * 0.408f, r.Position.Y + r.Size.Y * 0.085f);
+            float windDrift = LastSpeedPx > 4f * scale ? -vt * 12f * scale : -vt * 2f * scale;
+            for (int w = 0; w < 3; w++)
+            {
+                float wt = Mathf.Clamp(vt - w * 0.16f, 0f, 1f);
+                if (wt <= 0f) continue;
+                float wx = valveOrigin.X + windDrift * wt - w * 1.4f * scale;
+                float wy = valveOrigin.Y - wt * (10f + w * 2.5f) * scale;
+                float ws = (1.6f + wt * 2.4f) * scale;
+                float wa = Mathf.Sin(wt * MathF.PI) * 0.48f;
+                canvas.DrawRect(new Rect2(Mathf.Round(wx - ws * 0.5f), Mathf.Round(wy - ws * 0.5f), Mathf.Round(ws), Mathf.Round(ws)),
+                    new Color(0.96f, 0.94f, 0.90f, wa));
+            }
+        }
+
+        // 4) 황동 돔 2개(u=0.408, 0.568) 위를 천천히 스치는 금속 광택 반짝임
+        if (LastSpeedPx > 6f * scale)
+        {
+            float[] domeUs = { 0.408f, 0.568f };
+            for (int d = 0; d < domeUs.Length; d++)
+            {
+                float gp = ((_animTime * 0.16f) + d * 0.28f) % 1.0f;
+                if (gp > 0.16f) continue;
+                float gt = gp / 0.16f;
+                float gx = r.Position.X + r.Size.X * (domeUs[d] + 0.028f - gt * 0.056f);
+                float gy = r.Position.Y + r.Size.Y * (d == 0 ? 0.24f : 0.26f);
+                float ga = Mathf.Sin(gt * MathF.PI) * 0.42f;
+                canvas.DrawRect(new Rect2(Mathf.Round(gx), Mathf.Round(gy), MathF.Max(1.4f, 2f * scale), MathF.Round(7f * scale)),
+                    new Color(1.0f, 0.96f, 0.80f, ga));
+            }
         }
     }
 
@@ -320,8 +400,8 @@ public sealed partial class ExteriorView
                 canvas.DrawRect(new Rect2(sx - headR * 1.2f, winBotY - winH * 0.19f, headR * 2.4f, winH * 0.19f), new Color(silCol.R, silCol.G, silCol.B, 0.42f));
             }
 
-            // 2) 주행 중 창문 유리를 앞→뒤로 훑고 지나가는 대각선 빛 반사 슬라이드
-            DrawWindowGlintSlide(canvas, new Rect2(wx, winTopY, winW, winH), i * 0.14f, scale, new Color(1.0f, 0.96f, 0.82f, 0.34f));
+            // 2) 주행 중 창문 유리를 앞→뒤로 은은하게 스쳐 지나가는 빛 반사 슬라이드
+            DrawWindowGlintSlide(canvas, new Rect2(wx, winTopY, winW, winH), i * 0.08f, scale, new Color(1.0f, 0.96f, 0.82f, 0.24f));
         }
     }
 
@@ -405,26 +485,27 @@ public sealed partial class ExteriorView
                 canvas.DrawRect(wRect, new Color(0.45f, 0.98f, 0.86f, buffLevel * 0.14f));
             }
 
-            DrawWindowGlintSlide(canvas, wRect, 0.25f + i * 0.12f, scale, new Color(0.86f, 1.0f, 0.96f, 0.30f));
+            DrawWindowGlintSlide(canvas, wRect, 0.25f + i * 0.07f, scale, new Color(0.86f, 1.0f, 0.96f, 0.22f));
         }
     }
 
     /// <summary>
-    /// 주행 중 객차 창문 유리를 앞(우)→뒤(좌)로 빠르게 스쳐 지나가는 대각선 빛 반사 슬라이드.
+    /// 주행 중 객차 창문 유리를 앞(우)→뒤(좌)로 천천히, 간헐적으로 스쳐 지나가는 빛 반사 슬라이드.
     /// </summary>
     private void DrawWindowGlintSlide(CanvasItem canvas, Rect2 winRect, float phaseOffset, float scale, Color glintColor)
     {
         if (LastSpeedPx < 8f * scale)
             return;
 
-        float cycleSec = Mathf.Clamp(115f * scale / MathF.Max(10f, LastSpeedPx), 0.75f, 2.4f);
+        // 약 5~8.5초 간격으로 드물게 발생하고, 통과 시간도 약 0.9~1.5초로 느리고 부드럽게 이동
+        float cycleSec = Mathf.Clamp(440f * scale / MathF.Max(10f, LastSpeedPx), 5.0f, 8.5f);
         float p = ((_animTime / cycleSec) + phaseOffset) % 1.0f;
-        // 주기의 앞 24% 동안만 창문을 가로지르며 스쳐 지나감
-        if (p > 0.24f)
+        const float activeWindow = 0.18f;
+        if (p > activeWindow)
             return;
 
-        float t = p / 0.24f; // 0(우측 끝) -> 1(좌측 끝)
-        float bandW = MathF.Max(2.2f, winRect.Size.X * 0.22f);
+        float t = p / activeWindow; // 0(우측 끝) -> 1(좌측 끝)
+        float bandW = MathF.Max(2.2f, winRect.Size.X * 0.24f);
         float gx = Mathf.Lerp(winRect.End.X - bandW * 0.3f, winRect.Position.X - bandW * 0.7f, t);
         float x0 = Mathf.Clamp(gx, winRect.Position.X, winRect.End.X);
         float x1 = Mathf.Clamp(gx + bandW, winRect.Position.X, winRect.End.X);
