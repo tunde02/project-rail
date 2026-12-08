@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using DesktopRail.Core;
 using DesktopRail.Core.Story;
 using Godot;
@@ -9,6 +11,48 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
+    private void OpenGirlCasualChat()
+    {
+        if (_cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium)
+            return;
+        if (_bubble.IsOpen)
+            return;
+
+        if (_bubble.IsCasualOpen)
+        {
+            AudioController.TryPlaySfx("page_turn");
+            OnDialogueBubbleAdvance();
+            return;
+        }
+
+        var crewIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < Sim.Crew.Count; i++)
+            crewIds.Add(Sim.Crew[i].Id);
+
+        var ctx = new GirlChatContext(
+            GirlMoodState: Story.GirlMoodState,
+            MotionState: Sim.MotionState,
+            Section: Sim.Section,
+            Flags: Story.Flags,
+            CrewIds: crewIds,
+            LocalHour: DateTime.Now.Hour);
+
+        var entry = _girlChat.PickNext(ctx, _rng);
+        if (entry is null)
+            return;
+
+        var presentation = _girlChat.ToPresentation(entry, Sim.ElapsedSeconds);
+        if (_bubble.OpenCasual(presentation))
+        {
+            AudioController.TryPlaySfx("ui_click");
+            _bubble.Update(0f, _session, canDisplay: true);
+            UpdateBadgeLayout();
+            UpdateControlUiLayout(0f);
+            UpdateHoverAndClickThrough(0.1f, force: true);
+            QueueRedraw();
+        }
+    }
+
     private void OnDialogueBubbleAdvance()
     {
         if (_cutscene.IsActive) return;

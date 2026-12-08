@@ -135,6 +135,7 @@
 | 51 | 11-29 | [외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링](2026-11-29_외부뷰-단일진실소스-선로투영-리팩터링.md) | Gemini(Antigravity 메인) | 이중 상태 머신(`ArrivalSequence`/`ArrivalPreview`) 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`TrackProjection`) 도입, `ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·경고 0 |
 | 52 | 11-29 | [콘텐츠 확장 대비 구조 개편·5분/1.5h 페이싱 재조정 및 0구간 신규 3×3 스토리](2026-11-29_콘텐츠-확장-구조-개편과-0구간-스토리-페이싱-재조정.md) | Gemini(Antigravity 메인) + Claude Opus 교차 검토(11회차) | 자원 실측(CPU 0.13%·RAM 343MB) + SRP 재분석 + Claude 검토 20건 반영(18 즉시·2 오너 결정 1-A/2-A): `Main.Persistence` 3파일 분리·다장 로더·`portraitKey`·`BiomeTheme`·`루카→브람` 전수 개명·0구간 5분/1.5h 3×3 스토리(B'안) 및 도감 개편, 288/288 PASS·경고 0 |
 | 53 | 11-29 | [뷰 전환 렌더링 3종 정량 비교와 고정 크기 투명 창(`fixed-canvas`) 승격](2026-11-29_뷰-전환-정량-비교와-고정-크기-투명-창.md) | Gemini(Antigravity 메인) + Claude Opus 교차 검토(12·13회차) | Phase A 측정 하네스(`perf_sysmon`/`bench_resize`, 절전 방지·자식 PID 추적) + Phase B `fixed-canvas`(GL 시저 클리핑·0.20초 스르륵·황동 테두리·`cmd.exe` `=` 버그 수정), Claude 검토 18+16건 반영, 3종 본 측정(61회)으로 섬광 59%→0%·`apply_ms` 6배 단축 입증 후 기본 승격, 테스트 288→298·경고 0 |
+| 54 | 12-08 | [우클릭 메뉴 재정리 · 확대 뷰 패널 버튼 좌측 이동 · 태엽 소녀 일상 대화 추가](2026-12-08_우클릭-메뉴-정리-확대뷰-좌측-배치-일상-대화.md) | Gemini(Antigravity 메인) | 우클릭 메뉴 6그룹 재정리, 확대 뷰 `[◀ 패널]` 좌상단 이동·힌트 갱신, 상황 반응형 일상 대화(`GirlChatCatalog`·`girl_chat.json` 28종·4곳 진입 경로·스토리 무부작용), 테스트 298→303·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "chat_common_clockwork",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "오늘도 제 태엽 소리가 일정하네요. 어딘가 걸리는 곳 없이 잘 돌아가고 있어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "내가 깎은 톱니가 하루아침에 어긋날 리 없지. ……그래도 이상한 소리 나면 바로 말해."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_tea",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "선생님, 차가 또 식고 있어요. 공방에 계실 때랑 똑같이 물만 끓여 놓고 잊어버리시네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "이건 식혀 마시는 취향이라고 몇 번을 말해. ……알았어, 한 모금 마시지."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_rhythm",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "선로 이음매를 지날 때마다 들리는 박자가 참 규칙적이에요. 듣고 있으면 마음이 차분해지는 기분이 들어요."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_tools",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "공방 선반 위에 흩어져 있던 스패너들, 제가 크기별로 정리해 뒀어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "어쩐지 손 뻗으면 바로 집히던 게 안 보이더라니…… 알았어, 고맙다."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_clouds",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "고가선 위에서 보는 구름은 공방 지붕 너머로 보던 것보다 훨씬 가까이 흘러가네요. 손 뻗으면 닿을 것 같아요."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_keys",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "바깥에서 들려오는 타자 소리가 오늘도 경쾌하네요. 그 박자에 맞춰서 우리 열차도 조금씩 더 힘차게 달리는 것 같아요."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_brass",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "창틀 황동에 저녁빛이 비치면 아주 따뜻한 색이 돼요. 닦아 두길 잘했네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_common_notebook",
+      "title": "태엽 소녀와의 대화",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "오늘 만난 사람들 이야기를 작은 수첩에 적어 두고 있어요. 나중에 다시 펼쳐 보면 분명 새로운 느낌이 들겠죠."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_emotionless_1",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "사람들은 왜 같은 풍경을 보고도 어떤 날은 웃고, 어떤 날은 한숨을 쉴까요? 아직은 잘 모르겠어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "지금 당장 알 필요 없어. 그냥 눈으로 보고 기억해 둬. 답은 나중에 네 안에서 굴러 나올 테니까."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_emotionless_2",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "제 표정이 늘 똑같아 보인다고 하셨죠. 그래도 가끔은 창밖을 볼 때 태엽이 살짝 다르게 울리는 것 같기도 해요."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_observing_1",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["observing"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "요즘은 승강장에 서 있는 사람들 얼굴을 자꾸 보게 돼요. 누군가를 기다리는 눈빛이랑, 반가워하는 눈빛은 조금 다르더라고요."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_observing_2",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["observing"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "선생님, 누군가 웃는 걸 보면 옆에 있는 사람도 같이 입꼬리가 올라가는 건…… 일종의 공명 현상일까요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "공명이라, 제법 그럴싸한 표현인데. 뭐, 틀린 말도 아니지."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_stirring_1",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["stirring"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "가끔 가슴 쪽 태엽이 평소보다 반 박자 빠르게 뛰는 날이 있어요. 고장은 아닌데…… 이상하게 기분이 나쁘지 않아요."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_stirring_2",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["stirring"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "아까 저도 모르게 또 콧노래를 흥얼거렸어요. 이제는 어떤 멜로디인지 조금 기억날 것 같기도 해요."
+        }
+      ]
+    },
+    {
+      "id": "chat_state_joy_1",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "이렇게 말 걸어 주시면 가슴 안쪽이 간질간질해요. 이제는 알아요, 이걸 반갑다고 하는 거죠?"
+        }
+      ]
+    },
+    {
+      "id": "chat_state_joy_2",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "오늘 창밖 노을이 참 예쁘네요! 다음 역에서는 또 어떤 재미있는 사람을 만나게 될까요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "감정 하나 열렸다고 아주 수다쟁이가 다 됐군. ……그래, 나쁘지 않아."
+        }
+      ]
+    },
+    {
+      "id": "chat_motion_running_1",
+      "title": "태엽 소녀와의 대화",
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "창밖으로 가로등 불빛이 줄지어 스쳐 지나가고 있어요. 열차가 달릴 때만 볼 수 있는 풍경이네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_motion_running_2",
+      "title": "태엽 소녀와의 대화",
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "보일러 증기 소리가 아주 안정적이에요. 다음 역까지도 부드럽게 도착할 수 있겠네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_motion_station_1",
+      "title": "태엽 소녀와의 대화",
+      "motionStates": ["docked", "staying"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "역에 잠시 멈춰 서니 승강장 웅성거림이 들려와요. 가끔은 이렇게 숨을 고르는 시간도 좋네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_motion_staying_1",
+      "title": "태엽 소녀와의 대화",
+      "motionStates": ["staying"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "여기에 조금 더 머무르시기로 했네요. 서두를 것 없으니 석탄도 살펴보고 천천히 출발해요."
+        }
+      ]
+    },
+    {
+      "id": "chat_motion_stalled_1",
+      "title": "태엽 소녀와의 대화",
+      "motionStates": ["stalled"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "석탄이 다 떨어져서 잠시 선로 위에 쉬고 있어요. 바퀴가 멈추니까 오히려 바람 소리가 더 잘 들리네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "낭만적인 소리 하고 있을 때가 아니야. 예비 연료 모이는 대로 바로 출발한다."
+        }
+      ]
+    },
+    {
+      "id": "chat_crew_bram",
+      "title": "태엽 소녀와의 대화",
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "브람 아저씨가 밸브를 손봐 주신 뒤로 기관실 진동이 훨씬 부드러워졌어요. 역시 베테랑은 다르네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_crew_clara",
+      "title": "태엽 소녀와의 대화",
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "클라라 씨가 객차 승객들에게 따뜻한 차를 나눠 주고 있어요. 덕분에 차 안 공기가 한결 포근해졌네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_crew_marta",
+      "title": "태엽 소녀와의 대화",
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "마르타 씨가 오븐을 켤 때마다 공방까지 고소한 빵 냄새가 넘어와요. 선생님도 아까 몰래 한 조각 드신 거 다 봤어요."
+        }
+      ]
+    },
+    {
+      "id": "chat_time_morning",
+      "title": "태엽 소녀와의 대화",
+      "timeBands": ["morning"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "좋은 아침이에요. 오늘 하루도 천천히 태엽을 감듯 차분하게 시작해 봐요."
+        }
+      ]
+    },
+    {
+      "id": "chat_time_afternoon",
+      "title": "태엽 소녀와의 대화",
+      "timeBands": ["afternoon"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "오후가 되면 조금 나른해지기 마련이죠. 잠깐 어깨를 펴고 물 한 잔 마시는 건 어때요?"
+        }
+      ]
+    },
+    {
+      "id": "chat_time_evening",
+      "title": "태엽 소녀와의 대화",
+      "timeBands": ["evening"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "바깥도 어느새 저녁 무렵이네요. 우리 열차가 달리는 황혼 고가선이랑 시간이 딱 맞아떨어졌어요."
+        }
+      ]
+    },
+    {
+      "id": "chat_time_latenight",
+      "title": "태엽 소녀와의 대화",
+      "timeBands": ["late_night"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "벌써 밤이 많이 깊었어요. 열차는 제가 잘 보고 있을 테니 너무 무리하지 마세요."
+        }
+      ]
+    }
+  ]
+}

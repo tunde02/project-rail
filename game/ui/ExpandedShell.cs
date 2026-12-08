@@ -10,6 +10,7 @@ namespace DesktopRail.Game;
 public partial class ExpandedShell : Control
 {
     public event Action<int>? TabSelected; // 0:Interior, 1:Journal, 2:Crew, 3:Resource, 4:Codex
+    public event Action? TalkPressed;
     public event Action? StayPressed;
     public event Action? ExteriorPressed;
     public event Action? CloseLeftPressed;
@@ -23,6 +24,7 @@ public partial class ExpandedShell : Control
     private readonly Button?[] _tabBtns = new Button?[5];
     private Label? _summaryLabel;
     private Control? _devSpacer;
+    private Button? _talkBtn;
     private Button? _stayBtn;
     private Button? _exteriorBtn;
     private Button? _closeBtn;
@@ -65,6 +67,7 @@ public partial class ExpandedShell : Control
         _tabBtns[4] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabCodex");
         _summaryLabel = GetNodeOrNull<Label>("HeaderBar/HeaderHBox/SummaryLabel");
         _devSpacer = GetNodeOrNull<Control>("HeaderBar/HeaderHBox/DevSpacer");
+        _talkBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TalkButton");
         _stayBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/StayButton");
         _exteriorBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/ExteriorButton");
         _closeBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/CloseButton");
@@ -85,6 +88,12 @@ public partial class ExpandedShell : Control
             }
         }
 
+        if (_talkBtn is not null)
+        {
+            _talkBtn.FocusMode = FocusModeEnum.None;
+            _talkBtn.Pressed += OnTalkPressed;
+            _talkBtn.GuiInput += OnPassthroughGuiInput;
+        }
         if (_stayBtn is not null)
         {
             _stayBtn.FocusMode = FocusModeEnum.None;
@@ -111,6 +120,7 @@ public partial class ExpandedShell : Control
     public override void _ExitTree()
     {
         if (_headerBar is not null) _headerBar.GuiInput -= OnPassthroughGuiInput;
+        if (_talkBtn is not null) { _talkBtn.Pressed -= OnTalkPressed; _talkBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_stayBtn is not null) { _stayBtn.Pressed -= OnStayPressed; _stayBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_exteriorBtn is not null) { _exteriorBtn.Pressed -= OnExteriorPressed; _exteriorBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_closeBtn is not null) { _closeBtn.Pressed -= OnClosePressed; _closeBtn.GuiInput -= OnCloseGuiInput; }
@@ -218,6 +228,15 @@ public partial class ExpandedShell : Control
         if (_devSpacer is not null)
             _devSpacer.CustomMinimumSize = new Vector2(Mathf.Round(70f * scale), 1f);
 
+        if (_talkBtn is not null)
+        {
+            _talkBtn.CustomMinimumSize = new Vector2(Mathf.Round(52f * scale), hdrH);
+            _talkBtn.AddThemeFontSizeOverride("font_size", btnFs);
+            _talkBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+            _talkBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
+            _talkBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
+            _talkBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
+        }
         if (_stayBtn is not null)
         {
             _stayBtn.CustomMinimumSize = new Vector2(Mathf.Round(80f * scale), hdrH);
@@ -358,6 +377,7 @@ public partial class ExpandedShell : Control
         }
     }
 
+    private void OnTalkPressed() => TalkPressed?.Invoke();
     private void OnStayPressed() => StayPressed?.Invoke();
     private void OnExteriorPressed() => ExteriorPressed?.Invoke();
     private void OnClosePressed() => CloseLeftPressed?.Invoke();

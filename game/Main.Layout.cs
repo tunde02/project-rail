@@ -133,7 +133,7 @@ public partial class Main
 
         // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
         _expandedRect = _expandedContentRect = new Rect2();
-        _exteriorReturnBtnRect = _devBtnRect = _mediumRect = new Rect2();
+        _exteriorReturnBtnRect = _exteriorTalkBtnRect = _devBtnRect = _mediumRect = new Rect2();
 
         if (state == DockState.Collapsed)
         {
@@ -181,7 +181,8 @@ public partial class Main
 
             if (!_cutscene.IsActive && _view == ActiveView.ExteriorView)
             {
-                _exteriorReturnBtnRect = new Rect2(_winSize.X - Px(88), Px(10), Px(76), Px(24));
+                _exteriorReturnBtnRect = new Rect2(Px(12), Px(10), Px(76), Px(24));
+                _exteriorTalkBtnRect = new Rect2(_exteriorReturnBtnRect.End.X + Px(6), Px(10), Px(68), Px(24));
             }
 
             if (_devStoryMode)
@@ -189,12 +190,12 @@ public partial class Main
                 float devW = Px(64), devH = Px(22);
                 if (isPanelExpanded)
                 {
-                    float devX = _expandedRect.End.X - Px(254);
+                    float devX = _expandedRect.End.X - Px(312);
                     _devBtnRect = new Rect2(devX, _expandedRect.Position.Y + Px(9), devW, devH);
                 }
                 else if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _exteriorReturnBtnRect.Size.X > 1f)
                 {
-                    _devBtnRect = new Rect2(_exteriorReturnBtnRect.Position.X - devW - Px(6), Px(11), devW, devH);
+                    _devBtnRect = new Rect2(_winSize.X - devW - Px(14), Px(10), devW, devH);
                 }
                 else if (state == DockState.Expanded)
                 {
@@ -500,7 +501,7 @@ public partial class Main
     /// <summary>
     /// 창 상태 × 뷰 모드 × 클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2절, 2026-11-26 반투명 제거). 창은 늘 불투명이다.
     /// - 최소화 뷰(Collapsed): 64×64 미니 탭 위만 클릭 수신(드래그 중에는 계속 수신).
-    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView)·확장 5탭·컷신 재생 중: 창 전체 클릭 수신(외부 뷰는 커서 진입 시 우상단 [◀ 패널] 페이드인).
+    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView)·확장 5탭·컷신 재생 중: 창 전체 클릭 수신(외부 뷰는 커서 진입 시 좌상단 [◀ 패널] 페이드인).
     ///   패널·컷신 카드 바깥 여백도 불투명한 풍경이 그려지므로 투과하지 않는다(2026-11-27 오너 버그 보고, 반투명 시절 규칙의 잔재).
     /// </summary>
     private void UpdateHoverAndClickThrough(float dt, bool force = false)

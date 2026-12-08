@@ -17,7 +17,7 @@ namespace DesktopRail.Game;
 /// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12·14절).
 /// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드. 스토리 대화는 알림만 띄우고 정차를 늘리지 않는다(PHASE3E_TECH 3.1절).
 /// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 창 위 휠클릭 = 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, V1_V2_TECH).
-/// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 우상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
+/// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 좌상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
 /// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김. 패널 밖 여백도 클릭을 받는다(2026-11-27, 클릭 투과는 최소화 뷰 미니 탭 바깥에만).
 /// - 최소화 뷰(접힘 미니 탭, 208×64dp): 좌측 4구역 스펙트럼 + 우측 다음 역 진행 막대·자원 현황. 드래그 이동(위치 저장), 좌클릭 일반 뷰, 휠클릭 중간 뷰.
 /// - 중간 뷰(Medium, 480×160dp): 기관차 앞부분 중심 + 정류장 역명판 전체 표시 + 기차 앞쪽 여백 말풍선 사연 알림. 드래그 이동(위치 저장), 배경 좌클릭 무시(오너 결정 D-V1-1 B), 휠클릭 일반 뷰.
@@ -43,6 +43,7 @@ public partial class Main : Node2D
     }
     private enum ViewMenuId
     {
+        TalkToGirl = 200,
         ToNormal = 201,
         ToInterior,
         ToJournal,
@@ -126,6 +127,7 @@ public partial class Main : Node2D
     private readonly HoverTooltip _tooltip = new();
     private readonly CutsceneOverlay _cutscene = new();
     private readonly DialogueBubble _bubble = new();
+    private GirlChatCatalog _girlChat = GirlChatCatalog.Empty;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     private UiGlossary _glossary = null!;
@@ -165,6 +167,7 @@ public partial class Main : Node2D
     private Rect2 _expandedRect;
     private Rect2 _expandedContentRect;
     private Rect2 _exteriorReturnBtnRect;
+    private Rect2 _exteriorTalkBtnRect;
     private Rect2 _sceneBadgeRect;
     /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
     private Rect2 _dialogueBadgeRect;

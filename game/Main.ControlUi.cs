@@ -58,6 +58,7 @@ public partial class Main
             _compactHud = compactPacked.Instantiate<CompactHud>();
             _compactHud.HandleLeftPressed += OnCompactHandleLeft;
             _compactHud.HandleRightPressed += OnCompactHandleRight;
+            _compactHud.TalkPressed += OpenGirlCasualChat;
             _compactHud.StayPressed += OnCompactStayPressed;
             _compactHud.ExteriorPressed += OnCompactExteriorPressed;
             _compactHud.ContextMenuRequested += ShowViewContextMenu;
@@ -75,6 +76,7 @@ public partial class Main
             _hudOverlays.SceneBadgePressed += OnSceneBadgePressed;
             _hudOverlays.JournalBadgePressed += OnJournalBadgePressed;
             _hudOverlays.ExteriorReturnPressed += SwitchToLastPanelView;
+            _hudOverlays.ExteriorTalkPressed += OpenGirlCasualChat;
             _hudOverlays.DevButtonPressed += ShowDevMenu;
             _hudOverlays.ContextMenuRequested += ShowViewContextMenu;
             _hudOverlays.MiddleClickRequested += CycleViewByMiddleClick;
@@ -163,6 +165,7 @@ public partial class Main
         {
             _expandedShell = shellPacked.Instantiate<ExpandedShell>();
             _expandedShell.TabSelected += OnExpandedTabSelected;
+            _expandedShell.TalkPressed += OpenGirlCasualChat;
             _expandedShell.StayPressed += OnCompactStayPressed;
             _expandedShell.ExteriorPressed += OnExpandedExteriorPressed;
             _expandedShell.CloseLeftPressed += SwitchToNormalBar;
@@ -566,6 +569,7 @@ public partial class Main
                     isPureExterior ? new Rect2() : _journalBadgeRect,
                     isPureExterior ? 0 : UnreadDialogueBadgeCount(),
                     _exteriorReturnBtnRect,
+                    _exteriorTalkBtnRect,
                     _exteriorReturnAlpha,
                     !_cutscene.IsActive && _view == ActiveView.ExteriorView,
                     isPureExterior,
@@ -676,6 +680,7 @@ public partial class Main
         {
             _compactHud.HandleLeftPressed -= OnCompactHandleLeft;
             _compactHud.HandleRightPressed -= OnCompactHandleRight;
+            _compactHud.TalkPressed -= OpenGirlCasualChat;
             _compactHud.StayPressed -= OnCompactStayPressed;
             _compactHud.ExteriorPressed -= OnCompactExteriorPressed;
             _compactHud.ContextMenuRequested -= ShowViewContextMenu;
@@ -687,6 +692,7 @@ public partial class Main
             _hudOverlays.SceneBadgePressed -= OnSceneBadgePressed;
             _hudOverlays.JournalBadgePressed -= OnJournalBadgePressed;
             _hudOverlays.ExteriorReturnPressed -= SwitchToLastPanelView;
+            _hudOverlays.ExteriorTalkPressed -= OpenGirlCasualChat;
             _hudOverlays.DevButtonPressed -= ShowDevMenu;
             _hudOverlays.ContextMenuRequested -= ShowViewContextMenu;
             _hudOverlays.MiddleClickRequested -= CycleViewByMiddleClick;
@@ -706,6 +712,7 @@ public partial class Main
         if (_expandedShell is not null)
         {
             _expandedShell.TabSelected -= OnExpandedTabSelected;
+            _expandedShell.TalkPressed -= OpenGirlCasualChat;
             _expandedShell.StayPressed -= OnCompactStayPressed;
             _expandedShell.ExteriorPressed -= OnExpandedExteriorPressed;
             _expandedShell.CloseLeftPressed -= SwitchToNormalBar;

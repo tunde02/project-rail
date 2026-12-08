@@ -135,6 +135,12 @@ size_flags_vertical = 8
 mouse_filter = 2
 alignment = 2
 
+[node name="TalkButton" type="Button" parent="BgPanel/RootVBox/BodyRow/ButtonCol"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "대화"
+
 [node name="StayButton" type="Button" parent="BgPanel/RootVBox/BodyRow/ButtonCol"]
 layout_mode = 2
 focus_mode = 0

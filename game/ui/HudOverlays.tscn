@@ -32,6 +32,12 @@ focus_mode = 0
 mouse_filter = 0
 text = "◀ 패널"
 
+[node name="ExteriorTalkButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "💬 대화"
+
 [node name="DevButton" type="Button" parent="."]
 visible = false
 focus_mode = 0
@@ -54,4 +60,4 @@ visible = false
 focus_mode = 0
 mouse_filter = 2
 horizontal_alignment = 2
-text = "우클릭: 뷰 메뉴  |  우상단 [◀ 패널]: 복귀"
+text = "우클릭: 뷰 메뉴  |  좌상단 [◀ 패널]: 복귀"

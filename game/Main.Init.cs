@@ -104,6 +104,7 @@ public partial class Main
     {
         var chapters = LoadStoryChapters(out _storyLoadError);
         var codexChapters = LoadCodexChapters();
+        _girlChat = LoadGirlChatCatalog();
         // L-4: 시작 시 스토리-도감 교차 검증 결과를 경고 로그로 남기고, 중복 ID 등 생성 예외 시 빈 도감으로 안전 폴백
         var codexValidationErrors = CodexLoader.Validate(codexChapters, chapters);
         for (int i = 0; i < codexValidationErrors.Count; i++)
@@ -174,6 +175,25 @@ public partial class Main
         }
 
         return null;
+    }
+
+    private static GirlChatCatalog LoadGirlChatCatalog()
+    {
+        try
+        {
+            string? json = TryReadResOrAdjacentJson("res://data/girl_chat.json", "girl_chat.json");
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                GD.PushWarning("일상 대화 파일(girl_chat.json)을 찾을 수 없습니다.");
+                return GirlChatCatalog.Empty;
+            }
+            return GirlChatCatalog.LoadFromJson(json);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"일상 대화 카탈로그 로드 실패(비활성): {e.Message}");
+            return GirlChatCatalog.Empty;
+        }
     }
 
     private static IReadOnlyList<StoryChapterData> LoadStoryChapters(out string? loadError)

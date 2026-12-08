@@ -13,6 +13,7 @@ public partial class HudOverlays : Control
     public event Action? SceneBadgePressed;
     public event Action? JournalBadgePressed;
     public event Action? ExteriorReturnPressed;
+    public event Action? ExteriorTalkPressed;
     public event Action? DevButtonPressed;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
@@ -21,6 +22,7 @@ public partial class HudOverlays : Control
     private Button? _sceneBtn;
     private Button? _journalBtn;
     private Button? _exteriorReturnBtn;
+    private Button? _exteriorTalkBtn;
     private Button? _devBtn;
     private PanelContainer? _statusBanner;
     private Label? _statusLabel;
@@ -49,6 +51,7 @@ public partial class HudOverlays : Control
         _sceneBtn = GetNodeOrNull<Button>("SceneBadgeButton");
         _journalBtn = GetNodeOrNull<Button>("JournalBadgeButton");
         _exteriorReturnBtn = GetNodeOrNull<Button>("ExteriorReturnButton");
+        _exteriorTalkBtn = GetNodeOrNull<Button>("ExteriorTalkButton");
         _devBtn = GetNodeOrNull<Button>("DevButton");
         _statusBanner = GetNodeOrNull<PanelContainer>("StatusBanner");
         _statusLabel = GetNodeOrNull<Label>("StatusBanner/StatusLabel");
@@ -58,6 +61,7 @@ public partial class HudOverlays : Control
         WireButton(_sceneBtn, OnScenePressed);
         WireButton(_journalBtn, OnJournalPressed);
         WireButton(_exteriorReturnBtn, OnExteriorReturnPressed);
+        WireButton(_exteriorTalkBtn, OnExteriorTalkPressed);
         if (_devBtn is not null)
         {
             _devBtn.FocusMode = FocusModeEnum.None;
@@ -75,6 +79,7 @@ public partial class HudOverlays : Control
         UnwireButton(_sceneBtn, OnScenePressed);
         UnwireButton(_journalBtn, OnJournalPressed);
         UnwireButton(_exteriorReturnBtn, OnExteriorReturnPressed);
+        UnwireButton(_exteriorTalkBtn, OnExteriorTalkPressed);
         if (_devBtn is not null)
         {
             _devBtn.Pressed -= OnDevPressed;
@@ -147,6 +152,7 @@ public partial class HudOverlays : Control
         _returnStyle = MakeBox(new Color(0.11f, 0.10f, 0.16f, 0.86f), new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, 0.85f), b1);
         _returnHoverStyle = MakeBox(new Color(0.20f, 0.17f, 0.26f, 0.96f), UiStyle.BrassBright, b1);
         ApplyBtnTheme(_exteriorReturnBtn, _returnStyle, _returnHoverStyle, UiStyle.TextPrimary, fs);
+        ApplyBtnTheme(_exteriorTalkBtn, _returnStyle, _returnHoverStyle, UiStyle.TextPrimary, fs);
 
         _devStyle = MakeBox(new Color(0.24f, 0.14f, 0.08f, 0.94f), UiStyle.AlertAmber, b1);
         _devHoverStyle = MakeBox(new Color(0.34f, 0.20f, 0.10f, 0.98f), UiStyle.BrassBright, b1);
@@ -200,6 +206,7 @@ public partial class HudOverlays : Control
         Rect2 journalBadgeRect,
         int unreadDialogueCount,
         Rect2 exteriorReturnRect,
+        Rect2 exteriorTalkRect,
         float exteriorReturnAlpha,
         bool showExteriorReturn,
         bool showExteriorHint,
@@ -263,7 +270,7 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 4. 외부 뷰 호버 [◀ 패널] 복귀 버튼
+        // 4. 외부 뷰 호버 [◀ 패널] 복귀 + [💬 대화] 버튼
         if (_exteriorReturnBtn is not null)
         {
             bool vis = showExteriorReturn && exteriorReturnRect.Size.X > 1f && exteriorReturnAlpha > 0.02f;
@@ -273,6 +280,17 @@ public partial class HudOverlays : Control
                 _exteriorReturnBtn.Position = exteriorReturnRect.Position;
                 _exteriorReturnBtn.Size = exteriorReturnRect.Size;
                 _exteriorReturnBtn.Modulate = new Color(1f, 1f, 1f, exteriorReturnAlpha);
+            }
+        }
+        if (_exteriorTalkBtn is not null)
+        {
+            bool vis = showExteriorReturn && exteriorTalkRect.Size.X > 1f && exteriorReturnAlpha > 0.02f;
+            _exteriorTalkBtn.Visible = vis;
+            if (vis)
+            {
+                _exteriorTalkBtn.Position = exteriorTalkRect.Position;
+                _exteriorTalkBtn.Size = exteriorTalkRect.Size;
+                _exteriorTalkBtn.Modulate = new Color(1f, 1f, 1f, exteriorReturnAlpha);
             }
         }
 
@@ -323,6 +341,7 @@ public partial class HudOverlays : Control
     private void OnScenePressed() => SceneBadgePressed?.Invoke();
     private void OnJournalPressed() => JournalBadgePressed?.Invoke();
     private void OnExteriorReturnPressed() => ExteriorReturnPressed?.Invoke();
+    private void OnExteriorTalkPressed() => ExteriorTalkPressed?.Invoke();
     private void OnDevPressed() => DevButtonPressed?.Invoke();
 
     private void OnDevGuiInput(InputEvent e)

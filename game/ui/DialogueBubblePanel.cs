@@ -147,7 +147,8 @@ public partial class DialogueBubblePanel : Control
         var line = current.Lines[safeIdx];
         float alpha = bubble.FadeAlpha;
 
-        string kindTag = $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
+        bool isCasualChat = current.Presentation == DialoguePresentation.Ambient && current.Kind == NarrativeKind.Bubble;
+        string kindTag = isCasualChat ? "[일상 대화]" : $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
         string speakerName = UiStyle.FormatSpeakerName(line);
         string stepSuffix = current.Lines.Count > 1 ? $" ({safeIdx + 1}/{current.Lines.Count})" : "";
         string headerText = $"{kindTag} {speakerName}{stepSuffix}";

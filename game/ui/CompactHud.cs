@@ -15,6 +15,7 @@ public partial class CompactHud : Control
 {
     public event Action? HandleLeftPressed;
     public event Action? HandleRightPressed;
+    public event Action? TalkPressed;
     public event Action? StayPressed;
     public event Action? ExteriorPressed;
     public event Action? ContextMenuRequested;
@@ -40,6 +41,7 @@ public partial class CompactHud : Control
     private HBoxContainer? _zoneLabelsRow;
     private readonly Label?[] _zoneLabels = new Label?[4];
     private VBoxContainer? _buttonCol;
+    private Button? _talkButton;
     private Button? _stayButton;
     private Button? _exteriorButton;
 
@@ -93,6 +95,7 @@ public partial class CompactHud : Control
         for (int i = 0; i < 4; i++)
             _zoneLabels[i] = GetNodeOrNull<Label>($"BgPanel/RootVBox/BodyRow/SpectrumBox/ZoneLabelsRow/Zone{i}");
         _buttonCol = GetNodeOrNull<VBoxContainer>("BgPanel/RootVBox/BodyRow/ButtonCol");
+        _talkButton = GetNodeOrNull<Button>("BgPanel/RootVBox/BodyRow/ButtonCol/TalkButton");
         _stayButton = GetNodeOrNull<Button>("BgPanel/RootVBox/BodyRow/ButtonCol/StayButton");
         _exteriorButton = GetNodeOrNull<Button>("BgPanel/RootVBox/BodyRow/ButtonCol/ExteriorButton");
 
@@ -110,6 +113,12 @@ public partial class CompactHud : Control
             _handleButton.FocusMode = FocusModeEnum.None;
             _handleButton.Pressed += OnHandlePressed;
             _handleButton.GuiInput += OnHandleGuiInput;
+        }
+        if (_talkButton is not null)
+        {
+            _talkButton.FocusMode = FocusModeEnum.None;
+            _talkButton.Pressed += OnTalkPressed;
+            _talkButton.GuiInput += OnPassthroughGuiInput;
         }
         if (_stayButton is not null)
         {
@@ -139,6 +148,11 @@ public partial class CompactHud : Control
         {
             _handleButton.Pressed -= OnHandlePressed;
             _handleButton.GuiInput -= OnHandleGuiInput;
+        }
+        if (_talkButton is not null)
+        {
+            _talkButton.Pressed -= OnTalkPressed;
+            _talkButton.GuiInput -= OnPassthroughGuiInput;
         }
         if (_stayButton is not null)
         {
@@ -189,7 +203,7 @@ public partial class CompactHud : Control
         _bodyRow?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(8f * scale)));
         _spectrumBox?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(3f * scale)));
         _zoneLabelsRow?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(8f * scale)));
-        _buttonCol?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
+        _buttonCol?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(2f * scale)));
 
         Vector2 iconSize = new(Math.Max(12f, 14f * scale), Math.Max(12f, 14f * scale));
         foreach (var ic in new[] { _coinIcon, _gearIcon, _fuelIcon })
@@ -285,14 +299,16 @@ public partial class CompactHud : Control
             ContentMarginBottom = 1f * scale,
         };
 
-        Vector2 btnMin = new(Mathf.Round(62f * scale), Mathf.Round(23f * scale));
-        foreach (var btn in new[] { _stayButton, _exteriorButton })
+        Vector2 btnMin = new(Mathf.Round(62f * scale), Mathf.Round(20f * scale));
+        foreach (var btn in new[] { _talkButton, _stayButton, _exteriorButton })
         {
             if (btn is null) continue;
             btn.CustomMinimumSize = btnMin;
             btn.AddThemeFontSizeOverride("font_size", fs);
+            btn.AddThemeStyleboxOverride("normal", _miniNormalStyle);
             btn.AddThemeStyleboxOverride("hover", _miniHoverStyle);
             btn.AddThemeStyleboxOverride("pressed", _miniHighlightStyle);
+            btn.AddThemeColorOverride(SnFontColor, Colors.White);
         }
     }
 
@@ -426,6 +442,7 @@ public partial class CompactHud : Control
     }
 
     private void OnHandlePressed() => HandleLeftPressed?.Invoke();
+    private void OnTalkPressed() => TalkPressed?.Invoke();
     private void OnStayPressed() => StayPressed?.Invoke();
     private void OnExteriorPressed() => ExteriorPressed?.Invoke();
 

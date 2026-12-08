@@ -45,6 +45,7 @@ public partial class Main
 
         _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
         _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
+        _trayMenu.AddSeparator();
         // 피드백 1차 #1: AddSubmenuNodeItem에 id=-1(기본값)을 쓰면 항목 인덱스(0..N)가 ID로 자동 부여되어
         // 다른 항목 ID와 충돌하므로 101+ 대역의 명시적 ID를 항상 지정한다.
         _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
@@ -69,6 +70,7 @@ public partial class Main
         _miniMenu.AddItem("일반 뷰로", (int)MiniMenuId.ExpandNormal);
         _miniMenu.AddItem("확대 뷰로 (외부 주행)", (int)MiniMenuId.ExpandExterior);
         _miniMenu.AddItem("중간 뷰로", (int)MiniMenuId.SwitchCompactPeer);
+        _miniMenu.AddSeparator();
         _miniMenu.AddSubmenuNodeItem("소리", miniAudio.Root, (int)MiniMenuId.AudioSubmenu);
         _miniMenu.AddCheckItem("항상 위", (int)MiniMenuId.AlwaysOnTop);
         _miniMenu.AddSeparator();
@@ -81,24 +83,33 @@ public partial class Main
         _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
         _viewMenu.AddChild(_viewHeightMenu);
 
-        _viewMenu.AddItem("일반 뷰로 전환", (int)ViewMenuId.ToNormal);
-        _viewMenu.AddItem("이전 확장 탭으로 돌아가기", (int)ViewMenuId.ToLastPanel);
+        // 0) 상호작용
+        _viewMenu.AddItem("태엽 소녀와 대화하기", (int)ViewMenuId.TalkToGirl);
         _viewMenu.AddSeparator();
+        // 1) 뷰 모드 전환
+        _viewMenu.AddItem("일반 뷰로 전환", (int)ViewMenuId.ToNormal);
+        _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
+        _viewMenu.AddItem("중간 뷰", (int)ViewMenuId.ToMedium);
+        _viewMenu.AddItem("최소화", (int)ViewMenuId.Collapse);
+        _viewMenu.AddSeparator();
+        // 2) 확장 패널 탭
+        _viewMenu.AddItem("이전 확장 탭으로 돌아가기", (int)ViewMenuId.ToLastPanel);
         _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
         _viewMenu.AddItem("일지 열기", (int)ViewMenuId.ToJournal);
         _viewMenu.AddItem("승무원 관리 열기", (int)ViewMenuId.ToCrew);
         _viewMenu.AddItem("자원 효율 열기", (int)ViewMenuId.ToResource);
         _viewMenu.AddItem("도감 열기", (int)ViewMenuId.ToCodex);
         _viewMenu.AddSeparator();
-        _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
-        _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
+        // 3) 운행 제어
         _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
         _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
+        _viewMenu.AddSeparator();
+        // 4) 표시 · 환경 설정
+        _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
-        _viewMenu.AddItem("중간 뷰", (int)ViewMenuId.ToMedium);
-        _viewMenu.AddItem("최소화", (int)ViewMenuId.Collapse);
+        // 5) 종료
         _viewMenu.AddItem("게임 종료", (int)ViewMenuId.Quit);
         if (_devStoryMode)
         {
@@ -374,6 +385,7 @@ public partial class Main
         }
         if (_viewMenu != null)
         {
+            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.TalkToGirl), _bubble.IsOpen || _girlChat.Entries.Count == 0);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
             bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
@@ -483,6 +495,9 @@ public partial class Main
     {
         switch ((ViewMenuId)id)
         {
+            case ViewMenuId.TalkToGirl:
+                OpenGirlCasualChat();
+                break;
             case ViewMenuId.ToNormal:
                 SwitchToNormalBar();
                 break;

@@ -19,13 +19,17 @@ public sealed class DialogueBubble
     private int _lineIndex;
     private float _lineElapsed;
     private NarrativePresentation? _current;
+    private NarrativePresentation? _casualEntry;
     private bool _open;
 
     /// <summary>현재 화면에 표시되는 중인지(열림 + 표시 가능 상태).</summary>
     public bool IsVisible => _current is not null;
 
-    /// <summary>사용자가 대화 알림을 눌러 확인을 시작한 상태인지. 접힘·컷신으로 잠시 숨겨져도 유지된다.</summary>
+    /// <summary>사용자가 스토리 대화 알림을 눌러 확인을 시작한 상태인지. 접힘·컷신으로 잠시 숨겨져도 유지된다.</summary>
     public bool IsOpen => _open;
+
+    /// <summary>태엽 소녀와의 일상 대화가 열려 있는지.</summary>
+    public bool IsCasualOpen => _casualEntry is not null;
 
     public NarrativePresentation? Current => _current;
     public int LineIndex => _lineIndex;
@@ -36,8 +40,19 @@ public sealed class DialogueBubble
     {
         if (!story.TryPeekBubble(out var bubble) || bubble is null)
             return false;
+        _casualEntry = null;
         _open = true;
         BeginEntry(bubble);
+        return true;
+    }
+
+    /// <summary>태엽 소녀와의 일상 대화를 연다. 스토리 대화가 이미 열려 있으면 false.</summary>
+    public bool OpenCasual(NarrativePresentation casual)
+    {
+        if (_open || casual is null || casual.Lines.Count == 0)
+            return false;
+        _casualEntry = casual;
+        BeginEntry(casual);
         return true;
     }
 
@@ -50,7 +65,18 @@ public sealed class DialogueBubble
         var story = session.Story;
         if (!_open)
         {
-            Hide();
+            if (_casualEntry is null)
+            {
+                Hide();
+                return;
+            }
+            if (!canDisplay)
+            {
+                Hide();
+                return;
+            }
+            _current = _casualEntry;
+            _lineElapsed += MathF.Max(0f, dt);
             return;
         }
 
@@ -81,6 +107,7 @@ public sealed class DialogueBubble
 
     /// <summary>
     /// 말풍선 클릭 진행: 다음 줄로 넘기거나, 마지막 줄이면 확인 완료(AcknowledgeBubble) 후 다음 대기 대화를 연다.
+    /// 일상 대화는 스토리·일지에 부작용 없이 마지막 줄 클릭 시 닫는다.
     /// </summary>
     public bool Advance(GameSession session)
     {
@@ -92,6 +119,12 @@ public sealed class DialogueBubble
         {
             _lineIndex++;
             _lineElapsed = 0f;
+            return true;
+        }
+
+        if (_casualEntry is not null && !_open)
+        {
+            Close();
             return true;
         }
 
@@ -117,6 +150,7 @@ public sealed class DialogueBubble
     private void Close()
     {
         _open = false;
+        _casualEntry = null;
         _activeEntryId = null;
         _lineIndex = 0;
         _lineElapsed = 0f;
