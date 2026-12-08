@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DesktopRail.Core.Companion;
 using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core;
@@ -134,7 +135,7 @@ public sealed record UiSettingsSnapshot(
 /// </summary>
 public sealed record SaveGameSnapshot
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public DateTimeOffset SavedAtUtc { get; init; } = DateTimeOffset.UtcNow;
@@ -143,6 +144,8 @@ public sealed record SaveGameSnapshot
     public StoryStateSnapshot Story { get; init; } = new();
     public AudioSettingsSnapshot Audio { get; init; } = new();
     public UiSettingsSnapshot Ui { get; init; } = new();
+    /// <summary>장기 동반자 콘텐츠 상태(v2 추가). 구 v1 세이브 로드 시 null이며 기본값으로 초기화된다.</summary>
+    public CompanionStateSnapshot? Companion { get; init; }
 }
 
 /// <summary>
@@ -373,6 +376,7 @@ public static class SnapshotJson
         };
 
         var cleanUi = SanitizeUi(u);
+        var cleanCompanion = SanitizeCompanion(s.Companion);
 
         return s with
         {
@@ -381,6 +385,57 @@ public static class SnapshotJson
             Story = cleanStory,
             Audio = cleanAudio,
             Ui = cleanUi,
+            Companion = cleanCompanion,
+        };
+    }
+
+    public static CompanionStateSnapshot SanitizeCompanion(CompanionStateSnapshot? c)
+    {
+        c ??= new CompanionStateSnapshot();
+        string skyMode = string.Equals(c.SkyTimeMode, CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase)
+            ? CompanionStateSnapshot.SkyModeRealTime
+            : CompanionStateSnapshot.SkyModeFixedTwilight;
+
+        var unlockedTracks = (c.UnlockedTrackIds ?? new())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        string? selectedTrack = !string.IsNullOrWhiteSpace(c.SelectedTrackId)
+            ? c.SelectedTrackId.Trim()
+            : null;
+        if (selectedTrack is not null && !unlockedTracks.Contains(selectedTrack, StringComparer.Ordinal))
+            selectedTrack = null;
+
+        var postcards = (c.DiscoveredPostcardIds ?? new())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+
+        var ds = c.DailyStats ?? new DailyStatsSnapshot();
+        var cleanDaily = new DailyStatsSnapshot
+        {
+            DateKey = DailyStatsTracker.IsValidDateKey(ds.DateKey) ? ds.DateKey.Trim() : "",
+            KeystrokesToday = Math.Max(0, ds.KeystrokesToday),
+            FocusSessionsCompleted = Math.Max(0, ds.FocusSessionsCompleted),
+            FocusMinutesToday = Math.Max(0, ds.FocusMinutesToday),
+            StopsToday = Math.Max(0, ds.StopsToday),
+            DistanceUnitsToday = Math.Max(0.0, SanitizeFinite(ds.DistanceUnitsToday, 0.0)),
+        };
+
+        return new CompanionStateSnapshot
+        {
+            SkyTimeMode = skyMode,
+            AutonomousChatterEnabled = c.AutonomousChatterEnabled,
+            FocusWorkMinutes = Math.Clamp(c.FocusWorkMinutes, FocusTimer.MinMinutes, FocusTimer.MaxMinutes),
+            FocusBreakMinutes = Math.Clamp(c.FocusBreakMinutes, FocusTimer.MinMinutes, FocusTimer.MaxMinutes),
+            DailyStats = cleanDaily,
+            UnlockedTrackIds = unlockedTracks,
+            SelectedTrackId = selectedTrack,
+            DiscoveredPostcardIds = postcards,
         };
     }
 }

@@ -82,9 +82,12 @@ public partial class Main
         AddChild(_viewMenu);
         _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
         _viewMenu.AddChild(_viewHeightMenu);
+        _focusMenu = BuildFocusSubmenu("ViewFocusMenu");
+        _viewMenu.AddChild(_focusMenu);
 
         // 0) 상호작용
         _viewMenu.AddItem("태엽 소녀와 대화하기", (int)ViewMenuId.TalkToGirl);
+        _viewMenu.AddSubmenuNodeItem("집중 주행 (포모도로)", _focusMenu, (int)ViewMenuId.FocusSubmenu);
         _viewMenu.AddSeparator();
         // 1) 뷰 모드 전환
         _viewMenu.AddItem("일반 뷰로 전환", (int)ViewMenuId.ToNormal);
@@ -128,7 +131,7 @@ public partial class Main
         // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
         var allMenus = new List<PopupMenu?>
         {
-            _trayMenu, _trayHeightMenu, _miniMenu, _viewMenu, _viewHeightMenu, _viewDevMenu, _devMenu,
+            _trayMenu, _trayHeightMenu, _miniMenu, _viewMenu, _viewHeightMenu, _focusMenu, _viewDevMenu, _devMenu,
         };
         foreach (var ag in _audioMenuGroups)
         {
@@ -339,6 +342,71 @@ public partial class Main
         ShowContextPopup(_devMenu);
     }
 
+    private PopupMenu BuildFocusSubmenu(string name)
+    {
+        var menu = new PopupMenu { Name = name };
+        menu.AddItem("25분 집중 / 5분 휴식 시작", (int)FocusMenuId.Start25);
+        menu.AddItem("50분 집중 / 10분 휴식 시작", (int)FocusMenuId.Start50);
+        menu.AddSeparator();
+        menu.AddItem("일시정지", (int)FocusMenuId.TogglePause);
+        menu.AddItem("집중 종료", (int)FocusMenuId.Stop);
+        menu.IdPressed += OnFocusMenu;
+        return menu;
+    }
+
+    private void OnFocusMenu(long id)
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        double now = _clock.Elapsed.TotalSeconds;
+        switch ((FocusMenuId)id)
+        {
+            case FocusMenuId.Start25:
+                _session.FocusTimer.StartFocus(nowUtc, 25, 5);
+                _session.UpdateCompanionSettings(_session.CompanionSettings with { FocusWorkMinutes = 25, FocusBreakMinutes = 5 });
+                AudioController.TryPlaySfx("ui_click");
+                ShowStatusToast("집중 주행 시작 (25분 집중 / 5분 휴식)", now, 3.0);
+                break;
+            case FocusMenuId.Start50:
+                _session.FocusTimer.StartFocus(nowUtc, 50, 10);
+                _session.UpdateCompanionSettings(_session.CompanionSettings with { FocusWorkMinutes = 50, FocusBreakMinutes = 10 });
+                AudioController.TryPlaySfx("ui_click");
+                ShowStatusToast("집중 주행 시작 (50분 집중 / 10분 휴식)", now, 3.0);
+                break;
+            case FocusMenuId.TogglePause:
+                ToggleFocusTimerPause();
+                break;
+            case FocusMenuId.Stop:
+                StopFocusTimer();
+                break;
+        }
+        UpdateMenus();
+        UpdateControlUiLayout(0f);
+        QueueRedraw();
+    }
+
+    private void ToggleFocusTimerPause()
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        var ft = _session.FocusTimer;
+        if (ft.State == DesktopRail.Core.Companion.FocusTimerState.Paused)
+            ft.Resume(nowUtc);
+        else if (ft.State is DesktopRail.Core.Companion.FocusTimerState.Focusing or DesktopRail.Core.Companion.FocusTimerState.Break)
+            ft.Pause(nowUtc);
+        AudioController.TryPlaySfx("ui_click");
+        UpdateMenus();
+        UpdateControlUiLayout(0f);
+    }
+
+    private void StopFocusTimer()
+    {
+        if (_session.FocusTimer.State == DesktopRail.Core.Companion.FocusTimerState.Idle) return;
+        _session.FocusTimer.Stop();
+        AudioController.TryPlaySfx("ui_click");
+        ShowStatusToast("집중 주행을 종료했습니다.", _clock.Elapsed.TotalSeconds, 2.5);
+        UpdateMenus();
+        UpdateControlUiLayout(0f);
+    }
+
     private PopupMenu BuildHeightSubmenu(string name)
     {
         var menu = new PopupMenu { Name = name };
@@ -399,6 +467,18 @@ public partial class Main
             if (peerIdx >= 0)
                 _miniMenu.SetItemText(peerIdx, _state == DockState.Medium ? "최소화 뷰로" : "중간 뷰로");
             _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.AlwaysOnTop), _alwaysOnTop);
+        }
+        if (_focusMenu != null && _session != null)
+        {
+            var st = _session.FocusTimer.State;
+            bool active = st != DesktopRail.Core.Companion.FocusTimerState.Idle;
+            int pauseIdx = _focusMenu.GetItemIndex((int)FocusMenuId.TogglePause);
+            if (pauseIdx >= 0)
+            {
+                _focusMenu.SetItemText(pauseIdx, st == DesktopRail.Core.Companion.FocusTimerState.Paused ? "이어서 진행" : "일시정지");
+                _focusMenu.SetItemDisabled(pauseIdx, !active);
+            }
+            _focusMenu.SetItemDisabled(_focusMenu.GetItemIndex((int)FocusMenuId.Stop), !active);
         }
         if (_session != null)
         {

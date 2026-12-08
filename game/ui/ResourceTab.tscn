@@ -38,3 +38,13 @@ size_flags_vertical = 3
 size_flags_stretch_ratio = 0.56
 columns = 4
 mouse_filter = 2
+
+[node name="DailyReportPanel" type="PanelContainer" parent="BgPanel/RootVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="DailyReportLabel" type="Label" parent="BgPanel/RootVBox/DailyReportPanel"]
+layout_mode = 2
+mouse_filter = 2
+clip_text = true
+text = "오늘의 운행 기록"

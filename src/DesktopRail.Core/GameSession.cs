@@ -1,4 +1,5 @@
 using DesktopRail.Core.Codex;
+using DesktopRail.Core.Companion;
 using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core;
@@ -16,7 +17,9 @@ public sealed class GameSession
         DateTimeOffset? offlineSinceUtc = null,
         AudioSettingsSnapshot? audioSettings = null,
         UiSettingsSnapshot? uiSettings = null,
-        CodexCatalog? codex = null)
+        CodexCatalog? codex = null,
+        CompanionStateSnapshot? companion = null,
+        DateTimeOffset? initialUtcNow = null)
     {
         Simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
         Story = story ?? throw new ArgumentNullException(nameof(story));
@@ -24,6 +27,13 @@ public sealed class GameSession
         OfflineSinceUtc = offlineSinceUtc;
         AudioSettings = audioSettings ?? new AudioSettingsSnapshot();
         UiSettings = uiSettings ?? new UiSettingsSnapshot();
+        CompanionSettings = SnapshotJson.SanitizeCompanion(companion);
+
+        var nowUtc = initialUtcNow ?? DateTimeOffset.UtcNow;
+        FocusTimer = new FocusTimer();
+        FocusTimer.ConfigurePresets(CompanionSettings.FocusWorkMinutes, CompanionSettings.FocusBreakMinutes);
+        DailyStats = new DailyStatsTracker(nowUtc);
+        DailyStats.Restore(CompanionSettings.DailyStats, nowUtc);
 
         Simulation.StationNameResolver = Story.ResolveChapterStationName;
         Simulation.StartStationNameResolver = Story.ResolveChapterStartStationName;
@@ -72,7 +82,8 @@ public sealed class GameSession
             snapshot.OfflineSinceUtc,
             snapshot.Audio,
             snapshot.Ui,
-            codex);
+            codex,
+            snapshot.Companion);
     }
 
     /// <summary>
@@ -88,6 +99,7 @@ public sealed class GameSession
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var session = FromSnapshot(snapshot, chapters, codex);
+        session.DailyStats.Restore(snapshot.Companion?.DailyStats, utcNow);
         session.EnterOffline(snapshot.OfflineSinceUtc ?? snapshot.SavedAtUtc);
         var settlement = session.SettleOfflineInternal(utcNow, autoClaim: false, raiseEvent: false);
 
@@ -125,6 +137,10 @@ public sealed class GameSession
 
     public AudioSettingsSnapshot AudioSettings { get; set; }
     public UiSettingsSnapshot UiSettings { get; set; }
+    public CompanionStateSnapshot CompanionSettings { get; private set; }
+    public FocusTimer FocusTimer { get; }
+    public DailyStatsTracker DailyStats { get; }
+    public bool IsCompanionUnlocked => CompanionGate.IsUnlocked(Story);
 
     /// <summary>런타임 SettleOffline 직후 발행되는 이벤트(앱 시작 LoadAndSettle에서는 발행하지 않음, PHASE3D_TECH 4.5절).</summary>
     public event Action<OfflineSettlement>? OfflineSettled;
@@ -159,6 +175,35 @@ public sealed class GameSession
     {
         AudioSettings = settings ?? throw new ArgumentNullException(nameof(settings));
         MarkDirty();
+    }
+
+    /// <summary>동반자 설정/진행을 변경하고 자동 저장 dirty 플래그를 세운다.</summary>
+    public void UpdateCompanionSettings(CompanionStateSnapshot settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        CompanionSettings = SnapshotJson.SanitizeCompanion(settings);
+        FocusTimer.ConfigurePresets(CompanionSettings.FocusWorkMinutes, CompanionSettings.FocusBreakMinutes);
+        MarkDirty();
+    }
+
+    /// <summary>오늘의 물리 키 입력 카운트를 누적한다(문자 내용은 기록하지 않음).</summary>
+    public void RecordDailyKeystrokes(int count, DateTimeOffset utcNow)
+    {
+        if (count > 0)
+            DailyStats.RecordKeystrokes(count, utcNow);
+    }
+
+    /// <summary>포모도로 타이머를 벽시계(utcNow) 기준으로 갱신하고 완료 시 일일 통계에 반영한다.</summary>
+    public FocusTimerEvent UpdateFocusTimer(DateTimeOffset utcNow)
+    {
+        DailyStats.EnsureCurrentDate(utcNow);
+        var ev = FocusTimer.Update(utcNow, IsAway || IsInGarage);
+        if (ev == FocusTimerEvent.FocusCompleted)
+        {
+            DailyStats.RecordFocusCompleted(FocusTimer.WorkMinutes, utcNow);
+            MarkDirty();
+        }
+        return ev;
     }
 
     /// <summary>세션 시작 시 오프닝 등 Startup 이벤트를 평가한다.</summary>
@@ -270,6 +315,12 @@ public sealed class GameSession
         Story = Story.CaptureSnapshot(),
         Audio = AudioSettings,
         Ui = UiSettings,
+        Companion = CompanionSettings with
+        {
+            FocusWorkMinutes = FocusTimer.WorkMinutes,
+            FocusBreakMinutes = FocusTimer.BreakMinutes,
+            DailyStats = DailyStats.ToSnapshot(utcNow),
+        },
     };
 
     public void ClearDirty() => IsDirty = false;
@@ -281,6 +332,9 @@ public sealed class GameSession
     // PHASE3D_TECH 6.1절: 바깥용 오디오/도메인 이벤트는 StoryEngine 처리 뒤에 발행한다(H-1 계약).
     private void OnStationArrived(StationArrivalEventArgs arrival)
     {
+        var nowUtc = DateTimeOffset.UtcNow;
+        DailyStats.RecordStationStop(nowUtc);
+        DailyStats.RecordDistance(Simulation.CurrentLegDistance, nowUtc);
         Story.OnStationArrived(Simulation, arrival);
         StationArrived?.Invoke(arrival);
     }

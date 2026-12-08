@@ -1,4 +1,4 @@
-# 인수인계 (2026-12-01 갱신, 처음 작성 2026-11-24)
+# 인수인계 (2026-12-08 갱신, 처음 작성 2026-11-24)
 
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
@@ -42,6 +42,14 @@
     5. ~~**외부 주행 뷰 단일 진실 소스 선로 투영(`TrackProjection`) 리팩터링**:~~ **완료**(11-29, 구형 `ArrivalSequence`/`ArrivalPreview` 이중 상태 머신 및 65% 가드 제거 → Core `DistanceProgress` 순수 투영 + C¹ S-커브 가감속(`src/DesktopRail.Core/TrackProjection.cs`) 도입, `game/ExteriorView.cs` 916→783줄 단순화, `TrackProjectionTests` 9개 추가·총 288/288 PASS·빌드 경고 0)
     6. ~~**콘텐츠 확장 대비 구조 개편(단계 0~2) + `루카→브람` 개명 + 0구간 5분/1.5h 3×3 스토리·경제 개편(단계 3)**:~~ **완료**(11-29, Claude 교차 검토 11회차 20건 반영 + 오너 결정 1-A·2-A + B'안 대사 채택: `Main.Persistence` 3파일 순수 분리(`5fa1e82`) · 다장 로더/`portraitKey`/`BiomeTheme`/`SectionPresentation`/`CodexIconDrawer` 통합(`eb817f2`) · `luka→bram` 전수 변경(`faf39c2`) · 0구간 5분 정차/1.5h 컷신/3×3 신규 스토리·도감·GDD 동기화(`c26df98`), 데이터 9 + 시뮬레이션 279 = 288/288 PASS·게임 빌드 경고 0)
     7. ~~**뷰 전환 렌더링 3종 정량 비교(Phase A/B) 및 고정 크기 투명 창(`fixed-canvas`) 기본 승격**:~~ **완료**(11-29, Claude 교차 검토 12·13회차 18+16건 반영: `perf_sysmon.ps1`/`bench_resize.ps1` 구축·모드명 `default/dwm-sync` 통일(`300e721`) · `fixed-canvas`+`WorldCanvasControl` GL 시저 클리핑·0.20초 스르륵 전환·황동 테두리·`cmd.exe` `=` 분리 대응(`c6296df`) · 모니터 절전 방지(`0e268da`) · 3종 본 측정 61회 확정(섬광 `default` 16.4%·`dwm-sync` 59.0% → `fixed-canvas` **0.0%**, `apply_ms` p95 8.46→**1.39ms**, 대가 VRAM +42.3MB·총 GPU 3D +3.6%p) 및 기본 승격(`fe83c2b`), 데이터 9 + 시뮬레이션 289 = **298/298 PASS**·게임 빌드 경고 0)
+    8. ~~**우클릭 메뉴 재정리 · 확대 뷰 패널 버튼 좌측 이동 · 태엽 소녀 일상 대화**:~~ **완료**(12-08, `8beabe1`·`f2955c1`·`9d8dedd`, Claude 교차 검토 14회차 14건 중 12건 반영: 6그룹 메뉴·좌상단 `[◀ 패널]`/`[💬 대화]`·`GirlChatCatalog`·`girl_chat.json` 42종(해금 전/후 분리)·4곳 진입 경로 활성 통일·`DevSpacerRect` 실좌표·스토리 상태 교차 검증, 데이터 11 + 시뮬레이션 294 = 305/305 PASS·플레이테스트 릴리즈 `DesktopRail_playtest_20261208.zip` 생성)
+    9. ~~**전조등 다층 그라데이션(1-A) 및 열차 4량 동적 애니메이션**:~~ **완료**(12-08, `0fbbc1e`·`a904023`·`0c0f251`: `ExteriorView.Effects.cs` 분리, 3계층 Vertex Color 전조등 + 부유 먼지, 이음매 서스펜션 파동, 하부 실린더 증기, 제동 스파크·불티, 호스 흔들림, 4량 스프라이트 좌표 기반 전용 디테일 — 연료실 화구 불꽃/깃발·여관 랜턴/실루엣·공방 4톱니 회전/작업 불꽃·기관차 운전실/안전 밸브 김/황동 돔 광택)
+    10. **장기 방치 동반자 콘텐츠 5종 (`docs/COMPANION_CONTENT_TECH.md`, Claude 검토 15회차 18건 반영, D-C1~D-C3 확정)**:
+        - ~~**단위 1 (공통 기반 + `A-2` 포모도로 집중 주행 & 일일 타자 리포트)**~~: **완료**(12-08, `SaveGameSnapshot` v2 + `SanitizeCompanion`·`CompanionGate`·`AmbientEventBudget`·`FocusTimer`·`DailyStatsTracker`·`FocusTimerChip.tscn`·우클릭 집중 메뉴·`ResourceTab` 오늘의 운행 기록, 데이터 11 + 시뮬레이션 300 = **311/311 PASS**·빌드 경고 0)
+        - **단위 2 (`A-3` 승무원·소녀 자율 미니 잡담)**: 다음 세션 즉시 착수! (`ambient_chatter.json`, `AmbientChatterScheduler`, `MiniChatterBubble.tscn` — 일반 뷰 1줄·노출 영역 클램프)
+        - **단위 3 (`A-1` 현실 시각 하늘 4구간 + 희귀 날씨)**: 3a(시간대 `AtmosphereTint` 전 층 전달 + DevShot 4구간 검수) → 3b(비·반딧불이·유성우 + 빗소리 ASMR + 유휴 CPU 측정)
+        - **단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**: 노출 50%+ 자동 수집 + 클릭 시 소녀 코멘트(D-C2), `CodexTab` 엽서 필터
+        - **단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**: 금화 전용(`economy_sim` 근거), 1차 합성 오르골 루프 3곡(D-C3), 2플레이어 크로스페이드, `SoundPanel` UI
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |

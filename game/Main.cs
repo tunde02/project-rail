@@ -44,7 +44,8 @@ public partial class Main : Node2D
     private enum ViewMenuId
     {
         TalkToGirl = 200,
-        ToNormal = 201,
+        FocusSubmenu = 201,
+        ToNormal = 202,
         ToInterior,
         ToJournal,
         ToCrew,
@@ -92,6 +93,13 @@ public partial class Main : Node2D
         BgmSubmenu,
         SfxSubmenu,
         KeyClickSfx,
+    }
+    private enum FocusMenuId
+    {
+        Start25 = 601,
+        Start50,
+        TogglePause,
+        Stop,
     }
 
     private readonly record struct ViewSnapshot(DockState State, ActiveView View, bool HideHud);
@@ -192,6 +200,7 @@ public partial class Main : Node2D
     private PopupMenu? _miniMenu;
     private PopupMenu? _viewMenu;
     private PopupMenu? _viewHeightMenu;
+    private PopupMenu? _focusMenu;
     private PopupMenu? _devMenu;
     private PopupMenu? _viewDevMenu;
     private readonly List<AudioSubmenuGroup> _audioMenuGroups = new();
@@ -237,6 +246,13 @@ public partial class Main : Node2D
 
         // H1 프레임 처리 계약: (1) 시스템 이벤트 드레인 → (2) 벽시계 30초/잠금 60분 오프라인 판정 → (3) 5초 상한 실시간 Tick
         DateTimeOffset utcNow = DateTimeOffset.UtcNow;
+        _session.RecordDailyKeystrokes(totalStrokes, utcNow);
+        var focusEvent = _session.UpdateFocusTimer(utcNow);
+        if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.FocusCompleted)
+            OnFocusTimerCompleted();
+        else if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.BreakCompleted)
+            OnFocusBreakCompleted();
+
         bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
         double prevPendingOfflineSec = Sim.PendingOfflineSeconds;
 

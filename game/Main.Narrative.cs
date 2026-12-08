@@ -71,6 +71,55 @@ public partial class Main
         }
     }
 
+    private void OnFocusTimerCompleted()
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        AudioController.TryPlaySfx("station_arrive");
+        int mins = _session.FocusTimer.WorkMinutes;
+        int brk = _session.FocusTimer.BreakMinutes;
+        ShowStatusToast($"★ 집중 주행 {mins}분 완료! {brk}분 휴식을 시작합니다.", now, 6.0);
+
+        if (CanOpenGirlChat && !_bubble.IsCasualOpen)
+        {
+            bool unlocked = _session.IsCompanionUnlocked;
+            string text = unlocked
+                ? $"{mins}분 동안 정말 집중해서 달려오셨네요! 잠깐 어깨도 펴고 {brk}분만 숨 돌리고 가요."
+                : $"{mins}분 집중 구간이 끝났어요. {brk}분 동안 잠시 휴식하는 편이 좋겠어요.";
+            var line = new DialogueLine
+            {
+                Speaker = "girl",
+                Mood = unlocked ? "smile" : "neutral",
+                Text = text,
+            };
+            var pres = new NarrativePresentation(
+                EntryId: $"casual:focus_done#{_session.DailyStats.FocusSessionsCompleted}",
+                SourceId: "focus_done",
+                Kind: NarrativeKind.Bubble,
+                DisplayMode: CutsceneDisplayMode.Notification,
+                Title: "집중 주행 완료",
+                Lines: new[] { line },
+                PlayAlertSound: false,
+                OccurredAtElapsedSeconds: Sim.ElapsedSeconds,
+                Priority: 0,
+                Presentation: DialoguePresentation.Ambient);
+            if (_bubble.OpenCasual(pres, Story.GirlMoodState, Story.PendingStoryDialogueCount))
+                _bubble.Update(0f, _session, canDisplay: true);
+        }
+
+        UpdateMenus();
+        UpdateControlUiLayout(0f);
+        QueueRedraw();
+    }
+
+    private void OnFocusBreakCompleted()
+    {
+        AudioController.TryPlaySfx("ui_click");
+        ShowStatusToast("휴식 시간이 끝났습니다. 원하실 때 다음 집중 주행을 시작해 보세요.", _clock.Elapsed.TotalSeconds, 5.0);
+        UpdateMenus();
+        UpdateControlUiLayout(0f);
+        QueueRedraw();
+    }
+
     private void OnDialogueBubbleAdvance()
     {
         if (_cutscene.IsActive) return;

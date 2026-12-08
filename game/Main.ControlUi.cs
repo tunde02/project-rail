@@ -26,6 +26,7 @@ public partial class Main
     private const string HoverTooltipScenePath = "res://ui/HoverTooltip.tscn";
     private const string InteriorPanelScenePath = "res://ui/InteriorPanel.tscn";
     private const string EmotionTunerCardScenePath = "res://ui/EmotionTunerCard.tscn";
+    private const string FocusTimerChipScenePath = "res://ui/FocusTimerChip.tscn";
 
 
     private CanvasLayer? _controlLayer;
@@ -45,6 +46,7 @@ public partial class Main
     private HoverTooltipPanel? _tooltipPanel;
     private InteriorPanel? _interiorPanel;
     private EmotionTunerCard? _tunerCard;
+    private FocusTimerChip? _focusChip;
 
 
     private void SetupControlUi()
@@ -240,8 +242,20 @@ public partial class Main
             _controlLayer.AddChild(_tooltipPanel);
         }
 
+        var focusPacked = ResourceLoader.Load<PackedScene>(FocusTimerChipScenePath);
+        if (focusPacked is not null)
+        {
+            _focusChip = focusPacked.Instantiate<FocusTimerChip>();
+            _focusChip.PauseResumePressed += ToggleFocusTimerPause;
+            _focusChip.StopPressed += StopFocusTimer;
+            _focusChip.ContextMenuRequested += ShowViewContextMenu;
+            _focusChip.MiddleClickRequested += CycleViewByMiddleClick;
+            _controlLayer.AddChild(_focusChip);
+        }
+
         // HudOverlays(배지·DEV)·DialogueBubblePanel·CutscenePanel·HoverTooltipPanel이 확장 탭보다 위에 표시되도록 Z-order 정렬
         if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
+        if (_focusChip is not null) _controlLayer.MoveChild(_focusChip, _controlLayer.GetChildCount() - 1);
         if (_bubblePanel is not null) _controlLayer.MoveChild(_bubblePanel, _controlLayer.GetChildCount() - 1);
         if (_cutscenePanel is not null) _controlLayer.MoveChild(_cutscenePanel, _controlLayer.GetChildCount() - 1);
         if (_offlineBadge is not null) _controlLayer.MoveChild(_offlineBadge, _controlLayer.GetChildCount() - 1);
@@ -634,7 +648,18 @@ public partial class Main
         {
             _offlineBadge?.HideReport();
             _soundPanel?.CloseImmediate();
+            if (_focusChip is not null) _focusChip.Visible = false;
             return;
+        }
+
+        if (_focusChip is not null)
+        {
+            float rightX = _winSize.X - Px(12);
+            if (_devStoryMode && _devBtnRect.Size.X > 1f && _devBtnRect.Position.Y < Px(30) && _devBtnRect.Position.X > _winSize.X * 0.5f)
+                rightX = MathF.Min(rightX, _devBtnRect.Position.X - Px(8));
+            if (_offlineBadge is { Visible: true })
+                rightX = MathF.Min(rightX, _offlineBadge.Position.X - Px(8));
+            _focusChip.UpdateState(_session.FocusTimer, DateTimeOffset.UtcNow, winVec, _scale, rightX);
         }
 
         if (_offlineBadge is not null)
@@ -766,6 +791,13 @@ public partial class Main
         {
             _tunerCard.TuneRequested -= OnTunerTuneRequested;
             _tunerCard.ViewSceneRequested -= OnTunerViewSceneRequested;
+        }
+        if (_focusChip is not null)
+        {
+            _focusChip.PauseResumePressed -= ToggleFocusTimerPause;
+            _focusChip.StopPressed -= StopFocusTimer;
+            _focusChip.ContextMenuRequested -= ShowViewContextMenu;
+            _focusChip.MiddleClickRequested -= CycleViewByMiddleClick;
         }
     }
 }

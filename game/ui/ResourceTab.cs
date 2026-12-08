@@ -39,6 +39,9 @@ public partial class ResourceTab : Control
     private HBoxContainer? _buffRow;
     private Label? _resHeader;
     private GridContainer? _resGrid;
+    private PanelContainer? _dailyPanel;
+    private Label? _dailyLabel;
+    private StyleBoxFlat? _dailyStyle;
 
     private readonly PanelContainer[] _buffCards = new PanelContainer[4];
     private readonly StyleBoxFlat[] _buffCardStyles = new StyleBoxFlat[4];
@@ -72,6 +75,8 @@ public partial class ResourceTab : Control
         _buffRow = GetNodeOrNull<HBoxContainer>("BgPanel/RootVBox/BuffRow");
         _resHeader = GetNodeOrNull<Label>("BgPanel/RootVBox/ResHeader");
         _resGrid = GetNodeOrNull<GridContainer>("BgPanel/RootVBox/ResGrid");
+        _dailyPanel = GetNodeOrNull<PanelContainer>("BgPanel/RootVBox/DailyReportPanel");
+        _dailyLabel = GetNodeOrNull<Label>("BgPanel/RootVBox/DailyReportPanel/DailyReportLabel");
 
         if (_bgPanel is not null) _bgPanel.GuiInput += OnPassthroughGuiInput;
 
@@ -249,6 +254,27 @@ public partial class ResourceTab : Control
             _resSubLbls[i].AddThemeFontSizeOverride("font_size", smallFs);
             _resSubLbls[i].AddThemeColorOverride("font_color", UiStyle.TextSecondary);
         }
+
+        _dailyStyle?.Dispose();
+        _dailyStyle = new StyleBoxFlat
+        {
+            BgColor = UiStyle.SubPanelBg,
+            BorderColor = UiStyle.BrassDim,
+            BorderWidthLeft = bLeft,
+            BorderWidthRight = b1,
+            BorderWidthTop = b1,
+            BorderWidthBottom = b1,
+            ContentMarginLeft = 9f * scale,
+            ContentMarginRight = 8f * scale,
+            ContentMarginTop = 4f * scale,
+            ContentMarginBottom = 4f * scale,
+        };
+        _dailyPanel?.AddThemeStyleboxOverride("panel", _dailyStyle);
+        if (_dailyLabel is not null)
+        {
+            _dailyLabel.AddThemeFontSizeOverride("font_size", smallFs);
+            _dailyLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+        }
     }
 
     public void UpdateState(
@@ -308,6 +334,12 @@ public partial class ResourceTab : Control
         double workBuff = buffs[EconomyRules.ToKeyGroup(ZoneType.Workshop)].Multiplier(now);
 
         double fuelProd = sim.FuelProductionPerMin(fuelBuff);
+
+        if (_dailyLabel is not null)
+        {
+            var daily = session.DailyStats;
+            _dailyLabel.Text = $"오늘의 운행 기록 ({daily.DateKey})  |  타자 {daily.KeystrokesToday:N0}타  ·  집중 주행 {daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분)  ·  정차 {daily.StopsToday}회";
+        }
         double fuelBurn = sim.FuelBurnPerMin(engBuff);
         double fuelNet = fuelProd - fuelBurn;
         double speed = sim.SpeedMultiplier(engBuff);
