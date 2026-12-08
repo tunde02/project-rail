@@ -190,14 +190,11 @@ public partial class Main
                 float devW = Px(64), devH = Px(22);
                 if (isPanelExpanded)
                 {
+                    // 초기 폴백 위치(실제 렌더링 시 ExpandedShell.DevSpacerRect 실좌표로 정밀 동기화, 교차 검토 #5)
                     float devX = _expandedRect.End.X - Px(312);
                     _devBtnRect = new Rect2(devX, _expandedRect.Position.Y + Px(9), devW, devH);
                 }
-                else if (!_cutscene.IsActive && _view == ActiveView.ExteriorView && _exteriorReturnBtnRect.Size.X > 1f)
-                {
-                    _devBtnRect = new Rect2(_winSize.X - devW - Px(14), Px(10), devW, devH);
-                }
-                else if (state == DockState.Expanded)
+                else if (state == DockState.Expanded || (!_cutscene.IsActive && _view == ActiveView.ExteriorView))
                 {
                     _devBtnRect = new Rect2(_winSize.X - devW - Px(14), Px(10), devW, devH);
                 }
@@ -263,11 +260,19 @@ public partial class Main
         bool showDialogueBadge = ShouldShowDialogueBadge;
         if (!hasHud && !isPanelExpanded)
         {
-            // 외부 주행 뷰(HUD 숨김): 우측 하단 조작 힌트 위에 대화 알림만 띄운다
+            // 외부 주행 뷰(HUD 숨김): 우측 하단 조작 힌트 위에 대화 알림만 띄운다.
+            // 일상 대화 말풍선이 동시에 떠 있으면 말풍선 위로 올려 겹침을 방지한다(교차 검토 #3).
             if (showDialogueBadge && !_cutscene.IsActive && _view == ActiveView.ExteriorView)
             {
                 float w = Mathf.Min(Px(150), _winSize.X - Px(24));
-                _dialogueBadgeRect = new Rect2(_winSize.X - w - Px(12), Mathf.Max(Px(40), _winSize.Y - Px(28) - Px(30)), w, Px(28));
+                float badgeY = Mathf.Max(Px(40), _winSize.Y - Px(28) - Px(30));
+                if (_bubblePanel is { Visible: true })
+                {
+                    float aboveBubble = _bubblePanel.BubbleRect.Position.Y - Px(28) - Px(6);
+                    if (aboveBubble >= Px(40))
+                        badgeY = Mathf.Min(badgeY, aboveBubble);
+                }
+                _dialogueBadgeRect = new Rect2(_winSize.X - w - Px(12), badgeY, w, Px(28));
             }
             return;
         }

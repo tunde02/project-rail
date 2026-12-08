@@ -20,6 +20,8 @@ public sealed class DialogueBubble
     private float _lineElapsed;
     private NarrativePresentation? _current;
     private NarrativePresentation? _casualEntry;
+    private string? _casualGirlMoodState;
+    private int _casualOpenedPendingStoryCount;
     private bool _open;
 
     /// <summary>현재 화면에 표시되는 중인지(열림 + 표시 가능 상태).</summary>
@@ -41,17 +43,20 @@ public sealed class DialogueBubble
         if (!story.TryPeekBubble(out var bubble) || bubble is null)
             return false;
         _casualEntry = null;
+        _casualGirlMoodState = null;
         _open = true;
         BeginEntry(bubble);
         return true;
     }
 
     /// <summary>태엽 소녀와의 일상 대화를 연다. 스토리 대화가 이미 열려 있으면 false.</summary>
-    public bool OpenCasual(NarrativePresentation casual)
+    public bool OpenCasual(NarrativePresentation casual, string girlMoodState, int pendingStoryCount)
     {
         if (_open || casual is null || casual.Lines.Count == 0)
             return false;
         _casualEntry = casual;
+        _casualGirlMoodState = girlMoodState;
+        _casualOpenedPendingStoryCount = pendingStoryCount;
         BeginEntry(casual);
         return true;
     }
@@ -70,9 +75,12 @@ public sealed class DialogueBubble
                 Hide();
                 return;
             }
-            if (!canDisplay)
+            // 일상 대화는 컷신·접기·중간 뷰 전환, 소녀 감정 상태 변경, 새 스토리 대화 도착 시 자동 종료한다(교차 검토 #1·#3).
+            bool moodChanged = !string.Equals(_casualGirlMoodState, story.GirlMoodState, StringComparison.Ordinal);
+            bool newStoryArrived = story.PendingStoryDialogueCount > _casualOpenedPendingStoryCount;
+            if (!canDisplay || moodChanged || newStoryArrived)
             {
-                Hide();
+                Close();
                 return;
             }
             _current = _casualEntry;
@@ -151,6 +159,8 @@ public sealed class DialogueBubble
     {
         _open = false;
         _casualEntry = null;
+        _casualGirlMoodState = null;
+        _casualOpenedPendingStoryCount = 0;
         _activeEntryId = null;
         _lineIndex = 0;
         _lineElapsed = 0f;

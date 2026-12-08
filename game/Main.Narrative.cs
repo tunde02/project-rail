@@ -11,19 +11,32 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class Main
 {
+    private double _casualClosedAtSec = -10.0;
+    private const double CasualReopenCooldownSec = 0.35;
+
+    private bool CanOpenGirlChat =>
+        !_cutscene.IsActive
+        && _state is not (DockState.Collapsed or DockState.Medium)
+        && !_bubble.IsOpen
+        && _girlChat.Entries.Count > 0;
+
     private void OpenGirlCasualChat()
     {
-        if (_cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium)
-            return;
-        if (_bubble.IsOpen)
+        if (!CanOpenGirlChat)
             return;
 
+        double now = _clock.Elapsed.TotalSeconds;
         if (_bubble.IsCasualOpen)
         {
             AudioController.TryPlaySfx("page_turn");
             OnDialogueBubbleAdvance();
+            if (!_bubble.IsCasualOpen)
+                _casualClosedAtSec = now;
             return;
         }
+
+        if (now - _casualClosedAtSec < CasualReopenCooldownSec)
+            return;
 
         var crewIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < Sim.Crew.Count; i++)
@@ -39,10 +52,15 @@ public partial class Main
 
         var entry = _girlChat.PickNext(ctx, _rng);
         if (entry is null)
+        {
+            ShowStatusToast("태엽 소녀가 조용히 창밖을 바라보고 있습니다.", now, 3.0);
+            UpdateControlUiLayout(0f);
+            QueueRedraw();
             return;
+        }
 
         var presentation = _girlChat.ToPresentation(entry, Sim.ElapsedSeconds);
-        if (_bubble.OpenCasual(presentation))
+        if (_bubble.OpenCasual(presentation, Story.GirlMoodState, Story.PendingStoryDialogueCount))
         {
             AudioController.TryPlaySfx("ui_click");
             _bubble.Update(0f, _session, canDisplay: true);

@@ -433,7 +433,8 @@ public partial class Main
                     _state == DockState.Docked,
                     stayLabel,
                     staying,
-                    _view == ActiveView.ExteriorView);
+                    _view == ActiveView.ExteriorView,
+                    CanOpenGirlChat);
             }
         }
 
@@ -486,7 +487,7 @@ public partial class Main
 
                 _expandedShell.UpdateState(
                     _expandedRect, _scale, activeTabIdx, tabLabels, tabDots,
-                    summary, activeToast, stayLbl, stayHi, _devStoryMode, errText, errCol);
+                    summary, activeToast, stayLbl, stayHi, CanOpenGirlChat, _devStoryMode, errText, errCol);
             }
             else
             {
@@ -557,6 +558,20 @@ public partial class Main
             {
                 bool isPureExterior = !_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior;
                 ComputeStatusBanner(now, out string? bannerText, out Color bannerColor, out Rect2 bannerRect);
+                Rect2 effectiveDevRect = _devBtnRect;
+                if (showExpandedShell && _devStoryMode && _expandedShell is not null)
+                {
+                    Rect2 spacerRect = _expandedShell.DevSpacerRect;
+                    if (spacerRect.Size.X > 1f)
+                    {
+                        float devW = Px(64), devH = Px(22);
+                        effectiveDevRect = new Rect2(
+                            spacerRect.Position.X + (spacerRect.Size.X - devW) * 0.5f,
+                            _expandedRect.Position.Y + Px(9),
+                            devW,
+                            devH);
+                    }
+                }
                 _hudOverlays.UpdateState(
                     winVec,
                     _scale,
@@ -573,7 +588,9 @@ public partial class Main
                     _exteriorReturnAlpha,
                     !_cutscene.IsActive && _view == ActiveView.ExteriorView,
                     isPureExterior,
-                    _devBtnRect,
+                    CanOpenGirlChat,
+                    isPureExterior,
+                    effectiveDevRect,
                     _simSpeedScale,
                     _devStoryMode,
                     isPureExterior ? null : bannerText,

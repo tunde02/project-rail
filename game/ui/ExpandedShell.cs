@@ -50,6 +50,11 @@ public partial class ExpandedShell : Control
             ? _stayBtn.GetGlobalRect()
             : new Rect2();
 
+    public Rect2 DevSpacerRect =>
+        Visible && _devSpacer is { Visible: true }
+            ? _devSpacer.GetGlobalRect()
+            : new Rect2();
+
     public bool HeaderToastDrawn { get; private set; }
 
     public override void _Ready()
@@ -293,6 +298,7 @@ public partial class ExpandedShell : Control
         string? activeToastText,
         string stayLabel,
         bool stayHighlighted,
+        bool canTalk,
         bool devButtonInHeader,
         string? persistentErrorText,
         Color persistentErrorColor)
@@ -352,6 +358,14 @@ public partial class ExpandedShell : Control
                     _summaryLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.86f, 0.75f));
                 }
             }
+        }
+
+        if (_talkBtn is not null)
+        {
+            bool narrow = expandedRect.Size.X < 640f * scale;
+            _talkBtn.Text = narrow ? "💬" : "대화";
+            _talkBtn.CustomMinimumSize = new Vector2(Mathf.Round((narrow ? 28f : 52f) * scale), Mathf.Round(26f * scale));
+            _talkBtn.Disabled = !canTalk;
         }
 
         if (_stayBtn is not null)

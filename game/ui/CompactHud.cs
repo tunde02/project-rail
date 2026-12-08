@@ -326,7 +326,8 @@ public partial class CompactHud : Control
         bool isDocked,
         string stayLabel,
         bool stayHighlighted,
-        bool isExteriorView)
+        bool isExteriorView,
+        bool canTalk)
     {
         ApplyScale(scale);
         _barDisplay = barDisplay;
@@ -369,6 +370,8 @@ public partial class CompactHud : Control
             }
         }
 
+        if (_talkButton is not null)
+            _talkButton.Disabled = !canTalk;
         ApplyButtonVisual(_stayButton, stayLabel, stayHighlighted, ref _lastStayHighlighted);
         ApplyButtonVisual(_exteriorButton, isExteriorView ? "일반뷰" : "외부뷰", isExteriorView, ref _lastExteriorHighlighted);
 

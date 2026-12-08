@@ -230,12 +230,12 @@ public sealed class GirlChatCatalog
             Presentation: DialoguePresentation.Ambient);
     }
 
-    private static int EffectiveWeight(GirlChatEntry e)
+    public static int EffectiveWeight(GirlChatEntry e)
     {
         int w = Math.Max(1, e.Weight);
-        // 현재 상황(감정 상태·운행 상태·시간대·승무원)에 맞춘 대사가 조금 더 자주 나오도록 가중치 보정
+        // 단일 감정 상태 전용 대사·운행 상태·시간대·승무원 조건이 붙은 대사가 공통 대사보다 조금 더 자주 나오도록 보정
         int specificity = 0;
-        if (e.GirlStates.Count > 0) specificity++;
+        if (e.GirlStates.Count == 1) specificity++;
         if (e.MotionStates.Count > 0) specificity++;
         if (e.TimeBands.Count > 0) specificity++;
         if (e.RequiredCrewIds.Count > 0) specificity++;

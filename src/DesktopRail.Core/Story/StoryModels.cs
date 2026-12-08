@@ -23,7 +23,8 @@ public enum CutsceneDisplayMode
 /// <summary>
 /// 대화 등급(PHASE3B2_TECH 15.1절, 오너 실기 피드백 2차).
 /// Story: 스토리 진행용 대화. 알림을 띄우고 사용자가 직접 확인할 때까지 기다린다. 열차는 기다리지 않고, 사연 단계는 확인해야 다음으로 넘어간다(PHASE3E_TECH 3.1절).
-/// Ambient: 스토리에 영향이 없는 일상 대화. 알림·말풍선 없이 일지(대화 로그)에만 읽음 상태로 기록한다.
+/// Ambient: 스토리에 영향이 없는 일상 대화. 스토리 엔진에서는 알림·말풍선 없이 일지(대화 로그)에만 읽음 상태로 기록하며,
+/// 사용자가 직접 거는 일상 대화 카탈로그(<see cref="GirlChatCatalog"/>)는 일지 기록 없이 말풍선으로만 표시한다.
 /// JSON에서 생략하면 종류(kind)로 기본값을 정한다(<see cref="DialoguePresentationRules"/>).
 /// </summary>
 public enum DialoguePresentation

@@ -385,7 +385,7 @@ public partial class Main
         }
         if (_viewMenu != null)
         {
-            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.TalkToGirl), _bubble.IsOpen || _girlChat.Entries.Count == 0);
+            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.TalkToGirl), !CanOpenGirlChat);
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
             bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
             _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);

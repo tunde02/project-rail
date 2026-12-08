@@ -69,6 +69,58 @@ public class GirlChatCatalogTests
             foreach (var line in entry.Lines.Where(l => string.Equals(l.Speaker, "girl", StringComparison.OrdinalIgnoreCase)))
                 Assert.Equal("smile", line.Mood);
         }
+
+        // 반대 방향 검증: 해금 전 상태에서는 smile 대사가 섞이지 않아야 한다(교차 검토 #14)
+        foreach (string preState in new[] { "emotionless", "observing", "stirring" })
+        {
+            var preMatches = catalog.GetMatchingEntries(MakeContext(
+                girlState: preState,
+                motion: TrainMotionState.Running,
+                crewIds: new[] { "crew_ch0_first", "crew_ch0_mid" },
+                hour: 19));
+            foreach (var entry in preMatches)
+            {
+                foreach (var line in entry.Lines.Where(l => string.Equals(l.Speaker, "girl", StringComparison.OrdinalIgnoreCase)))
+                    Assert.NotEqual("smile", line.Mood);
+            }
+        }
+    }
+
+    [Trait("Category", "Data")]
+    [Fact]
+    public void GirlChatJson_CrossValidatesWithStoryChapterGirlStates()
+    {
+        var catalog = LoadRealCatalog();
+        string storyPath = Path.Combine(AppContext.BaseDirectory, "data", "story_ch0.json");
+        Assert.True(File.Exists(storyPath), $"story_ch0.json이 출력 경로에 없습니다: {storyPath}");
+        var ch0 = StoryScriptLoader.LoadFromJson(File.ReadAllText(storyPath));
+
+        var knownStates = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(ch0.InitialGirlState))
+            knownStates.Add(ch0.InitialGirlState);
+        foreach (var ev in ch0.Events)
+        {
+            if (!string.IsNullOrWhiteSpace(ev.GirlStateAfter))
+                knownStates.Add(ev.GirlStateAfter!);
+        }
+        if (ch0.Emotion is not null && !string.IsNullOrWhiteSpace(ch0.Emotion.GirlStateAfter))
+            knownStates.Add(ch0.Emotion.GirlStateAfter);
+
+        Assert.NotEmpty(knownStates);
+
+        // 1) 스토리에 등장하는 모든 소녀 상태마다 일상 대화 후보가 1개 이상 존재해야 한다(교차 검토 #2a)
+        foreach (string state in knownStates)
+        {
+            var matches = catalog.GetMatchingEntries(MakeContext(girlState: state));
+            Assert.NotEmpty(matches);
+        }
+
+        // 2) girl_chat.json에 적힌 girlStates 토큰에 오타가 없어야 한다(교차 검토 #2b)
+        foreach (var entry in catalog.Entries)
+        {
+            foreach (string state in entry.GirlStates)
+                Assert.Contains(state, knownStates);
+        }
     }
 
     [Fact]
@@ -179,5 +231,32 @@ public class GirlChatCatalogTests
         }
         """;
         Assert.Throws<InvalidDataException>(() => GirlChatCatalog.LoadFromJson(badMotionJson));
+
+        string badSchemaJson = """{ "schemaVersion": 2, "entries": [{ "id": "a", "lines": [{ "speaker": "girl", "text": "1" }] }] }""";
+        Assert.Throws<InvalidDataException>(() => GirlChatCatalog.LoadFromJson(badSchemaJson));
+
+        string badWeightJson = """{ "schemaVersion": 1, "entries": [{ "id": "a", "weight": 0, "lines": [{ "speaker": "girl", "text": "1" }] }] }""";
+        Assert.Throws<InvalidDataException>(() => GirlChatCatalog.LoadFromJson(badWeightJson));
+
+        string emptyLinesJson = """{ "schemaVersion": 1, "entries": [{ "id": "a", "lines": [] }] }""";
+        Assert.Throws<InvalidDataException>(() => GirlChatCatalog.LoadFromJson(emptyLinesJson));
+    }
+
+    [Fact]
+    public void EffectiveWeight_PrefersSingleStateOverMultiState()
+    {
+        var single = new GirlChatEntry
+        {
+            Id = "single",
+            GirlStates = new() { "emotionless" },
+            Lines = new() { new DialogueLine { Speaker = "girl", Text = "1" } },
+        };
+        var multi = new GirlChatEntry
+        {
+            Id = "multi",
+            GirlStates = new() { "emotionless", "observing", "stirring" },
+            Lines = new() { new DialogueLine { Speaker = "girl", Text = "2" } },
+        };
+        Assert.True(GirlChatCatalog.EffectiveWeight(single) > GirlChatCatalog.EffectiveWeight(multi));
     }
 }

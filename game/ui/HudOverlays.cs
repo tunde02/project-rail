@@ -209,6 +209,8 @@ public partial class HudOverlays : Control
         Rect2 exteriorTalkRect,
         float exteriorReturnAlpha,
         bool showExteriorReturn,
+        bool showExteriorTalk,
+        bool canTalk,
         bool showExteriorHint,
         Rect2 devBtnRect,
         double simSpeedScale,
@@ -284,13 +286,14 @@ public partial class HudOverlays : Control
         }
         if (_exteriorTalkBtn is not null)
         {
-            bool vis = showExteriorReturn && exteriorTalkRect.Size.X > 1f && exteriorReturnAlpha > 0.02f;
+            bool vis = showExteriorTalk && exteriorTalkRect.Size.X > 1f && exteriorReturnAlpha > 0.02f;
             _exteriorTalkBtn.Visible = vis;
             if (vis)
             {
                 _exteriorTalkBtn.Position = exteriorTalkRect.Position;
                 _exteriorTalkBtn.Size = exteriorTalkRect.Size;
                 _exteriorTalkBtn.Modulate = new Color(1f, 1f, 1f, exteriorReturnAlpha);
+                _exteriorTalkBtn.Disabled = !canTalk;
             }
         }
 
