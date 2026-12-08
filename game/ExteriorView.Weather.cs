@@ -14,9 +14,9 @@ namespace DesktopRail.Game;
 /// </summary>
 public sealed partial class ExteriorView
 {
-    private const int RainFarCount = 48;
-    private const int RainMidCount = 36;
-    private const int RainNearCount = 24;
+    private const int RainFarCount = 84;
+    private const int RainMidCount = 64;
+    private const int RainNearCount = 40;
     private readonly Vector2[] _rainFarSegs = new Vector2[RainFarCount * 2];
     private readonly Vector2[] _rainMidSegs = new Vector2[RainMidCount * 2];
     private readonly Vector2[] _rainNearTailSegs = new Vector2[RainNearCount * 2];
@@ -79,8 +79,8 @@ public sealed partial class ExteriorView
     {
         float w = MathF.Max(320f * scale, refW);
         float px = MathF.Max(1f, Mathf.Round(scale));
-        // 고정 세계 높이(레일 위 460dp ~ 레일): 일반 뷰↔확대 뷰 전환 시 빗줄기가 전혀 튀지 않는다.
-        float worldSpanH = 460f * scale;
+        // 고정 세계 높이(레일 위 540dp ~ 레일): 일반 뷰↔확대 뷰 전체 폭·높이를 빈틈없이 덮는다.
+        float worldSpanH = 540f * scale;
         float topWorldY = railY - worldSpanH;
         const float slant = -0.22f;
 
@@ -178,21 +178,22 @@ public sealed partial class ExteriorView
 
     private void DrawFireflies(CanvasItem canvas, Rect2 viewport, float worldOriginX, float refW, float railY, float scale, float intensity)
     {
-        const int count = 26;
+        const int count = 44;
         float w = MathF.Max(320f * scale, refW);
         float px = MathF.Max(2f, Mathf.Round(2f * scale));
 
         for (int i = 0; i < count; i++)
         {
-            int depth = i < 11 ? 0 : (i < 20 ? 1 : 2);
+            int depth = i < 18 ? 0 : (i < 34 ? 1 : 2);
             float k = depth == 0 ? 0.55f : (depth == 1 ? 0.82f : 1.0f);
 
             float cx = WeatherHash01(71u, (uint)i, 1u) * w;
-            float altDp = depth == 2
-                ? 10f + WeatherHash01(71u, (uint)i, 2u) * 62f
-                : 14f + WeatherHash01(71u, (uint)i, 2u) * 110f;
-            float ax = (14f + WeatherHash01(71u, (uint)i, 3u) * 26f) * k * scale;
-            float ay = (7f + WeatherHash01(71u, (uint)i, 4u) * 14f) * k * scale;
+            // 하위 60%는 일반 뷰 대역(8~135dp), 상위 40%는 확대 뷰 상단 하늘(135~290dp)까지 넓게 분포
+            float altDp = (i % 5 < 3)
+                ? (depth == 2 ? 10f + WeatherHash01(71u, (uint)i, 2u) * 85f : 12f + WeatherHash01(71u, (uint)i, 2u) * 125f)
+                : (130f + WeatherHash01(71u, (uint)i, 2u) * 175f);
+            float ax = (18f + WeatherHash01(71u, (uint)i, 3u) * 34f) * k * scale;
+            float ay = (9f + WeatherHash01(71u, (uint)i, 4u) * 18f) * k * scale;
             float f1 = 0.45f + WeatherHash01(71u, (uint)i, 5u) * 0.55f;
             float f2 = 0.65f + WeatherHash01(71u, (uint)i, 6u) * 0.75f;
             float ph1 = WeatherHash01(71u, (uint)i, 7u) * MathF.Tau;
@@ -279,21 +280,25 @@ public sealed partial class ExteriorView
 
     private void DrawMeteorShower(CanvasItem canvas, Rect2 viewport, float worldOriginX, float refW, float railY, float scale, float intensity)
     {
-        // pixelfx shooting-stars.js: 6개 유성이 10초 주기로 교차 낙하 (고정 레일 상대 고도!)
+        // pixelfx shooting-stars.js: 10개 유성이 화면 전체 폭(0.10..0.95)과 상·하단 고도(115~320dp)에 넓게 교차 낙하
         const float cycleD = 10.0f;
-        const float trainLife = 1.35f;
+        const float trainLife = 1.45f;
         float w = MathF.Max(320f * scale, refW);
         float px = MathF.Max(1.5f, Mathf.Round(2f * scale));
 
         ReadOnlySpan<(float t0, float xFrac, float altDp, float angle, float speedDp, float life, float size, bool flare)> meteors =
             stackalloc (float, float, float, float, float, float, float, bool)[]
         {
-            (0.4f, 0.34f, 128f, 2.52f, 220f, 0.58f, 0.75f, false),
-            (1.9f, 0.62f, 134f, 2.42f, 200f, 0.72f, 0.90f, false),
-            (3.5f, 0.84f, 118f, 2.60f, 250f, 0.50f, 0.65f, false),
-            (4.7f, 0.76f, 138f, 2.46f, 210f, 0.95f, 1.30f, true),
-            (6.8f, 0.46f, 126f, 2.38f, 195f, 0.62f, 0.80f, false),
-            (8.3f, 0.90f, 132f, 2.50f, 225f, 0.82f, 1.05f, true),
+            (0.3f, 0.20f, 130f, 2.52f, 230f, 0.62f, 0.80f, false),
+            (1.3f, 0.52f, 240f, 2.44f, 245f, 0.82f, 1.00f, false),
+            (2.2f, 0.78f, 134f, 2.46f, 215f, 0.72f, 0.92f, false),
+            (3.2f, 0.36f, 295f, 2.56f, 260f, 0.90f, 1.15f, true),
+            (4.1f, 0.92f, 122f, 2.58f, 250f, 0.55f, 0.72f, false),
+            (5.0f, 0.66f, 140f, 2.46f, 225f, 0.96f, 1.32f, true),
+            (6.1f, 0.14f, 220f, 2.40f, 210f, 0.70f, 0.85f, false),
+            (7.0f, 0.44f, 126f, 2.42f, 205f, 0.65f, 0.82f, false),
+            (8.1f, 0.86f, 275f, 2.50f, 240f, 0.88f, 1.15f, true),
+            (9.1f, 0.28f, 136f, 2.48f, 220f, 0.76f, 0.95f, false),
         };
 
         for (int i = 0; i < meteors.Length; i++)

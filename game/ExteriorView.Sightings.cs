@@ -90,9 +90,9 @@ public sealed partial class ExteriorView
 
         ReadOnlySpan<(float dx, float dy, float sm)> offsets = stackalloc (float, float, float)[]
         {
-            (0f, 0f, 1.10f),
-            (-62f * scale, -20f * scale, 0.80f),
-            (-72f * scale, 20f * scale, 0.86f),
+            (0f, 0f, 1.15f),
+            (-92f * scale, -30f * scale, 0.84f),
+            (-108f * scale, 26f * scale, 0.90f),
         };
 
         Color cOutline = TintNear(0.20f, 0.13f, 0.11f, 0.96f);
@@ -223,13 +223,13 @@ public sealed partial class ExteriorView
     private void DrawSunsetBirds(CanvasItem canvas, float worldOriginX, float refW, float railY, float scale, float t)
     {
         float w = MathF.Max(320f * scale, refW);
-        float flockW = 156f * scale;
-        float leadX = worldOriginX + w + flockW * 0.3f - (w + flockW * 1.5f) * t;
-        float baseY = railY - 92f * scale;
+        float flockW = 240f * scale;
+        float leadX = worldOriginX + w + flockW * 0.25f - (w + flockW * 1.45f) * t;
+        float baseY = railY - 96f * scale;
         float p = MathF.Max(1.5f, Mathf.Round(1.9f * scale));
 
         // 편대 뒤 은은한 노을빛 역광 글로우
-        canvas.DrawCircle(new Vector2(leadX + 44f * scale, baseY), 54f * scale, new Color(1.00f, 0.68f, 0.36f, 0.10f));
+        canvas.DrawCircle(new Vector2(leadX + 76f * scale, baseY), 84f * scale, new Color(1.00f, 0.68f, 0.36f, 0.10f));
 
         Color bodyDark = TintNear(0.18f, 0.12f, 0.22f, 0.96f);
         Color wingMid = TintNear(0.36f, 0.22f, 0.34f, 0.95f);
@@ -237,12 +237,12 @@ public sealed partial class ExteriorView
         Color rimHot = new(1.00f, 0.95f, 0.78f, 0.85f);
 
         float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 15; i++)
         {
             int rank = (i + 1) / 2;
             int side = (i % 2 == 0) ? 1 : -1;
-            float bx = leadX + rank * 15f * scale + (i == 0 ? 0f : side * 2.5f * scale);
-            float by = baseY + (i == 0 ? 0f : side * rank * 6.8f * scale) + MathF.Sin(_animTime * 2.0f + i * 0.72f) * 3.4f * scale;
+            float bx = leadX + rank * 20f * scale + (i == 0 ? 0f : side * 4f * scale);
+            float by = baseY + (i == 0 ? 0f : side * rank * 8.5f * scale) + MathF.Sin(_animTime * 2.0f + i * 0.72f) * 4.0f * scale;
 
             float flap1 = MathF.Sin(_animTime * 7.8f + i * 0.85f) * 3.8f * scale;
             float flap2 = MathF.Sin(_animTime * 7.8f + i * 0.85f - 0.58f) * 5.8f * scale;
@@ -300,27 +300,27 @@ public sealed partial class ExteriorView
     private void DrawClocktowerFireworks(CanvasItem canvas, float worldOriginX, float refW, float railY, float scale, float t)
     {
         float w = MathF.Max(320f * scale, refW);
-        float baseX = worldOriginX + w * 0.62f;
-        float baseY = railY - 96f * scale;
-        // 총 120초 동안 20초 7발 피날레 시퀀스를 6회 반복(매 사이클 위치·시드 살짝 변주)
+        // 총 120초 동안 20초 9발 피날레 시퀀스를 화면 전체 폭(0.12..0.88) × 2단 고도(95~220dp)에 넓게 퍼뜨려 6회 반복
         const float cycleDur = 20.0f;
         float totalSec = t * 120.0f;
         int cycleIdx = (int)(totalSec / cycleDur);
         float curSec = totalSec % cycleDur;
-        float cycleShiftX = ((cycleIdx % 3) - 1) * 28f * scale;
+        float cycleShiftFrac = ((cycleIdx % 3) - 1) * 0.04f;
         uint cycleSeedOffset = (uint)(cycleIdx * 997);
 
-        // 7발의 다채로운 불꽃 시퀀스 (구형 이중 국화 + 황금 야자수 로켓 + 피날레 대형 국화)
-        ReadOnlySpan<(float t0, float oxDp, float oyDp, int rampIdx, bool isPalm, float sizeMul, uint seed)> shells =
+        // 9발 시퀀스: xFrac(화면 전체 폭 분산) × altDp(일반 뷰 대역 92~118dp + 확대 뷰 상단 165~225dp)
+        ReadOnlySpan<(float t0, float xFrac, float altDp, int rampIdx, bool isPalm, float sizeMul, uint seed)> shells =
             stackalloc (float, float, float, int, bool, float, uint)[]
         {
-            (0.2f,  -78f,  -4f, 0, false, 1.00f, 101u), // 마젠타 이중 국화
-            (2.6f,   16f, -14f, 1, false, 1.08f, 202u), // 시안 이중 국화
-            (5.1f,  -30f,  -8f, 0, true,  1.10f, 303u), // 황금 야자수(Palm) 로켓
-            (7.8f,   82f,  -2f, 2, false, 1.00f, 404u), // 로즈-골드 이중 국화
-            (10.4f, -54f, -12f, 3, false, 1.05f, 505u), // 에메랄드 이중 국화
-            (13.2f,  46f, -10f, 0, true,  1.12f, 606u), // 황금 야자수 로켓 2
-            (15.2f,   0f, -18f, 0, false, 1.28f, 707u), // 피날레 대형 국화!
+            (0.2f,  0.16f, 102f, 0, false, 1.05f, 101u), // 좌측 마젠타 이중 국화
+            (2.0f,  0.74f, 195f, 1, false, 1.18f, 202u), // 우상단 시안 이중 국화
+            (3.9f,  0.44f, 112f, 0, true,  1.15f, 303u), // 중앙 황금 야자수(Palm) 로켓
+            (6.0f,  0.86f,  98f, 2, false, 1.08f, 404u), // 우측 로즈-골드 이중 국화
+            (8.0f,  0.28f, 210f, 3, false, 1.16f, 505u), // 좌상단 에메랄드 이중 국화
+            (10.1f, 0.60f, 106f, 1, false, 1.10f, 606u), // 중우측 시안 이중 국화
+            (12.2f, 0.20f, 104f, 0, true,  1.15f, 707u), // 좌측 황금 야자수 로켓
+            (14.3f, 0.80f, 185f, 2, false, 1.22f, 808u), // 우상단 로즈 피날레
+            (15.6f, 0.50f, 118f, 0, false, 1.35f, 909u), // 정중앙 피날레 초대형 국화!
         };
 
         for (int i = 0; i < shells.Length; i++)
@@ -329,8 +329,9 @@ public sealed partial class ExteriorView
             float age = curSec - sh.t0;
             if (age < 0f || age > 4.2f) continue;
 
-            float cx = baseX + cycleShiftX + sh.oxDp * scale;
-            float cy = baseY + sh.oyDp * scale;
+            float fx = Math.Clamp(sh.xFrac + cycleShiftFrac, 0.08f, 0.92f);
+            float cx = worldOriginX + w * fx;
+            float cy = railY - sh.altDp * scale;
             int rampIdx = (sh.rampIdx + cycleIdx) % FwColorRamps.Length;
             uint seed = sh.seed + cycleSeedOffset;
             if (sh.isPalm)
@@ -339,7 +340,7 @@ public sealed partial class ExteriorView
                 DrawFireworkSphereBurst(canvas, cx, cy, railY, age, scale, FwColorRamps[rampIdx], sh.sizeMul, seed);
         }
 
-        RareSightingBounds = new Rect2(baseX + cycleShiftX - 135f * scale, baseY - 56f * scale, 275f * scale, 112f * scale);
+        RareSightingBounds = new Rect2(worldOriginX + w * 0.08f, railY - 240f * scale, w * 0.84f, 210f * scale);
     }
 
     private void DrawFireworkSphereBurst(
