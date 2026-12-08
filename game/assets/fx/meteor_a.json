@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "meteor_a.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1320,
+   "h": 1080
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "meteor",
+    "from": 0,
+    "to": 48,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/meteor",
+   "name": "Meteor",
+   "fps": 20,
+   "loop": false,
+   "frames": 49,
+   "frameSize": [
+    220,
+    120
+   ],
+   "pivot": [
+    212,
+    6
+   ],
+   "columns": 6
+  }
+ }
+}

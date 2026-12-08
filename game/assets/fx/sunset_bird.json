@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "sunset_bird.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 192,
+   "h": 200
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sunset-bird",
+    "from": 0,
+    "to": 17,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/sunset-bird",
+   "name": "Sunset bird",
+   "fps": 15,
+   "loop": true,
+   "frames": 18,
+   "frameSize": [
+    48,
+    40
+   ],
+   "pivot": [
+    24,
+    20
+   ],
+   "columns": 4
+  }
+ }
+}

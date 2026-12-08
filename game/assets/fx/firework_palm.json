@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "firework_palm.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2400,
+   "h": 2400
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "firework-rocket",
+    "from": 0,
+    "to": 57,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "explosions/firework-rocket",
+   "name": "Firework rocket",
+   "fps": 15,
+   "loop": false,
+   "frames": 58,
+   "frameSize": [
+    300,
+    300
+   ],
+   "pivot": [
+    150,
+    288
+   ],
+   "columns": 8
+  }
+ }
+}

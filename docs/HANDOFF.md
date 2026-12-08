@@ -50,6 +50,7 @@
         - ~~**단위 3 (`A-1` 현실 시각 하늘 4구간 + 희귀 날씨)**~~: **완료**(12-08, `AtmosphereDirector` 4구간 `06/12/18/22` 경계 ±30분 보간·`SkyLayerRenderer`/`ExteriorView` 전 층 `AtmosphereTint` 전달 + `Morning/Day` 저휘도 코드 그라데이션·`WeatherDirector` 45~90분 쿨다운/4초 보간·`ExteriorView.Weather.cs` `DrawMultiline` 빗줄기/반딧불이/유성우·`asmr_rain_loop.wav` 빗소리 ASMR·우클릭 `현실 시각 하늘` 토글·`--dev-time`/`--dev-weather`, 데이터 12 + 시뮬레이션 310 = **322/322 PASS**·빌드 경고 0)
         - ~~**단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**~~: **완료**(12-08, `PostcardCatalog` 4종·`RareSightingDirector` 노출 50%+ 자동 수집/클릭 즉시 수집 + 소녀 코멘트(D-C2)·`ExteriorView.Sightings.cs` 4종 렌더·`CodexTab` `풍경 엽서` 필터 및 상세 감상문·`--dev-sighting`, 데이터 12 + 시뮬레이션 314 = **326/326 PASS**·빌드 경고 0)
         - ~~**단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**~~: **완료**(12-08, `MusicBoxCatalog` 3곡 금화 전용(`economy_sim` 0구간 말 시간당 수입 근거 3,000/5,000/8,000G)·`MusicTrackPresentation` Game 경로 분리·합성 오르골 루프 WAV 3곡(D-C3)·`AudioController` 보조 플레이어 1.2초 크로스페이드/선택곡 우선·`SoundPanel` 오르골 주크박스 1줄 UI, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·빌드 경고 0). **장기 동반자 콘텐츠 5단위 전량 완료!**
+        - ~~**희귀 날씨·풍경 pixelfx 리디자인**~~: **완료**(12-09, 코드 도형 그리기를 pixelfx 스프라이트 시트로 교체 — 전용 효과 원본 `tools/pixelfx/fx/rail/*.js`·굽기 `tools/pixelfx/fx.mjs sheets`·`game/assets/fx/`·`PixelFxSheet` 지연 로드/8초 미사용 해제, 유성우·불꽃놀이는 도시 실루엣 뒤로, 지속 시간 그대로, `--dev-capture` 연속 캡처 추가, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·Godot 스모크 4/4·빌드 경고 0, `docs/COMPANION_CONTENT_TECH.md` 2.6절). **오너 실기 확인 대기**(아래 5절 0번).
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -125,6 +126,7 @@
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
+0. **희귀 날씨·풍경 pixelfx 리디자인 실기 확인 (12-09)**: `.un.cmd --dev-weather=rain|fireflies|meteor --dev-time=21:30 --no-save`, `--dev-sighting=airship|birds|fireworks|express`. 일반 뷰·확대 뷰 각각에서 아름다운지, 반딧불이가 충분히 보이는지(110개체·라임빛, 섬세한 편), 불꽃놀이 낮은 무리가 지붕 위로 보이는지, 철새 윗날개 끝이 일반 뷰 위로 살짝 잘리는 것이 괜찮은지 확인. 쓰지 않게 된 `tools/pixelfx/fx/rail/fireflies-tile.js`·`game/assets/fx/fireflies_tile.*`는 커밋하지 않았고 작업 폴더에 남아 있다(삭제 훅 때문에 지우지 못함).
 1. **수직 슬라이스 최종 실기 점검 (`.\run.cmd story` / `.\run.cmd fast`)**:
    - 새 0구간 3×3 스토리(클라라·테오·마르타, B'안 소녀 말투, `브람` 초상화), 5분 정차·1.5h 컷신 리듬 체감 확인.
    - `TrackProjection` 출발·도착 감속, 일반↔중간 뷰 뒷배경 일치, 6프레임 증기 v2(v1 4프레임 복귀 여부), 고속 주행 역 접근 연출 비중, 기존 세이브 로드 직후 패럴랙스 점프 여부 확인.

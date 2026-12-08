@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "rain_ground.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 768,
+   "h": 648
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "rain-ground",
+    "from": 0,
+    "to": 79,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/rain-ground",
+   "name": "Rain ground strip (drizzle)",
+   "fps": 20,
+   "loop": true,
+   "frames": 80,
+   "frameSize": [
+    256,
+    24
+   ],
+   "pivot": [
+    0,
+    18
+   ],
+   "columns": 3
+  }
+ }
+}

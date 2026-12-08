@@ -16,6 +16,7 @@ namespace DesktopRail.Game;
 /// - --dev-smoke=party          : 조율 직전 점프 → Ready → AwaitingScene → 클라이맥스 완료 → Completed 단언
 /// - --dev-smoke=save-roundtrip : 1회차(새 게임) 점프 후 저장 종료 / 2회차(복원) 정차·자원 일치 및 ~600초 1회 정산·배지 단언
 /// - --dev-shot=tuner|party     : 기존 캡처 경로 유지(--dev-story 전용)
+/// - --dev-capture=2,4.5,8      : 지정한 경과 초마다 화면을 <--dev-shot-out 접두>_<초>.png로 저장하고 마지막 뒤 종료(희귀 날씨·풍경 육안 검수용)
 /// </summary>
 public partial class Main
 {
@@ -34,6 +35,8 @@ public partial class Main
     private string? _devShotOut;
     private int _devShotStep;
     private double _devShotAt;
+    private double[]? _devCaptureTimes;
+    private int _devCaptureIndex;
 
     private ISmokeScenario? _activeSmokeScenario;
     private string? _unknownSmokeName;
@@ -78,6 +81,15 @@ public partial class Main
                 _devShotOut = shotOutVal;
             else if (_devStoryMode && TryMatchDevArg(userArgs, ref i, "--dev-shot", out string shotVal))
                 _devShot = shotVal;
+            else if (TryMatchDevArg(userArgs, ref i, "--dev-capture", out string captureVal))
+            {
+                var times = new List<double>();
+                foreach (string part in captureVal.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out double sec) && sec >= 0)
+                        times.Add(sec);
+                times.Sort();
+                if (times.Count > 0) _devCaptureTimes = times.ToArray();
+            }
             else if (TryMatchDevArg(userArgs, ref i, "--dev-time", out string timeVal))
             {
                 if (DesktopRail.Core.Companion.AtmosphereDirector.TryParseDevTime(timeVal, out double h))
@@ -141,6 +153,12 @@ public partial class Main
             return;
         }
 
+        if (_devCaptureTimes is not null)
+        {
+            UpdateDevCapture();
+            return;
+        }
+
         if (_devShot is null) return;
         double now = _clock.Elapsed.TotalSeconds;
         if (now < _devShotAt) return;
@@ -177,6 +195,21 @@ public partial class Main
                 break;
         }
         _devShotStep++;
+    }
+
+    private void UpdateDevCapture()
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        if (_devCaptureIndex >= _devCaptureTimes!.Length || now < _devCaptureTimes[_devCaptureIndex]) return;
+
+        string prefix = _devShotOut ?? ProjectSettings.GlobalizePath("user://shots/capture");
+        if (prefix.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) prefix = prefix[..^4];
+        string label = _devCaptureTimes[_devCaptureIndex].ToString("000.0", CultureInfo.InvariantCulture);
+        SaveViewportPng($"{prefix}_{label}.png", $"capture {label}s");
+        GD.Print($"dev-shot: away={_session.IsAway} garage={_session.IsInGarage} sighting={_rareSightingDirector.Active?.Id} p={_rareSightingDirector.Progress:F3} view={_view} state={_state}");
+        _devCaptureIndex++;
+        if (_devCaptureIndex >= _devCaptureTimes.Length)
+            Quit(save: false);
     }
 
     private void UpdateSmokeScenario()
