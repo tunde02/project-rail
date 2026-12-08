@@ -32,7 +32,7 @@ public static class PostcardCatalog
             UnlockHint: "고가선 하늘을 지나는 황동 비행선 3척 편대를 목격하면 수집됩니다.",
             GirlComment: "와, 깃발을 단 비행선 세 척이 나란히 지나가요! 오늘 무슨 큰 축제가 열리나 봐요.",
             GirlNote: "혼자 떠가는 비행선은 자주 봤지만, 세 척이 깃발을 펄럭이며 발맞춰 가는 모습은 처음이에요. 선생님도 찻잔을 내려놓고 한참 올려다보셨답니다.",
-            DurationSeconds: 18.0,
+            DurationSeconds: 34.0,
             AllowedPhases: ImmutableArray.Create(DayPhase.Morning, DayPhase.Day, DayPhase.Twilight)),
         new PostcardDefinition(
             Id: SunsetBirdsId,
@@ -50,7 +50,7 @@ public static class PostcardCatalog
             UnlockHint: "황혼이나 별밤 하늘에 피어오르는 원경 불꽃놀이를 목격하면 수집됩니다.",
             GirlComment: "저기 시계탑 위로 불꽃이 터졌어요! 밤하늘에 작은 별들이 한꺼번에 피어난 것 같아요.",
             GirlNote: "차창에 불꽃 빛이 번질 때마다 객실 안도 환해졌어요. 소리까지는 안 들렸지만, 마음속에서 작은 종소리가 울린 것 같았답니다.",
-            DurationSeconds: 16.0,
+            DurationSeconds: 20.0,
             AllowedPhases: ImmutableArray.Create(DayPhase.Twilight, DayPhase.Night)),
         new PostcardDefinition(
             Id: ExpressPassId,
@@ -59,7 +59,7 @@ public static class PostcardCatalog
             UnlockHint: "반대편 선로를 스쳐 가는 급행열차를 목격하면 수집됩니다.",
             GirlComment: "어머, 방금 맞은편 선로로 특급열차가 스쳐 갔어요! 창문 너머로 누군가 손을 흔든 것 같아요.",
             GirlNote: "짧은 순간이었지만, 같은 고가선 위를 달리는 또 다른 여행자가 있다는 사실이 왠지 든든하게 느껴졌어요.",
-            DurationSeconds: 10.0,
+            DurationSeconds: 18.0,
             AllowedPhases: ImmutableArray.Create(DayPhase.Morning, DayPhase.Day, DayPhase.Twilight, DayPhase.Night)));
 
     public static PostcardDefinition? FindById(string? id)

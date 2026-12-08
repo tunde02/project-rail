@@ -26,23 +26,27 @@ public class RareSightingTests
     public void RareSightingDirector_AutoCollectsAt50PercentExposureAndNotBefore()
     {
         var director = new RareSightingDirector(new Random(1));
-        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // Duration = 10s
+        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // Duration = 18s
         double lastAmbient = 0.0;
         var discovered = Array.Empty<string>();
 
-        // 4초 노출(40%) — 아직 미수집
-        director.Update(4.0, 100.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c1);
+        // 8초 노출(44% < 50%) — 아직 미수집
+        director.Update(4.0, 100.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c0);
+        director.Update(4.0, 104.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c1);
+        Assert.Null(c0);
         Assert.Null(c1);
         Assert.True(director.IsActive);
 
-        // 1.5초 추가 노출(55%) — 50% 돌파 시 자동 수집!
-        director.Update(1.5, 101.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c2);
+        // 2초 추가 노출(55.5%) — 50% 돌파 시 자동 수집!
+        director.Update(2.0, 106.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c2);
         Assert.NotNull(c2);
         Assert.Equal(PostcardCatalog.ExpressPassId, c2!.Id);
 
-        // 남은 시간 경과 — 중복 수집 없이 종료
-        director.Update(5.0, 106.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c3);
+        // 남은 시간(8초) 경과 — 중복 수집 없이 종료
+        director.Update(4.0, 110.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c3);
+        director.Update(4.5, 114.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c4);
         Assert.Null(c3);
+        Assert.Null(c4);
         Assert.False(director.IsActive);
     }
 
@@ -50,17 +54,20 @@ public class RareSightingTests
     public void RareSightingDirector_NotCollectedIfNotExposed()
     {
         var director = new RareSightingDirector(new Random(2));
-        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // 10s
+        Assert.True(director.ForceSpawn(PostcardCatalog.ExpressPassId)); // 18s
         double lastAmbient = 0.0;
         var discovered = Array.Empty<string>();
 
-        // 6초 비노출(3s×2) + 4초 노출(40% < 50%) → 수집 안 됨
-        director.Update(3.0, 100.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: false, DayPhase.Twilight, discovered, out var c0);
-        director.Update(3.0, 103.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: false, DayPhase.Twilight, discovered, out var c1);
-        Assert.Null(c0);
-        Assert.Null(c1);
-        director.Update(4.0, 107.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var c2);
-        Assert.Null(c2);
+        // 12초 비노출(4s×3) + 6초 노출(3s×2, 33% < 50%) → 수집 안 됨
+        for (int i = 0; i < 3; i++)
+        {
+            director.Update(4.0, 100.0 + i * 4.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: false, DayPhase.Twilight, discovered, out var cOff);
+            Assert.Null(cOff);
+        }
+        director.Update(3.0, 112.0, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cOn1);
+        director.Update(3.5, 115.5, ref lastAmbient, true, false, false, false, false, false, isExposedInViewport: true, DayPhase.Twilight, discovered, out var cOn2);
+        Assert.Null(cOn1);
+        Assert.Null(cOn2);
         Assert.False(director.IsActive);
     }
 
