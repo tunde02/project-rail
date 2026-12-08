@@ -4,6 +4,7 @@
     {
       "id": "chat_common_clockwork",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -20,6 +21,7 @@
     {
       "id": "chat_common_tea",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -36,6 +38,7 @@
     {
       "id": "chat_common_rhythm",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -47,6 +50,7 @@
     {
       "id": "chat_common_tools",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -63,6 +67,7 @@
     {
       "id": "chat_common_clouds",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -74,6 +79,7 @@
     {
       "id": "chat_common_keys",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -85,6 +91,7 @@
     {
       "id": "chat_common_brass",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -96,6 +103,7 @@
     {
       "id": "chat_common_notebook",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "lines": [
         {
           "speaker": "girl",
@@ -187,37 +195,9 @@
       ]
     },
     {
-      "id": "chat_state_joy_1",
-      "title": "태엽 소녀와의 대화",
-      "girlStates": ["joy_unlocked"],
-      "lines": [
-        {
-          "speaker": "girl",
-          "mood": "smile",
-          "text": "이렇게 말 걸어 주시면 가슴 안쪽이 간질간질해요. 이제는 알아요, 이걸 반갑다고 하는 거죠?"
-        }
-      ]
-    },
-    {
-      "id": "chat_state_joy_2",
-      "title": "태엽 소녀와의 대화",
-      "girlStates": ["joy_unlocked"],
-      "lines": [
-        {
-          "speaker": "girl",
-          "mood": "smile",
-          "text": "오늘 창밖 노을이 참 예쁘네요! 다음 역에서는 또 어떤 재미있는 사람을 만나게 될까요?"
-        },
-        {
-          "speaker": "scientist",
-          "mood": "warm",
-          "text": "감정 하나 열렸다고 아주 수다쟁이가 다 됐군. ……그래, 나쁘지 않아."
-        }
-      ]
-    },
-    {
       "id": "chat_motion_running_1",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "motionStates": ["running"],
       "lines": [
         {
@@ -230,6 +210,7 @@
     {
       "id": "chat_motion_running_2",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "motionStates": ["running"],
       "lines": [
         {
@@ -242,6 +223,7 @@
     {
       "id": "chat_motion_station_1",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "motionStates": ["docked", "staying"],
       "lines": [
         {
@@ -254,6 +236,7 @@
     {
       "id": "chat_motion_staying_1",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "motionStates": ["staying"],
       "lines": [
         {
@@ -266,6 +249,7 @@
     {
       "id": "chat_motion_stalled_1",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "motionStates": ["stalled"],
       "lines": [
         {
@@ -283,6 +267,7 @@
     {
       "id": "chat_crew_bram",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "requiredCrewIds": ["crew_ch0_first"],
       "lines": [
         {
@@ -295,6 +280,7 @@
     {
       "id": "chat_crew_clara",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "requiredCrewIds": ["crew_ch0_mid"],
       "lines": [
         {
@@ -305,20 +291,9 @@
       ]
     },
     {
-      "id": "chat_crew_marta",
-      "title": "태엽 소녀와의 대화",
-      "requiredCrewIds": ["crew_ch0_joy"],
-      "lines": [
-        {
-          "speaker": "girl",
-          "mood": "smile",
-          "text": "마르타 씨가 오븐을 켤 때마다 공방까지 고소한 빵 냄새가 넘어와요. 선생님도 아까 몰래 한 조각 드신 거 다 봤어요."
-        }
-      ]
-    },
-    {
       "id": "chat_time_morning",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "timeBands": ["morning"],
       "lines": [
         {
@@ -331,6 +306,7 @@
     {
       "id": "chat_time_afternoon",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "timeBands": ["afternoon"],
       "lines": [
         {
@@ -343,6 +319,7 @@
     {
       "id": "chat_time_evening",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "timeBands": ["evening"],
       "lines": [
         {
@@ -355,12 +332,243 @@
     {
       "id": "chat_time_latenight",
       "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
       "timeBands": ["late_night"],
       "lines": [
         {
           "speaker": "girl",
           "mood": "neutral",
           "text": "벌써 밤이 많이 깊었어요. 열차는 제가 잘 보고 있을 테니 너무 무리하지 마세요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_1",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "이렇게 말 걸어 주시면 가슴 안쪽이 간질간질해요. 이제는 알아요, 이걸 반갑다고 하는 거죠?"
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_2",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "오늘 창밖 노을이 참 예쁘네요! 다음 역에서는 또 어떤 재미있는 사람을 만나게 될까요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "감정 하나 열렸다고 아주 수다쟁이가 다 됐군. ……그래, 나쁘지 않아."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_tea",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님, 차가 식기 전에 제가 두 잔 다 새로 우려 왔어요! 같이 마시니까 전보다 훨씬 따뜻하게 느껴져요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "……네가 그렇게 웃으면서 건네는데 안 마실 수가 있나. 잘 마시마."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_clockwork",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "기분이 좋을 때마다 가슴 태엽이 경쾌하게 울리는 걸 느껴요. 꼭 작은 오르골이 몸 안에서 노래하는 것 같아요!"
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_keys",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "바깥에서 들려오는 타자 소리가 오늘따라 더 반갑네요! 열심히 일하시는 동안 우리 열차도 신나게 달려 볼게요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_common_notebook",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "예전에 적어 둔 수첩을 다시 펼쳐 봤는데, 똑같은 문장인데도 이제는 다 다르게 읽혀요. 기쁘다는 건 참 신기한 색안경 같네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_motion_running",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "motionStates": ["running"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선로 이음매 소리랑 바람 소리가 어우러져서 꼭 행진곡 같아요! 창밖 구름도 우리랑 같이 달리는 것 같지 않나요?"
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_motion_station",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "motionStates": ["docked", "staying"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "승강장 사람들 표정이 이제는 하나하나 눈에 들어와요. 반갑게 손 흔들어 주는 분들께 저도 같이 인사했어요!"
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_motion_staying",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "motionStates": ["staying"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "여기서 잠깐 쉬어 가는 것도 참 좋네요! 승강장 가로등 불빛도 천천히 구경하고, 기분 좋게 출발해요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_motion_stalled",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "motionStates": ["stalled"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "석탄이 떨어져서 잠시 멈췄네요! 그래도 고가선 위 노을을 느긋하게 볼 수 있어서 오히려 작은 보너스 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "연료 바닥난 걸 보너스라고 웃는 건 너밖에 없을 거다. ……뭐, 나도 잠깐 숨 좀 돌리지."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_crew_bram",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "requiredCrewIds": ["crew_ch0_first"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "아까 브람 아저씨가 제 표정 보시더니 기관실 보일러보다 더 환해졌다고 웃으셨어요! 아저씨도 정말 좋아하시는 것 같았어요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_crew_clara",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "requiredCrewIds": ["crew_ch0_mid"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "클라라 씨랑 객차에서 같이 콧노래를 불렀어요! 혼자 흥얼거릴 때보다 둘이 맞추니까 두 배로 즐겁더라고요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_crew_marta",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "requiredCrewIds": ["crew_ch0_joy"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "마르타 씨가 오븐을 켤 때마다 공방까지 고소한 빵 냄새가 넘어와요! 선생님도 아까 몰래 한 조각 드신 거 다 봤어요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_time_morning",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "timeBands": ["morning"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "좋은 아침이에요! 오늘은 또 어떤 반가운 일이 기다리고 있을지 벌써부터 기대되네요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_time_afternoon",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "timeBands": ["afternoon"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "나른한 오후네요! 잠깐 기지개 한 번 쭉 켜고 오시면 제가 기운 나는 콧노래라도 들려 드릴게요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_time_evening",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "timeBands": ["evening"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "바깥도 저녁빛으로 물들었네요! 오늘 하루도 정말 수고 많으셨어요, 같이 노을 보면서 잠깐 쉬어 가요."
+        }
+      ]
+    },
+    {
+      "id": "chat_joy_time_latenight",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "timeBands": ["late_night"],
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "밤이 아주 깊었어요! 열차는 제가 기분 좋게 잘 지키고 있을 테니, 오늘은 꼭 푹 쉬시길 바랄게요."
         }
       ]
     }

@@ -56,6 +56,19 @@ public class GirlChatCatalogTests
                 }
             }
         }
+
+        // 「기쁨」 해금 상태(joy_unlocked)에서는 이전 무표정(neutral) 대사가 섞이지 않고 모두 웃는(smile) 톤으로 매칭되어야 한다
+        var joyMatches = catalog.GetMatchingEntries(MakeContext(
+            girlState: "joy_unlocked",
+            motion: TrainMotionState.Running,
+            crewIds: new[] { "crew_ch0_first", "crew_ch0_mid", "crew_ch0_joy" },
+            hour: 19));
+        Assert.True(joyMatches.Count >= 10, $"joy_unlocked 매칭 대사가 너무 적습니다: {joyMatches.Count}");
+        foreach (var entry in joyMatches)
+        {
+            foreach (var line in entry.Lines.Where(l => string.Equals(l.Speaker, "girl", StringComparison.OrdinalIgnoreCase)))
+                Assert.Equal("smile", line.Mood);
+        }
     }
 
     [Fact]
