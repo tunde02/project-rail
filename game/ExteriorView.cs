@@ -10,7 +10,7 @@ namespace DesktopRail.Game;
 /// 황혼 스팀펑크 팔레트의 불투명 다층 패럴랙스 배경, 석조 아치 고가선, 화면 중앙 편성 열차,
 /// 정류장 원거리 접근·감속 정차·가속 출발·통과 연출 및 증기 파티클을 그린다.
 /// </summary>
-public sealed class ExteriorView
+public sealed partial class ExteriorView
 {
     private struct SteamPuff
     {
@@ -163,7 +163,10 @@ public sealed class ExteriorView
                 Life = (1.3f + (float)_rng.NextDouble() * 0.7f) * boost,
                 Size = (3.8f + (float)_rng.NextDouble() * 2.6f) * scale * boost,
             });
+            TrySpawnChimneyEmber(chimney, scale, running);
         }
+
+        UpdateDynamicEffects(dt, sim, scale, speedPx, running);
 
         _prevMotion = motion;
         _lastTotalStops = sim.TotalStops;
@@ -173,6 +176,7 @@ public sealed class ExteriorView
     public void ClearSteamPuffs()
     {
         _puffs.Clear();
+        ClearDynamicEffects();
         TrainBounds = new Rect2();
         _hasChimneyPos = false;
     }
@@ -222,6 +226,9 @@ public sealed class ExteriorView
 
         // 7. 편성 열차 (일반 뷰 세계 좌표 + 단일 cameraShiftX)
         DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale);
+
+        // 8. 전경 동적 파티클(하부 실린더 증기, 제동 스파크, 굴뚝 불티)
+        DrawDynamicParticles(canvas, railY);
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)
@@ -637,6 +644,8 @@ public sealed class ExteriorView
         for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
             var (zone, _, car) = _orderedCarsScratch[i];
+            int idxFromFront = (_orderedCarsScratch.Count - 1) - i;
+            float carDip = hasSprites ? ComputeCarJointDip(idxFromFront, scale) : 0f;
             float w = GetCarRenderWidth(zone, hasSprites, scale);
             float buffLevel = (float)buffs[EconomyRules.ToKeyGroup(zone)].Level(now);
             Texture2D? sprite = hasSprites ? ArtAssets.LoadTrainCar(zone) : null;
@@ -645,16 +654,17 @@ public sealed class ExteriorView
             {
                 if (hasSprites)
                 {
-                    // 실제 인접 스프라이트 끝(prevEndX ~ cursorX)을 차체 안쪽까지 깊이 물리는 철제 연결기 + 하단 호스
-                    float couplerY = railY - 13.5f * scale + bob;
+                    // 실제 인접 스프라이트 끝(prevEndX ~ cursorX)을 차체 안쪽까지 깊이 물리는 철제 연결기 + 흔들리는 하단 호스
+                    float couplerY = railY - 13.5f * scale + bob + carDip * 0.5f;
                     float leftX = prevEndX - 5f * scale;
                     float rightX = cursorX + 5f * scale;
                     float linkW = Mathf.Max(4f * scale, rightX - leftX);
                     float midX = (leftX + rightX) * 0.5f;
+                    float sway = ComputeHoseSway(i, scale);
 
-                    // 아래쪽 처진 브레이크 호스
+                    // 아래쪽 처진 브레이크 호스(주행 속도 비례 미세 출렁임)
                     var hoseCol = new Color(0.17f, 0.14f, 0.20f, 1.0f);
-                    var sag = new Vector2(midX, couplerY + 5.5f * scale);
+                    var sag = new Vector2(midX + sway * 0.45f, couplerY + 5.5f * scale + sway);
                     canvas.DrawLine(new Vector2(leftX + 1f * scale, couplerY + 2f * scale), sag, hoseCol, Mathf.Max(1.2f, 1.5f * scale));
                     canvas.DrawLine(sag, new Vector2(rightX - 1f * scale, couplerY + 2f * scale), hoseCol, Mathf.Max(1.2f, 1.5f * scale));
 
@@ -674,33 +684,25 @@ public sealed class ExteriorView
             if (sprite is not null)
             {
                 float targetH = zone == ZoneType.Engine ? engineH : carH;
-                float drawY = railY - targetH + 1f * scale + bob;
+                float drawY = railY - targetH + 1f * scale + bob + carDip;
                 var destRect = new Rect2(Mathf.Round(cursorX), Mathf.Round(drawY), Mathf.Round(w), Mathf.Round(targetH));
 
                 // 버프 활성 시 은은한 온기 하이라이트
                 var look = TrainSkin.Active[zone];
                 Color tint = Colors.White.Lerp(look.WindowLit.Lightened(0.45f), buffLevel * 0.14f);
                 canvas.DrawTextureRect(sprite, destRect, tile: false, modulate: tint);
+                DrawCarAmbientGlow(canvas, destRect, zone, buffLevel, scale);
                 TrainWheelAnimator.DrawAnimatedWheels(canvas, destRect, zone, _scroll, scale, tint);
 
                 if (zone == ZoneType.Engine)
                 {
-                    // car_engine.png 실측 굴뚝 입구 정중앙(u = 0.7159)
+                    // car_engine.png 실측 굴뚝 입구 정중앙(u = 0.7159) 및 하부 실린더 배출구
                     _chimneyPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.7159f, destRect.Position.Y + 2f * scale - railY);
                     _hasChimneyPos = true;
+                    _cylinderPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.78f, -11f * scale);
+                    _hasCylinderPos = true;
 
-                    float beamAlpha = sim.MotionState == TrainMotionState.StalledOutOfFuel
-                        ? 0.08f + 0.08f * Mathf.Sin(_animTime * 4f)
-                        : 0.24f + buffLevel * 0.10f;
-                    var lampOrigin = new Vector2(destRect.End.X - 10f * scale, destRect.Position.Y + destRect.Size.Y * 0.34f);
-                    canvas.DrawPolygon(
-                        new[]
-                        {
-                            lampOrigin,
-                            lampOrigin + new Vector2(115f * scale, -14f * scale),
-                            lampOrigin + new Vector2(115f * scale, 26f * scale),
-                        },
-                        new[] { new Color(1.0f, 0.85f, 0.45f, beamAlpha) });
+                    DrawHeadlightBeam(canvas, destRect, sim.MotionState, buffLevel, scale);
                 }
                 prevEndX = destRect.End.X;
             }
