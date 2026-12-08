@@ -1,18 +1,25 @@
 # 장기 방치 동반자 콘텐츠 5종 기술 설계서 (`A-1`, `A-2`, `A-3`, `B-5`, `C-6`)
 
-- 작성일: 2026-12-08
+- 작성일: 2026-12-08 (v0.2 — Claude Opus 5.5 교차 검토 15회차 18건 반영)
 - 대상 범위: 첫 감정 「기쁨」 해금 이후(0구간 수직 슬라이스 완결 후) 장기 방치 플레이 유지 콘텐츠
-- 상태: **초안 (다른 AI 교차 검토 대기 — 구현 전)**
+- 상태: **오너 결정 대기 (결정 3건 확정 후 단위 1부터 착수)**
 
 ---
 
 ## 1. 설계 전제와 불변 계약
 
-1. **경제·스토리 무침해**: `EconomyRules`의 공식·시뮬레이션 기준선(`tools/economy_sim.expected.txt`)과 `StoryEngine`의 0구간 진행 흐름을 깨지 않는다.
-2. **비침습 동반자 원칙**: 모든 신규 콘텐츠는 작업 중 포커스를 뺏지 않으며(`NOACTIVATE`), 키 내용(문자)은 절대 수집하지 않고 물리 키 카운트만 사용한다.
-3. **세이브 하위 호환**: 기존 `SaveGameSnapshot`을 그대로 로드할 수 있도록 신규 상태는 모두 nullable/기본값 필드로 `CompanionStateSnapshot` 블록에 격리한다.
-4. **Control UI 규약**: 신규 UI는 모두 `game/ui/*.tscn` Control 장면 + `Galmuri11` 테마로 작성하며, `ExpandedShell` 최상위 5탭 개수는 늘리지 않는다(헤더 폭 압박 방지).
-5. **Core / Game 계층 분리**: 확률·타이머·롤오버·해금 판정·카탈로그 검증은 모두 `src/DesktopRail.Core/Companion/`(Godot 비의존)에 두고 xUnit으로 검증한다.
+1. **경제·스토리 무침해**: `EconomyRules`의 공식·시뮬레이션 기준선(`tools/economy_sim.expected.txt`)과 `StoryEngine`의 0구간 진행 흐름을 깨지 않는다. B-5 악보는 감정 조율 재화(톱니)와 경쟁하지 않도록 **금화 전용**으로 설계한다(검토 #3).
+2. **단일 해금 게이트 (`CompanionGate`)**: Core에 `CompanionGate.IsUnlocked(story)`(「기쁨」 해금 여부) 하나를 둔다(검토 #4).
+   - `A-1` 실시간 하늘 모드, `A-3` 자율 잡담, `B-5` 오르골 상점, `C-6` 희귀 풍경 엽서는 모두 해금 후 개방(해금 전에는 메뉴 숨김/비활성).
+   - `A-2` 포모도로 집중 주행·일일 리포트는 도구 성격이므로 해금 전에도 사용 가능하되, 완료 대사는 `girlStates` 필터로 0구간용 무감정 대사/SFX만 사용한다.
+3. **비침습 동반자 원칙**: 포커스를 뺏지 않으며(`NOACTIVATE`), 키 문자는 수집하지 않고 물리 키 카운트만 사용한다.
+4. **세이브 하위 호환 (`SchemaVersion = 2`)**: `SaveGameSnapshot.CurrentSchemaVersion`을 **2로 상승**시킨다(검토 #1).
+   - v1 → v2: `Companion == null`이면 기본값으로 초기화 + `CleanCompanion` 정규화(null 리스트·중복 제거·분 범위 클램프·미해금 `SelectedTrackId` 제거·깨진 `DateKey` 보정, 검토 #17).
+   - v2 → v1 구버전 실행 파일: 기존 미래 스키마 읽기 전용 안전 모드(`IsReadOnly`)가 작동해 악보·엽서 유실을 원천 차단한다.
+5. **Control UI · 계층 분리 규약**:
+   - 신규 UI는 `game/ui/*.tscn` + `Galmuri11` 테마 + 도트 아이콘 텍스처(컬러 이모지 금지, 검토 #16)로 작성하며, `ExpandedShell` 최상위 5탭은 유지한다.
+   - Core(`src/DesktopRail.Core/Companion/`)에는 `res://` 경로·텍스처 등 표현 데이터를 두지 않는다. 경로·썸네일은 Game 표로 분리하고 ID 집합 일치 테스트로 검증한다(검토 #15).
+6. **주변 연출 조정자 (`CanStartAmbient`)**: 날씨·자율 잡담·희귀 풍경이 한꺼번에 몰리지 않도록 최소 간격 **90초**, 동시 말풍선 1개, 부재·차고·최소화 중 모든 주변 타이머 정지를 단일 함수로 강제한다(검토 #10).
 
 ---
 
@@ -20,118 +27,58 @@
 
 ### 2.1 A-1. 현실 시각 연동 하늘 + 희귀 날씨
 
-#### 목표
-- 황혼 고정 배경에서 벗어나, 현실 시각에 맞춰 하루의 분위기 변화를 느끼고 드물게 찾아오는 날씨(비·반딧불이·유성우)로 켜두는 재미를 높인다.
-
-#### Core (`src/DesktopRail.Core/Companion/AtmosphereDirector.cs`)
-- **시각 모드(`SkyTimeMode`)**:
-  - `FixedTwilight` (기본값, 0구간 서사 감성 보존)
-  - `RealTime` (현실 `DateTime.Now` 연동 — 「기쁨」 해금 시 자동 안내하거나 우클릭 설정에서 언제든 전환 가능)
-- **4구간 시간대(`DayPhase`)**:
-  - `Morning` (06:00~10:59): 연한 아침 안개 + 차가운 살구/하늘빛 틴트
-  - `Day` (11:00~16:59): 맑고 밝은 낮빛(단, 하단 바 눈부심 방지 휘도 상한 유지)
-  - `Twilight` (17:00~20:59): 기존 황혼 팔레트 그대로(`tint = White`)
-  - `Night` (21:00~05:59): 깊은 남색 별밤 + 별 반짝임 가중 + 열차 창문/전조등 밝기 강조
-  - 구간 경계(±30분)는 선형 보간(`BlendFactor 0..1`)으로 급격한 색 전환을 막는다.
-- **희귀 기상(`WeatherKind`)**:
-  - `Clear` (기본), `LightRain` (전 시간대), `Fireflies` (`Twilight`/`Night`), `MeteorShower` (`Night`)
-  - `WeatherDirector`: `Update(dt, dayPhase, rng)` — `Clear` 유지 18~35분 뒤 조건 맞는 희귀 기상을 4~8분간 발동. 기상 전환 시 `fade 0..1`을 4초간 보간.
-
-#### Game (`game/SkyLayerRenderer.cs`, `game/ExteriorView.Effects.cs`, `game/AudioController.cs`)
-- **팔레트 모듈레이트**: 신규 바이옴 PNG를 대량 제작하지 않고, 기존 6층 배경(`sky`·`cloud`·`far_horizon`·`city`)에 시간대별 `Modulate` + 상단 그라데이션 틴트를 곱해 구현한다.
-- **날씨 파티클**:
-  - `LightRain`: 빗줄기 대각선 라인(속도 비례 기울기) + 레일 위 1~2px 빗방울 튀김 + `AudioController`에 보조 ASMR 레이어(`asmr_rain_loop.wav`, 기존 ASMR 볼륨 연동).
-  - `Fireflies`: 전경/중경에 천천히 부유하며 명멸하는 황록색 2px 점 10~14개.
-  - `MeteorShower`: 밤하늘 최상층에 4~7초 간격으로 사선 꼬리를 그리며 떨어지는 유성 1개.
-- **설정 위치**: 우클릭 메뉴 `표시 · 환경 설정` 하위에 `하늘 시간대(황혼 고정 / 현실 시각)` 체크 항목 추가.
-
----
+- **시각 모드(`SkyTimeMode`)**: `FixedTwilight`(기본) / `RealTime`(「기쁨」 해금 시 1회 안내 후 사용자가 활성화, 검토 #4·결정 #1).
+- **4구간 시간대(`DayPhase`)** — 기존 `GirlChatCatalog.TimeBandToken` 경계와 단일 함수로 통일(검토 #6):
+  - `Morning` (06:00~11:59) / `Day` (12:00~17:59) / `Twilight` (18:00~21:59) / `Night` (22:00~05:59)
+  - 구간 경계 ±30분은 선형 보간(자정 넘는 `Night` 구간 포함).
+- **층별 조명 통일(`AtmosphereTint`)** (검토 #2):
+  - Core가 `AtmosphereTint(SkyTop, SkyLayer, FarLayer, MidLayer, NearLayer)`를 계산하고, `SkyLayerRenderer`(하늘 위 `SkyTopColor` 채우기 사각형 포함)와 `ExteriorView` 근경(고가교·정류장·열차·소품) 모두 같은 값을 `modulate`로 받는다(구운 텍스처 재굽기 0).
+  - `Night`는 틴트로 표현하고, `Morning`/`Day`는 하늘 0층만 코드 그라데이션(`_gradient`)을 시간대별로 교체하고 나머지 층은 15% 이하 중성 보간 + 하늘 0층 최대 휘도 상한으로 눈부심을 방지한다.
+- **희귀 기상(`WeatherDirector`)** (검토 #11·#12):
+  - `Clear` 유지 **45~90분**(시간당 1회 미만) 뒤 4~8분간 `LightRain` / `Fireflies`(`Twilight`/`Night`) / `MeteorShower`(`Night`, 낮은 가중치) 발동. 전환 4초 보간.
+  - 그리기 최적화: 빗줄기는 `DrawMultiline` 1회, 반딧불이·불꽃은 배치 호출, `_p` 격자 스냅, 최소화·부재 중 그리기 생략. 완료 조건에 비 활성 유휴 CPU 측정 포함.
 
 ### 2.2 A-2. 포모도로 "집중 주행" 모드 & 오늘의 타자 리포트
 
-#### 목표
-- 데스크탑 작업자의 실제 루틴(집중/휴식)을 열차 운행과 자연스럽게 연결하고, 하루의 타자·운행 기록을 부담 없는 요약으로 제공한다.
-
-#### Core (`src/DesktopRail.Core/Companion/FocusTimer.cs`, `DailyStatsTracker.cs`)
-- **포모도로 상태 머신(`FocusTimer`)**:
-  - 상태: `Idle` / `Focusing` / `Break` / `Paused`
-  - 프리셋: `25분 집중 / 5분 휴식` (기본), `50분 집중 / 10분 휴식`
-  - **벽시계 기반 경과**: 시뮬레이션 배속(`--dev-speed` 등)과 무관하게 **실제 벽시계 `rawDelta`** 로만 카운트한다.
-  - **열차 연동(비침습)**:
-    - 집중 시작/진행 중: 열차 경제·속도 공식은 건드리지 않는다.
-    - 집중 완료 시: `FocusCompleted` 이벤트 발행 → 기적 SFX + 태엽 소녀의 짧은 휴식 권유 말풍선(일상 대화 경로) + 누적 집중 횟수 `+1`. (선택 옵션: "휴식 시작 시 다음 역 머무르기 자동 예약").
-    - 휴식 완료 시: `BreakCompleted` 이벤트 발행 → 부드러운 차임 SFX + 선택적 재시작 안내.
-- **오늘의 타자·운행 리포트(`DailyStatsTracker`)**:
-  - 저장 필드(`DailyStatsSnapshot`): `DateKey (yyyy-MM-dd)`, `KeystrokesToday`, `FocusSessionsCompleted`, `FocusMinutesToday`, `StopsToday`, `DistanceUnitsToday`.
-  - 로컬 날짜가 바뀌면 `DateKey`를 갱신하고 카운터를 0으로 롤오버(직전 1일 요약은 선택 보관 가능).
-
-#### Game UI
-- **타이머 표시**: `FocusTimer.State != Idle`일 때만 `CompactHud` 상단 또는 `HudOverlays` 좌측 상단(`StatusBanner`와 비충돌 위치)에 작은 `FocusTimerChip.tscn` (`🍅 18:42 [일시정지][중지]`) 표시. 최소화 뷰에서는 진행 막대 옆에 `18m` 압축 표기.
-- **진입 경로**: 우클릭 메뉴 `상호작용` 그룹에 `집중 주행 (25/5)` / `집중 주행 (50/10)` / `집중 종료` 서브메뉴 추가.
-- **오늘의 리포트 표시**: `ResourceTab.tscn` 하단 카드에 "오늘의 운행 기록 (타자 · 집중 · 정차)" 섹션 추가(새 탭 신설 없음).
-
----
+- **포모도로 타이머(`FocusTimer`)** (검토 #5·#18):
+  - 상태: `Idle` / `Focusing` / `Break` / `Paused`. 프리셋: `25/5`(기본), `50/10`.
+  - **마감 시각(`EndsAtUtc`) 기반**: `SessionFrameGuard`와 동일한 `utcNow`로만 판정(delta 상한 5초 잘림·이중 계산 방지).
+  - **잠금·절전 정책**: 잠금/절전 진입 시 **자동 일시정지**(남은 시간 보존), 복귀 시 칩에 `이어서`/`종료` 제공. 만료 판정은 잠금이 아닌 동안에만 수행(자리 비움 업적 부풀림 방지). 앱 재시작 시 진행 중 타이머는 저장하지 않고 `Idle`.
+  - 1차 범위에서 "휴식 시 다음 역 자동 머무르기 예약"은 제외한다(검토 #18).
+- **오늘의 타자·운행 리포트(`DailyStatsTracker`)** (검토 #14):
+  - 필드: `DateKey (yyyy-MM-dd)`, `KeystrokesToday`, `FocusSessionsCompleted`, `FocusMinutesToday`, `StopsToday`, `DistanceUnitsToday` (직전 1일 요약 보관은 1차 제외).
+  - 롤오버: 매 갱신 및 복원 시 `utcNow.ToLocalTime()` 기준 `DateKey != today`면(앞/뒤 방향 무관) 0으로 롤오버. `--no-save`에서는 메모리 유지, 자동 저장 주기 사이 손실 허용.
+- **UI**: 도트 아이콘 기반 `FocusTimerChip.tscn`(컬러 이모지 금지, 검토 #16), `ResourceTab.tscn` 하단에 오늘의 리포트 카드 추가.
 
 ### 2.3 A-3. 승무원 · 소녀 자율 미니 잡담
 
-#### 목표
-- 플레이어가 직접 `[대화]`를 누르지 않아도, 가끔 열차 안에서 승무원들과 태엽 소녀가 살아 숨 쉬는 듯한 짧은 한마디가 스쳐 지나가게 한다.
+- **데이터 및 로더** (검토 #8):
+  - 별도 파일 `game/data/ambient_chatter.json`을 두고, `GirlChatEntry`와 동일한 스키마·로더(`GirlChatCatalog`)를 재사용하되 `trigger`(`interval`/`keystrokes_1000`/`weather_start`/`focus_completed`), `maxLines`(1~2) 및 `requiredCrewIds` 필수 검증을 추가한다.
+- **표시 및 클리핑 안전성** (검토 #9):
+  - `MiniChatterBubble.tscn`(클릭 투과 `MouseFilter=Ignore`, 7초 자동 페이드아웃, 일지 무기록).
+  - `fixed-canvas` 일반 뷰(18% 높이) 잘림 방지: 위치를 현재 노출 영역 안으로 클램프(위 여백 부족 시 열차 옆 배치)하고, 일반 뷰에서는 1줄 대사만 선택·2줄 대사는 확대 뷰에서만 선택한다.
 
-#### Core (`src/DesktopRail.Core/Companion/AmbientChatterScheduler.cs`)
-- **데이터**: `game/data/chatter_ch0.json` (또는 `girl_chat.json`에 `"autonomous": true` 플래그 추가 — 교차 검토 시 택일).
-  - 1줄(최대 2줄) 짧은 대사: 브람·클라라·마르타·과학자·소녀 조합 + 마일스톤 트리거(오늘 1,000/3,000타 달성, 비/유성우 시작, 포모도로 완료).
-- **발동 조건(엄격한 방해 금지)**:
-  - 기본 간격: `8~14분` 무작위 쿨다운.
-  - 차단 조건: 컷신 활성, 스토리 대화 대기/열림, 수동 일상 대화 열림, 최소화/중간 뷰, 부재 모드(`IsAway`), 설정에서 `자율 잡담 끄기` 선택 시 발동 안 함.
-  - **표시 방식**: 대형 `DialogueBubblePanel`을 쓰지 않고, **열차 위 작은 반투명 미니 말풍선(`MiniChatterBubble.tscn`, 클릭 투과 `MouseFilter=Ignore`, 7초 후 자동 페이드아웃)** 으로 띄워 작업을 전혀 방해하지 않는다.
-  - **일지·세이브 무부작용**: 일지에 쌓이지 않고, 놓친 대사 배지도 올리지 않는다.
+### 2.4 B-5. 오르골 악보 수집 & BGM 주크박스
 
----
-
-### 2.4 B-5. 오르골 악보 수집 (BGM 교체 주크박스)
-
-#### 목표
-- 첫 감정 해금 이후 쌓이는 금화·톱니에 감성적 소비처를 제공하고, 오래 켜두는 동안 BGM 피로도를 낮춘다.
-
-#### Core (`src/DesktopRail.Core/Companion/MusicBoxCatalog.cs`)
-- **악보 정의(`MusicTrackDef`)**: `Id`, `Title`, `Description`, `OggPath`, `WavPath`, `UnlockType (Default / Shop / Achievement)`, `CoinCost`, `GearCost`, `AchievementKey`.
-- **초기 구성(예시 4곡)**:
-  1. `bgm_main` ("황혼 고가선의 오르골" — 기본 해금)
-  2. `bgm_rainy_station` ("비 오는 벽돌 우편소" — 상점 구매: 금화 1,200G + 톱니 40)
-  3. `bgm_starlight_viaduct` ("별밤의 고가선" — 상점 구매: 금화 2,400G + 톱니 80)
-  4. `bgm_morning_clockwork` ("아침 태엽 왈츠" — 업적 해금: 집중 주행 3회 또는 「기쁨」 해금)
-- **상태 저장**: `CompanionStateSnapshot`에 `UnlockedTrackIds`, `SelectedTrackId`, `ShuffleTracks` 저장.
-- **오디오 연동(`AudioController.cs`)**:
-  - `SelectBgmTrack(string trackId)` 호출 시 현재 BGM을 0.8초 크로스페이드(또는 페이드아웃→교체→페이드인)로 전환. 파일 누락 시 기본 `bgm_main`으로 안전 폴백.
-- **UI**:
-  - 재생·선택: `SoundPanel.tscn` 하단에 `♫ 오르골: [◀] 트랙명 [▶] [셔플]` 1줄 추가.
-  - 구매: `InteriorPanel.tscn` 공방 구역 카드(또는 `SoundPanel` 내 잠금 트랙 클릭 시 즉시 구매 확인)로 연결.
-
----
+- **경제 및 해금 규칙** (검토 #3·#15):
+  - **금화 전용**(`GearCost` 제거). 상점은 `CompanionGate.IsUnlocked`(「기쁨」 해금) 후 개방.
+  - 가격은 `tools/economy_sim.py`로 "「기쁨」 해금 후 평균 시간당 금화 수입 × 1~2시간" 기준으로 산정하고 구매 확인에 남는 금화를 표시.
+  - Core `MusicBoxCatalog`는 `Id`·가격·해금 조건만 보유, `res://audio/...` 경로는 Game 표(`MusicTrackPresentation`)로 분리.
+- **오디오 재생 규칙** (검토 #7):
+  - `SelectedTrackId == null` → 구간 `BiomeTheme` BGM(현행), 값이 있으면 선택곡이 구간 BGM보다 우선.
+  - `ApplyBgmTheme` 단일 경로 통합 + 크로스페이드용 보조 BGM 플레이어 1개. **셔플은 1차 제외**.
+- **UI**: `SoundPanel.tscn` 하단에 `♫ 오르골: [◀] 트랙명 [▶]` 1줄 + 공방 구역(또는 잠금 트랙 클릭)에서 구매.
 
 ### 2.5 C-6. 희귀 풍경 목격 & 엽서 도감
 
-#### 목표
-- 주행 배경을 바라보다가 드문 풍경을 발견하는 소소한 설렘과 수집 목표를 제공한다.
-
-#### Core (`src/DesktopRail.Core/Companion/RareSightingDirector.cs`, `PostcardCatalog.cs`)
-- **희귀 풍경 4종(`RareSightingDef`)**:
-  1. `sighting_airship_fleet` ("황동 비행선 편대" — 전 시간대, 원경)
-  2. `sighting_migratory_birds` ("노을빛 철새 떼" — 아침·낮·황혼, 중경)
-  3. `sighting_night_fireworks` ("시계탑 너머 불꽃놀이" — 별밤, 원경)
-  4. `sighting_express_pass` ("반대편 급행열차 교차" — 전 시간대, 근경 레일 너머)
-- **발동·수집 규칙**:
-  - 주행 중 `15~25분` 간격으로 조건에 맞는 희귀 풍경 1종이 `12~18초`간 배경을 가로질러 통과.
-  - **수집 방식(열린 결정 #2)**:
-    - A안: 통과 중 배경의 희귀 요소를 클릭해 수집(발견의 손맛) + 이미 1회 이상 놓친 경우 자동 힌트.
-    - B안: 일반/확대/중간 뷰로 화면에 켜둔 상태에서 통과를 지켜보면 자동 수집(완전 방치 친화) + 클릭 시 즉시 소녀 코멘트.
-- **도감 UI**:
-  - 기존 `CodexTab.tscn` 상단에 필터 버튼 추가(`물건 | 승객 | 풍경 엽서`) → 최상위 5탭 구조 유지.
-  - 수집된 엽서는 썸네일 + 발견 시각 + 태엽 소녀의 한 줄 감상문 표시.
+- **풍경 4종 차별화** (검토 #13):
+  - 기존 상시 비행선(`DrawSparseAirships`)과 확실히 구분되도록 `황동 비행선 3척 편대(깃발)` · `노을빛 철새 떼` · `시계탑 너머 불꽃놀이(별밤)` · `반대편 급행열차 교차`로 구성.
+- **노출 영역 판정**: 희귀 풍경은 현재 노출 영역 안 높이에 배치하고, 자동 수집 채택 시 "통과 시간의 50% 이상이 노출 영역 안에 있었음"을 조건으로 한다.
+- **UI**: 기존 `CodexTab.tscn`에 필터 버튼(`물건 | 승객 | 풍경 엽서`) 추가.
 
 ---
 
-## 3. 세이브 스냅샷 확장안 (`Snapshots.cs`)
+## 3. 세이브 스냅샷 확장안 (`SchemaVersion = 2`)
 
 ```csharp
 public sealed record CompanionStateSnapshot
@@ -140,32 +87,55 @@ public sealed record CompanionStateSnapshot
     public bool AutonomousChatterEnabled { get; init; } = true;
     public int FocusWorkMinutes { get; init; } = 25;
     public int FocusBreakMinutes { get; init; } = 5;
-    public bool FocusAutoStayOnBreak { get; init; } = false;
     public DailyStatsSnapshot DailyStats { get; init; } = new();
     public List<string> UnlockedTrackIds { get; init; } = new();
     public string? SelectedTrackId { get; init; }
-    public bool ShuffleTracks { get; init; }
     public List<string> DiscoveredPostcardIds { get; init; } = new();
 }
 ```
-- `SaveGameSnapshot`에 `public CompanionStateSnapshot? Companion { get; init; }` 추가.
-- 구 세이브 로드 시 `Companion == null` → 기본값으로 안전 초기화(`SaveGameSnapshot.SchemaVersion` 유지 또는 호환 상승).
+- `SaveGameSnapshot.CurrentSchemaVersion = 2`, `public CompanionStateSnapshot? Companion { get; init; }`.
 
 ---
 
-## 4. 구현 단위 분할 및 순서 (제안)
+## 4. 구현 순서 (교차 검토 반영 — 위험·의존성 순 5단위)
 
-1. **단위 1 — `A-1` 현실 시각 하늘 + 희귀 날씨**: Core(`AtmosphereDirector`·`WeatherDirector`) + `SkyLayerRenderer` 틴트 + 빗줄기/반딧불이/유성우 + 빗소리 ASMR.
-2. **단위 2 — `A-2` 포모도로 집중 주행 + 오늘의 타자 리포트**: Core(`FocusTimer`·`DailyStatsTracker`) + `FocusTimerChip.tscn` + `ResourceTab` 리포트 카드 + 스냅샷 연동.
-3. **단위 3 — `A-3` 승무원·소녀 자율 미니 잡담**: Core(`AmbientChatterScheduler`) + `MiniChatterBubble.tscn` + 마일스톤 연동.
-4. **단위 4 — `B-5` 오르골 악보 수집 & 주크박스**: Core(`MusicBoxCatalog`) + 신규 BGM 3곡(합성 임시 WAV 또는 최종 음원) + `AudioController` 전환 + `SoundPanel` UI.
-5. **단위 5 — `C-6` 희귀 풍경 목격 & 엽서 도감**: Core(`RareSightingDirector`·`PostcardCatalog`) + 배경 연출 4종 + `CodexTab` 엽서 필터.
+1. **단위 1 — 공통 기반 + `A-2` 포모도로·일일 리포트**: `CompanionStateSnapshot`, 스키마 v2, `CleanCompanion`, `CompanionGate`, `CanStartAmbient`, `FocusTimer`, `DailyStatsTracker`, `FocusTimerChip.tscn`, `ResourceTab` 리포트.
+2. **단위 2 — `A-3` 승무원·소녀 자율 미니 잡담**: `ambient_chatter.json`, `AmbientChatterScheduler`, `MiniChatterBubble.tscn`(노출 영역 클램프, 일반 뷰 1줄 제한).
+3. **단위 3 — `A-1` 현실 시각 하늘 + 희귀 날씨**:
+   - **3a**: `AtmosphereDirector`, `AtmosphereTint` 전 층 전달, 시간 모드 전환 + DevShot 4구간 캡처 확인.
+   - **3b**: `WeatherDirector`, 빗줄기(`DrawMultiline`)·반딧불이·유성우 + 빗소리 ASMR + 유휴 CPU 측정.
+4. **단위 4 — `C-6` 희귀 풍경 목격 & 엽서 도감**: `RareSightingDirector`, `PostcardCatalog`, 노출 영역 50% 판정, `CodexTab` 엽서 필터.
+5. **단위 5 — `B-5` 오르골 악보 & 주크박스**: `economy_sim` 기반 금화 가격 확정, `MusicBoxCatalog`, `AudioController` 2플레이어 크로스페이드, `SoundPanel` UI.
 
 ---
 
-## 5. 열린 결정 후보 (교차 검토 후 오너에게 확인)
+## 5. Claude 교차 검토 15회차 반영표 (`claude_review.md`)
 
-1. **`A-1` 기본값**: 처음 시작할 때부터 `RealTime`으로 둘지, 0구간은 `FixedTwilight`으로 두고 「기쁨」 해금 시 `RealTime` 전환을 안내할지.
-2. **`C-6` 엽서 수집 방식**: 클릭 수집(A안) vs 화면에 켜둔 상태면 자동 수집 + 클릭 시 소녀 코멘트(B안).
-3. **`B-5` 오르골 음원**: 1차로 `gen_placeholder_audio.py` 스타일 합성 오르골 루프 3곡을 넣어 기능을 먼저 완성할지, 외부 무료/제작 음원을 먼저 구해 넣을지.
-4. **`A-3` 데이터 위치**: 기존 `girl_chat.json`에 `autonomous` 플래그를 얹을지, 별도 `chatter_ch0.json`으로 분리할지.
+| # | 심각도 | 대상 | 지적 요지 | 처리 | 반영 내용 |
+|---|---|---|---|---|---|
+| 1 | 높음 | 공통·B-5·C-6 | 스키마 v1 유지 시 구버전 실행 파일이 `Companion` 유실 저장 | 반영 | `SchemaVersion = 2` 상승 확정(구버전 읽기 전용 안전 모드 활용) |
+| 2 | 높음 | A-1 | 황혼 에셋 곱셈 틴트 한계·근경 조명 불일치·`SkyTopColor` 띠 | 반영 | `AtmosphereTint` 전 층 일괄 전달 + `Morning/Day` 하늘 0층 코드 그라데이션 교체 + 1차 범위 오너 결정 카드 상정 |
+| 3 | 높음 | B-5 | 악보 톱니 비용이 다음 구간 감정 조율 재화와 경쟁 | 반영 | 악보 **금화 전용**(`GearCost` 제거) + `economy_sim` 가격 산정 + 구매 확인 남는 금화 표시 |
+| 4 | 높음 | 공통·A-1·A-3 | 해금 경계 불일치(0구간 서사 침해·미영입 승무원 발화) | 반영 | `CompanionGate.IsUnlocked` 단일화, A-2는 0구간용 `girlStates` 필터, 잡담 `requiredCrewIds` 필수 검증 |
+| 5 | 중간 | A-2 | delta 상한·절전 중 만료 업적 부풀림·재시작 미정 | 반영 | `EndsAtUtc` 마감 시각 기반, 잠금/절전 시 자동 일시정지, 재시작 시 `Idle` |
+| 6 | 중간 | A-1·A-3 | `TimeBandToken`(06/12/18/22) vs `DayPhase`(06/11/17/21) 불일치 | 반영 | `DayPhase` 경계를 기존 `06/12/18/22` 단일 함수로 통일 |
+| 7 | 중간 | B-5 | 크로스페이드 1플레이어 한계·구간 BGM 우선순위·셔플 | 반영 | 보조 BGM 플레이어 1개, `SelectedTrackId` 우선·`ApplyBgmTheme` 통합, 셔플 1차 제외 |
+| 8 | 중간 | A-3 | 필터 로직 중복 vs `girl_chat.json` 혼합 | 반영 | 별도 파일(`ambient_chatter.json`) + 기존 `GirlChatCatalog` 스키마·로더 재사용 |
+| 9 | 중간 | A-3 | `fixed-canvas` 일반 뷰(18%)에서 2줄 말풍선 상단 잘림 | 반영 | 노출 영역 클램프 + 일반 뷰 1줄 제한·2줄은 확대 뷰 전용 |
+| 10 | 중간 | 공통 | 독립 타이머 겹침 및 부재/차고 중 동작 규칙 부재 | 반영 | `CanStartAmbient` 최소 간격 90초·말풍선 1개·부재/차고/최소화 중 정지 |
+| 11 | 중간 | A-1 | 날씨 18~35분은 지나치게 잦음 | 반영 | `Clear` 45~90분(시간당 1회 미만)으로 조정 |
+| 12 | 중간 | A-1·C-6 | 파티클 개별 드로우콜·DPI 번짐·유휴 CPU 상승 위험 | 반영 | `DrawMultiline` 배치·`_p` 격자 스냅·최소화/부재 중 그리기 생략·유휴 CPU 실측 포함 |
+| 13 | 중간 | C-6 | 상시 비행선과 중복·일반 뷰 18% 밖에서 안 보였는데 수집 | 반영 | 3척 편대 깃발 차별화 + 노출 영역 안 배치 및 50% 이상 노출 판정 |
+| 14 | 중간 | A-2 | 자정 통과·시계 역행·복원 시 롤오버 규칙 미정 | 반영 | `utcNow.ToLocalTime()` 기준 `DateKey != today`(양방향) 즉시 롤오버, 복원 시 동일 검사 |
+| 15 | 낮음 | B-5·C-6 | Core에 `res://` 경로 혼입 | 반영 | 경로·썸네일을 Game 표로 분리, Core/Game ID 집합 일치 테스트 추가 |
+| 16 | 낮음 | A-2 | `🍅` 컬러 이모지 픽셀 폰트 깨짐 위험 | 반영 | 도트 아이콘 텍스처로 대체 |
+| 17 | 낮음 | 공통 | `CompanionStateSnapshot` `Sanitize` 정규화 누락 | 반영 | `CleanCompanion` 정규화 및 경계 테스트 추가 |
+| 18 | 낮음 | A-2 | 휴식 시 자동 머무르기 예약의 경제 접촉 | 반영 | 1차 범위에서 제외 |
+
+---
+
+## 6. 오너 결정 대기 항목 (결정 카드 3건)
+
+1. **D-C1 (`A-1` 시간대 1차 범위)**: 1차로 `Twilight ↔ Night` 2단 먼저 구현해 실기 확인 후 낮/아침 확장 vs 처음부터 4구간(아침·낮·황혼·별밤) 전체 구현.
+2. **D-C2 (`C-6` 엽서 수집 방식)**: 화면 노출 50%+ 자동 수집 + 클릭 시 소녀 코멘트(B안) vs 통과 중 클릭 수집(A안).
+3. **D-C3 (`B-5` 오르골 음원)**: 1차로 합성 오르골 루프 3곡을 넣어 기능을 먼저 완성(추후 음원 파일만 교체) vs 외부/제작 최종 음원 확보 후 구현.
