@@ -14,6 +14,7 @@ namespace DesktopRail.Game;
 /// - 일반 바(compact=true)에서는 채널 3개를 가로 한 줄로, 확장 뷰(compact=false)에서는 세로 3줄로 배치한다.
 /// - 창 오른쪽 끝에서 0.2초 슬라이드인 등장.
 /// - 슬라이더 드래그 중에는 SettingsPreviewed로 버스에 즉시 반영하고, 놓을 때 SettingsCommitted로 저장한다.
+/// - 동반자 v2 단위 ②: 스크롤 컨테이너·높이 상한 + [설비 환경음 믹서 ▾] 5채널(SoundPanel.AsmrMixer.cs).
 /// </summary>
 public partial class SoundPanel : PanelContainer
 {
@@ -39,6 +40,7 @@ public partial class SoundPanel : PanelContainer
     }
 
     private AudioSettingsSnapshot _current = new();
+    private ScrollContainer _scroll = null!;
     private VBoxContainer _rootBox = null!;
     private HBoxContainer _headerBox = null!;
     private Label _titleLabel = null!;
@@ -86,9 +88,19 @@ public partial class SoundPanel : PanelContainer
         if (_layoutBuilt) return;
         _layoutBuilt = true;
 
-        _rootBox = new VBoxContainer { Name = "RootVBox" };
+        // 단위 ②: 믹서를 펼치면 창보다 길어질 수 있어 스크롤 안에 담고 높이를 창·내용 영역에 맞춰 자른다.
+        _scroll = new ScrollContainer
+        {
+            Name = "Scroll",
+            FocusMode = FocusModeEnum.None,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+        };
+        AddChild(_scroll);
+
+        _rootBox = new VBoxContainer { Name = "RootVBox", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rootBox.AddThemeConstantOverride("separation", 6);
-        AddChild(_rootBox);
+        _scroll.AddChild(_rootBox);
 
         // 헤더(확장 뷰 세로 모드 전용)
         _headerBox = new HBoxContainer { Name = "Header" };
@@ -142,6 +154,8 @@ public partial class SoundPanel : PanelContainer
         _compactCloseBtn = CreateCloseButton();
         _compactCloseBtn.Visible = false;
         _compactRow2.AddChild(_compactCloseBtn);
+
+        BuildAsmrMixer();
 
         // B-5 오르골 주크박스 1줄(「기쁨」 해금 후 노출, COMPANION_CONTENT_TECH.md 2.4절)
         _musicBoxRow = new HBoxContainer { Name = "MusicBoxRow", Visible = false };
@@ -287,6 +301,7 @@ public partial class SoundPanel : PanelContainer
                 row.ValueLabel.Text = $"{pct}%";
             }
             _keyClickCheck.ButtonPressed = _current.KeyClickSfx;
+            SyncMixerFromSettings();
         }
         finally
         {
@@ -294,7 +309,11 @@ public partial class SoundPanel : PanelContainer
         }
     }
 
-    public void UpdateSlideAndLayout(float dt, Vector2 winSize, float scale, bool compact)
+    /// <summary>
+    /// 슬라이드인 위치와 높이를 갱신한다. 높이 상한: 일반 바 = 창 높이 − 12dp, 확장 외부 뷰 = 창 높이 − 54dp,
+    /// 확장 5탭(contentRect) = 내용 영역 안(위 8dp, 높이 − 16dp). 넘치면 안쪽이 세로 스크롤된다.
+    /// </summary>
+    public void UpdateSlideAndLayout(float dt, Vector2 winSize, float scale, bool compact, Rect2? contentRect = null)
     {
         if (!IsOpen) return;
 
@@ -303,17 +322,33 @@ public partial class SoundPanel : PanelContainer
         if (_slideProgress < 1f)
             _slideProgress = MathF.Min(1f, _slideProgress + dt / SlideDurationSeconds);
 
+        float maxH = contentRect is { } cr0 ? cr0.Size.Y - 16f * scale
+            : compact ? winSize.Y - 12f * scale
+            : winSize.Y - 54f * scale;
+        FitScrollHeight(maxH);
+
         float ease = 1f - MathF.Pow(1f - _slideProgress, 3f);
         Vector2 size = GetCombinedMinimumSize();
         float marginX = 10f * scale;
-        float targetX = MathF.Max(8f * scale, winSize.X - size.X - marginX);
+        float rightEdge = contentRect is { } cr1 ? cr1.End.X : winSize.X;
+        float targetX = MathF.Max(8f * scale, rightEdge - size.X - marginX);
         float startX = winSize.X + 4f * scale;
-        float y = compact
-            ? MathF.Max(6f * scale, (winSize.Y - size.Y) * 0.5f)
+        float y = contentRect is { } cr2 ? cr2.Position.Y + 8f * scale
+            : compact ? MathF.Max(6f * scale, (winSize.Y - size.Y) * 0.5f)
             : MathF.Max(10f * scale, 44f * scale);
 
         Position = new Vector2(Mathf.Lerp(startX, targetX, ease), y);
         Size = size;
+    }
+
+    /// <summary>내용 높이와 상한 중 작은 값으로 스크롤 높이를 잡는다(패널 여백 제외).</summary>
+    private void FitScrollHeight(float maxPanelH)
+    {
+        float marginV = GetThemeStylebox("panel")?.GetMinimumSize().Y ?? 0f;
+        float contentH = _rootBox.GetCombinedMinimumSize().Y;
+        float avail = MathF.Max(24f, maxPanelH - marginV);
+        _scroll.CustomMinimumSize = new Vector2(0f, MathF.Min(contentH, avail));
+        ResetSize();
     }
 
     public void ApplyScale(float scale, bool compact)
@@ -424,6 +459,7 @@ public partial class SoundPanel : PanelContainer
             row.ValueLabel.AddThemeColorOverride("font_color", UiStyle.TextSecondary);
             row.ValueLabel.CustomMinimumSize = new Vector2(valW, 0);
         }
+        ApplyMixerScale(scale, compact, bodyFont);
 
         ResetSize();
     }

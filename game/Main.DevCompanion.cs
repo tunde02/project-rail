@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using DesktopRail.Core.Companion;
 using DesktopRail.Windows;
@@ -12,6 +13,7 @@ namespace DesktopRail.Game;
 ///                            클릭 투과 비트 불변, 우측 도킹 슬롯 배타, 이탈 조건(Enter·뷰 전환·Esc)을 단언한다.
 ///                            사용자 마우스·키보드 입력은 만들지 않는다(Esc는 Godot 입력 이벤트 객체를 처리 함수에 직접 넘긴다).
 /// - --dev-ui=todo|todo-expanded|choice|choice-dot|stamps|lifetime : --dev-capture 캡처용 화면 준비(--no-save에서만).
+/// - --dev-ui=sound-mixer|sound-mixer-expanded|weather-tuner : 단위 ② 믹서 펼침(일반 바·확장 5탭)·기상 조율 탭(예열 중) 캡처.
 /// - --dev-screen=1280x720@1.25 : 주 모니터 해상도·배율을 흉내 내 720p·125% 배치를 이 PC에서 캡처한다.
 /// </summary>
 public partial class Main
@@ -59,6 +61,18 @@ public partial class Main
         usable = new Rect2I(usable.Position, _devScreenSize.X, _devScreenSize.Y - taskbar);
     }
 
+    /// <summary>
+    /// 단위 ② 캡처용 무저장 세션: 기상 조율 탭은 「기쁨」 해금 뒤에만 보이므로 해금 상태 세션을 만든다(--no-save 전용).
+    /// </summary>
+    private DesktopRail.Core.GameSession CreateDevUiSession(DesktopRail.Core.GameSession fresh, IReadOnlyList<DesktopRail.Core.Story.StoryChapterData> chapters,
+        DesktopRail.Core.Codex.CodexCatalog? codex, DateTimeOffset utcNow)
+    {
+        if (_devUiMode is not "weather-tuner") return fresh;
+        var snap = fresh.CaptureSnapshot(utcNow);
+        snap.Story.UnlockedEmotionIds.Add(CompanionGate.FirstEmotionId);
+        return DesktopRail.Core.GameSession.FromSnapshot(snap, chapters, codex);
+    }
+
     private void UpdateDevCompanionUi()
     {
         if (_devUiMode is null || _devUiApplied || _clock.Elapsed.TotalSeconds < 0.6) return;
@@ -103,6 +117,29 @@ public partial class Main
                 _session.SetTodoCompleted(_session.TodoItems[^1].Id, true, utcNow);
                 _session.RecordDailyKeystrokes(3_210, utcNow);
                 SwitchToResourceView();
+                break;
+            case "sound-mixer":
+            case "sound-mixer-expanded":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                if (_devUiMode == "sound-mixer-expanded")
+                    SwitchToInteriorView();
+                _soundPanel?.SetMixerExpanded(true);
+                if (_soundPanel is { IsOpen: false })
+                    ToggleSoundPanel();
+                break;
+            case "weather-tuner":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                Sim.GrantResources(0, 120);
+                DesktopRail.Core.Dev.DevJumps.SetLegProgressRatio(_session, 0.1);
+                Sim.SetFuelTank(Sim.TankCapacity);
+                _session.TryUnlockWeatherModule(WeatherKind.Fireflies, out _);
+                _session.TryUnlockWeatherModule(WeatherKind.LightRain, out _);
+                if (!_session.TryStartWeatherTuner(WeatherKind.Fireflies, out string? tunerFail))
+                    GD.PushWarning($"dev-ui weather-tuner: 가동 실패 {tunerFail}");
+                SwitchToInteriorView();
+                _tunerCard?.SelectWeatherTab(true);
                 break;
             default:
                 GD.PushWarning($"알 수 없는 --dev-ui 값: {_devUiMode}");

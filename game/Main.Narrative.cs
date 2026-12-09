@@ -32,7 +32,8 @@ public partial class Main
             Section: Sim.Section,
             Flags: Story.Flags,
             CrewIds: crewIds,
-            LocalHour: DateTime.Now.Hour);
+            // 단위 ②: 대사 시간대도 하늘과 같은 게임 내 시각을 쓴다(개발 옵션 --dev-time 우선).
+            LocalHour: (int)Math.Floor(_devTimeHours ?? _session.GameTimeHours));
     }
 
     private void OpenGirlCasualChat()
@@ -84,16 +85,24 @@ public partial class Main
     {
         double now = _clock.Elapsed.TotalSeconds;
         AudioController.TryPlaySfx("station_arrive");
-        int mins = _session.FocusTimer.WorkMinutes;
-        int brk = _session.FocusTimer.BreakMinutes;
-        ShowStatusToast($"★ 집중 주행 {mins}분 완료! {brk}분 휴식을 시작합니다.", now, 6.0);
+        // 통계·보상과 같은 값: 시작할 때 고정한 세션 길이(도중 프리셋 변경 무시)
+        int mins = _session.FocusTimer.SessionWorkMinutes;
+        int brk = _session.FocusTimer.SessionBreakMinutes;
+        var reward = _session.LastFocusReward;
+        string rewardToast = reward is { Granted: true }
+            ? $" 금화 +{reward.Coins:N0} · 연료 +{reward.FuelAdded:N0}."
+            : reward is { TimeCheckPassed: false, Blocks: > 0 } ? " 실제 집중 시간이 짧아 보상은 없습니다." : "";
+        ShowStatusToast($"★ 집중 주행 {mins}분 완료!{rewardToast} {brk}분 휴식을 시작합니다.", now, 6.0);
 
         if (CanOpenGirlChat && !_bubble.IsCasualOpen)
         {
             bool unlocked = _session.IsCompanionUnlocked;
+            string rewardLine = reward is { Granted: true }
+                ? $" 금화 {reward.Coins:N0}, 연료 {reward.FuelAdded:N0}을 실었어요."
+                : "";
             string text = unlocked
-                ? $"{mins}분 동안 정말 집중해서 달려오셨네요! 잠깐 어깨도 펴고 {brk}분만 숨 돌리고 가요."
-                : $"{mins}분 집중 구간이 끝났어요. {brk}분 동안 잠시 휴식하는 편이 좋겠어요.";
+                ? $"{mins}분 동안 정말 집중해서 달려오셨네요!{rewardLine} 잠깐 어깨도 펴고 {brk}분만 숨 돌리고 가요."
+                : $"{mins}분 집중 구간이 끝났어요.{rewardLine} {brk}분 동안 잠시 휴식하는 편이 좋겠어요.";
             var line = new DialogueLine
             {
                 Speaker = "girl",

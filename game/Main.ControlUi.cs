@@ -234,6 +234,8 @@ public partial class Main
             _tunerCard = tunerPacked.Instantiate<EmotionTunerCard>();
             _tunerCard.TuneRequested += OnTunerTuneRequested;
             _tunerCard.ViewSceneRequested += OnTunerViewSceneRequested;
+            _tunerCard.WeatherUnlockRequested += OnWeatherUnlockRequested;
+            _tunerCard.WeatherStartRequested += OnWeatherStartRequested;
             _tunerCard.ContextMenuRequested += ShowViewContextMenu;
             _tunerCard.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_tunerCard);
@@ -451,6 +453,8 @@ public partial class Main
         {
             _tunerCard.TuneRequested -= OnTunerTuneRequested;
             _tunerCard.ViewSceneRequested -= OnTunerViewSceneRequested;
+            _tunerCard.WeatherUnlockRequested -= OnWeatherUnlockRequested;
+            _tunerCard.WeatherStartRequested -= OnWeatherStartRequested;
         }
         if (_focusChip is not null)
         {

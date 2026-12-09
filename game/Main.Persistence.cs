@@ -68,7 +68,7 @@ public partial class Main
         _autosavePolicy = new AutosavePolicy(utcNow);
 
         if (_noSaveMode)
-            return GameSession.CreateNew(chapters, codex);
+            return CreateDevUiSession(GameSession.CreateNew(chapters, codex), chapters, codex, utcNow);
 
         string saveDir = TryParseSaveDir(userArgs) ?? ProjectSettings.GlobalizePath("user://");
         var store = new UserDirSaveStore(saveDir);
@@ -254,6 +254,7 @@ public partial class Main
             _session.Simulation.CabinQueueProcessed -= OnCabinQueueProcessed;
             _session.Story.StateMutated -= OnStoryStateMutated;
         }
+        TeardownWeatherTuner();
         TeardownCompanionUi();
         TeardownControlUi();
         _sessionEndSaveSignal.Dispose();

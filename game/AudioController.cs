@@ -66,6 +66,7 @@ public partial class AudioController : Node
         EnsureBusesExist();
         SetupPlayers();
         LoadStreams();
+        SetupExtraAsmrLayers();
 
         _session.StationArrived += OnStationArrived;
         _session.TrainDeparted += OnTrainDeparted;
@@ -73,6 +74,7 @@ public partial class AudioController : Node
         _session.EmotionUnlocked += OnEmotionUnlocked;
         _session.NarrativeAlert += OnNarrativeAlert;
         _session.SectionAdvanced += OnSectionAdvanced;
+        _session.WeatherTunerStalled += OnWeatherTunerStalled;
 
         ApplySettings(_session.AudioSettings);
 
@@ -86,6 +88,7 @@ public partial class AudioController : Node
     public void ApplySettings(AudioSettingsSnapshot settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _mixSettings = settings;
         ApplyBus(BusAsmr, settings.AsmrVolume, settings.AsmrMuted);
         ApplyBus(BusBgm, settings.BgmVolume, settings.BgmMuted);
         ApplyBus(BusSfx, settings.SfxVolume, settings.SfxMuted);
@@ -108,35 +111,16 @@ public partial class AudioController : Node
             else
                 _asmrFade = MathF.Max(0f, _asmrFade - dt / AsmrFadeOutSeconds);
 
-            if (_asmrFade > 0.001f)
-            {
-                if (!_asmrPlayer.Playing)
-                    _asmrPlayer.Play();
-                var (db, _) = AudioMath.LinearToDbOrMute(_asmrFade, muted: false);
-                _asmrPlayer.VolumeDb = db;
-            }
-            else if (_asmrPlayer.Playing)
-            {
-                _asmrPlayer.Stop();
-            }
+            // 단위 ②: 레일 채널 = 주행 페이드 × 레일 슬라이더(0이면 정지)
+            ApplyLayerVolume(_asmrPlayer, RailLayerVolume());
         }
 
-        // 희귀 기상(가랑비) 빗소리 ASMR 레이어
+        // 빗소리 채널: 기상 연동이면 가랑비 세기 × 0.65와 슬라이더 중 큰 값, 아니면 슬라이더만
         if (_rainAsmrPlayer is not null && _rainAsmrStream is not null)
-        {
-            float effRain = (!_session.IsInGarage && !_session.IsAway) ? Math.Clamp(rainIntensity, 0f, 1f) : 0f;
-            if (effRain > 0.01f)
-            {
-                if (!_rainAsmrPlayer.Playing)
-                    _rainAsmrPlayer.Play();
-                var (db, _) = AudioMath.LinearToDbOrMute(effRain * 0.65f, muted: false);
-                _rainAsmrPlayer.VolumeDb = db;
-            }
-            else if (_rainAsmrPlayer.Playing)
-            {
-                _rainAsmrPlayer.Stop();
-            }
-        }
+            ApplyLayerVolume(_rainAsmrPlayer, RainLayerVolume(rainIntensity));
+
+        // 화실·시계탑·밤바람 채널
+        UpdateExtraAsmrLayers();
 
         // BGM: 부재·차고 중 정지, 복귀 시 재개 + 오르골/구간 전환 크로스페이드(교차 검토 #7)
         if (_bgmPlayer is not null && _bgmStream is not null)
@@ -208,7 +192,11 @@ public partial class AudioController : Node
     private void OnFuelStalled(int _) => PlaySfx("fuel_stall");
     private void OnEmotionUnlocked(EmotionUnlockResult _) => PlaySfx("unlock");
     private void OnNarrativeAlert(NarrativePresentation _) => PlaySfx("alert");
-    private void OnSectionAdvanced(int newSection) => SwitchBgmForSection(newSection);
+    private void OnSectionAdvanced(int newSection)
+    {
+        SwitchBgmForSection(newSection);
+        RefreshRailLayerStream(newSection);
+    }
 
     private void EnsureBusesExist()
     {
@@ -274,7 +262,9 @@ public partial class AudioController : Node
             ? SectionPresentation.ThemeFor(_session.Story, _session.Simulation.Section)
             : BiomeTheme.TwilightDefault;
 
-        _asmrStream = LoadWavStream(theme.AsmrWavPath, loop: true) ?? LoadWavStream(AsmrResPath, loop: true);
+        string railPath = string.IsNullOrEmpty(theme.AsmrWavPath) ? AsmrResPath : theme.AsmrWavPath;
+        _asmrStream = LoadWavStream(railPath, loop: true) ?? LoadWavStream(AsmrResPath, loop: true);
+        _loadedRailPath = railPath;
         if (_asmrPlayer is not null && _asmrStream is not null)
             _asmrPlayer.Stream = _asmrStream;
 
@@ -298,6 +288,7 @@ public partial class AudioController : Node
         RegisterSfx("denied", "res://audio/sfx_denied.wav");
         RegisterSfx("page_turn", "res://audio/sfx_page_turn.wav");
         RegisterSfx("view_switch", "res://audio/sfx_view_switch.wav");
+        RegisterSfx("weather_tuner_cool", "res://audio/sfx_weather_tuner_cool.wav");
     }
 
     private void RegisterSfx(string key, string resPath)
@@ -533,6 +524,7 @@ public partial class AudioController : Node
         _session.EmotionUnlocked -= OnEmotionUnlocked;
         _session.NarrativeAlert -= OnNarrativeAlert;
         _session.SectionAdvanced -= OnSectionAdvanced;
+        _session.WeatherTunerStalled -= OnWeatherTunerStalled;
     }
 
     public override void _ExitTree()
@@ -556,6 +548,7 @@ public partial class AudioController : Node
             _bgmPlayer.Stream = null;
         }
         StopAndDisposeFadeOutBgm();
+        TeardownExtraAsmrLayers();
         foreach (var p in _sfxPool)
         {
             if (GodotObject.IsInstanceValid(p))

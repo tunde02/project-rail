@@ -111,7 +111,7 @@ public partial class Main
         // 4) 표시 · 환경 설정
         _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
         _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
-        _viewMenu.AddCheckItem("현실 시각 하늘", (int)ViewMenuId.ToggleRealTimeSky);
+        _viewMenu.AddCheckItem("게임 내 시간 흐름 (하루 90분)", (int)ViewMenuId.ToggleRealTimeSky);
         _viewMenu.AddCheckItem("자율 미니 잡담", (int)ViewMenuId.ToggleAutonomousChatter);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
         _viewMenu.AddSeparator();
@@ -649,7 +649,7 @@ public partial class Main
                         ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
                         : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle;
                     _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
-                    ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "현실 시각 연동 하늘을 켰습니다.", _clock.Elapsed.TotalSeconds, 3.0);
+                    ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "게임 내 시간 흐름을 켰습니다 (하루 90분).", _clock.Elapsed.TotalSeconds, 3.0);
                     QueueRedraw();
                 }
                 break;
