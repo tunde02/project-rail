@@ -152,6 +152,8 @@ public partial class Main
         // 최소화 뷰 짧은 좌클릭: 일반 뷰 복귀
         SwitchToNormalBar();
         SyncForcedCutscene();
+        // 단위 ③: 긴급 컷신·대화가 없고 승객 의뢰 알림이 있으면 의뢰 팝업을 바로 연다.
+        if (!_cutscene.IsActive && Story.PendingStoryDialogueCount == 0 && QuestAlertCount > 0) OpenQuestPanel();
     }
 
     /// <summary>중간 뷰 MediumOverlay 말풍선 알림 버튼 클릭 처리(UI-02, 검토 #6).</summary>

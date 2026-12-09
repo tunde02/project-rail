@@ -34,6 +34,9 @@ public sealed class DialogueBubble
     /// <summary>태엽 소녀와의 일상 대화가 열려 있는지.</summary>
     public bool IsCasualOpen => _casualEntry is not null;
 
+    /// <summary>열린 일상 대화의 출처 id(승객 의뢰 이야기는 "quest:{instanceId}"). 선택지 답으로 이어져도 유지된다.</summary>
+    public string? CasualSourceId => _casualEntry?.SourceId;
+
     /// <summary>
     /// 선택지 일상 대화의 마지막 줄에서 선택을 기다리는 중인지(COMPANION_V2_TECH 5.4절).
     /// 이때는 본문 클릭으로 넘기거나 닫지 않는다(선택지 건너뛰기 방지).

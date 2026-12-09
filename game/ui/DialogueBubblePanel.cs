@@ -13,6 +13,9 @@ namespace DesktopRail.Game;
 /// </summary>
 public partial class DialogueBubblePanel : Control
 {
+    /// <summary>승객 의뢰 이야기 말풍선의 SourceId 접두사(헤더 태그를 [승객 의뢰]로 바꾼다).</summary>
+    public const string QuestStorySourcePrefix = "quest:";
+
     public event Action? AdvanceRequested;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
@@ -184,7 +187,8 @@ public partial class DialogueBubblePanel : Control
         float alpha = bubble.FadeAlpha;
 
         bool isCasualChat = bubble.IsCasualOpen;
-        string kindTag = isCasualChat ? "[일상 대화]" : $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
+        bool isQuestStory = isCasualChat && bubble.CasualSourceId?.StartsWith(QuestStorySourcePrefix, StringComparison.Ordinal) == true;
+        string kindTag = isQuestStory ? "[승객 의뢰]" : isCasualChat ? "[일상 대화]" : $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
         string speakerName = UiStyle.FormatSpeakerName(line);
         string stepSuffix = current.Lines.Count > 1 ? $" ({safeIdx + 1}/{current.Lines.Count})" : "";
         string headerText = $"{kindTag} {speakerName}{stepSuffix}";

@@ -331,6 +331,8 @@ public partial class Main : Node2D
             _ambientChatterScheduler.RequestTrigger("weather_start");
         // 조율 기상 남은 시간을 세션 저장 상태에 맞춘다(dirty 미발행, 60초 주기 저장이 담당).
         _session.SyncTunedWeather(_weatherDirector.TunedKindForSave, _weatherDirector.ActiveRemainingSeconds);
+        // 단위 ③: 승객 의뢰 타이머도 비배속 실경과로만 흐른다(감상 의뢰는 최소화·중간 뷰에서 멈춤).
+        UpdateQuestsFrame(wallDt);
 
         bool sightingExposed = _view is ActiveView.NormalBar or ActiveView.ExteriorView
             && _state is not (DockState.Collapsed or DockState.Medium)

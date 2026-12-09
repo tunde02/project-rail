@@ -156,8 +156,11 @@ public partial class Main
     private void OnDialogueBubbleAdvance()
     {
         if (_cutscene.IsActive) return;
+        // 마지막 줄을 넘겨 닫힌 경우만 완독이다(Dismiss·뷰 전환으로 닫힌 것은 아니다).
+        string? questStoryId = PeekOpenQuestStoryInstanceId();
         if (_bubble.Advance(_session))
         {
+            if (questStoryId is not null && !_bubble.IsCasualOpen) CompleteQuestStory(questStoryId);
             UpdateBadgeLayout();
             UpdateControlUiLayout(0f);
             QueueRedraw();

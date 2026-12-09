@@ -68,6 +68,13 @@ focus_mode = 0
 mouse_filter = 0
 text = "대화"
 
+[node name="QuestButton" type="Button" parent="HeaderBar/HeaderHBox"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "의뢰"
+
 [node name="MemoButton" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0

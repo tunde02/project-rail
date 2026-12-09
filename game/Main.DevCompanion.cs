@@ -14,6 +14,8 @@ namespace DesktopRail.Game;
 ///                            사용자 마우스·키보드 입력은 만들지 않는다(Esc는 Godot 입력 이벤트 객체를 처리 함수에 직접 넘긴다).
 /// - --dev-ui=todo|todo-expanded|choice|choice-dot|stamps|lifetime : --dev-capture 캡처용 화면 준비(--no-save에서만).
 /// - --dev-ui=sound-mixer|sound-mixer-expanded|weather-tuner : 단위 ② 믹서 펼침(일반 바·확장 5탭)·기상 조율 탭(예열 중) 캡처.
+/// - --dev-ui=quest-popup|quest-popup-expanded|quest-story : 단위 ③ 승객 의뢰 팝업(일반 바·확대 외부 뷰)·이야기 말풍선 캡처.
+/// - --dev-ui=quest-medium|quest-mini : 단위 ③ 중간 뷰 [의뢰 N] 배지·최소화 탭 "의뢰 N" 확인.
 /// - --dev-screen=1280x720@1.25 : 주 모니터 해상도·배율을 흉내 내 720p·125% 배치를 이 PC에서 캡처한다.
 /// </summary>
 public partial class Main
@@ -67,7 +69,7 @@ public partial class Main
     private DesktopRail.Core.GameSession CreateDevUiSession(DesktopRail.Core.GameSession fresh, IReadOnlyList<DesktopRail.Core.Story.StoryChapterData> chapters,
         DesktopRail.Core.Codex.CodexCatalog? codex, DateTimeOffset utcNow)
     {
-        if (_devUiMode is not "weather-tuner") return fresh;
+        if (_devUiMode is not ("weather-tuner" or "quest-popup" or "quest-popup-expanded" or "quest-story" or "quest-medium" or "quest-mini")) return fresh;
         var snap = fresh.CaptureSnapshot(utcNow);
         snap.Story.UnlockedEmotionIds.Add(CompanionGate.FirstEmotionId);
         return DesktopRail.Core.GameSession.FromSnapshot(snap, chapters, codex);
@@ -141,11 +143,65 @@ public partial class Main
                 SwitchToInteriorView();
                 _tunerCard?.SelectWeatherTab(true);
                 break;
+            case "quest-medium":
+            case "quest-mini":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                SeedDevQuests(utcNow);
+                if (_devUiMode == "quest-medium") { SwitchToMediumView(); break; }
+                DrainAllPendingNarrative(); // 긴급 알림이 없을 때만 "의뢰 N"이 보이므로 대기 서사를 비운다.
+                CollapseToMiniTab();
+                break;
+            case "quest-popup":
+            case "quest-popup-expanded":
+            case "quest-story":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                if (_devUiMode == "quest-popup-expanded")
+                    SwitchToExteriorView(expanded: true, hideHud: false);
+                string? storyId = SeedDevQuests(utcNow);
+                if (_devUiMode == "quest-story" && storyId is not null)
+                {
+                    OpenQuestPanel();
+                    TryStartQuestStory(storyId);
+                }
+                else
+                {
+                    OpenQuestPanel();
+                }
+                break;
             default:
                 GD.PushWarning($"알 수 없는 --dev-ui 값: {_devUiMode}");
                 break;
         }
         GD.Print($"dev-ui: applied {_devUiMode} state={_state} view={_view} scale={_scale:0.00} win={_winSize}");
+    }
+
+    /// <summary>
+    /// 캡처용 의뢰 시드: 집중 2건(뒤쪽은 동종 대기)·완료 가능(타자)·진행(타자)·납품·이야기를 수락하고 감상 1건을 제안으로 둔다.
+    /// 이야기 의뢰 인스턴스 id를 돌려준다.
+    /// </summary>
+    private string? SeedDevQuests(DateTimeOffset utcNow)
+    {
+        string? Accept(string questId)
+        {
+            string? id = _session.ForceOfferQuest(questId);
+            if (id is not null) _session.AcceptQuest(id);
+            else GD.PushWarning($"dev-ui quest: 제안 실패 {questId}");
+            return id;
+        }
+
+        Sim.GrantResources(0, 40);
+        Accept("quest_focus_study");
+        Accept("quest_focus_knit");
+        Accept("quest_keys_letter");
+        Accept("quest_keys_ledger");
+        _session.RecordDailyKeystrokes(800, utcNow);
+        _session.RecordDailyKeystrokes(420, utcNow);
+        Accept("quest_deliver_gears_clock");
+        string? storyId = Accept("quest_story_umbrella");
+        _session.ForceOfferQuest("quest_witness_meteor");
+        return storyId;
     }
 
     private sealed class TodoInputSmokeScenario : ISmokeScenario
