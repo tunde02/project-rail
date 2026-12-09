@@ -337,27 +337,31 @@ public partial class Main : Node2D
         bool sightingExposed = _view is ActiveView.NormalBar or ActiveView.ExteriorView
             && _state is not (DockState.Collapsed or DockState.Medium)
             && !_cutscene.IsActive;
-        _rareSightingDirector.Update(
-            deltaSeconds: delta,
-            nowSeconds: now,
-            lastAmbientSeconds: ref _lastAmbientEventSec,
-            isCompanionUnlocked: _devSightingForced || _session.IsCompanionUnlocked,
-            isAway: _session.IsAway,
-            isInGarage: _session.IsInGarage,
+        // 조율 기상은 크로스페이드 중에도 끊기지 않게 저장용 종류로 넘긴다(에지가 두 번 잡히지 않도록).
+        var tunedKind = _weatherDirector.TunedKindForSave;
+        var sightingCtx = new DesktopRail.Core.Companion.SightingUpdateContext(
+            DeltaSeconds: delta,
+            NowSeconds: now,
+            IsCompanionUnlocked: _devSightingForced || _session.IsCompanionUnlocked,
+            IsAway: _session.IsAway,
+            IsInGarage: _session.IsInGarage,
             // 중간 뷰도 바깥 풍경을 그리므로, 이미 지나가는 풍경은 시계를 멈추지 않는다(멈추면 그 자리에 얼어붙는다). 새 풍경 시작만 막는다.
-            isCompactOrMinimized: _state is DockState.Collapsed
+            IsCompactOrMinimized: _state is DockState.Collapsed
                 || (_state is DockState.Medium && !_rareSightingDirector.IsActive),
-            isCutsceneActive: _cutscene.IsActive,
-            isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
-            isExposedInViewport: sightingExposed,
-            phase: _currentAtmosphere.Phase,
-            discoveredIds: _session.CompanionSettings.DiscoveredPostcardIds,
-            autoCollectedPostcard: out var autoPostcard,
-            rng: _rng);
+            IsCutsceneActive: _cutscene.IsActive,
+            IsAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
+            IsExposedInViewport: sightingExposed,
+            Phase: _currentAtmosphere.Phase,
+            DiscoveredIds: _session.CompanionSettings.DiscoveredPostcardIds,
+            ActiveWeather: tunedKind ?? _weatherDirector.ActiveKind,
+            IsWeatherTunedByPlayer: tunedKind is not null,
+            ActiveMusicTrackId: _session.CompanionSettings.SelectedTrackId);
+        _rareSightingDirector.Update(in sightingCtx, ref _lastAmbientEventSec, out var autoPostcard, _rng);
         if (autoPostcard is not null && _session.DiscoverPostcard(autoPostcard.Id))
         {
             AudioController.TryPlaySfx("unlock", 0.28f);
             ShowStatusToast($"★ 희귀 풍경 엽서 수집: {autoPostcard.Title} (도감에서 확인)", now, 5.5);
+            TryPlaySightingObservationScript(autoPostcard, now);
         }
 
         _ambientChatterScheduler.Update(

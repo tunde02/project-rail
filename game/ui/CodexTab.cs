@@ -504,6 +504,7 @@ public partial class CodexTab : Control
                 MouseFilter = MouseFilterEnum.Stop,
             };
             card.AddThemeStyleboxOverride("panel", unlocked ? _cardStyle : _lockedCardStyle);
+            if (!unlocked) card.TooltipText = $"목격 단서: {pc.UnlockHint}";
             var captured = pc;
             bool capturedUnlocked = unlocked;
             card.GuiInput += e =>
@@ -558,11 +559,15 @@ public partial class CodexTab : Control
             nameLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.8f, _scale, 8));
             nameLbl.AddThemeColorOverride("font_color", unlocked ? UiStyle.TextPrimary : UiStyle.TextMuted);
 
+            // 미수집 단서(시간대·기상·오르골)는 잘리지 않게 두 줄까지 감는다.
             var subLbl = new Label
             {
                 Text = unlocked ? "희귀 풍경 엽서" : pc.UnlockHint,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                ClipText = true,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                ClipText = false,
+                MaxLinesVisible = 2,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             subLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.2f, _scale, 7));
@@ -593,12 +598,41 @@ public partial class CodexTab : Control
             _passengerLabel.Visible = false;
         if (_entryName is not null) _entryName.Text = pc.Title;
         if (_entrySummary is not null) _entrySummary.Text = pc.Summary;
-        if (_noteLabel is not null) _noteLabel.Text = pc.GirlNote;
+        if (_noteLabel is not null) _noteLabel.Text = pc.GirlNote + FormatObservationRecord(pc, session);
 
         bool canStep = session.CompanionSettings.DiscoveredPostcardIds.Count > 1;
         if (_detailPrevBtn is not null) { _detailPrevBtn.Disabled = !canStep; _detailPrevBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
         if (_detailNextBtn is not null) { _detailNextBtn.Disabled = !canStep; _detailNextBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
         if (_detailCloseBtn is not null) { _detailCloseBtn.AddThemeStyleboxOverride("normal", _btnActiveStyle); _detailCloseBtn.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.80f)); }
+    }
+
+    /// <summary>
+    /// 첫 목격 관찰 대화를 감상문 뒤에 붙일 문단으로 만든다(없으면 빈 문자열).
+    /// 상세는 수집한 엽서만 열리므로, 단위 ④ 이전에 모은 엽서도 여기서 관찰 기록을 읽을 수 있다.
+    /// </summary>
+    private static string FormatObservationRecord(PostcardDefinition pc, GameSession session)
+    {
+        var script = session.SightingScripts.FindByPostcardId(pc.Id);
+        if (script is null) return "";
+        var sb = new System.Text.StringBuilder("\n\n[첫 목격 관찰 기록]");
+        foreach (var line in script.Lines)
+            sb.Append('\n').Append(UiStyle.FormatSpeakerName(line)).Append(": ").Append(line.Text);
+        return sb.ToString();
+    }
+
+    /// <summary>개발 캡처용: 풍경 엽서 필터로 바꾼다.</summary>
+    public void SelectPostcardFilter()
+    {
+        CloseDetail();
+        _filter = FilterPostcard;
+        _page = 0;
+    }
+
+    /// <summary>개발 캡처용: 수집한 엽서의 상세를 연다.</summary>
+    public void OpenPostcardDetail(string postcardId)
+    {
+        SelectPostcardFilter();
+        _detailPostcardId = postcardId;
     }
 
     private void UpdateDetail(CodexEntryDef entry, GameSession session)
