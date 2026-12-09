@@ -146,6 +146,7 @@ public partial class Main
         {
             _mediumOverlay = mediumPacked.Instantiate<MediumOverlay>();
             _mediumOverlay.AlertBubblePressed += OnMediumAlertBubblePressed;
+            _mediumOverlay.QuestBadgePressed += OnMediumQuestBadgePressed;
             _mediumOverlay.ContextMenuRequested += ShowMiniTabContextMenu;
             _mediumOverlay.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_mediumOverlay);
@@ -377,6 +378,7 @@ public partial class Main
         if (_mediumOverlay is not null)
         {
             _mediumOverlay.AlertBubblePressed -= OnMediumAlertBubblePressed;
+            _mediumOverlay.QuestBadgePressed -= OnMediumQuestBadgePressed;
             _mediumOverlay.ContextMenuRequested -= ShowMiniTabContextMenu;
             _mediumOverlay.MiddleClickRequested -= CycleViewByMiddleClick;
         }

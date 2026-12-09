@@ -26,7 +26,7 @@ public partial class Main
             if (isCollapsedVisible)
             {
                 bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-                int passiveCount = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount + (hasOffline ? 1 : 0);
+                int passiveCount = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount + (hasOffline ? 1 : 0) + QuestAlertCount;
                 _miniTabPanel.UpdateState(
                     winVec,
                     _scale,
@@ -36,7 +36,8 @@ public partial class Main
                     _collapsedHovered,
                     Story.PendingStoryDialogueCount,
                     Story.PendingCutsceneCount,
-                    passiveCount);
+                    passiveCount,
+                    QuestAlertCount);
             }
         }
 
@@ -60,7 +61,8 @@ public partial class Main
                     _exterior.TrainBounds,
                     pendingDialogue,
                     urgentCount,
-                    passiveCount);
+                    passiveCount,
+                    QuestAlertCount);
             }
         }
 

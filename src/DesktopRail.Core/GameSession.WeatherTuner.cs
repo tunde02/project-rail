@@ -44,12 +44,12 @@ public sealed partial class GameSession
     }
 
     /// <summary>
-    /// 실행 중 값(게임 시각·조율 기상)을 동반자 스냅샷에 넣는다. 미해석 조율 기상 이름(하위 빌드가 모르는 단위 ④ 기상 등)은
-    /// 실행 중 상태가 없을 때 원래 문자열을 그대로 둔다.
+    /// 실행 중 값(게임 시각·조율 기상·퀘스트 목록)을 동반자 스냅샷에 넣는다. 미해석 조율 기상 이름(하위 빌드가 모르는 단위 ④ 기상 등)은
+    /// 실행 중 상태가 없을 때 원래 문자열을 그대로 둔다. 퀘스트는 AttachQuests 뒤에만 덮어쓴다(GameSession.Quest.cs).
     /// </summary>
     private CompanionStateSnapshot WithCompanionRuntimeState(CompanionStateSnapshot c)
     {
-        var next = c with { GameTimeHours = _gameTimeHours };
+        var next = WithQuestState(c) with { GameTimeHours = _gameTimeHours };
         if (_tunedWeatherKind is { } kind && _tunedWeatherRemainingSec > 0.0)
         {
             next = next with

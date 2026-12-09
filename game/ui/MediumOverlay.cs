@@ -13,6 +13,8 @@ namespace DesktopRail.Game;
 public partial class MediumOverlay : Control
 {
     public event Action? AlertBubblePressed;
+    /// <summary>우상단 [의뢰 N] 배지 클릭(Main이 일반 뷰로 돌린 뒤 의뢰 팝업을 연다).</summary>
+    public event Action? QuestBadgePressed;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
 
@@ -38,6 +40,9 @@ public partial class MediumOverlay : Control
     private StyleBoxFlat? _legFillStyle;
     private StyleBoxFlat? _alertNormalStyle;
     private StyleBoxFlat? _alertHoverStyle;
+    private Button? _questBadge;
+    private StyleBoxFlat? _questBadgeStyle;
+    private StyleBoxFlat? _questBadgeHoverStyle;
     private float _appliedScale = -1f;
 
     public override void _Ready()
@@ -64,6 +69,7 @@ public partial class MediumOverlay : Control
         _alertButton = GetNodeOrNull<Button>("AlertBubbleButton");
         _passiveDot = GetNodeOrNull<PanelContainer>("PassiveDot");
         _passiveLabel = GetNodeOrNull<Label>("PassiveDot/PassiveLabel");
+        _questBadge = GetNodeOrNull<Button>("QuestBadgeButton");
 
         if (_coinIcon is not null) _coinIcon.Texture = ArtAssets.LoadIcon("coin");
         if (_gearIcon is not null) _gearIcon.Texture = ArtAssets.LoadIcon("gear");
@@ -74,6 +80,12 @@ public partial class MediumOverlay : Control
             _alertButton.FocusMode = FocusModeEnum.None;
             _alertButton.Pressed += OnAlertPressed;
             _alertButton.GuiInput += OnAlertGuiInput;
+        }
+        if (_questBadge is not null)
+        {
+            _questBadge.FocusMode = FocusModeEnum.None;
+            _questBadge.Pressed += OnQuestBadgePressed;
+            _questBadge.GuiInput += OnAlertGuiInput;
         }
 
         Visible = false;
@@ -86,6 +98,11 @@ public partial class MediumOverlay : Control
         {
             _alertButton.Pressed -= OnAlertPressed;
             _alertButton.GuiInput -= OnAlertGuiInput;
+        }
+        if (_questBadge is not null)
+        {
+            _questBadge.Pressed -= OnQuestBadgePressed;
+            _questBadge.GuiInput -= OnAlertGuiInput;
         }
     }
 
@@ -223,6 +240,31 @@ public partial class MediumOverlay : Control
                 ContentMarginBottom = 0f,
             });
         }
+        if (_questBadge is not null)
+        {
+            _questBadgeStyle = new StyleBoxFlat
+            {
+                BgColor = new Color(0.10f, 0.09f, 0.14f, 0.92f),
+                BorderColor = UiStyle.Brass,
+                BorderWidthLeft = borderW,
+                BorderWidthRight = borderW,
+                BorderWidthTop = borderW,
+                BorderWidthBottom = borderW,
+                ContentMarginLeft = 5f * scale,
+                ContentMarginRight = 5f * scale,
+                ContentMarginTop = 1f * scale,
+                ContentMarginBottom = 1f * scale,
+            };
+            _questBadgeHoverStyle = (StyleBoxFlat)_questBadgeStyle.Duplicate();
+            _questBadgeHoverStyle.BgColor = new Color(0.20f, 0.16f, 0.24f, 0.98f);
+            _questBadgeHoverStyle.BorderColor = UiStyle.BrassBright;
+            _questBadge.AddThemeStyleboxOverride("normal", _questBadgeStyle);
+            _questBadge.AddThemeStyleboxOverride("hover", _questBadgeHoverStyle);
+            _questBadge.AddThemeStyleboxOverride("pressed", _questBadgeHoverStyle);
+            _questBadge.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.5f, scale, 7));
+            _questBadge.AddThemeColorOverride("font_color", UiStyle.AlertAmber);
+            _questBadge.AddThemeColorOverride("font_hover_color", Colors.White);
+        }
         if (_passiveLabel is not null)
         {
             _passiveLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(7.5f, scale, 6));
@@ -239,7 +281,8 @@ public partial class MediumOverlay : Control
         Rect2 trainBounds,
         int pendingDialogue,
         int urgentCount,
-        int passiveCount)
+        int passiveCount,
+        int questAlertCount = 0)
     {
         ApplyScale(scale);
         Position = Vector2.Zero;
@@ -358,9 +401,27 @@ public partial class MediumOverlay : Control
                 _passiveDot.Size = sz;
             }
         }
+
+        // 4. 우상단 [의뢰 N] 배지(해금 후 제안·완료 가능 의뢰가 있을 때). 알림 점이 있으면 그 왼쪽에 붙인다.
+        if (_questBadge is not null)
+        {
+            bool showQuest = questAlertCount > 0;
+            _questBadge.Visible = showQuest;
+            if (showQuest)
+            {
+                _questBadge.Text = $"의뢰 {questAlertCount}";
+                Vector2 sz = _questBadge.GetCombinedMinimumSize();
+                float right = showPassive && _passiveDot is not null
+                    ? _passiveDot.Position.X - 4f * scale
+                    : winSize.X - 6f * scale;
+                _questBadge.Position = new Vector2(Mathf.Round(right - sz.X), Mathf.Round(5f * scale));
+                _questBadge.Size = sz;
+            }
+        }
     }
 
     private void OnAlertPressed() => AlertBubblePressed?.Invoke();
+    private void OnQuestBadgePressed() => QuestBadgePressed?.Invoke();
 
     private void OnAlertGuiInput(InputEvent e)
     {

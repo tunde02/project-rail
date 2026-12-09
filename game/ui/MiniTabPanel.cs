@@ -221,7 +221,8 @@ public partial class MiniTabPanel : Control
         bool hovered,
         int pendingDialogue,
         int pendingCutscenes,
-        int passiveCount)
+        int passiveCount,
+        int questAlertCount = 0)
     {
         ApplyScale(scale);
         Position = Vector2.Zero;
@@ -258,9 +259,13 @@ public partial class MiniTabPanel : Control
 
         if (_alertLabel is not null)
         {
-            _alertLabel.Visible = urgentAlert;
+            // 긴급 알림이 없을 때만 승객 의뢰 수를 보인다(passiveCount에는 Main이 이미 합산해 넘긴다).
+            bool questAlert = !urgentAlert && questAlertCount > 0;
+            _alertLabel.Visible = urgentAlert || questAlert;
             if (urgentAlert)
                 _alertLabel.Text = pendingDialogue > 0 ? "새 대화" : "새 장면";
+            else if (questAlert)
+                _alertLabel.Text = $"의뢰 {questAlertCount}";
         }
 
         if (_badgeSpacer is not null)

@@ -182,7 +182,8 @@ public sealed partial class GameSession
 
     /// <summary>
     /// 동반자 설정/진행을 변경하고 자동 저장 dirty 플래그를 세운다.
-    /// 게임 시각·조율 기상 남은 시간은 실행 중 값이 기준이라, 넘어온 스냅샷이 오래된 값이어도 되돌리지 않는다(단위 ②).
+    /// 게임 시각·조율 기상 남은 시간(단위 ②)과 퀘스트 목록·스폰 쿨다운(단위 ③)은 실행 중 값이 기준이라,
+    /// 넘어온 스냅샷이 오래된 값이어도 되돌리지 않는다.
     /// </summary>
     public void UpdateCompanionSettings(CompanionStateSnapshot settings)
     {
@@ -269,6 +270,7 @@ public sealed partial class GameSession
         if (count <= 0) return;
         DailyStats.RecordKeystrokes(count, utcNow);
         Lifetime.AddKeystrokes(count);
+        RecordQuestKeystrokes(count);
         CheckMilestones(utcNow);
     }
 
@@ -287,6 +289,7 @@ public sealed partial class GameSession
             DailyStats.RecordFocusCompleted(minutes, utcNow);
             Lifetime.AddFocusSession(minutes);
             LastFocusReward = GrantFocusReward();
+            RecordQuestFocusCompleted(LastFocusReward);
             CheckMilestones(utcNow);
             MarkDirty();
         }
@@ -426,6 +429,7 @@ public sealed partial class GameSession
         DailyStats.RecordStationStop(nowUtc);
         DailyStats.RecordDistance(Simulation.CurrentLegDistance, nowUtc);
         Story.OnStationArrived(Simulation, arrival);
+        TrySpawnQuestOnStation();
         StationArrived?.Invoke(arrival);
     }
 

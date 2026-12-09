@@ -12,6 +12,7 @@ public partial class ExpandedShell : Control
     public event Action<int>? TabSelected; // 0:Interior, 1:Journal, 2:Crew, 3:Resource, 4:Codex
     public event Action? TalkPressed;
     public event Action? MemoPressed;
+    public event Action? QuestPressed;
     public event Action? StayPressed;
     public event Action? ExteriorPressed;
     public event Action? CloseLeftPressed;
@@ -27,6 +28,7 @@ public partial class ExpandedShell : Control
     private Control? _devSpacer;
     private Button? _talkBtn;
     private Button? _memoBtn;
+    private Button? _questBtn;
     private bool _talkPromptPending;
     private Texture2D? _talkIcon;
     private Button? _stayBtn;
@@ -78,6 +80,7 @@ public partial class ExpandedShell : Control
         _devSpacer = GetNodeOrNull<Control>("HeaderBar/HeaderHBox/DevSpacer");
         _talkBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TalkButton");
         _memoBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/MemoButton");
+        _questBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/QuestButton");
         _talkIcon = ArtAssets.LoadIcon("art_girl_clockwork");
         _stayBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/StayButton");
         _exteriorBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/ExteriorButton");
@@ -111,6 +114,12 @@ public partial class ExpandedShell : Control
             _memoBtn.Pressed += OnMemoPressed;
             _memoBtn.GuiInput += OnPassthroughGuiInput;
         }
+        if (_questBtn is not null)
+        {
+            _questBtn.FocusMode = FocusModeEnum.None;
+            _questBtn.Pressed += OnQuestPressed;
+            _questBtn.GuiInput += OnPassthroughGuiInput;
+        }
         if (_stayBtn is not null)
         {
             _stayBtn.FocusMode = FocusModeEnum.None;
@@ -139,6 +148,7 @@ public partial class ExpandedShell : Control
         if (_headerBar is not null) _headerBar.GuiInput -= OnPassthroughGuiInput;
         if (_talkBtn is not null) { _talkBtn.Pressed -= OnTalkPressed; _talkBtn.GuiInput -= OnPassthroughGuiInput; _talkBtn.Icon = null; }
         if (_memoBtn is not null) { _memoBtn.Pressed -= OnMemoPressed; _memoBtn.GuiInput -= OnPassthroughGuiInput; }
+        if (_questBtn is not null) { _questBtn.Pressed -= OnQuestPressed; _questBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_stayBtn is not null) { _stayBtn.Pressed -= OnStayPressed; _stayBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_exteriorBtn is not null) { _exteriorBtn.Pressed -= OnExteriorPressed; _exteriorBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_closeBtn is not null) { _closeBtn.Pressed -= OnClosePressed; _closeBtn.GuiInput -= OnCloseGuiInput; }
@@ -263,6 +273,14 @@ public partial class ExpandedShell : Control
             _memoBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
             _memoBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
             _memoBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
+        }
+        if (_questBtn is not null)
+        {
+            _questBtn.CustomMinimumSize = new Vector2(Mathf.Round(44f * scale), hdrH);
+            _questBtn.AddThemeFontSizeOverride("font_size", btnFs);
+            _questBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
+            _questBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
+            _questBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
         }
         if (_talkBtn is not null)
             _talkBtn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(MathF.Max(12f, 16f * scale)));
@@ -423,6 +441,18 @@ public partial class ExpandedShell : Control
 
     private void OnTalkPressed() => TalkPressed?.Invoke();
     private void OnMemoPressed() => MemoPressed?.Invoke();
+    private void OnQuestPressed() => QuestPressed?.Invoke();
+
+    /// <summary>[의뢰] 헤더 버튼(메모 왼쪽). 해금 전에는 숨긴다. 알림이 있으면 "의뢰 (N)"을 밝게 표시한다.</summary>
+    public void SetQuestState(bool available, int alertCount)
+    {
+        if (_questBtn is null) return;
+        _questBtn.Visible = available;
+        if (!available) return;
+        string text = alertCount > 0 ? $"의뢰 ({alertCount})" : "의뢰";
+        if (_questBtn.Text != text) _questBtn.Text = text;
+        _questBtn.AddThemeColorOverride("font_color", alertCount > 0 ? UiStyle.BrassBright : UiStyle.TextPrimary);
+    }
 
     /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 다음 UpdateState에서 [대화] 버튼에 반영한다.</summary>
     public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;

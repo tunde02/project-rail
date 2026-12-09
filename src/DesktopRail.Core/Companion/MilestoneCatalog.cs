@@ -63,11 +63,12 @@ public sealed class MilestoneCatalog
         GateCore, GateWeather, GateQuest, GateVariant,
     };
 
-    /// <summary>현재 빌드에서 달성 판정을 여는 단위. 단위 ②~④가 구현될 때 하나씩 추가한다(② 기상 조율기 → weather).</summary>
+    /// <summary>현재 빌드에서 달성 판정을 여는 단위. 단위 ②~④가 구현될 때 하나씩 추가한다(② 기상 조율기 → weather, ③ 승객 퀘스트 → quest).</summary>
     public static readonly IReadOnlySet<string> OpenFeatureGates = new HashSet<string>(StringComparer.Ordinal)
     {
         GateCore,
         GateWeather,
+        GateQuest,
     };
 
     public static readonly IReadOnlySet<string> ValidMetrics = new HashSet<string>(StringComparer.Ordinal)

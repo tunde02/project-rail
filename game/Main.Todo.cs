@@ -17,13 +17,14 @@ public partial class Main
     private const int ViewMenuTodoMemoId = 290;
     private const string DockIdSound = "sound";
     private const string DockIdTodo = "todo";
+    private const string DockIdQuest = "quest";
     private const string DockIdDialogue = "dialogue";
     /// <summary>SetForegroundWindow 직후 활성화 메시지가 처리될 때까지 포그라운드 이탈 판정을 미루는 시간.</summary>
     private const double TextInputForegroundGraceSec = 0.25;
 
     private TodoPopupPanel? _todoPanel;
     private readonly RightDockArbiter _rightDock = new();
-    private readonly (string Id, bool Open)[] _dockStates = new (string, bool)[3];
+    private readonly (string Id, bool Open)[] _dockStates = new (string, bool)[4];
     private float _focusChipRightX;
 
     private bool _isTextInputFocused;
@@ -36,6 +37,7 @@ public partial class Main
     {
         _session.MilestoneUnlocked += OnMilestoneUnlocked;
         _session.AttachMilestones(LoadMilestoneCatalog(), utcNow);
+        InitQuests(utcNow);
     }
 
     private static MilestoneCatalog LoadMilestoneCatalog()
@@ -87,6 +89,7 @@ public partial class Main
 
         if (_bubblePanel is not null) _bubblePanel.ChoiceSelected += OnDialogueChoiceSelected;
         if (_expandedShell is not null) _expandedShell.MemoPressed += ToggleTodoPanel;
+        SetupQuestUi();
     }
 
     private void TeardownCompanionUi()
@@ -107,6 +110,7 @@ public partial class Main
         }
         if (_bubblePanel is not null) _bubblePanel.ChoiceSelected -= OnDialogueChoiceSelected;
         if (_expandedShell is not null) _expandedShell.MemoPressed -= ToggleTodoPanel;
+        TeardownQuestUi();
     }
 
     /// <summary>UpdateControlUiLayout 끝에서 매번 부른다(일반·외부·확장 뷰). 최소화·중간 뷰·컷신 중에는 HideCompanionUi.</summary>
@@ -117,6 +121,7 @@ public partial class Main
         UpdateChatPrompt(dt);
         ApplyRightDockExclusivity();
         LayoutTodoPanel(winVec);
+        LayoutQuestPanel(winVec);
         UpdateTalkPromptIndicators();
     }
 
@@ -126,6 +131,7 @@ public partial class Main
         if (_isTextInputFocused) ExitTextInputMode("view-change", restoreForeground: true);
         _todoPanel?.Close();
         if (_todoPanel is not null) _todoPanel.Visible = false;
+        HideQuestPanel();
         ApplyRightDockExclusivity();
         UpdateTalkPromptIndicators();
     }
@@ -310,7 +316,8 @@ public partial class Main
 
         _dockStates[0] = (DockIdSound, _soundPanel?.IsOpen ?? false);
         _dockStates[1] = (DockIdTodo, _todoPanel?.IsOpen ?? false);
-        _dockStates[2] = (DockIdDialogue, dialogueOpen);
+        _dockStates[2] = (DockIdQuest, _questPanel?.IsOpen ?? false);
+        _dockStates[3] = (DockIdDialogue, dialogueOpen);
         var toClose = _rightDock.Update(_dockStates);
         for (int i = 0; i < toClose.Count; i++)
         {
@@ -321,6 +328,9 @@ public partial class Main
                     break;
                 case DockIdTodo:
                     CloseTodoPanel();
+                    break;
+                case DockIdQuest:
+                    CloseQuestPanel();
                     break;
                 case DockIdDialogue:
                     _bubble.Dismiss();
@@ -334,13 +344,30 @@ public partial class Main
     {
         if (_todoPanel is null) return;
 
+        var (showOpenButton, openRight, dock, width, maxH) = ComputeRightDockLayout(winVec,
+            _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
+                ? _focusChip.ChipRect.Position.X - Px(6)
+                : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12)));
+
+        _todoPanel.UpdateState(
+            _session.TodoItems,
+            winVec,
+            _scale,
+            showOpenButton,
+            openRight,
+            Px(10),
+            dock,
+            width,
+            maxH,
+            _clock.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>우측 도킹 팝업(메모·의뢰) 공용 배치: 여는 버튼 표시 여부와 도킹 영역·폭·최대 높이.</summary>
+    private (bool ShowOpenButton, float OpenRight, Rect2 Dock, float Width, float MaxH) ComputeRightDockLayout(Vector2 winVec, float openRight)
+    {
         bool panelExpanded = _state == DockState.Expanded && IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
         bool bubbleShown = _bubblePanel is { Visible: true };
         bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown;
-
-        float openRight = _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
-            ? _focusChip.ChipRect.Position.X - Px(6)
-            : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12));
 
         Rect2 dock;
         float width;
@@ -367,18 +394,7 @@ public partial class Main
             width = Px(300);
             maxH = winVec.Y - Px(12);
         }
-
-        _todoPanel.UpdateState(
-            _session.TodoItems,
-            winVec,
-            _scale,
-            showOpenButton,
-            openRight,
-            Px(10),
-            dock,
-            width,
-            MathF.Max(Px(80), maxH),
-            _clock.Elapsed.TotalSeconds);
+        return (showOpenButton, openRight, dock, width, MathF.Max(Px(80), maxH));
     }
 
     private void OnMilestoneUnlocked(MilestoneDef def)
