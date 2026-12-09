@@ -1,0 +1,17 @@
+label                      n frame_med frame_p99 draw_med draw_p95 rcpu_med gpu_med gpu_p95  calls   prims state/view
+airship_expanded         571     33.33     33.33    0.541    0.713    0.556   1.596   2.000    198    6742 Expanded/ExteriorView
+airship_normal           571     33.33     33.33    0.553    0.701    0.611   1.552   2.149    215    7316 Docked/NormalBar
+birds_expanded           571     33.33     33.33    0.567    0.725    0.553   1.613   2.535    197    6764 Expanded/ExteriorView
+birds_normal             571     33.33     33.33    0.543    0.737    0.607   1.525   2.225    214    7340 Docked/NormalBar
+clear_expanded           571     33.33     33.33    0.551    0.699    0.558   1.729   2.840    196    6736 Expanded/ExteriorView
+clear_normal             571     33.33     33.33    0.554    0.723    0.611   1.507   2.451    213    7310 Docked/NormalBar
+express_expanded         571     33.33     33.33    0.541    0.725    0.559   2.051   2.970    198    6744 Expanded/ExteriorView
+express_normal           571     33.33     33.33    0.539    0.713    0.612   0.567   1.967    215    7326 Docked/NormalBar
+fireflies_expanded       571     33.33     33.33    0.660    0.859    0.611   1.665   2.202    219    7296 Expanded/ExteriorView
+fireflies_normal         571     33.33     33.33    0.665    0.866    0.667   1.623   2.984    236    7874 Docked/NormalBar
+fireworks_expanded       571     33.33     33.33    0.540    0.719    0.557   1.883   3.355    199    6738 Expanded/ExteriorView
+fireworks_normal         571     33.33     33.33    0.548    0.714    0.613   0.598   1.999    216    7342 Docked/NormalBar
+meteor_expanded          571     33.33     34.72    0.633    0.800    0.610   1.600   2.213    198    6740 Expanded/ExteriorView
+meteor_normal            571     33.33     33.33    0.541    0.708    0.605   1.508   2.066    215    7316 Docked/NormalBar
+rain_expanded            571     33.33     33.33    0.561    0.749    0.560   2.036   4.034    198    6760 Expanded/ExteriorView
+rain_normal              571     33.33     33.33    0.561    0.719    0.624   1.523   2.607    215    7336 Docked/NormalBar

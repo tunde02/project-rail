@@ -17,6 +17,22 @@ public sealed partial class ExteriorView
 {
     private static float FxPx(float scale) => MathF.Max(1f, Mathf.Round(2f * scale));
 
+    /// <summary>창 위 끝이 레일 위 몇 도트인지(Draw마다 갱신). 일반 뷰 약 110, 확대 뷰 330 이상.</summary>
+    private float _skyCeilingArt = 400f;
+
+    /// <summary>
+    /// 확대 뷰 기준으로 짠 하늘 효과 고도(designLow~designHigh)를 지금 창에 맞춘다.
+    /// 천장이 낮은 일반 뷰에서는 [천장+bandLow, 천장+bandHigh] 띠로 비례 압축해 지붕선 위 좁은 하늘에 모두 보이게 하고,
+    /// 천장이 높아질수록 원래 고도로 부드럽게 돌아간다(중간 높이 창에서 튀지 않게).
+    /// </summary>
+    private float FitSkyAlt(float altArt, float designLow, float designHigh, float bandLow, float bandHigh)
+    {
+        float u = Math.Clamp((altArt - designLow) / (designHigh - designLow), 0f, 1f);
+        float squeezed = _skyCeilingArt + bandLow + u * (bandHigh - bandLow);
+        float k = Math.Clamp((_skyCeilingArt - 130f) / (designHigh + 20f - 130f), 0f, 1f);
+        return squeezed + (altArt - squeezed) * k;
+    }
+
     private static float WeatherHash01(uint a, uint b, uint c = 0u)
     {
         uint h = a * 2654435761u ^ b * 2246822519u ^ c * 3266489917u ^ 0x9E3779B9u;
@@ -121,7 +137,7 @@ public sealed partial class ExteriorView
         int cycleIdx = (int)MathF.Floor(_animTime / cycleD);
 
         // 10초에 10개: (시작 초, 가로 위치 비율, 레일 위 출발 고도[도트], 큰 유성 여부)
-        // 낮은 무리(125~150도트)는 일반 뷰의 지붕 위 띠를 가로질러 도시 뒤로 지고, 높은 무리는 확대 뷰 하늘을 채운다.
+        // 확대 뷰에서는 낮은 무리(125~150도트)와 높은 무리로 하늘을 채운다. 일반 뷰는 FitSkyAlt로 모두 지붕선 위 띠에 모은다.
         ReadOnlySpan<(float t0, float xFrac, float altArt, bool big)> meteors =
             stackalloc (float, float, float, bool)[]
             {
@@ -155,7 +171,8 @@ public sealed partial class ExteriorView
                 float jx = (WeatherHash01((uint)ci, (uint)i, 3u) - 0.5f) * 0.10f;
                 float jy = (WeatherHash01((uint)ci, (uint)i, 4u) - 0.5f) * 30f;
                 float x = worldOriginX + w * Math.Clamp(m.xFrac + jx, 0.04f, 1.02f);
-                float y = railY - (m.altArt + jy) * px;
+                // 일반 뷰에서는 10개 모두 창 위 끝 바로 아래~위에서 출발해 지붕선 위 띠를 비스듬히 가로지른다.
+                float y = railY - FitSkyAlt(m.altArt + jy, 128f, 300f, -8f, 40f) * px;
                 sheet.Draw(canvas, frame, new Vector2(x, y), px, new Color(1f, 1f, 1f, alpha));
             }
         }

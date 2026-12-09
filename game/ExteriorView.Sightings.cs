@@ -56,6 +56,12 @@ public sealed partial class ExteriorView
             case PostcardCatalog.ExpressPassId:
                 DrawExpressPass(canvas, worldOriginX, refW, railY, scale, t, elapsed);
                 break;
+            case PostcardCatalog.ClocktowerFireworksId:
+                break; // 클릭 영역은 앞서 DrawSkyBackdropSighting이 정했다.
+            default:
+                // 그림이 없는 엽서 ID는 이전 풍경의 클릭 영역이 남아 빈 하늘 클릭으로 수집되지 않게 비운다.
+                RareSightingBounds = new Rect2();
+                break;
         }
     }
 
@@ -148,9 +154,11 @@ public sealed partial class ExteriorView
 
     // -------------------------------------------------------------------------
     // 3. 시계탑 너머 불꽃놀이: 20초 13발 일정표를 엽서 표시 시간 동안 반복(회차마다 색·위치·좌우가 바뀜).
-    //    낮은 무리(레일 위 82~92도트)는 일반 뷰의 지붕 바로 위로, 높은 무리(190~250도트)는 확대 뷰 하늘에 터진다.
+    //    확대 뷰에서는 낮은 무리(레일 위 82~92도트)와 높은 무리(190~250도트)로 하늘을 채우고,
+    //    하늘이 좁은 일반 뷰에서는 FitSkyAlt로 모두 지붕선 위 띠에 모아 터뜨린다.
     // -------------------------------------------------------------------------
     private static readonly string[] FireworkShellSheets = { "firework_magenta", "firework_cyan", "firework_rose" };
+    private static readonly string[] FireworkPrewarmSheets = { "firework_magenta", "firework_cyan", "firework_rose", "firework_palm" };
     private const float PalmBurstArt = 192f; // pixelfx explosions/firework-rocket.js의 HIGH
 
     private void DrawClocktowerFireworks(CanvasItem canvas, float worldOriginX, float refW, float railY, float scale, float elapsed)
@@ -181,7 +189,8 @@ public sealed partial class ExteriorView
                 (15.7f, 0.24f,  90f, 1),
             };
 
-        var palm = PixelFxSheet.Get("firework_palm");
+        // 셸 시트를 첫 발이 아니라 풍경 시작 직후 프레임마다 한 장씩 올려, 불꽃이 터지는 순간에 PNG 디코드 끊김이 없게 한다.
+        PixelFxSheet.Prewarm(FireworkPrewarmSheets);
         for (int i = 0; i < shots.Length; i++)
         {
             var s = shots[i];
@@ -189,19 +198,25 @@ public sealed partial class ExteriorView
             if (age < 0f) continue;
             float x = worldOriginX + w * Math.Clamp(s.xFrac + cycleShift, 0.06f, 0.94f);
             bool flip = ((cycleIdx + i) & 1) == 1;
+            // 일반 뷰에서는 13발 모두 창 위 끝 6~26도트 아래(지붕선 바로 위)에서 터져 꽃이 지붕 위 하늘을 채운다.
+            float alt = FitSkyAlt(s.altArt, 82f, 250f, -26f, -6f);
             if (s.shell < 0)
             {
+                var palm = PixelFxSheet.Get("firework_palm");
                 if (palm is null) continue;
                 // 야자수 시트의 기준점은 발사 지점(바닥)이고 기준점 위 PalmBurstArt에서 터진다.
                 // 발사 지점을 '터질 고도 - PalmBurstArt'에 두면 상승 꼬리는 도시 실루엣·고가선 뒤에 가려진다.
-                palm.Draw(canvas, palm.FrameAt(age), new Vector2(x, railY - (s.altArt - PalmBurstArt) * px), px, Colors.White, flip);
+                palm.Draw(canvas, palm.FrameAt(age), new Vector2(x, railY - (alt - PalmBurstArt) * px), px, Colors.White, flip);
                 continue;
             }
             var sheet = PixelFxSheet.Get(FireworkShellSheets[(s.shell + cycleIdx) % FireworkShellSheets.Length]);
-            sheet?.Draw(canvas, sheet.FrameAt(age), new Vector2(x, railY - s.altArt * px), px, Colors.White, flip);
+            sheet?.Draw(canvas, sheet.FrameAt(age), new Vector2(x, railY - alt * px), px, Colors.White, flip);
         }
 
-        RareSightingBounds = new Rect2(worldOriginX + w * 0.04f, railY - 330f * px, w * 0.92f, 260f * px);
+        // 클릭 영역: 가장 낮게 터지는 꽃 중심 아래 10도트 ~ 가장 높은 꽃 위 80도트(FitSkyAlt로 창 높이에 맞춘 고도 기준).
+        float lowAlt = FitSkyAlt(82f, 82f, 250f, -26f, -6f) - 10f;
+        float highAlt = FitSkyAlt(250f, 82f, 250f, -26f, -6f) + 80f;
+        RareSightingBounds = new Rect2(worldOriginX + w * 0.04f, railY - highAlt * px, w * 0.92f, (highAlt - lowAlt) * px);
     }
 
     // -------------------------------------------------------------------------
