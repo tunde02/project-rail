@@ -551,3 +551,27 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 - 스탬프 카드의 새 표시를 `NEW` → `●`: 10자 제목에서 `NEW`가 "NE"로 잘렸다(1080p 캡처). 도감 탭과 같은 점 표기.
 - `Main.DevCompanion.cs`의 `--dev-ui=choice` 견본 id를 `chat_todo_progress_before`로 교체.
 - 교체한 두 대화(#3 벽시계, #17 풍향계)는 검토 지적을 받아 메인 에이전트(Claude)가 새 소재로 다시 쓴 것이라 오너 톤 확인 대상이다.
+
+## 15. 단위 ② 구현 결과 및 Gemini 교차 검토 11회차 (2026-12-09)
+
+### 15.1 구현 범위와 커밋
+- 워커 브랜치 `tunde02/companion-v2-unit2` 3커밋(`20fd1a4` 코어, `de1354e` 오디오·UI·임시 WAV 4종, `a19579b` 시뮬레이터·GDD·구현 보고서·캡처 6장)을 `main`에 `--no-ff` 병합(`5c78ec6`)하고, Gemini 교차 검토 11회차 지적 3건 수정(`399cc39`)까지 마쳤다.
+- **코어·경제·기상 조율기**: `TankHours` 8→2h, `MinStallSeconds` 180초, `RestartFromStall` 단일 경로 통합, 기상 조율기 기본 3종(`LightRain` 20·`Fireflies` 25·`MeteorShower` 30톱니; 정비 10톱니 + 탱크 80% + 60초 예열 → 냉각 정차 `StallReason.WeatherTuner`·`WeatherTunerStalled` 분리), `weather_1` 스탬프 개방(스탬프 총 10종 개방).
+- **90분 하루 주기·포모도로·5채널 ASMR**: `SkyModeGameCycle` 기본 승격(5,400초 하루), 포모도로 5분 블록 점진 보상(0구간 포함·95% 실경과 검증·세션 시작 길이 고정·`RefillFuelClamped` 초과 매각 차단), ASMR 5채널(`Rail`/`Rain`/`Firebox`/`Clocktower`/`NightWind`, `AUD-21~24`)·`SoundPanel` `ScrollContainer` 높이 클램프·`EmotionTunerCard` `[감정 조율 | 기상 조율]` 탭 통합.
+
+### 15.2 설계 대비 보완·정정과 경제 시뮬레이터 실측
+- **포모도로 수식 정정**: 4절 본문의 `b*(b+1)/30` 오기는 표·"25분 1회 = 5분×5회의 2배" 설명과 맞지 않아 표 기준(`b = 1..5`일 때 금화분 `0.375*b*(b+3)` = `1.5, 3.75, 6.75, 10.5, 15.0`·연료 `0.00625*b*(b+3)` = `2.5%..25%`, `b = 6..10` 선형 `+3.0분`/`+5%`, 50분 상한)으로 구현했다(`FocusRewardCalculator`).
+- **비배속 델타·예열 확정 시점 분리**: `SessionFrameGuard`에 `AppliedWallDeltaSeconds`를 추가해 20~40배속 실행(`run.cmd fast`/`story`)에서도 포모도로 95% 판정과 90분 하루 주기가 왜곡되지 않게 했다. 예열(`OverloadRemainingSeconds`)은 `CaptureSnapshot`에서는 그대로 보존해 5초 자동 저장·테스트 왕복을 지키고, `EnterOffline`(앱 재시작 `LoadAndSettle` 포함)과 `Main.Quit` 직전(`FinalizePendingWeatherTunerForOffline`)에만 즉시 확정하도록 나눴다.
+- **경제 시뮬레이터 실측 (`python -X utf8 tools/economy_sim.py --companion`)**:
+  - 평균·최저가, 탱크 2시간·최소 정차 3분 기준: 기본 `사랑 99.2h` / 포모도로만 `99.2h`(조율 0회) / +조율 1회/일 `100.0h`(17회·190톱니·7,805연료·51분 정차) / +2회/일 `100.9h`(34회·360톱니·15,763연료·102분 정차) / +3회/일 `101.7h`(51회·530톱니·23,726연료·153분 정차).
+  - 0구간 유지 재가동 주기(1회 조율 → 80% 회복): 효율 구매 `1.0~1.5h` · 최저가 구매 `0.2~0.9h` · 냉각 정차 `3~8분`. 이유: 연료실이 계속 업그레이드되면서 연료 여유가 늘기 때문이며, 지시서·설계의 초기 추정(`~8h`)과 달라 오너 체감 확인(GDD 4.4.10 열린 질문 포함) 대상으로 남긴다.
+
+### 15.3 Gemini 교차 검토 11회차 지적 (3건 전부 반영, `399cc39`)
+- **#1 (높음) — 720p·125% 기상 탭 `[톱니 판매]` 버튼 가림**: `weather-tuner_720p_125.png`에서 `EmotionTunerCard.LayoutCard`가 `minSz.Y > maxCardH`여도 그대로 높이를 키워 하단 액션 바를 가렸다. 이유: `_weatherBox`에 스크롤 컨테이너가 없고 `cardH` 상한 클램프가 없었기 때문이다. 중복 제목(`_weatherTitle`)을 없애고 `_weatherBox`를 `_weatherScroll`(`ScrollContainer`)로 감싸 `availScrollH`를 계산(부족 시 `_weatherHint` 숨김·`cardH <= maxCardH` 클램프)한 뒤 `weather-tuner_1080p_100.png`·`weather-tuner_720p_125.png` 재캡처에서 겹침 해소를 육안 확인했다.
+- **#2 (중간) — 포모도로 완료 미등록 효과음·`연료 +0` 문구**: `Main.Narrative.cs`의 `"station_arrive"`(미등록 키)를 `"station_bell"`로 바꾸고, `Coins >= 0.5`·`FuelAdded >= 0.5` 분기를 두어 연료 탱크 만충 시 `연료 +0` / `연료 0을 실었어요`가 나오지 않게 고쳤다.
+- **#3 (낮음) — 설계서 절 번호 오기**: `SoundPanel.AsmrMixer.cs:9`, `AudioController.AsmrLayers.cs:10`, `docs/AUDIO_SFX_CHECKLIST.md:43`의 `COMPANION_V2_TECH 3절` 표기를 `2.4절`로 정정했다.
+
+### 15.4 검증 결과 및 남은 오너 실기
+- 수정 후 `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-202031.log` — ① 데이터 **17/17** + ② 시뮬레이션 **494/494** = **511**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
+- `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-202052.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
+- **남은 오너 실기 (`owner-check`)**: ① 임시 환경음 3종(`asmr_firebox_loop.wav`, `asmr_clocktower_loop.wav`, `asmr_night_wind_loop.wav`)·냉각 정차음(`sfx_weather_tuner_cool.wav`) 음질과 루프 이음새 청취, ② 720p·125% 기상 조율 탭 스크롤·사운드 믹서 조작감, ③ 60초 예열 → 냉각 정차·해제 체감, ④ 90분 하루 주기 색온도 흐름, ⑤ 0구간 재가동 주기(`1~1.5h` vs `~8h` 의도) 확인.

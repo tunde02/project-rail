@@ -67,7 +67,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
-- ① 데이터 17개 + ② 시뮬레이션 444개 = 461개 통과 + ③ Godot 스모크 6개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
+- ① 데이터 17개 + ② 시뮬레이션 494개 = 511개 통과 + ③ Godot 스모크 6개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS(백그라운드 비포커스 실행 시 환경 제약으로 실패할 수 있음), 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
@@ -133,9 +133,11 @@
 
 ~~0. **희귀 날씨·풍경 실기 재확인 (12-09)**: `.\run.cmd --dev-time=21:30 --no-save --dev-weather=meteor`, `--dev-sighting=fireworks`, `.\run.cmd --dev-time=19:00 --no-save --dev-sighting=birds`.~~ **완료**(12-09 오너 실기 확인 OK. 후속 희귀 효과 순수 레이아웃 개편 및 `--dev-start-view=medium`·`medium-start` 스모크 추가 완료 — 다음 테스트부터 `--dev-start-view=medium` 바로 사용 가능. 지속 콘텐츠 리서치 `docs/ai-log/assets/companion-retention-research/research.md` 기반 후속 방향은 아래 `0-b. 동반자 v2`로 확정)
 0-b. **동반자 v2 (`docs/COMPANION_V2_TECH.md`)**:
-   - **현재 단계**: 설계서 v0.2 확정 → **단위 ① 완료**(12-09, Claude Opus 5.5 high 구현 워커 + Gemini Neon Medium 대사 + Claude 대사 교차 검토 17회차 29건 전부 반영: 세이브 v3 선행 정의·간이 메모·포그라운드/IME·선택지 대화 12개·평생 통계·스탬프 14종(개방 9)·`todo-input` 스모크, 데이터 **17** + 시뮬레이션 **444** = **461 PASS**·Godot **6/6**·경고 0, 설계서 13·14절, AI 로그 61번). **다음: 단위 ②**(아래 순서 2번째). 단위 ① 오너 실기는 아래 `0-c`.
+   - **현재 단계**: 설계서 v0.2 확정 → **단위 ① 완료**(12-09, 세이브 v3·메모·선택지 대화 12·스탬프 14(개방 9), AI 로그 61번) → **단위 ② 완료**(12-09, Claude Opus 5.5 high 구현 워커 3커밋 + Gemini 메인 교차 검토 11회차 3건 전부 반영: 기상 조율기·90분 하루 주기·`TankHours` 2h/3분 최소 정차·포모도로 5분 점진 보상·5채널 ASMR·시뮬레이터/GDD, 데이터 **17** + 시뮬레이션 **494** = **511 PASS**·Godot **6/6**·경고 0, 설계서 15절, AI 로그 62번). **다음: 단위 ③(단편 승객 퀘스트 팝업)**(아래 순서 3번째). 단위 ①·② 오너 실기는 아래 `0-c`.
    - **구현 순서(의존성 재정렬 4단위, `--model claude-opus-5-5 --effort high`)**: ① 스키마 v3 전체 선행·선택지 대화·간이 메모·Win32 포그라운드/IME·누적 통계·1차 스탬프 → ② 게임 내 90분 하루 주기·기상 조율기(기본 3종)·`TankHours 8→2h`/최소 3분 정차·5채널 ASMR·포모도로 5분 점진 보상·`economy_sim`/GDD 갱신 → ③ 단편 승객 퀘스트 팝업 → ④ 신규 `pixelfx` 4종·조율기 신규 3종·팔레트 변종 4종·복합 조건부 유인·도감 단서·관찰 스크립트.
-0-c. **동반자 v2 단위 ① 실기 확인 (`owner-check`, 기회 될 때 — 단위 ② 착수를 막지 않음)**: ① 메모 입력칸에서 한글 조합 중 Enter·`[추가]`·바깥 클릭 → 마지막 음절 보존과 직전 앱 포커스 복귀, ② 입력칸을 누를 때마다 실제로 키가 들어오는지(스모크 2회차는 Windows 포그라운드 잠금으로 거부됨, 불확실), ③ 입력 중 일반 바 위쪽 투명 여백 클릭 투과, ④ 실제 720p·125% 표시, ⑤ 새 대사 톤(특히 검토 뒤 소재를 바꿔 메인이 다시 쓴 `chat_daily_wallclock_joy`·`chat_daily_windvane_joy`). 상세 `docs/COMPANION_V2_TECH.md` 13.5·14절. 메모·대화 전용 도트 아이콘(지금은 임시 아이콘)은 Gemini 이미지 작업으로 남김.
+0-c. **동반자 v2 단위 ①·② 실기 확인 (`owner-check`, 기회 될 때 — 단위 ③ 착수를 막지 않음)**:
+   - **단위 ①**: ① 메모 입력칸에서 한글 조합 중 Enter·`[추가]`·바깥 클릭 → 마지막 음절 보존과 직전 앱 포커스 복귀, ② 입력칸을 누를 때마다 실제로 키가 들어오는지(스모크 2회차는 Windows 포그라운드 잠금으로 거부됨, 불확실), ③ 입력 중 일반 바 위쪽 투명 여백 클릭 투과, ④ 실제 720p·125% 표시, ⑤ 새 대사 톤(특히 검토 뒤 소재를 바꿔 메인이 다시 쓴 `chat_daily_wallclock_joy`·`chat_daily_windvane_joy`). 상세 `docs/COMPANION_V2_TECH.md` 13.5·14절. 메모·대화 전용 도트 아이콘(지금은 임시 아이콘)은 Gemini 이미지 작업으로 남김.
+   - **단위 ②**: ① 임시 환경음 3종(`asmr_firebox_loop.wav`, `asmr_clocktower_loop.wav`, `asmr_night_wind_loop.wav`)·냉각 정차음(`sfx_weather_tuner_cool.wav`) 음질/루프 청취, ② 720p·125% 기상 탭 스크롤·사운드 믹서 조작감, ③ 60초 예열 → 냉각 정차·해제 체감, ④ 90분 하루 주기 색온도 흐름, ⑤ 0구간 재가동 주기(`1~1.5h` vs `~8h` 의도) 확인. 상세 `docs/COMPANION_V2_TECH.md` 15.4절.
 1. **수직 슬라이스 최종 실기 점검 (`.\run.cmd story` / `.\run.cmd fast`)**:
    - 새 0구간 3×3 스토리(클라라·테오·마르타, B'안 소녀 말투, `브람` 초상화), 5분 정차·1.5h 컷신 리듬 체감 확인.
    - `TrackProjection` 출발·도착 감속, 일반↔중간 뷰 뒷배경 일치, 6프레임 증기 v2(v1 4프레임 복귀 여부), 고속 주행 역 접근 연출 비중, 기존 세이브 로드 직후 패럴랙스 점프 여부 확인.
