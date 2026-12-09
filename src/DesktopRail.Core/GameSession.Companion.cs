@@ -2,7 +2,7 @@ using DesktopRail.Core.Companion;
 
 namespace DesktopRail.Core;
 
-/// <summary>동반자 v2 단위 ①: 간이 메모 · 평생 통계 · 승차권 스탬프(COMPANION_V2_TECH 5.1·7.1·7.2절).</summary>
+/// <summary>동반자 v2 단위 ①: 간이 메모 · 평생 통계 · 승차권 스탬프(COMPANION_V2_TECH 5.1·7.1·7.2절), 단위 ④: 첫 목격 관찰 기록(3.4절).</summary>
 public sealed partial class GameSession
 {
     /// <summary>평생 누적 통계(증가는 이 클래스의 진입점에서만).</summary>
@@ -35,6 +35,27 @@ public sealed partial class GameSession
     {
         Milestones = catalog ?? MilestoneCatalog.Empty;
         GrantMilestones(utcNow, silent: true);
+    }
+
+    /// <summary>희귀 풍경 첫 목격 관찰 대화(AttachSightingScripts 전에는 비어 있음).</summary>
+    public SightingScriptCatalog SightingScripts { get; private set; } = SightingScriptCatalog.Empty;
+
+    public void AttachSightingScripts(SightingScriptCatalog catalog) =>
+        SightingScripts = catalog ?? SightingScriptCatalog.Empty;
+
+    public bool HasObservedSightingScript(string scriptId) =>
+        CompanionSettings.ObservedSightingScriptIds.Contains(scriptId);
+
+    /// <summary>관찰 대화를 본 것으로 기록한다. 처음 기록했으면 true.</summary>
+    public bool MarkSightingScriptObserved(string scriptId)
+    {
+        if (string.IsNullOrWhiteSpace(scriptId) || HasObservedSightingScript(scriptId)) return false;
+        CompanionSettings = CompanionSettings with
+        {
+            ObservedSightingScriptIds = new List<string>(CompanionSettings.ObservedSightingScriptIds) { scriptId },
+        };
+        MarkDirty();
+        return true;
     }
 
     public TodoAddResult AddTodo(string? text, DateTimeOffset utcNow)

@@ -55,8 +55,8 @@ public class MilestoneTests
             Assert.False(string.IsNullOrWhiteSpace(m.Title));
             Assert.InRange(m.Episode.Count, 1, MilestoneCatalog.MaxEpisodeLines);
         }
-        // 단위 ③ 승객 퀘스트 개방으로 core 9종 + weather_1 + quest_1·quest_5 = 12종
-        Assert.Equal(12, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
+        // 단위 ④ 풍경 변종 개방으로 core 9종 + weather_1 + quest_1·quest_5 + postcards_4·postcards_all = 14종 전체
+        Assert.Equal(14, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
     }
 
     [Fact]
@@ -148,14 +148,31 @@ public class MilestoneTests
     }
 
     [Fact]
-    public void ClosedFeatureGates_AreNeverGranted()
+    public void AllFeatureGates_AreOpenFourteenOfFourteen()
+    {
+        var catalog = LoadReal();
+        Assert.Equal(14, catalog.Entries.Count);
+        Assert.All(catalog.Entries, m => Assert.True(MilestoneCatalog.IsGateOpen(m), m.Id));
+        Assert.Contains(MilestoneCatalog.GateVariant, MilestoneCatalog.OpenFeatureGates);
+    }
+
+    [Fact]
+    public void PostcardStamps_GrantAtFourAndNineButNotBefore()
     {
         var s = NewSession(LoadReal());
-        foreach (var p in PostcardCatalog.All)
-            s.DiscoverPostcard(p.Id);
+        var all = PostcardCatalog.All;
+        for (int i = 0; i < 3; i++) s.DiscoverPostcard(all[i].Id);
         Assert.DoesNotContain("postcards_4", s.CompanionSettings.UnlockedMilestones.Keys);
+
+        s.DiscoverPostcard(all[3].Id);
+        Assert.Contains("postcards_4", s.CompanionSettings.UnlockedMilestones.Keys);
         Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys);
-        // weather_1은 단위 ②에서 열렸다(조율 0회라 아직 받지 않음, 해금 판정은 WeatherTunerAndStallTests).
+
+        for (int i = 4; i < all.Length - 1; i++) s.DiscoverPostcard(all[i].Id);
+        Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys); // 8장
+        s.DiscoverPostcard(all[^1].Id);
+        Assert.Contains("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys);
+        // weather_1은 조율 0회라 아직 받지 않는다(해금 판정은 WeatherTunerAndStallTests).
         Assert.DoesNotContain("weather_1", s.CompanionSettings.UnlockedMilestones.Keys);
     }
 

@@ -3,8 +3,10 @@ using System.Collections.Immutable;
 namespace DesktopRail.Core.Companion;
 
 /// <summary>
-/// 희귀 풍경 4종 배치 계산(순수 함수, COMPANION_CONTENT_TECH.md 2.5·2.6절). 편대 배치·이동 경로·불꽃 일정표만 정하고
-/// 그리기는 게임 계층이 한다.
+/// 희귀 풍경 9종 배치 계산(순수 함수, COMPANION_CONTENT_TECH.md 2.5·2.6절, COMPANION_V2_TECH 3.1·3.2절).
+/// 편대 배치·이동 경로·불꽃 일정표만 정하고 그리기는 게임 계층이 한다.
+/// - 단위 ④ 팔레트 변종 4종은 기본 4종과 같은 경로·일정표에 변종 시트만 바꿔 쓴다(이미 장면 색으로 칠한 팔레트라 근경 색을 곱하지 않는다).
+/// - 에테르 오로라는 하늘 층에 커튼 시트 3장을 위상·좌우를 달리해 띄우고, 처음과 끝 10%에서 서서히 나타나고 사라진다.
 /// - 좌표는 railY + worldOriginX + refW에 고정해 일반 뷰 ↔ 확대 뷰 ↔ 중간 뷰 전환 때 튀지 않는다.
 /// - 시간 기준은 하나다: elapsed = clamp(progress, 0, 1) * 엽서 DurationSeconds. 위치·출렁임·날갯짓·프레임 모두 이것으로
 ///   계산해, 같은 진행률이면 언제 그려도 같은 그림이다(접혔다 돌아와도 어긋나지 않는다).
@@ -15,6 +17,10 @@ public static class SightingFxLayout
     /// <summary>불꽃놀이가 풍경 시작 직후 미리 올릴 시트(셸 3색 + 황금 야자수).</summary>
     public static ImmutableArray<string> FireworkPrewarmSheets { get; } = ImmutableArray.Create(
         RareFxSheets.FireworkMagenta, RareFxSheets.FireworkCyan, RareFxSheets.FireworkRose, RareFxSheets.FireworkPalm);
+
+    /// <summary>에테르 성운 불꽃놀이가 미리 올릴 시트(자수정·청록 2색).</summary>
+    public static ImmutableArray<string> EtherFireworkPrewarmSheets { get; } = ImmutableArray.Create(
+        RareFxSheets.FireworkEtherA, RareFxSheets.FireworkEtherB);
 
     /// <summary>
     /// 풍경 하나의 그리기 목록을 spritesOut 뒤에 덧붙인다(호출부가 비운다).
@@ -40,18 +46,38 @@ public static class SightingFxLayout
         switch (sighting.Id)
         {
             case PostcardCatalog.AirshipFleetId:
-                bounds = CollectAirshipFleet(t, elapsed, vp, metrics, spritesOut);
+                bounds = CollectAirshipFleet(t, elapsed, vp, metrics, spritesOut, RareFxSheets.Airship, RareFxSheets.AirshipSmall, escortNearTint: true);
+                break;
+            case PostcardCatalog.AirshipFleetGoldId:
+                bounds = CollectAirshipFleet(t, elapsed, vp, metrics, spritesOut, RareFxSheets.AirshipGold, RareFxSheets.AirshipSmallGold, escortNearTint: false);
                 break;
             case PostcardCatalog.SunsetBirdsId:
-                bounds = CollectSunsetBirds(t, elapsed, vp, metrics, spritesOut);
+                bounds = CollectSunsetBirds(t, elapsed, vp, metrics, spritesOut, RareFxSheets.SunsetBird, useNearTint: true);
+                break;
+            case PostcardCatalog.SunsetBirdsFrostId:
+                bounds = CollectSunsetBirds(t, elapsed, vp, metrics, spritesOut, RareFxSheets.SunsetBirdFrost, useNearTint: false);
                 break;
             case PostcardCatalog.ClocktowerFireworksId:
                 layer = RareFxMath.SkyLayerFor(vp);
                 prewarmSheets = FireworkPrewarmSheets;
-                bounds = CollectClocktowerFireworks(elapsed, vp, metrics, spritesOut);
+                bounds = CollectClocktowerFireworks(elapsed, vp, metrics, spritesOut, ether: false);
+                break;
+            case PostcardCatalog.ClocktowerFireworksEtherId:
+                layer = RareFxMath.SkyLayerFor(vp);
+                prewarmSheets = EtherFireworkPrewarmSheets;
+                bounds = CollectClocktowerFireworks(elapsed, vp, metrics, spritesOut, ether: true);
                 break;
             case PostcardCatalog.ExpressPassId:
-                bounds = CollectExpressPass(elapsed, sighting.DurationSeconds, vp, metrics, spritesOut);
+                bounds = CollectExpressPass(elapsed, sighting.DurationSeconds, vp, metrics, spritesOut,
+                    RareFxSheets.ExpressLoco, RareFxSheets.ExpressCoach, useNearTint: true);
+                break;
+            case PostcardCatalog.ExpressPassMidnightId:
+                bounds = CollectExpressPass(elapsed, sighting.DurationSeconds, vp, metrics, spritesOut,
+                    RareFxSheets.ExpressLocoMidnight, RareFxSheets.ExpressCoachMidnight, useNearTint: false);
+                break;
+            case PostcardCatalog.EtherAuroraId:
+                layer = RareFxMath.SkyLayerFor(vp);
+                bounds = CollectEtherAurora(t, elapsed, vp, metrics, spritesOut);
                 break;
         }
     }
@@ -98,10 +124,11 @@ public static class SightingFxLayout
         (0f, 0f, false, 0f),
     };
 
-    private static FxBounds CollectAirshipFleet(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
+    private static FxBounds CollectAirshipFleet(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut,
+        string leadId, string escortId, bool escortNearTint)
     {
-        if (metrics(RareFxSheets.Airship) is not { } lead) return FxBounds.Empty;
-        var escort = metrics(RareFxSheets.AirshipSmall);
+        if (metrics(leadId) is not { } lead) return FxBounds.Empty;
+        var escort = metrics(escortId);
         float px = vp.Px;
         float w = vp.SkyWidth;
         float fleetW = AirshipFleetWidthArt * px;
@@ -112,13 +139,14 @@ public static class SightingFxLayout
         {
             bool useEscort = s.Small && escort is not null;
             var sheet = useEscort ? escort!.Value : lead;
-            string sheetId = useEscort ? RareFxSheets.AirshipSmall : RareFxSheets.Airship;
+            string sheetId = useEscort ? escortId : leadId;
             float bob = MathF.Round((float)Math.Sin(elapsed * AirshipBobFreq + s.Phase) * AirshipBobArt) * px;
             float x = leadX + s.Dx * px;
             float y = vp.RailY - (AirshipLeadAltArt - s.Dy) * px + bob;
-            // 호위함은 한 걸음 뒤 대기층이라 장면 색을 조금 더 받는다.
+            // 호위함은 한 걸음 뒤 대기층이라 장면 색을 조금 더 받는다(이미 장면 색으로 칠한 변종 팔레트는 곱하지 않는다).
+            bool tint = s.Small && escortNearTint;
             var draw = new FxSpriteDraw(sheetId, sheet.FrameAt(elapsed + s.Phase), x, y,
-                s.Small ? AirshipEscortTintAlpha : 1f, UseNearTint: s.Small, FlipX: false);
+                tint ? AirshipEscortTintAlpha : 1f, UseNearTint: tint, FlipX: false);
             RareFxMath.AddIfVisible(spritesOut, vp, sheet, draw);
             float left = x - sheet.PivotX * px, top = y - sheet.PivotY * px;
             acc.Add(left, top, left + sheet.FrameW * px, top + sheet.FrameH * px);
@@ -140,9 +168,10 @@ public static class SightingFxLayout
     private const float BirdJitterXArt = 6f;
     private const float BirdDriftFreq = 1.1f, BirdDriftPhaseStep = 0.9f, BirdDriftArt = 2f;
 
-    private static FxBounds CollectSunsetBirds(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
+    private static FxBounds CollectSunsetBirds(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut,
+        string sheetId, bool useNearTint)
     {
-        if (metrics(RareFxSheets.SunsetBird) is not { } bird) return FxBounds.Empty;
+        if (metrics(sheetId) is not { } bird) return FxBounds.Empty;
         float px = vp.Px;
         float w = vp.SkyWidth;
         float flockW = BirdFlockWidthArt * px;
@@ -160,7 +189,7 @@ public static class SightingFxLayout
             float by = baseY + ((i == 0 ? 0f : side * rank * BirdRankDropArt) + drift) * px;
             double phase = FxHash.Unit01(FxHash.SightingSeed, BirdHashKey, (uint)i, 2u) * bird.Duration;
             RareFxMath.AddIfVisible(spritesOut, vp, bird,
-                new FxSpriteDraw(RareFxSheets.SunsetBird, bird.FrameAt(elapsed + phase), bx, by, 1f, UseNearTint: true, FlipX: false));
+                new FxSpriteDraw(sheetId, bird.FrameAt(elapsed + phase), bx, by, 1f, UseNearTint: useNearTint, FlipX: false));
             acc.Add(bx - bird.PivotX * px, by - bird.PivotY * px,
                 bx + (bird.FrameW - bird.PivotX) * px, by + (bird.FrameH - bird.PivotY) * px);
         }
@@ -206,7 +235,7 @@ public static class SightingFxLayout
     private static float FitFireworkAlt(float altArt, float ceiling) => RareFxMath.FitSkyAlt(
         altArt, ceiling, FireworkDesignLowArt, FireworkDesignHighArt, FireworkBandLowArt, FireworkBandHighArt);
 
-    private static FxBounds CollectClocktowerFireworks(double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
+    private static FxBounds CollectClocktowerFireworks(double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut, bool ether)
     {
         float px = vp.Px;
         float w = vp.SkyWidth;
@@ -223,6 +252,15 @@ public static class SightingFxLayout
             float x = vp.WorldOriginX + w * Math.Clamp(s.XFrac + cycleShift, FireworkMinXFrac, FireworkMaxXFrac);
             bool flip = ((cycleIdx + i) & 1) == 1;
             float alt = FitFireworkAlt(s.AltArt, ceiling);
+            if (ether)
+            {
+                // 에테르 성운: 야자수 로켓 없이 자수정·청록 셸만 번갈아 쏜다(야자수 자리는 청록 셸을 같은 고도에서).
+                string etherId = s.Shell < 0 || (i + cycleIdx) % 2 != 0 ? RareFxSheets.FireworkEtherB : RareFxSheets.FireworkEtherA;
+                if (metrics(etherId) is not { } etherShell) continue;
+                RareFxMath.AddIfVisible(spritesOut, vp, etherShell, new FxSpriteDraw(etherId, etherShell.FrameAt(age),
+                    x, vp.RailY - alt * px, 1f, false, flip));
+                continue;
+            }
             if (s.Shell < 0)
             {
                 if (metrics(RareFxSheets.FireworkPalm) is not { } palm) continue;
@@ -256,9 +294,10 @@ public static class SightingFxLayout
     private const float ExpressCoachArt = 62f;
     private const double ExpressCoachPhaseSec = 0.13;// 객차마다 흔들림 프레임을 조금씩 어긋낸다
 
-    private static FxBounds CollectExpressPass(double elapsed, double duration, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
+    private static FxBounds CollectExpressPass(double elapsed, double duration, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut,
+        string locoId, string coachId, bool useNearTint)
     {
-        if (metrics(RareFxSheets.ExpressLoco) is not { } loco || metrics(RareFxSheets.ExpressCoach) is not { } coach)
+        if (metrics(locoId) is not { } loco || metrics(coachId) is not { } coach)
             return FxBounds.Empty;
         float px = vp.Px;
         float w = vp.SkyWidth;
@@ -272,13 +311,70 @@ public static class SightingFxLayout
         for (int car = ExpressCarCount - 1; car >= 0; car--)
         {
             float cx = x + (ExpressLocoBodyArt + car * ExpressCoachArt) * px;
-            RareFxMath.AddIfVisible(spritesOut, vp, coach, new FxSpriteDraw(RareFxSheets.ExpressCoach,
-                coach.FrameAt(elapsed + car * ExpressCoachPhaseSec), cx, vp.RailY, 1f, UseNearTint: true, FlipX: false));
+            RareFxMath.AddIfVisible(spritesOut, vp, coach, new FxSpriteDraw(coachId,
+                coach.FrameAt(elapsed + car * ExpressCoachPhaseSec), cx, vp.RailY, 1f, UseNearTint: useNearTint, FlipX: false));
         }
-        RareFxMath.AddIfVisible(spritesOut, vp, loco, new FxSpriteDraw(RareFxSheets.ExpressLoco,
-            loco.FrameAt(elapsed), x, vp.RailY, 1f, UseNearTint: true, FlipX: false));
+        RareFxMath.AddIfVisible(spritesOut, vp, loco, new FxSpriteDraw(locoId,
+            loco.FrameAt(elapsed), x, vp.RailY, 1f, UseNearTint: useNearTint, FlipX: false));
 
         float h = MathF.Max(loco.PivotY, coach.PivotY) * px;
         return new FxBounds(x, vp.RailY - h, trainW, h);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. 에테르 오로라 커튼(단위 ④): 커튼 시트 3장을 하늘 폭에 나눠 걸고 위상·좌우를 달리한다.
+    //    시트 기준점은 커튼 밑단(그 위로 커튼 약 96도트, 아래로 옅은 자락 16도트)이다.
+    //    - 하늘이 넉넉하면(천장 200도트 이상) 커튼 전체가 창 안에 들도록 기준점을 '천장 - 104도트' 아래에 두되
+    //      설계 고도(205~235도트)를 넘지 않는다. 1080p 확대 뷰(천장 약 224)에서는 지붕선 위 110도트 안팎이 된다.
+    //    - 하늘이 좁으면(천장 160도트 이하, 일반·중간 뷰) 창 위 끝 30~46도트 아래에 모아 밑단과 빛살 아랫부분만 보인다.
+    //    - 그 사이 천장에서는 두 고도를 선형으로 잇는다(창 크기를 바꿔도 튀지 않게).
+    //    처음 10%에 나타나고 마지막 10%에 사라진다.
+    // -------------------------------------------------------------------------
+    private const float AuroraDesignLowArt = 128f, AuroraDesignHighArt = 290f;
+    private const float AuroraBandLowArt = -46f, AuroraBandHighArt = -30f;
+    private const float AuroraTopRoomArt = 104f;     // 커튼 높이 96 + 위 여백 8
+    private const float AuroraSqueezeCeilingArt = 160f, AuroraFullCeilingArt = 200f;
+    private const float AuroraFadeFrac = 0.10f;
+
+    /// <summary>(가로 위치 비율, 고도[도트], 위상 오프셋[초], 좌우 반전)</summary>
+    private static readonly (float XFrac, float AltArt, float PhaseSec, bool Flip)[] AuroraCurtains =
+    {
+        (0.24f, 215f, 0.0f, false),
+        (0.56f, 235f, 1.7f, true),
+        (0.84f, 205f, 3.1f, false),
+    };
+
+    /// <summary>커튼 기준점 고도(레일 위 도트). 천장에 따라 '창 위 띠에 모음' ↔ '커튼 전체를 창 안에'를 잇는다.</summary>
+    public static float AuroraAltArt(float designAltArt, float ceilingArt)
+    {
+        float squeezed = RareFxMath.FitSkyAlt(designAltArt, ceilingArt, AuroraDesignLowArt, AuroraDesignHighArt, AuroraBandLowArt, AuroraBandHighArt);
+        // 높은 커튼일수록 조금 더 위에(0~15도트 차이) 걸어 세 장이 한 줄로 늘어서지 않게 한다.
+        float full = MathF.Min(designAltArt, ceilingArt - AuroraTopRoomArt - (AuroraCurtains[1].AltArt - designAltArt) * 0.5f);
+        float k = Math.Clamp((ceilingArt - AuroraSqueezeCeilingArt) / (AuroraFullCeilingArt - AuroraSqueezeCeilingArt), 0f, 1f);
+        return squeezed + (full - squeezed) * k;
+    }
+
+    private static FxBounds CollectEtherAurora(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
+    {
+        if (metrics(RareFxSheets.EtherAurora) is not { } sheet) return FxBounds.Empty;
+        float px = vp.Px;
+        float w = vp.SkyWidth;
+        float alpha = MathF.Min(1f, MathF.Min(t / AuroraFadeFrac, (1f - t) / AuroraFadeFrac));
+        alpha = Math.Clamp(alpha, 0f, 1f);
+
+        var acc = new BoundsAccumulator();
+        foreach (var c in AuroraCurtains)
+        {
+            float x = vp.WorldOriginX + w * c.XFrac;
+            float alt = AuroraAltArt(c.AltArt, vp.SkyCeilingArt);
+            float y = vp.RailY - MathF.Round(alt) * px;
+            if (alpha > 0f)
+                RareFxMath.AddIfVisible(spritesOut, vp, sheet, new FxSpriteDraw(RareFxSheets.EtherAurora,
+                    sheet.FrameAt(elapsed + c.PhaseSec), x, y, alpha, UseNearTint: false, FlipX: c.Flip));
+            float pivotOffsetX = c.Flip ? sheet.FrameW - sheet.PivotX : sheet.PivotX;
+            float left = x - pivotOffsetX * px, top = y - sheet.PivotY * px;
+            acc.Add(left, top, left + sheet.FrameW * px, top + sheet.FrameH * px);
+        }
+        return acc.ToBounds();
     }
 }

@@ -10,7 +10,7 @@ namespace DesktopRail.Core.Tests;
 /// </summary>
 public class RareFxLayoutTests
 {
-    private static readonly Dictionary<string, FxSheetMetrics> Sheets = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, FxSheetMetrics> Sheets = new(StringComparer.Ordinal)
     {
         [RareFxSheets.RainTile] = new(256, 160, 8, 80, 20f, true, 0f, 0f),
         [RareFxSheets.RainGround] = new(256, 24, 3, 80, 20f, true, 0f, 18f),
@@ -29,14 +29,26 @@ public class RareFxLayoutTests
         [RareFxSheets.AirshipSmall] = new(150, 90, 5, 30, 15f, true, 84f, 40f),
         [RareFxSheets.ExpressLoco] = new(136, 58, 3, 12, 15f, true, 16f, 55f),
         [RareFxSheets.ExpressCoach] = new(64, 30, 3, 12, 15f, true, 0f, 28f),
+        // 단위 ④ 신규 4종 + 팔레트 변종 7종
+        [RareFxSheets.FrostSnowTile] = new(256, 160, 7, 60, 15f, true, 0f, 0f),
+        [RareFxSheets.SteamMistBand] = new(256, 96, 5, 48, 12f, true, 0f, 88f),
+        [RareFxSheets.SunshowerTile] = new(256, 160, 7, 60, 15f, true, 0f, 0f),
+        [RareFxSheets.EtherAurora] = new(320, 112, 5, 48, 12f, true, 160f, 96f),
+        [RareFxSheets.AirshipGold] = new(150, 90, 5, 30, 15f, true, 84f, 40f),
+        [RareFxSheets.AirshipSmallGold] = new(150, 90, 5, 30, 15f, true, 84f, 40f),
+        [RareFxSheets.SunsetBirdFrost] = new(48, 40, 4, 18, 15f, true, 24f, 20f),
+        [RareFxSheets.FireworkEtherA] = new(240, 248, 8, 55, 15f, false, 120f, 100f),
+        [RareFxSheets.FireworkEtherB] = new(240, 248, 8, 55, 15f, false, 120f, 100f),
+        [RareFxSheets.ExpressLocoMidnight] = new(136, 58, 3, 12, 15f, true, 16f, 55f),
+        [RareFxSheets.ExpressCoachMidnight] = new(64, 30, 3, 12, 15f, true, 0f, 28f),
     };
 
-    private static FxSheetMetrics? Lookup(string name) => Sheets.TryGetValue(name, out var m) ? m : null;
+    internal static FxSheetMetrics? Lookup(string name) => Sheets.TryGetValue(name, out var m) ? m : null;
 
     // 1920 폭 일반 뷰: 창 천장이 레일 위 78도트(px 2 → 156px).
-    private static readonly FxViewport NormalView = new(0f, 0f, 1920f, 200f, 0f, 1920f, 156f, 0f, 1f, 2f);
+    internal static readonly FxViewport NormalView = new(0f, 0f, 1920f, 200f, 0f, 1920f, 156f, 0f, 1f, 2f);
     // 1920 폭 확대 뷰: 천장 350도트.
-    private static readonly FxViewport ExpandedView = new(0f, 0f, 1920f, 792f, 0f, 1920f, 700f, 0f, 1f, 2f);
+    internal static readonly FxViewport ExpandedView = new(0f, 0f, 1920f, 792f, 0f, 1920f, 700f, 0f, 1f, 2f);
 
     // ---------------------------------------------------------------- 공통 수식
 
@@ -280,8 +292,8 @@ public class RareFxLayoutTests
         var r = CollectSighting(id, 0.5, ExpandedView);
         Assert.False(r.Bounds.IsEmpty);
         Assert.True(r.Bounds.Width >= 1f && r.Bounds.Height >= 1f);
-        // 불꽃은 0.5(=60초)가 새 회차 시작이라 아직 쏜 발이 없을 수 있다. 나머지는 편대가 창 안에 있다.
-        if (id != PostcardCatalog.ClocktowerFireworksId)
+        // 불꽃(기본·에테르)은 0.5(=60초)가 새 회차 시작이라 아직 쏜 발이 없을 수 있다. 나머지는 편대가 창 안에 있다.
+        if (id is not (PostcardCatalog.ClocktowerFireworksId or PostcardCatalog.ClocktowerFireworksEtherId))
             Assert.NotEmpty(r.Sprites);
     }
 

@@ -26,11 +26,27 @@ public static class RareFxSheets
     public const string RainTile = "rain_tile";
     public const string SunsetBird = "sunset_bird";
 
+    // 동반자 v2 단위 ④: 조율 기상 신규 3종 · 에테르 오로라 · 복합 조건부 풍경 팔레트 변종(COMPANION_V2_TECH 3.1·3.2절)
+    public const string FrostSnowTile = "frost_snow_tile";
+    public const string SteamMistBand = "steam_mist_band";
+    public const string SunshowerTile = "sunshower_tile";
+    public const string EtherAurora = "ether_aurora";
+    public const string AirshipGold = "airship_gold";
+    public const string AirshipSmallGold = "airship_small_gold";
+    public const string SunsetBirdFrost = "sunset_bird_frost";
+    public const string FireworkEtherA = "firework_ether_a";
+    public const string FireworkEtherB = "firework_ether_b";
+    public const string ExpressLocoMidnight = "express_loco_midnight";
+    public const string ExpressCoachMidnight = "express_coach_midnight";
+
     public static ImmutableArray<string> All { get; } = ImmutableArray.Create(
         Airship, AirshipSmall, ExpressCoach, ExpressLoco,
         FireflyFar, FireflyMid, FireflyNear, FireflyNear2,
         FireworkCyan, FireworkMagenta, FireworkPalm, FireworkRose,
-        MeteorA, MeteorB, RainGround, RainTile, SunsetBird);
+        MeteorA, MeteorB, RainGround, RainTile, SunsetBird,
+        FrostSnowTile, SteamMistBand, SunshowerTile, EtherAurora,
+        AirshipGold, AirshipSmallGold, SunsetBirdFrost, FireworkEtherA, FireworkEtherB,
+        ExpressLocoMidnight, ExpressCoachMidnight);
 }
 
 /// <summary>

@@ -11,7 +11,7 @@ public sealed record WeatherTunerModule(
 /// <summary>
 /// 기상 조율기 모듈 목록과 가동 비용(COMPANION_V2_TECH 2.3절).
 /// 1회 해금 톱니는 1레벨 공방 창고 상한(50.4) 이하로 둔다. 초반에는 톱니가, 중후반에는 탱크 80% 연료가 주 소모원이 된다(오너 합의 2026-12-09).
-/// 단위 ②는 기존 3종만 연다(신규 3종은 그림이 합류하는 단위 ④).
+/// 단위 ②가 기존 3종을, 단위 ④가 그림과 함께 신규 3종(40/45/50톱니)을 연다.
 /// </summary>
 public static class WeatherTunerCatalog
 {
@@ -32,6 +32,9 @@ public static class WeatherTunerCatalog
         new(WeatherKind.LightRain, "tuner_light_rain", "가랑비 응축 코일", "가랑비", 20.0),
         new(WeatherKind.Fireflies, "tuner_fireflies", "반딧불이 유인 등불", "반딧불이", 25.0),
         new(WeatherKind.MeteorShower, "tuner_meteor_shower", "별똥별 관측 프리즘", "별똥별", 30.0),
+        new(WeatherKind.FrostSnow, "tuner_frost_snow", "은빛 서리눈 결정판", "은빛 서리눈", 40.0),
+        new(WeatherKind.GoldenSteamMist, "tuner_golden_steam_mist", "황금 증기 분사 밸브", "황금 증기 안개", 45.0),
+        new(WeatherKind.SunshowerSparkle, "tuner_sunshower_sparkle", "여우비 프리즘 거울", "여우비", 50.0),
     };
 
     public static WeatherTunerModule? FindByKind(WeatherKind kind)

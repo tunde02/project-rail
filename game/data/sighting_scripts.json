@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "scripts": [
+    {
+      "id": "obs_airship_fleet",
+      "postcardId": "postcard_airship_fleet",
+      "title": "관찰: 황동 비행선 편대",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 선생님, 비행선이 세 척이나 나란히 가요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 편대 비행이군. 기낭 압력을 맞추느라 조종사들 진땀 꽤나 빼겠어."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 맨 앞 배만 깃발이 달랐어요. 대장 배일까요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 눈이 좋군. 저런 건 그냥 기억해 둬. 오늘 하늘의 기록이니까."
+        }
+      ]
+    },
+    {
+      "id": "obs_sunset_birds",
+      "postcardId": "postcard_sunset_birds",
+      "title": "관찰: 노을빛 철새 떼",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 철새들이 V자로 날아요! 맨 앞 새가 길잡이예요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 앞자리는 돌아가며 맡지. 바람을 제일 많이 받는 자리니까."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 우리 열차도 바람을 가르며 달리니까, 같은 처지네요."
+        }
+      ]
+    },
+    {
+      "id": "obs_clocktower_fireworks",
+      "postcardId": "postcard_clocktower_fireworks",
+      "title": "관찰: 시계탑 너머 불꽃",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 시계탑 위로 불꽃이 피었어요! 소리가 한 박자 늦게 와요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 빛이 소리보다 빠르니까. ……박자 세는 건 그만둬, 계산만 틀린다."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 그래도 하나, 둘, 셋 하고 기다리는 게 재미있는걸요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] ……뭐, 그런 재미라면 말리지 않지."
+        }
+      ]
+    },
+    {
+      "id": "obs_express_pass",
+      "postcardId": "postcard_express_pass",
+      "title": "관찰: 반대편 급행열차",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 방금 반대편으로 특급열차가 휙 지나갔어요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 저 속도면 보일러를 꽤 몰아붙였군. 정비공 고생깨나 하겠어."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 창가에 누가 손을 흔들었어요. 저도 흔들어 줄걸 그랬나 봐요."
+        }
+      ]
+    },
+    {
+      "id": "obs_airship_fleet_gold",
+      "postcardId": "postcard_airship_fleet_gold",
+      "title": "관찰: 황금 축전 비행선",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 선생님, 비행선이 전부 금빛이에요! 왈츠랑 박자가 맞아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 축전 도장이군. 저 금박은 저녁 볕을 받아야만 저렇게 번쩍여."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 그럼 이 시간, 이 노래일 때만 볼 수 있는 거예요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 운이 좋았던 거지. 오르골을 튼 네 덕도 조금은 있고."
+        }
+      ]
+    },
+    {
+      "id": "obs_sunset_birds_frost",
+      "postcardId": "postcard_sunset_birds_frost",
+      "title": "관찰: 서리날개 백조",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 새들 날개 끝에 서리가 앉았어요. 은빛으로 반짝여요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 서리눈 속을 뚫고 온 거다. 깃털이 얼지 않게 계속 날갯짓하지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 추운데도 대열이 하나도 안 흐트러졌어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 흐트러지면 다 같이 고생이니까. ……우리 객실도 좀 본받았으면."
+        }
+      ]
+    },
+    {
+      "id": "obs_clocktower_fireworks_ether",
+      "postcardId": "postcard_clocktower_fireworks_ether",
+      "title": "관찰: 에테르 성운 불꽃",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 불꽃 색이 처음 보는 보라랑 청록이에요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 별똥별이 에테르를 흩뿌린 밤이라 화약이 다르게 타는 거다."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 오르골 자장가가 흐를 때만 이런 색이 나오는 걸까요?"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 글쎄. 그건 네가 다음 밤에 직접 확인해 봐."
+        }
+      ]
+    },
+    {
+      "id": "obs_express_pass_midnight",
+      "postcardId": "postcard_express_pass_midnight",
+      "title": "관찰: 심야 유령 특급",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 방금 그 열차, 창문 불빛이 청록색이었어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 시간표에 없는 편성이군. 안개 낀 밤엔 별게 다 달리지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 무섭진 않았어요. 기적 소리가 꼭 인사 같았거든요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] ……그래. 밤 선로에도 동료는 있는 법이지."
+        }
+      ]
+    },
+    {
+      "id": "obs_ether_aurora",
+      "postcardId": "postcard_ether_aurora",
+      "title": "관찰: 에테르 오로라",
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 하늘에 빛 커튼이 걸렸어요! 초록에서 보라로 물결쳐요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "[초안] 에테르가 짙게 가라앉은 밤에만 보이는 빛이다."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 커튼 너머에 다른 하늘이 있을 것만 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "[초안] 있을지도 모르지. ……그러니까 차 식기 전에 실컷 봐 둬."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 네! 오늘 밤은 창가 자리 양보 안 할 거예요."
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,7 @@
     <None Include="..\..\game\data\ambient_chatter.json" Link="data\ambient_chatter.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\data\milestones.json" Link="data\milestones.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\game\data\passenger_quests.json" Link="data\passenger_quests.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\game\data\sighting_scripts.json" Link="data\sighting_scripts.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

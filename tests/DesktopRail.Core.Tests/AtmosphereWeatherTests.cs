@@ -115,13 +115,45 @@ public class AtmosphereWeatherTests
     }
 
     [Fact]
-    public void WeatherDirector_DayPhaseOnlyPicksLightRain()
+    public void WeatherDirector_PhaseDistributionIncludesUnit4Weathers()
     {
-        var rng = new Random(123);
-        for (int i = 0; i < 50; i++)
+        // 단위 ④ 자연 분포: 아침·낮 4기상(가랑비 50·여우비 25·증기 15·서리눈 10),
+        // 황혼 5기상(가랑비 35·반딧불 30·여우비 15·증기 10·서리눈 10), 밤 5기상(가랑비 25·반딧불 35·유성 15·서리눈 15·증기 10).
+        var expected = new Dictionary<DayPhase, WeatherKind[]>
         {
-            Assert.Equal(WeatherKind.LightRain, WeatherDirector.PickWeatherForPhase(DayPhase.Morning, rng));
-            Assert.Equal(WeatherKind.LightRain, WeatherDirector.PickWeatherForPhase(DayPhase.Day, rng));
+            [DayPhase.Morning] = new[] { WeatherKind.LightRain, WeatherKind.SunshowerSparkle, WeatherKind.GoldenSteamMist, WeatherKind.FrostSnow },
+            [DayPhase.Day] = new[] { WeatherKind.LightRain, WeatherKind.SunshowerSparkle, WeatherKind.GoldenSteamMist, WeatherKind.FrostSnow },
+            [DayPhase.Twilight] = new[] { WeatherKind.LightRain, WeatherKind.Fireflies, WeatherKind.SunshowerSparkle, WeatherKind.GoldenSteamMist, WeatherKind.FrostSnow },
+            [DayPhase.Night] = new[] { WeatherKind.LightRain, WeatherKind.Fireflies, WeatherKind.MeteorShower, WeatherKind.FrostSnow, WeatherKind.GoldenSteamMist },
+        };
+        var rng = new Random(123);
+        foreach (var (phase, kinds) in expected)
+        {
+            var counts = new Dictionary<WeatherKind, int>();
+            for (int i = 0; i < 4000; i++)
+            {
+                var k = WeatherDirector.PickWeatherForPhase(phase, rng);
+                counts[k] = counts.GetValueOrDefault(k) + 1;
+            }
+            Assert.Equal(kinds.OrderBy(k => k), counts.Keys.OrderBy(k => k));
+            Assert.DoesNotContain(WeatherKind.Clear, counts.Keys);
+            // 가장 흔한 기상은 아침·낮 가랑비, 밤 반딧불이다.
+            var top = counts.MaxBy(kv => kv.Value).Key;
+            Assert.Equal(phase == DayPhase.Night ? WeatherKind.Fireflies : WeatherKind.LightRain, top);
+        }
+    }
+
+    [Fact]
+    public void WeatherDirector_SunshowerPlaysRainAudioButFrostAndMistDoNot()
+    {
+        double lastAmbient = 0.0;
+        foreach (var (kind, rainAudio) in new[] { (WeatherKind.SunshowerSparkle, true), (WeatherKind.FrostSnow, false), (WeatherKind.GoldenSteamMist, false) })
+        {
+            var director = new WeatherDirector(new Random(1));
+            director.ForceWeather(kind, 600.0);
+            director.Update(4.0, 100.0, ref lastAmbient, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+            Assert.Equal(kind, director.ActiveKind);
+            Assert.Equal(rainAudio, director.IsRainAudioActive);
         }
     }
 
