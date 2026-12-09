@@ -84,22 +84,33 @@ public partial class Main
     private void OnFocusTimerCompleted()
     {
         double now = _clock.Elapsed.TotalSeconds;
-        AudioController.TryPlaySfx("station_arrive");
+        AudioController.TryPlaySfx("station_bell");
         // 통계·보상과 같은 값: 시작할 때 고정한 세션 길이(도중 프리셋 변경 무시)
         int mins = _session.FocusTimer.SessionWorkMinutes;
         int brk = _session.FocusTimer.SessionBreakMinutes;
         var reward = _session.LastFocusReward;
-        string rewardToast = reward is { Granted: true }
-            ? $" 금화 +{reward.Coins:N0} · 연료 +{reward.FuelAdded:N0}."
-            : reward is { TimeCheckPassed: false, Blocks: > 0 } ? " 실제 집중 시간이 짧아 보상은 없습니다." : "";
+        bool granted = reward is { Granted: true };
+        bool hasCoins = granted && reward!.Coins >= 0.5;
+        bool hasFuel = granted && reward!.FuelAdded >= 0.5;
+        string rewardToast = (hasCoins, hasFuel) switch
+        {
+            (true, true) => $" 금화 +{reward!.Coins:N0} · 연료 +{reward.FuelAdded:N0}.",
+            (true, false) => $" 금화 +{reward!.Coins:N0} (연료 탱크 가득).",
+            (false, true) => $" 연료 +{reward!.FuelAdded:N0}.",
+            _ => reward is { TimeCheckPassed: false, Blocks: > 0 } ? " 실제 집중 시간이 짧아 보상은 없습니다." : "",
+        };
         ShowStatusToast($"★ 집중 주행 {mins}분 완료!{rewardToast} {brk}분 휴식을 시작합니다.", now, 6.0);
 
         if (CanOpenGirlChat && !_bubble.IsCasualOpen)
         {
             bool unlocked = _session.IsCompanionUnlocked;
-            string rewardLine = reward is { Granted: true }
-                ? $" 금화 {reward.Coins:N0}, 연료 {reward.FuelAdded:N0}을 실었어요."
-                : "";
+            string rewardLine = (hasCoins, hasFuel) switch
+            {
+                (true, true) => $" 금화 {reward!.Coins:N0}, 연료 {reward.FuelAdded:N0}을 실었어요.",
+                (true, false) => $" 금화 {reward!.Coins:N0}을 챙겼어요 (연료 탱크는 이미 가득 찼네요).",
+                (false, true) => $" 연료 {reward!.FuelAdded:N0}을 실었어요.",
+                _ => "",
+            };
             string text = unlocked
                 ? $"{mins}분 동안 정말 집중해서 달려오셨네요!{rewardLine} 잠깐 어깨도 펴고 {brk}분만 숨 돌리고 가요."
                 : $"{mins}분 집중 구간이 끝났어요.{rewardLine} {brk}분 동안 잠시 휴식하는 편이 좋겠어요.";

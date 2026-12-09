@@ -36,8 +36,8 @@ public partial class EmotionTunerCard
     private HBoxContainer? _tabRow;
     private Button? _emotionTabBtn;
     private Button? _weatherTabBtn;
+    private ScrollContainer? _weatherScroll;
     private VBoxContainer? _weatherBox;
-    private Label? _weatherTitle;
     private Label? _weatherStatus;
     private Label? _weatherHint;
     private readonly List<(HBoxContainer Row, Label Name, Button Btn, WeatherKind Kind)> _moduleRows = new();
@@ -63,9 +63,17 @@ public partial class EmotionTunerCard
         if (_weatherTabBtn is not null) { _weatherTabBtn.Pressed += OnWeatherTabPressed; _weatherTabBtn.GuiInput += OnPassthroughGuiInput; }
         if (_vbox is null) return;
 
-        _weatherBox = new VBoxContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        _weatherTitle = new Label { Text = "기상 조율기", MouseFilter = MouseFilterEnum.Ignore, ClipText = true };
-        _weatherBox.AddChild(_weatherTitle);
+        _weatherScroll = new ScrollContainer
+        {
+            Visible = false,
+            FocusMode = FocusModeEnum.None,
+            MouseFilter = MouseFilterEnum.Stop,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _weatherScroll.GuiInput += OnPassthroughGuiInput;
+        _weatherBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         foreach (var module in WeatherTunerCatalog.All)
         {
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -89,14 +97,16 @@ public partial class EmotionTunerCard
         _weatherHint = new Label { MouseFilter = MouseFilterEnum.Ignore, ClipText = true };
         _weatherBox.AddChild(_weatherStatus);
         _weatherBox.AddChild(_weatherHint);
-        _vbox.AddChild(_weatherBox);
-        _vbox.MoveChild(_weatherBox, (_tabRow?.GetIndex() ?? 0) + 1);
+        _weatherScroll.AddChild(_weatherBox);
+        _vbox.AddChild(_weatherScroll);
+        _vbox.MoveChild(_weatherScroll, (_tabRow?.GetIndex() ?? 0) + 1);
     }
 
     private void ExitWeatherTab()
     {
         if (_emotionTabBtn is not null) { _emotionTabBtn.Pressed -= OnEmotionTabPressed; _emotionTabBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_weatherTabBtn is not null) { _weatherTabBtn.Pressed -= OnWeatherTabPressed; _weatherTabBtn.GuiInput -= OnPassthroughGuiInput; }
+        if (_weatherScroll is not null) _weatherScroll.GuiInput -= OnPassthroughGuiInput;
         foreach (var r in _moduleRows) r.Btn.GuiInput -= OnPassthroughGuiInput;
         _moduleRows.Clear();
     }
@@ -113,7 +123,6 @@ public partial class EmotionTunerCard
             tab.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
         }
         _weatherBox?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(4f * scale)));
-        _weatherTitle?.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(10.5f, scale, 8));
         _weatherStatus?.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, scale, 8));
         _weatherHint?.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9f, scale, 8));
         int rowFs = UiStyle.FontPx(9.2f, scale, 8);
@@ -144,7 +153,7 @@ public partial class EmotionTunerCard
         }
 
         if (_headerRow is not null) _headerRow.Visible = !weather;
-        if (_weatherBox is not null) _weatherBox.Visible = weather;
+        if (_weatherScroll is not null) _weatherScroll.Visible = weather;
         if (weather)
         {
             if (_rowsVBox is not null) _rowsVBox.Visible = false;

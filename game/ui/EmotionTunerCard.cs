@@ -323,9 +323,23 @@ public partial class EmotionTunerCard : Control
     {
         if (_cardPanel is null) return;
         float cardW = MathF.Min(264f * scale, viewport.Size.X - 16f * scale);
-        // 상단 [뷰 리셋] 버튼(약 26dp) 아래 공간을 넘지 않도록 높이를 제한하고, 모자라면 안내 줄을 숨긴다(교차 검토 3-2).
+        // 상단 [뷰 리셋] 버튼(약 26dp) 아래 공간을 넘지 않도록 높이를 제한하고, 모자라면 스크롤·안내 줄 숨김으로 맞춘다(교차 검토 3-2·11회차).
         float topLimitY = viewport.Position.Y + 28f * scale;
         float maxCardH = MathF.Max(80f * scale, viewport.End.Y - 6f * scale - topLimitY);
+        if (_weatherScroll is { Visible: true } && _weatherBox is not null)
+        {
+            _weatherScroll.CustomMinimumSize = Vector2.Zero;
+            _cardPanel.ResetSize();
+            float chromeH = _cardPanel.GetCombinedMinimumSize().Y;
+            float availScrollH = MathF.Max(28f * scale, maxCardH - chromeH);
+            float contentH = _weatherBox.GetCombinedMinimumSize().Y;
+            if (contentH > availScrollH && _weatherHint is { Visible: true })
+            {
+                _weatherHint.Visible = false;
+                contentH = _weatherBox.GetCombinedMinimumSize().Y;
+            }
+            _weatherScroll.CustomMinimumSize = new Vector2(0f, MathF.Min(contentH, availScrollH));
+        }
         _cardPanel.ResetSize();
         Vector2 minSz = _cardPanel.GetCombinedMinimumSize();
         if (minSz.Y > maxCardH && _noteLabel is { Visible: true })
@@ -334,16 +348,10 @@ public partial class EmotionTunerCard : Control
             _cardPanel.ResetSize();
             minSz = _cardPanel.GetCombinedMinimumSize();
         }
-        if (minSz.Y > maxCardH && _weatherHint is { Visible: true } && _weatherBox is { Visible: true })
-        {
-            _weatherHint.Visible = false;
-            _cardPanel.ResetSize();
-            minSz = _cardPanel.GetCombinedMinimumSize();
-        }
-        float cardH = MathF.Max(minSz.Y, MathF.Min(120f * scale, maxCardH));
+        float cardH = MathF.Min(maxCardH, MathF.Max(minSz.Y, MathF.Min(120f * scale, maxCardH)));
         float cardY = MathF.Max(topLimitY, viewport.End.Y - cardH - 6f * scale);
         _cardPanel.Position = new Vector2(Mathf.Round(viewport.End.X - cardW - 8f * scale), Mathf.Round(cardY));
-        _cardPanel.Size = new Vector2(Mathf.Round(cardW), Mathf.Round(cardH));
+        _cardPanel.Size = new Vector2(Mathf.Round(cardW), MathF.Round(cardH));
     }
 
     private void UpdateRow(int idx, int value, int required, bool visible)

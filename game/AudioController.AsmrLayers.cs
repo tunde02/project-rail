@@ -7,7 +7,7 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 동반자 v2 단위 ②: 설비 환경음 5채널 믹서(COMPANION_V2_TECH 3절).
+/// 동반자 v2 단위 ②: 설비 환경음 5채널 믹서(COMPANION_V2_TECH 2.4절).
 /// - 레일(구간 테마 AsmrWavPath, 없으면 asmr_rail_loop.wav)·빗소리는 기존 플레이어를 쓰고, 화실·시계탑·밤바람 3채널을 더한다.
 /// - 채널 음량은 AudioMath.ComputeEffectiveAsmrLayerVolume 하나로 계산하고 ASMR 버스(마스터 음량·음소거)를 거친다.
 /// - 슬라이더 미리보기가 바로 들리도록 ApplySettings가 받은 설정(_mixSettings)을 기준으로 한다.
