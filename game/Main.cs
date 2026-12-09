@@ -282,7 +282,9 @@ public partial class Main : Node2D
             isCompanionUnlocked: _devWeatherForced || _session.IsCompanionUnlocked,
             isAway: _session.IsAway,
             isInGarage: _session.IsInGarage,
-            isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,
+            // 중간 뷰도 날씨를 그리므로 이미 온 날씨의 타이머·페이드는 흐르게 하고(멈추면 반투명인 채 고정된다), 새 날씨 시작만 막는다.
+            isCompactOrMinimized: _state is DockState.Collapsed
+                || (_state is DockState.Medium && _weatherDirector.ActiveKind == DesktopRail.Core.Companion.WeatherKind.Clear),
             isCutsceneActive: _cutscene.IsActive,
             isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
             phase: _currentAtmosphere.Phase,
@@ -300,7 +302,9 @@ public partial class Main : Node2D
             isCompanionUnlocked: _devSightingForced || _session.IsCompanionUnlocked,
             isAway: _session.IsAway,
             isInGarage: _session.IsInGarage,
-            isCompactOrMinimized: _state is DockState.Collapsed or DockState.Medium,
+            // 중간 뷰도 바깥 풍경을 그리므로, 이미 지나가는 풍경은 시계를 멈추지 않는다(멈추면 그 자리에 얼어붙는다). 새 풍경 시작만 막는다.
+            isCompactOrMinimized: _state is DockState.Collapsed
+                || (_state is DockState.Medium && !_rareSightingDirector.IsActive),
             isCutsceneActive: _cutscene.IsActive,
             isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
             isExposedInViewport: sightingExposed,
@@ -391,6 +395,8 @@ public partial class Main : Node2D
         }
 
         _cutscene.Update(visualDt);
+        // 효과가 꺼진 뒤 한동안 쓰지 않은 pixelfx 시트 텍스처를 내린다. 접힘 상태(그리기 없음)에서도 내리도록 _Process에서 부른다.
+        PixelFxSheet.Sweep();
         _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
 
         // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·중간 뷰·컷신 중에는 숨기되 열림 상태는 유지한다(검토 #3).

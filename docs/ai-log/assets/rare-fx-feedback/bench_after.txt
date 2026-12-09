@@ -1,0 +1,9 @@
+label                      n frame_med frame_p99 draw_med draw_p95 rcpu_med gpu_med gpu_p95  calls   prims state/view
+clear_expanded           571     33.33     33.33    0.552    0.749    0.548   1.715   2.456    196    6760 Expanded/ExteriorView
+clear_normal             571     33.33     33.33    0.536    0.711    0.610   1.661   2.734    213    7314 Docked/NormalBar
+fireworks_expanded       571     33.33     33.33    0.546    0.732    0.553   1.764   2.219    199    6738 Expanded/ExteriorView
+fireworks_normal         571     33.33     33.33    0.540    0.716    0.603   1.716   2.665    216    7316 Docked/NormalBar
+meteor_expanded          571     33.33     33.33    0.543    0.739    0.552   1.866   3.292    198    6740 Expanded/ExteriorView
+meteor_normal            571     33.33     33.33    0.539    0.705    0.601   1.727   2.677    215    7318 Docked/NormalBar
+rain_expanded            571     33.33     33.33    0.552    0.723    0.561   1.838   3.203    198    6756 Expanded/ExteriorView
+rain_normal              571     33.33     33.33    0.548    0.693    0.612   1.713   2.561    215    7336 Docked/NormalBar

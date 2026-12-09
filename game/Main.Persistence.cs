@@ -257,5 +257,6 @@ public partial class Main
         TeardownControlUi();
         _sessionEndSaveSignal.Dispose();
         ArtAssets.ClearCache();
+        PixelFxSheet.ReleaseAll();
     }
 }
