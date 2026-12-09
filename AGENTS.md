@@ -62,7 +62,7 @@
 - **현재 기본 운용 방침(2026-12-09 오너 결정 B안 + 보완, 상세는 `docs/HANDOFF.md` 0절)**: `project-rail` `main` 브랜치 세션에서 **Gemini Neon Orchestrator**가 메인(설계·지시서 작성·1~2파일 소규모 수정·실기 피드백 빠른 조정·문서/AI 로그 갱신·검증 판단)을 직접 맡고, 독립적으로 떼어 낼 중형 이상 구현·다중 파일 변경·구조 개편·독립 코드 검토는 Orca 워커(`orca orchestration worker-start --worktree new-child --agent claude ...`)로 **Claude 위주**로 배정한다. Claude 토큰 여유가 충분하므로 현재 Claude 워커의 **기본 모델을 `Opus 5.5 high` (`--model claude-opus-5-5 --effort high`)로 운용**한다(2026-12-09 오너 보완: *"현재 claude 토큰량이 많으니, 기본 모델을 opus medium에서 opus high로 변경."*). 주간 사용량 60% 초과 시 아래 60% 규칙 및 Sonnet/Opus medium 하향으로 복귀한다.
 - 대사·스토리 스크립트(`game/data/story_*.json`, `girl_chat.json`, `ambient_chatter.json`, 퀘스트·마일스톤·관찰 스크립트 등)와 이미지 생성은 기존 규칙대로 Gemini(Antigravity) 담당을 유지하며, 작성한 대사·스크립트는 확정 전 **Claude 교차 검토**를 거친다(아래 대본 규칙 참고).
 - 직접 하는 경우: 분배·취합 비용이 작업량보다 클 때, 결과를 보고 바로 다음 결정을 내려야 하는 순서형 작업(예: 경제 공식 변경과 보정).
-- 모델. 판단이 어려우면 한 단계 위. `gemini-4-neon-high`는 최상 요구치에만 쓴다(2026-11-27 오너 지시, 이전에는 사용자가 지시할 때만). Claude 데스크탑 앱을 주 에이전트로 쓰는 세션에서는 `agy`를 띄우지 않고, Gemini 몫은 지시문을 오너에게 주어 구글 앱에서 돌린다(2026-11-26). 그래서 이 세션에서 바로 맡길 수 있는 것은 Claude 열이다(2026-11-27 추가).
+- 모델. 판단이 어려우면 한 단계 위. `gemini-4-neon-high`는 최상 요구치에만 쓴다(2026-11-27 오너 지시, 이전에는 사용자가 지시할 때만). Claude 데스크탑 앱을 주 에이전트로 쓰는 세션에서는 `agy`를 띄우지 않고, Gemini 몫은 지시문을 오너에게 주어 구글 앱에서 돌린다(2026-11-26, 정책 위반 계정 정지 우려). Orca 세션(Orca가 띄운 Claude Code CLI·Antigravity)에서는 Orca 워커(`--agent antigravity` 또는 `--agent claude`)로 다른 계열을 직접 띄워도 된다(2026-12-09 오너: *"orca를 통해 그렇게 하는 건 acp가 확보되어서 괜찮다"*). 다만 "Claude가 Gemini에게, Gemini가 Claude에게 시킨다"를 기본으로 삼지 않고, **작업의 특성과 모델의 특성을 보고 가장 맞는 모델과 추론 수준을 고른다**(2026-12-09 오너). 추론 수준을 올리고 내리는 것은 대부분 그때의 토큰 보유 현황에 따른다.
 
 | 요구치 | Gemini | Claude (현재 기본: `Opus 5.5 high`) | 예시 작업 |
 |---|---|---|---|
