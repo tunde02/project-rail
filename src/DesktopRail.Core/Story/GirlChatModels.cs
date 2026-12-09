@@ -29,7 +29,7 @@ public sealed record GirlChatEntry
     public bool IsInteractive => (Choices?.Count ?? 0) > 0 || RequiresTodoTask;
 }
 
-/// <summary>선택지 하나. SuggestedAction은 고른 뒤 게임이 해 줄 일(start_focus · open_todo · complete_task).</summary>
+/// <summary>선택지 하나. SuggestedAction은 고른 뒤 게임이 해 줄 일(null · start_focus · complete_task).</summary>
 public sealed record GirlChatChoice
 {
     public string Id { get; init; } = "";

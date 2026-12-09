@@ -454,3 +454,49 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 | `D-V2-1` | 퀘스트 동시 진행 | **A안** — 목록 무제한(스크롤) + 동종 `QuestKind` 선두 1건 순차 누적 | `"- 결정 카드 1 / - A안"` |
 | `D-V2-2` | 포모도로 자원 보상 | **0구간부터 즉시 지급 + 5분 단위 점진 체증 보상** *(해석: 0~4분 0, 5~25분 삼각수 체증 `1.5→15.0분치`·`2.5→25%`, 30~50분 선형, 95% 실경과 검증)* | `"- 결정 카드 2 / - 처음부터 즉시 자원 보상을 지급하되, 악용을 막기 위해 5분 단위로 점진적으로 보상이 올라가도록 설계"` |
 | `D-V2-3` | 하늘 시간 주기 | **실시간 연동 폐지 + 게임 내 하루 자체 흐름** *(해석: 하루 = 실시간 90분 `5,400초`, 「기쁨」 해금 후 기본 활성화, 우클릭 토글 유지)* | `"- 결정 카드 3 / - 게임 속 시간을 실시간과 연동하지 말고, 게임 속 시간은 게임속대로 흐르게 변경. 게임 속 하루는 대충 1시간~2시간 정도로 설정하면 될 듯."` |
+
+---
+
+## 13. 단위 ① 구현 결과 (2026-12-09, Claude Opus 5.5 high 워커)
+
+> 이 절은 구현 결과 기록이다. 1~12절 설계 본문은 고치지 않았고, 설계와 다르게 한 점은 아래 표에 이유와 함께 적는다. 상세 보고서: [report.md](ai-log/assets/companion-v2-unit1/report.md).
+
+### 13.1 구현 범위와 파일
+- **코어(`src/DesktopRail.Core`)**: 세이브 v3 전체 선행 정의(8.1절 필드 전부, `CurrentSchemaVersion = 3`, `JsonDocument` 선버전 검사, `SnapshotJson.Companion.cs`의 `SanitizeCompanion`(`c with`)·`MigrateCompanionFromV2`, 신규 열거형 필드용 `LenientEnumConverter`), `Story/KoreanParticle.cs`, `Companion/TodoMemoStore.cs`, `Companion/LifetimeStatsTracker.cs`, `Companion/MilestoneCatalog.cs`, `Companion/ChatPromptScheduler.cs`, `Companion/RightDockArbiter.cs`, `GameSession.Companion.cs`, `GirlChatCatalog` 선택지 검증·일반 풀 분리.
+- **게임(`game/`)**: `ui/TodoPopupPanel.tscn/.cs`, `Main.Todo.cs`(포그라운드 전환·이탈 4조건·우측 슬롯 배타·스탬프 토스트), `Main.ChatPrompt.cs`(알림 점·선택지 처리), `DialogueBubble`/`DialogueBubblePanel` 선택지 행·세로 열, `ui/JournalTab.Stamps.cs`(스탬프 뷰), `ResourceTab` 누적 기록, `Main.DevCompanion.cs`(`todo-input` 스모크, `--dev-ui`, `--dev-screen`).
+- **데이터**: `game/data/milestones.json`(14종, 에피소드 `[초안]`), `girl_chat.json` 선택지 샘플 2건(`[초안]`).
+- **선행 분할**: `Main.ControlUi.cs` 881줄 → 462줄(`Main.ControlUiLayout.cs`, `Main.SoundPanelUi.cs`로 이동, 동작 변경 없음). `Main.Menus.cs` 786줄·`Main.DevShot.cs` 780줄로 800줄 미만이라 분할하지 않았다.
+
+### 13.2 설계와 다르게 한 점
+
+| 항목 | 설계 | 구현 | 이유 |
+|---|---|---|---|
+| 연료 초과분 | 8.2절 "v2→v3 최초 마이그레이션 시" 이관 | 버전 조건 없이 복원 때마다 `FuelTank > 용량`이면 초과분을 `SurplusFuel`로 이관 | 기존 `TrainSimulation.RestoreFrom`은 `Math.Clamp(FuelTank, 0, TankCapacity)`로 **초과분을 버렸다**. 단위 ② `TankHours` 축소 뒤 v3 세이브를 다시 읽어도 손실이 없도록 조건을 뺐다. `TankHours`는 바꾸지 않았다. |
+| `real_time` 하늘 모드 | 8.2절 `"real_time"→"game_cycle"` 매핑 | 매핑하되 단위 ①에서는 `game_cycle`도 지금처럼 현실 시계로 순환(`IsCyclingSkyMode`) | 90분 자체 주기는 단위 ② 범위. 매핑만 하고 동작을 바꾸지 않으려고 기존 메뉴 토글을 `game_cycle`도 켜짐으로 읽게 했다. |
+| 신규 열거형 필드 | 1.4절 기존 열거형 동결 | 신규 `StallReason`·`PendingTunedWeather`(`WeatherKind?`)는 모르는 값을 기본값/`null`로 읽는 `LenientEnumConverter`, `TunedWeatherKind`는 문자열 | 단위 ④가 `WeatherKind`에 멤버를 더해도 v3 실행 파일이 그 세이브를 손상 격리하지 않게. 기존 열거형에는 멤버를 추가하지 않았다. |
+| 선택지 알림 게이트 | 1.2절 표 "해금 후 전체 개방" vs #16 "`GirlStates`로 단일화" | 데이터의 `girlStates`로만 제어(샘플 1은 기쁨 전 상태, 샘플 2는 `joy_unlocked`) | 5.4절·#16 쪽이 더 구체적이고 `AllowBeforeJoy`를 두지 않는다고 명시. |
+| 일지 배지 합산 | 7.2절 "미확인 스탬프를 `JournalTab` 알림 배지에 합산" | 확장 뷰 `일지 (N)` 탭 라벨·점과 최소화·중간 뷰 알림 수에 합산. 일반 바 HUD의 "놓친 대사" 배지에는 넣지 않음 | 일반 바 배지 문구가 "놓친 대사"라 스탬프를 세면 뜻이 틀린다. 획득 순간에는 상태 토스트로 알린다. |
+| 우측 슬롯 배타 | 6.4절 "새 팝업이 기존 팝업을 닫는다" | 메모 **입력 중**에 자동으로 열린 말풍선(집중 완료 등)은 메모가 슬롯을 지키고 말풍선을 닫는다(스토리 대화는 대기열·배지 유지) | 자동 말풍선이 타이핑 중인 입력칸을 닫으면 한글 조합이 날아간다. |
+| 메모 완료 표시 | 체크박스 | `○`/`✓` 글꼴 기호 토글 버튼(`FocusMode=None`) | 공용 테마에 `CheckBox` 아이콘이 없어 캡처에서 보이지 않았다. |
+| 자원 탭 스크롤 | 본문 또는 하단 패널에 `ScrollContainer` | 본문 전체(`BgPanel/BodyScroll/RootVBox`)를 감쌈 | 720p·125%에서 하단 기록 패널이 확장 창 밖으로 밀려 잘렸다. 1080p에서는 스크롤이 생기지 않는다. |
+| 대화 버튼 이모지 | 5.4절 도트 아이콘 + 알림 점 | 확장 헤더 좁은 폭의 `💬`를 `art_girl_clockwork` 도트 아이콘으로 교체. 일반 바·외부 뷰 버튼은 글자 뒤 `●` | 외부 뷰 `[💬 대화]`의 기존 이모지는 단위 ① 범위 밖이라 그대로 두었다. |
+
+### 13.3 API 확인 결과 (Godot 4.7.2, `GodotSharp.xml`)
+- `LineEdit.ApplyIme()`, `CancelIme()`, `HasImeText()`, `EditingToggled` 신호, `Edit(bool)`, `Unedit()`, `IsEditing()`, `KeepEditingOnTextSubmit`, `ContextMenuEnabled`, `EmojiMenuEnabled`, `VirtualKeyboardEnabled`가 모두 있다. 그래서 5.2절의 Win32 `ImmNotifyIME` 폴백은 만들지 않았다. (Godot MCP `class-info`는 `Resource file not found: res://`로 실패해 문서 XML로 확인했다.)
+- Win32: `IsWindow`를 `Native`에 추가하고 `WindowStyles.SetForeground`, `IsValidForegroundTarget`(`IsWindow && IsWindowVisible`)을 더했다. 확장 스타일·`FixedCanvasPolicy`는 건드리지 않는다.
+
+### 13.4 검증 요약
+- `todo-input` 스모크: 첫 진입에서 `SetForegroundWindow` 성공 → 입력 종료 후 직전 창으로 복귀(`restoredToPrev=True`). 두 번째 이후 진입은 사용자 입력 없이 포그라운드를 다시 요청해 Windows 포그라운드 잠금으로 거부되며(`second:False`), 이때도 유예 0.25초 안에 Esc·뷰 전환 종료가 정상 동작하고 확장 스타일·`WS_EX_TRANSPARENT`가 그대로임을 확인했다. 실제 사용에서는 사용자가 입력칸을 클릭한 직후라 허용될 것으로 본다(실기 확인 항목).
+- 캡처: 1080p·720p × 100%·125%(`--dev-screen`으로 흉내) × 메모 일반 바/확장, 선택지 말풍선, 알림 점, 스탬프 뷰, 누적 기록 24장. 720p·125% 일반 바에서 선택지는 우측 세로 열로, 메모 팝업은 `[완료 비우기]`를 머리줄로 올린 낮은 배치로 바뀐다.
+
+### 13.5 남은 오너 실기 확인
+1. 한글 IME 마지막 음절: 입력칸에 "메모 테스트"를 조합 중인 채로 Enter·`[추가]`·바깥 클릭 → 마지막 음절 보존(Enter·`[추가]`) 또는 입력 종료 후 직전 앱 포커스 복귀.
+2. 입력칸 클릭 시 실제로 키 입력이 들어오는지(포그라운드 전환 허용), 다른 앱 클릭 시 즉시 입력 종료.
+3. 고정 캔버스 일반 바 위쪽 투명 여백 클릭이 바깥 앱으로 그대로 전달되는지(입력 중에도 투과 규칙 불변).
+4. 실제 720p·125% 모니터에서 메모 팝업·선택지 세로 열·스탬프 뷰·자원 탭 스크롤 표시.
+5. 메모·대화 알림용 전용 도트 아이콘(지금은 `mat_joy_letter`·`art_girl_clockwork` 임시 사용) 제작은 Gemini 작업으로 남긴다.
+
+### 13.6 대사 데이터 형식 보충 (코디네이터 지시 2026-12-09)
+실제 대사는 Gemini가 따로 쓰고 병합 뒤 메인 에이전트가 `game/data`에 옮긴다. 단위 ①은 형식을 받을 수 있게만 했다.
+- **`milestones.json` 해금 전 말투판**: 항목에 선택 필드 `episodeBeforeJoy`(대사 줄 목록)를 둔다. 기존 `episode`는 해금 후 말투판이다. 일지 스탬프 상세는 `CompanionGate.IsUnlocked`가 false이고 `episodeBeforeJoy`가 있으면 그것을, 아니면 `episode`를 보여 준다(`MilestoneDef.EpisodeFor`). 저장 스키마(`UnlockedMilestones`)는 바꾸지 않았다. 검증: core 게이트 항목에만 허용, 있으면 3~6줄(빈 목록도 거부), 화자는 `girl`·`scientist`만, mood는 girl `neutral`·`smile`, scientist `warm`·`cynical`(생략 불가). 지금 넣은 마일스톤 `title`은 견본이며 Gemini가 다시 제안한다.
+- **선택지 `suggestedAction` 허용 토큰**: `null`, `complete_task`(묶어 둔 메모 완료, `requiresTodoTask=true` 대화에서만), `start_focus`(집중 주행 시작)만 허용하고 그 밖의 값은 `GirlChatCatalog.Validate`에서 막는다. 처음 구현했던 `open_todo`(메모 팝업 열기)는 동작 연결과 함께 뺐고, 샘플 대화 `prompt_rest_check`의 해당 선택지는 `start_focus` 견본(`[초안]`)으로 바꿨다. 두 토큰의 동작은 연결돼 있다(`Main.ChatPrompt.cs`).

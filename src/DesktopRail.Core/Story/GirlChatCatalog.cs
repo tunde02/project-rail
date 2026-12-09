@@ -33,10 +33,13 @@ public sealed class GirlChatCatalog
         "interval", "keystrokes_1000", "weather_start", "focus_completed",
     };
 
-    /// <summary>선택지를 고른 뒤 게임이 해 줄 수 있는 일(5.4절).</summary>
+    /// <summary>
+    /// 선택지를 고른 뒤 게임이 해 줄 수 있는 일(5.4절). 없음(null) 외에는 이 둘만 허용한다:
+    /// complete_task(묶어 둔 메모 완료, requiresTodoTask 대화만) · start_focus(집중 주행 시작).
+    /// </summary>
     public static readonly HashSet<string> ValidSuggestedActions = new(StringComparer.Ordinal)
     {
-        "start_focus", "open_todo", "complete_task",
+        "start_focus", "complete_task",
     };
 
     /// <summary>선택지 버튼 글자 수 상한(일반 바 우측 세로 열에서도 한 줄에 들어가게).</summary>

@@ -24,6 +24,9 @@ public sealed partial class GameSession
     /// <summary>현재 평생 통계 스냅샷(정차·거리는 Simulation.TotalStops·TotalDistanceUnits에서 파생).</summary>
     public LifetimeStatsSnapshot LifetimeSnapshot => Lifetime.ToSnapshot(CompanionSettings.LifetimeStats);
 
+    /// <summary>스탬프 조건 판정에 쓰는 현재 진행도(평생 누적 + 수집한 엽서 수).</summary>
+    public MilestoneProgress MilestoneProgress => new(LifetimeSnapshot, CompanionSettings.DiscoveredPostcardIds.Count);
+
     /// <summary>
     /// 스탬프 카탈로그를 붙이고, 이미 조건을 채웠지만 아직 받지 않은 스탬프를 알림 없이 일괄 부여한다
     /// (v2→v3 첫 전환 또는 새 단위 개방 직후, 7.2절 "에피소드 알림 폭주 없이").
@@ -90,7 +93,7 @@ public sealed partial class GameSession
     private void GrantMilestones(DateTimeOffset utcNow, bool silent)
     {
         if (Milestones.Entries.Count == 0) return;
-        var progress = new MilestoneProgress(LifetimeSnapshot, CompanionSettings.DiscoveredPostcardIds.Count);
+        var progress = MilestoneProgress;
         var newly = Milestones.FindNewlySatisfied(progress, CompanionSettings.UnlockedMilestones);
         if (newly.Count == 0) return;
 

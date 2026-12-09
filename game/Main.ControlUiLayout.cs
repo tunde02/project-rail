@@ -26,7 +26,7 @@ public partial class Main
             if (isCollapsedVisible)
             {
                 bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-                int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
+                int passiveCount = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount + (hasOffline ? 1 : 0);
                 _miniTabPanel.UpdateState(
                     winVec,
                     _scale,
@@ -50,7 +50,7 @@ public partial class Main
                     + Story.CountPendingCutscenes(CutsceneDisplayMode.Forced)
                     + PendingNotificationCutsceneCount();
                 bool hasOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-                int passiveCount = UnreadDialogueBadgeCount() + (hasOffline ? 1 : 0);
+                int passiveCount = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount + (hasOffline ? 1 : 0);
                 _mediumOverlay.UpdateState(
                     winVec,
                     _scale,
@@ -98,7 +98,8 @@ public partial class Main
             if (showExpandedShell)
             {
                 bool compactTabs = _expandedRect.Size.X < Px(640);
-                int unreadDialogue = UnreadDialogueBadgeCount();
+                // 미확인 승차권 스탬프는 일지 탭 배지에 합산한다(COMPANION_V2_TECH 7.2절).
+                int unreadDialogue = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount;
                 int unassignedCrew = 0;
                 for (int i = 0; i < Sim.Crew.Count; i++)
                     if (!Sim.Crew[i].IsAssigned) unassignedCrew++;
@@ -289,6 +290,7 @@ public partial class Main
             _soundPanel?.CloseImmediate();
             if (_focusChip is not null) _focusChip.Visible = false;
             if (_miniChatter is not null) _miniChatter.Visible = false;
+            HideCompanionUi();
             return;
         }
 
@@ -299,6 +301,7 @@ public partial class Main
                 rightX = MathF.Min(rightX, _devBtnRect.Position.X - Px(8));
             if (_offlineBadge is { Visible: true })
                 rightX = MathF.Min(rightX, _offlineBadge.Position.X - Px(8));
+            _focusChipRightX = rightX;
             _focusChip.UpdateState(_session.FocusTimer, DateTimeOffset.UtcNow, winVec, _scale, rightX);
         }
 
@@ -369,5 +372,7 @@ public partial class Main
                 Sim.Coins);
             _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact);
         }
+
+        UpdateCompanionUi(dt, winVec);
     }
 }

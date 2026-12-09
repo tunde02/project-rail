@@ -56,6 +56,11 @@ layout_mode = 2
 focus_mode = 0
 text = "모두 읽음"
 
+[node name="StampsBtn" type="Button" parent="BgPanel/RootVBox/SummaryBar/SummaryHBox"]
+layout_mode = 2
+focus_mode = 0
+text = "승차권 스탬프"
+
 [node name="BodySplit" type="HBoxContainer" parent="BgPanel/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -137,3 +142,38 @@ horizontal_scroll_mode = 0
 [node name="DetailVBox" type="VBoxContainer" parent="BgPanel/RootVBox/BodySplit/RightPanel/RightVBox/DetailScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="StampsPanel" type="HBoxContainer" parent="BgPanel/RootVBox"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="StampsScroll" type="ScrollContainer" parent="BgPanel/RootVBox/StampsPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.62
+focus_mode = 0
+horizontal_scroll_mode = 0
+
+[node name="StampsGrid" type="GridContainer" parent="BgPanel/RootVBox/StampsPanel/StampsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+columns = 3
+
+[node name="StampDetail" type="PanelContainer" parent="BgPanel/RootVBox/StampsPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.38
+mouse_filter = 2
+
+[node name="StampDetailScroll" type="ScrollContainer" parent="BgPanel/RootVBox/StampsPanel/StampDetail"]
+layout_mode = 2
+focus_mode = 0
+horizontal_scroll_mode = 0
+
+[node name="StampDetailVBox" type="VBoxContainer" parent="BgPanel/RootVBox/StampsPanel/StampDetail/StampDetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2

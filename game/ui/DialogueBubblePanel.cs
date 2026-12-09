@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DesktopRail.Core.Story;
 using Godot;
 
@@ -15,6 +16,8 @@ public partial class DialogueBubblePanel : Control
     public event Action? AdvanceRequested;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
+    /// <summary>선택지 일상 대화의 마지막 줄에서 선택지 버튼을 눌렀을 때(선택지 id).</summary>
+    public event Action<string>? ChoiceSelected;
 
     private PanelContainer? _bubblePanel;
     private HBoxContainer? _hbox;
@@ -24,6 +27,13 @@ public partial class DialogueBubblePanel : Control
     private Label? _headerLabel;
     private Label? _bodyLabel;
     private Label? _hintLabel;
+    private HBoxContainer? _choiceRow;
+    private VBoxContainer? _choiceColumn;
+    private readonly List<Button> _choiceButtons = new();
+    private string? _choiceKey;
+    private bool _choicesActive;
+    private StyleBoxFlat? _choiceNormalStyle;
+    private StyleBoxFlat? _choiceHoverStyle;
 
     private StyleBoxFlat? _panelStyle;
     private StyleBoxFlat? _portraitStyle;
@@ -47,6 +57,8 @@ public partial class DialogueBubblePanel : Control
         _headerLabel = GetNodeOrNull<Label>("BubblePanel/HBox/TextVBox/HeaderLabel");
         _bodyLabel = GetNodeOrNull<Label>("BubblePanel/HBox/TextVBox/BodyLabel");
         _hintLabel = GetNodeOrNull<Label>("BubblePanel/HBox/TextVBox/HintLabel");
+        _choiceRow = GetNodeOrNull<HBoxContainer>("BubblePanel/HBox/TextVBox/ChoiceRow");
+        _choiceColumn = GetNodeOrNull<VBoxContainer>("BubblePanel/HBox/ChoiceColumn");
 
         if (_bubblePanel is not null)
         {
@@ -63,8 +75,11 @@ public partial class DialogueBubblePanel : Control
         if (_portraitRect is not null) _portraitRect.Texture = null;
         if (_bubblePanel is not null)
             _bubblePanel.GuiInput -= OnBubbleGuiInput;
+        ClearChoiceButtons();
         _panelStyle?.Dispose(); _panelStyle = null;
         _portraitStyle?.Dispose(); _portraitStyle = null;
+        _choiceNormalStyle?.Dispose(); _choiceNormalStyle = null;
+        _choiceHoverStyle?.Dispose(); _choiceHoverStyle = null;
     }
 
     public void ApplyScale(float scale)
@@ -120,6 +135,27 @@ public partial class DialogueBubblePanel : Control
             _hintLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9f, scale, 8));
             _hintLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
         }
+
+        StyleBoxFlat ChoiceBox(Color bg, Color border) => new()
+        {
+            BgColor = bg,
+            BorderColor = border,
+            BorderWidthLeft = Math.Max(1, Mathf.RoundToInt(1.3f * scale)),
+            BorderWidthRight = Math.Max(1, Mathf.RoundToInt(1.3f * scale)),
+            BorderWidthTop = Math.Max(1, Mathf.RoundToInt(1.3f * scale)),
+            BorderWidthBottom = Math.Max(1, Mathf.RoundToInt(1.3f * scale)),
+            ContentMarginLeft = 8f * scale,
+            ContentMarginRight = 8f * scale,
+            ContentMarginTop = 3f * scale,
+            ContentMarginBottom = 3f * scale,
+        };
+        _choiceNormalStyle?.Dispose();
+        _choiceNormalStyle = ChoiceBox(new Color(0.18f, 0.15f, 0.24f, 0.96f), UiStyle.Brass);
+        _choiceHoverStyle?.Dispose();
+        _choiceHoverStyle = ChoiceBox(new Color(0.34f, 0.26f, 0.15f, 0.98f), UiStyle.BrassBright);
+        _choiceRow?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(6f * scale)));
+        _choiceColumn?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(4f * scale)));
+        _choiceKey = null; // 다음 갱신에서 새 배율로 버튼을 다시 만든다.
     }
 
     public void UpdateState(
@@ -163,6 +199,14 @@ public partial class DialogueBubblePanel : Control
             _bodyLabel.Text = line.Text;
         if (_hintLabel is not null)
             _hintLabel.Text = isLastLine ? "클릭: 닫기 ✕" : "클릭: 다음 ▶";
+
+        // 5.4절: 선택지 대화의 마지막 줄은 힌트 대신 선택지 버튼을 보여 주고 본문 클릭 진행을 막는다.
+        var choices = bubble.PendingChoices;
+        _choicesActive = choices is { Count: > 0 };
+        SyncChoiceButtons(current.EntryId, choices, scale);
+        if (_hintLabel is not null)
+            _hintLabel.Visible = !_choicesActive;
+        SetChoiceLayout(useColumn: false);
 
         // A안: 창 높이에 맞춰 초상화 크기를 최대한 크게(일반 1080p 100dp, 720p·125% 76~88dp) 확보
         float margin = 12f * scale;
@@ -223,6 +267,12 @@ public partial class DialogueBubblePanel : Control
         // 폭 확정 후 autowrap 3줄 이상 긴 대사가 아래로 넘치지 않도록 최소 높이를 반영한다(교차 검토 3-3).
         _bubblePanel.Size = new Vector2(Mathf.Round(bubbleW), 0f);
         float minNeededH = _bubblePanel.GetCombinedMinimumSize().Y;
+        // 낮은 일반 바(720p·125%)에서 선택지 행까지 세로로 쌓으면 넘치므로 패널 오른쪽 세로 열로 옮긴다.
+        if (_choicesActive && minNeededH > maxPanelH)
+        {
+            SetChoiceLayout(useColumn: true);
+            minNeededH = _bubblePanel.GetCombinedMinimumSize().Y;
+        }
         float bubbleH = Mathf.Clamp(MathF.Max(portraitPx + 26f * scale, minNeededH), 104f * scale, maxPanelH);
 
         float bx;
@@ -258,6 +308,8 @@ public partial class DialogueBubblePanel : Control
         if (mb.ButtonIndex == MouseButton.Left)
         {
             AcceptEvent();
+            if (_choicesActive)
+                return;
             AudioController.TryPlaySfx("page_turn");
             AdvanceRequested?.Invoke();
         }
@@ -271,5 +323,66 @@ public partial class DialogueBubblePanel : Control
             AcceptEvent();
             MiddleClickRequested?.Invoke();
         }
+    }
+
+    /// <summary>선택지 세로 열 배치 여부(테스트·캡처 확인용).</summary>
+    public bool ChoiceColumnActive => _choicesActive && _choiceColumn is { Visible: true };
+
+    private void SyncChoiceButtons(string entryId, IReadOnlyList<GirlChatChoice>? choices, float scale)
+    {
+        string? key = choices is { Count: > 0 } ? $"{entryId}|{scale:0.00}|{choices.Count}" : null;
+        if (key == _choiceKey) return;
+        _choiceKey = key;
+        ClearChoiceButtons();
+        if (choices is not { Count: > 0 } || _choiceRow is null || _choiceColumn is null) return;
+
+        int fs = UiStyle.FontPx(10f, scale, 9);
+        foreach (var parent in new Container[] { _choiceRow, _choiceColumn })
+        {
+            foreach (var choice in choices)
+            {
+                string id = choice.Id;
+                var btn = new Button
+                {
+                    Text = choice.Label,
+                    FocusMode = FocusModeEnum.None,
+                    MouseFilter = MouseFilterEnum.Stop,
+                };
+                btn.AddThemeFontSizeOverride("font_size", fs);
+                btn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+                btn.AddThemeColorOverride("font_hover_color", Colors.White);
+                if (_choiceNormalStyle is not null) btn.AddThemeStyleboxOverride("normal", _choiceNormalStyle);
+                if (_choiceHoverStyle is not null)
+                {
+                    btn.AddThemeStyleboxOverride("hover", _choiceHoverStyle);
+                    btn.AddThemeStyleboxOverride("pressed", _choiceHoverStyle);
+                }
+                btn.Pressed += () =>
+                {
+                    AudioController.TryPlaySfx("ui_click");
+                    ChoiceSelected?.Invoke(id);
+                };
+                parent.AddChild(btn);
+                _choiceButtons.Add(btn);
+            }
+        }
+    }
+
+    private void SetChoiceLayout(bool useColumn)
+    {
+        if (_choiceRow is not null) _choiceRow.Visible = _choicesActive && !useColumn;
+        if (_choiceColumn is not null) _choiceColumn.Visible = _choicesActive && useColumn;
+    }
+
+    private void ClearChoiceButtons()
+    {
+        foreach (var btn in _choiceButtons)
+        {
+            if (!IsInstanceValid(btn)) continue;
+            // 같은 프레임 최소 크기 계산에 남지 않도록 바로 떼어 낸 뒤 해제한다.
+            btn.GetParent()?.RemoveChild(btn);
+            btn.QueueFree();
+        }
+        _choiceButtons.Clear();
     }
 }

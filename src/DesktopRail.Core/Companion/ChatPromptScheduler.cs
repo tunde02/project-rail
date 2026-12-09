@@ -30,13 +30,17 @@ public sealed class ChatPromptScheduler
     public double CooldownSeconds => _cooldownSec;
 
     /// <summary>실시간 델타만큼 간격을 줄이고, 다 되면 후보 중 하나를 대기시킨다. 부재·차고 중에는 멈춘다.</summary>
-    public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos)
+    public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos) =>
+        Update(dtSeconds, paused, catalog, () => ctx, todos);
+
+    /// <summary>문맥은 간격이 다 됐을 때만 만든다(매 프레임 승무원 목록 집합을 만들지 않기 위해서).</summary>
+    public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, Func<GirlChatContext> ctxFactory, IReadOnlyList<TodoItemSnapshot> todos)
     {
         if (HasPending || paused || dtSeconds <= 0.0) return false;
         _cooldownSec -= dtSeconds;
         if (_cooldownSec > 0.0) return false;
         _cooldownSec = RollInterval();
-        return Arm(catalog, ctx, todos);
+        return Arm(catalog, ctxFactory(), todos);
     }
 
     /// <summary>지금 바로 후보 하나를 대기시킨다(개발 캡처·시험용). 후보가 없으면 false.</summary>

@@ -41,6 +41,7 @@ public partial class ResourceTab : Control
     private GridContainer? _resGrid;
     private PanelContainer? _dailyPanel;
     private Label? _dailyLabel;
+    private Label? _lifetimeLabel;
     private StyleBoxFlat? _dailyStyle;
 
     private readonly PanelContainer[] _buffCards = new PanelContainer[4];
@@ -70,13 +71,14 @@ public partial class ResourceTab : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         _bgPanel = GetNodeOrNull<PanelContainer>("BgPanel");
-        _rootVBox = GetNodeOrNull<VBoxContainer>("BgPanel/RootVBox");
-        _buffHeader = GetNodeOrNull<Label>("BgPanel/RootVBox/BuffHeader");
-        _buffRow = GetNodeOrNull<HBoxContainer>("BgPanel/RootVBox/BuffRow");
-        _resHeader = GetNodeOrNull<Label>("BgPanel/RootVBox/ResHeader");
-        _resGrid = GetNodeOrNull<GridContainer>("BgPanel/RootVBox/ResGrid");
-        _dailyPanel = GetNodeOrNull<PanelContainer>("BgPanel/RootVBox/DailyReportPanel");
-        _dailyLabel = GetNodeOrNull<Label>("BgPanel/RootVBox/DailyReportPanel/DailyReportLabel");
+        _rootVBox = GetNodeOrNull<VBoxContainer>("BgPanel/BodyScroll/RootVBox");
+        _buffHeader = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/BuffHeader");
+        _buffRow = GetNodeOrNull<HBoxContainer>("BgPanel/BodyScroll/RootVBox/BuffRow");
+        _resHeader = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/ResHeader");
+        _resGrid = GetNodeOrNull<GridContainer>("BgPanel/BodyScroll/RootVBox/ResGrid");
+        _dailyPanel = GetNodeOrNull<PanelContainer>("BgPanel/BodyScroll/RootVBox/DailyReportPanel");
+        _dailyLabel = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox/DailyReportLabel");
+        _lifetimeLabel = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox/LifetimeLabel");
 
         if (_bgPanel is not null) _bgPanel.GuiInput += OnPassthroughGuiInput;
 
@@ -275,6 +277,11 @@ public partial class ResourceTab : Control
             _dailyLabel.AddThemeFontSizeOverride("font_size", smallFs);
             _dailyLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
         }
+        if (_lifetimeLabel is not null)
+        {
+            _lifetimeLabel.AddThemeFontSizeOverride("font_size", smallFs);
+            _lifetimeLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+        }
     }
 
     public void UpdateState(
@@ -339,6 +346,13 @@ public partial class ResourceTab : Control
         {
             var daily = session.DailyStats;
             _dailyLabel.Text = $"오늘의 운행 기록 ({daily.DateKey})  |  타자 {daily.KeystrokesToday:N0}타  ·  집중 주행 {daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분)  ·  정차 {daily.StopsToday}회";
+        }
+        if (_lifetimeLabel is not null)
+        {
+            // 정차 수·운행 거리는 TrainSimulation에서 직접 파생하고, 동반자 누적치만 LifetimeStats에서 읽는다(7.1절 단일 출처).
+            var life = session.LifetimeSnapshot;
+            _lifetimeLabel.Text = $"누적 운행 기록  |  타자 {life.TotalKeystrokes:N0}타  ·  집중 주행 {life.TotalFocusSessions:N0}회 ({life.TotalFocusMinutes:N0}분)  ·  " +
+                                  $"메모 완료 {life.TotalTodosCompleted:N0}개  ·  정차 {sim.TotalStops:N0}회  ·  주행 거리 {sim.TotalDistanceUnits:N1}구간";
         }
         double fuelBurn = sim.FuelBurnPerMin(engBuff);
         double fuelNet = fuelProd - fuelBurn;

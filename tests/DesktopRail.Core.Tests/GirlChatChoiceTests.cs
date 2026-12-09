@@ -40,7 +40,7 @@ public class GirlChatChoiceTests
         Id = id,
         AllowAsPrompt = true,
         Lines = new() { L("쉬었다 갈까요?") },
-        Choices = new() { C("rest"), C("memo", "open_todo") },
+        Choices = new() { C("rest"), C("focus", "start_focus") },
     };
 
     private static string Json(params string[] entries) =>
@@ -101,6 +101,8 @@ public class GirlChatChoiceTests
     [InlineData("""{ "id": "a", "lines": [ { "speaker": "girl", "text": "x" } ], "choices": [ { "id": "c1", "label": "1", "replyLines": [ { "speaker": "girl", "text": "{task}" } ] }, { "id": "c2", "label": "2", "replyLines": [ { "speaker": "girl", "text": "y" } ] } ] }""")]
     // 모르는 suggestedAction
     [InlineData("""{ "id": "a", "lines": [ { "speaker": "girl", "text": "x" } ], "choices": [ { "id": "c1", "label": "1", "suggestedAction": "launch_rocket", "replyLines": [ { "speaker": "girl", "text": "y" } ] }, { "id": "c2", "label": "2", "replyLines": [ { "speaker": "girl", "text": "y" } ] } ] }""")]
+    // 허용 토큰은 null·start_focus·complete_task뿐(open_todo는 쓰지 않는다)
+    [InlineData("""{ "id": "a", "lines": [ { "speaker": "girl", "text": "x" } ], "choices": [ { "id": "c1", "label": "1", "suggestedAction": "open_todo", "replyLines": [ { "speaker": "girl", "text": "y" } ] }, { "id": "c2", "label": "2", "replyLines": [ { "speaker": "girl", "text": "y" } ] } ] }""")]
     // complete_task인데 메모 대화가 아님
     [InlineData("""{ "id": "a", "lines": [ { "speaker": "girl", "text": "x" } ], "choices": [ { "id": "c1", "label": "1", "suggestedAction": "complete_task", "replyLines": [ { "speaker": "girl", "text": "y" } ] }, { "id": "c2", "label": "2", "replyLines": [ { "speaker": "girl", "text": "y" } ] } ] }""")]
     // 선택지 글자 수 초과

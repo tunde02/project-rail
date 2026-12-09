@@ -11,17 +11,21 @@ public partial class Main
 {
     public override void _Input(InputEvent e)
     {
+        // 메모 입력 중에는 키 입력을 단축키·디버그 키 처리로 넘기지 않는다(COMPANION_V2_TECH 5.2절, #9).
+        if (HandleTextInputKey(e)) return;
         // Stop Control 위 클릭에서도 툴팁 숨김과 사운드 패널 바깥 클릭 닫기가 일관되게 동작하도록 _Input에서 먼저 처리한다(교차 검토 1-8).
         if (e is not InputEventMouseButton { Pressed: true } mb) return;
         _tooltip.Hide();
         // 교차 검토 #3: _Input의 mb.Position은 뷰포트 좌표, _soundPanel.GetGlobalRect()는 CanvasLayer 기준 좌표이므로 오프셋을 보정한다.
         Vector2 layerMouse = mb.Position - new Vector2(0, _canvasOffsetY);
+        HandleTextInputOutsideClick(layerMouse);
         if (_soundPanel is { IsOpen: true } && !_soundPanel.GetGlobalRect().HasPoint(layerMouse))
             _soundPanel.Close();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (_isTextInputFocused && e is InputEventKey) return;
         // 교차 검토 #4: Node2D의 _UnhandledInput은 뷰포트 좌표를 받으므로 Main.Position 오프셋을 역적용한다.
         if (_canvasOffsetY != 0)
             e = MakeInputLocal(e);

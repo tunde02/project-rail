@@ -87,6 +87,7 @@ public partial class Main
 
         // 0) 상호작용
         _viewMenu.AddItem("태엽 소녀와 대화하기", (int)ViewMenuId.TalkToGirl);
+        _viewMenu.AddItem("메모 열기/닫기", ViewMenuTodoMemoId);
         _viewMenu.AddSubmenuNodeItem("집중 주행 (포모도로)", _focusMenu, (int)ViewMenuId.FocusSubmenu);
         _viewMenu.AddSeparator();
         // 1) 뷰 모드 전환
@@ -590,6 +591,7 @@ public partial class Main
 
     private void OnViewMenu(long id)
     {
+        if (id == ViewMenuTodoMemoId) { ToggleTodoPanel(); return; }
         switch ((ViewMenuId)id)
         {
             case ViewMenuId.TalkToGirl:

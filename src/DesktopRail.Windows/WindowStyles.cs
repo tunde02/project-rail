@@ -127,6 +127,16 @@ public static class WindowStyles
 
     public static IntPtr GetForegroundWindow() => Native.GetForegroundWindow();
 
+    /// <summary>
+    /// 메모 입력처럼 키보드가 꼭 필요한 순간에만 이 창을 포그라운드로 올린다(COMPANION_V2_TECH 5.2절).
+    /// NOACTIVATE 등 확장 스타일은 바꾸지 않는다. 포그라운드 잠금으로 거부되면 false.
+    /// </summary>
+    public static bool SetForeground(IntPtr hwnd) => hwnd != IntPtr.Zero && Native.SetForegroundWindow(hwnd);
+
+    /// <summary>입력 종료 후 포커스를 되돌려 줄 창으로 아직 쓸 수 있는지(존재하고 보이는지).</summary>
+    public static bool IsValidForegroundTarget(IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && Native.IsWindow(hwnd) && Native.IsWindowVisible(hwnd);
+
     public static bool IsWindowInCurrentProcess(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return false;

@@ -254,6 +254,7 @@ public partial class Main
             _session.Simulation.CabinQueueProcessed -= OnCabinQueueProcessed;
             _session.Story.StateMutated -= OnStoryStateMutated;
         }
+        TeardownCompanionUi();
         TeardownControlUi();
         _sessionEndSaveSignal.Dispose();
         ArtAssets.ClearCache();

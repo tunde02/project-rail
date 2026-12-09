@@ -17,6 +17,15 @@ public sealed record MilestoneDef
     public long Threshold { get; init; }
     /// <summary>스탬프를 열었을 때 재생하는 짧은 에피소드 대사(3~6줄, Gemini 작성·Claude 교차 검토).</summary>
     public List<DialogueLine> Episode { get; init; } = new();
+    /// <summary>
+    /// 「기쁨」 해금 전에 달성했을 때 보여 줄 무표정 말투판(선택, core 게이트만, 3~6줄).
+    /// 없으면 해금 전에도 Episode를 쓴다. 저장(UnlockedMilestones)과는 무관한 표시 전용.
+    /// </summary>
+    public List<DialogueLine>? EpisodeBeforeJoy { get; init; }
+
+    /// <summary>지금 보여 줄 에피소드: 해금 전이고 해금 전 말투판이 있으면 그것, 아니면 기본 에피소드.</summary>
+    public IReadOnlyList<DialogueLine> EpisodeFor(bool joyUnlocked) =>
+        !joyUnlocked && EpisodeBeforeJoy is { Count: > 0 } ? EpisodeBeforeJoy : Episode;
 }
 
 /// <summary>milestones.json 루트.</summary>
@@ -65,6 +74,15 @@ public sealed class MilestoneCatalog
     };
 
     public const int MaxEpisodeLines = 6;
+    public const int MinEpisodeBeforeJoyLines = 3;
+
+    /// <summary>해금 전 말투판에 허용하는 화자별 mood(girl은 무표정·미소, scientist는 따뜻함·냉소).</summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> EpisodeBeforeJoyMoods =
+        new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+        {
+            ["girl"] = new HashSet<string>(StringComparer.Ordinal) { "neutral", "smile" },
+            ["scientist"] = new HashSet<string>(StringComparer.Ordinal) { "warm", "cynical" },
+        };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -137,6 +155,26 @@ public sealed class MilestoneCatalog
                 if (line is null || string.IsNullOrWhiteSpace(line.Speaker) || string.IsNullOrWhiteSpace(line.Text))
                     throw new InvalidDataException($"Milestone '{m.Id}' has an empty episode speaker or text.");
             }
+            if (m.EpisodeBeforeJoy is not null)
+                ValidateEpisodeBeforeJoy(m);
+        }
+    }
+
+    private static void ValidateEpisodeBeforeJoy(MilestoneDef m)
+    {
+        var lines = m.EpisodeBeforeJoy!;
+        if (m.FeatureGate != GateCore)
+            throw new InvalidDataException($"Milestone '{m.Id}' episodeBeforeJoy is only allowed for the core gate.");
+        if (lines.Count < MinEpisodeBeforeJoyLines || lines.Count > MaxEpisodeLines)
+            throw new InvalidDataException($"Milestone '{m.Id}' episodeBeforeJoy must have {MinEpisodeBeforeJoyLines}~{MaxEpisodeLines} lines.");
+        foreach (var line in lines)
+        {
+            if (line is null || string.IsNullOrWhiteSpace(line.Text))
+                throw new InvalidDataException($"Milestone '{m.Id}' has an empty episodeBeforeJoy line.");
+            if (!EpisodeBeforeJoyMoods.TryGetValue(line.Speaker ?? "", out var moods))
+                throw new InvalidDataException($"Milestone '{m.Id}' episodeBeforeJoy speaker '{line.Speaker}' must be girl or scientist.");
+            if (line.Mood is null || !moods.Contains(line.Mood))
+                throw new InvalidDataException($"Milestone '{m.Id}' episodeBeforeJoy mood '{line.Mood}' is not allowed for '{line.Speaker}'.");
         }
     }
 

@@ -71,6 +71,56 @@ public class MilestoneTests
         Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(Make(ok.Replace("[ { \"speaker\": \"girl\", \"text\": \"x\" } ]", "[]"))));
     }
 
+    private static string BeforeJoyJson(string gate, string beforeJoyLines) =>
+        "{ \"schemaVersion\": 1, \"milestones\": [ { \"id\": \"a\", \"featureGate\": \"" + gate + "\", \"title\": \"t\", \"metric\": \"keystrokes\", \"threshold\": 1, " +
+        "\"episode\": [ { \"speaker\": \"girl\", \"mood\": \"smile\", \"text\": \"after\" } ], \"episodeBeforeJoy\": [" + beforeJoyLines + "] } ] }";
+
+    private static string BjLine(string speaker, string? mood, string text = "x") =>
+        mood is null
+            ? "{ \"speaker\": \"" + speaker + "\", \"text\": \"" + text + "\" }"
+            : "{ \"speaker\": \"" + speaker + "\", \"mood\": \"" + mood + "\", \"text\": \"" + text + "\" }";
+
+    private static string BjLines(params string[] lines) => string.Join(",", lines);
+
+    [Fact]
+    public void EpisodeBeforeJoy_IsShownOnlyBeforeJoyUnlock()
+    {
+        var catalog = MilestoneCatalog.LoadFromJson(BeforeJoyJson("core",
+            BjLines(BjLine("girl", "neutral", "before1"), BjLine("scientist", "cynical", "before2"), BjLine("girl", "smile", "before3"))));
+        var m = catalog.FindById("a")!;
+        Assert.Equal(new[] { "before1", "before2", "before3" }, m.EpisodeFor(joyUnlocked: false).Select(l => l.Text));
+        Assert.Equal(new[] { "after" }, m.EpisodeFor(joyUnlocked: true).Select(l => l.Text));
+
+        // 해금 전 말투판이 없으면 해금 전에도 기본 에피소드
+        const string plain = """{ "schemaVersion": 1, "milestones": [ { "id": "b", "featureGate": "core", "title": "t", "metric": "keystrokes", "threshold": 1, "episode": [ { "speaker": "girl", "text": "after" } ] } ] }""";
+        var p = MilestoneCatalog.LoadFromJson(plain).FindById("b")!;
+        Assert.Null(p.EpisodeBeforeJoy);
+        Assert.Equal(new[] { "after" }, p.EpisodeFor(joyUnlocked: false).Select(l => l.Text));
+    }
+
+    [Fact]
+    public void EpisodeBeforeJoy_ValidatesGateLineCountSpeakerAndMood()
+    {
+        string three = BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("scientist", "warm"));
+        MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", three));
+        MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(Enumerable.Repeat(BjLine("girl", "smile"), 6).ToArray())));
+
+        // core 게이트에만 허용
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("weather", three)));
+        // 3~6줄(빈 목록 포함)
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", "")));
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral")))));
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(Enumerable.Repeat(BjLine("girl", "neutral"), 7).ToArray()))));
+        // 화자는 girl·scientist만
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("narrator", "neutral")))));
+        // girl은 neutral·smile, scientist는 warm·cynical, mood 생략 불가
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("girl", "warm")))));
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("scientist", "smile")))));
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("girl", null)))));
+        // 빈 본문
+        Assert.Throws<InvalidDataException>(() => MilestoneCatalog.LoadFromJson(BeforeJoyJson("core", BjLines(BjLine("girl", "neutral"), BjLine("girl", "neutral"), BjLine("girl", "neutral", " ")))));
+    }
+
     [Fact]
     public void RuntimeProgress_GrantsWithEventAndUnseenBadge()
     {

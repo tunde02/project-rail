@@ -632,11 +632,11 @@
           ]
         },
         {
-          "id": "memo",
-          "label": "메모 볼래",
-          "suggestedAction": "open_todo",
+          "id": "focus",
+          "label": "집중할래",
+          "suggestedAction": "start_focus",
           "replyLines": [
-            { "speaker": "girl", "mood": "smile", "text": "[초안] 메모장을 열어 드릴게요." }
+            { "speaker": "girl", "mood": "smile", "text": "[초안] 집중 주행을 시작할게요." }
           ]
         }
       ]
