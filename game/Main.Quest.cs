@@ -286,9 +286,10 @@ public partial class Main
     {
         AudioController.TryPlaySfx("coin");
         var parts = new List<string>(3);
-        if (r.Coins > 0) parts.Add($"금화 +{r.Coins:0}");
-        if (r.FuelAdded > 0) parts.Add($"연료 +{r.FuelAdded:0.#}");
-        if (r.Gears > 0) parts.Add($"톱니 +{r.Gears:0.#}");
+        if (r.Coins >= 0.5) parts.Add($"금화 +{r.Coins:N0}");
+        if (r.FuelAdded >= 0.05) parts.Add($"연료 +{r.FuelAdded:0.#}");
+        else if (r.Def.Reward.FuelRatio > 0) parts.Add("연료 탱크 가득");
+        if (r.Gears >= 0.05) parts.Add($"톱니 +{r.Gears:0.#}");
         string reward = parts.Count > 0 ? $" ({string.Join(" · ", parts)})" : "";
         string note = string.IsNullOrWhiteSpace(r.Def.CompletionNote) ? "" : $" {r.Def.CompletionNote}";
         ShowStatusToast($"의뢰 「{r.Def.Title}」 완료{reward}.{note}", _clock.Elapsed.TotalSeconds, 6.0);

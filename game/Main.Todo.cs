@@ -367,7 +367,9 @@ public partial class Main
     {
         bool panelExpanded = _state == DockState.Expanded && IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
         bool bubbleShown = _bubblePanel is { Visible: true };
-        bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown;
+        bool anyDockedPopupOpen = _state == DockState.Docked &&
+            ((_todoPanel?.IsOpen ?? false) || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));
+        bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown && !anyDockedPopupOpen;
 
         Rect2 dock;
         float width;

@@ -2,279 +2,392 @@
   "schemaVersion": 1,
   "quests": [
     {
-      "id": "quest_keys_letter",
+      "id": "q_key_stenographer",
       "kind": "keystrokes",
-      "title": "[초안] 편지 대필",
-      "passengerName": "[초안] 우체부",
+      "title": "속기사의 마감 박자",
+      "passengerName": "속기사 헨리",
       "portraitKey": null,
-      "description": "[초안] 손이 다쳐 편지를 못 쓴대요. 타자 800번만 대신 두드려 주세요.",
-      "target": 800,
+      "description": "다음 역에 내리기 전에 속기 원본을 정서해야 합니다. 일정한 타자 소리가 들리면 속도가 붙을 것 같군요.",
+      "target": 350,
       "maxDurationMinutes": 30,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 12, "fixedCoins": 0, "fuelRatio": 0, "gears": 10 },
+      "reward": {
+        "coinsMinutes": 12.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 0.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 우체부가 편지 봉투에 밀랍 도장을 꾹 눌렀어요."
+      "completionNote": "덕분에 마감 전에 정서를 마쳤습니다! 감사의 뜻으로 사례를 남깁니다."
     },
     {
-      "id": "quest_keys_ledger",
+      "id": "q_key_typesetter",
       "kind": "keystrokes",
-      "title": "[초안] 장부 정리",
-      "passengerName": "[초안] 상인",
+      "title": "활판 인쇄공의 교정",
+      "passengerName": "인쇄공 아델",
       "portraitKey": null,
-      "description": "[초안] 밀린 장부가 산더미래요. 타자 1500번이면 다 옮길 수 있대요.",
-      "target": 1500,
+      "description": "조판 교정표를 훑는 동안 곁에서 경쾌한 타자 박자가 이어지면 졸지 않고 끝낼 수 있겠어요.",
+      "target": 800,
       "maxDurationMinutes": 45,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 0, "fuelRatio": 0.3, "gears": 15 },
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.30,
+        "gears": 0.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 상인이 고맙다며 연료통 하나를 실어 주었어요."
+      "completionNote": "오탈자 하나 없이 교정을 마쳤어요. 감사의 뜻으로 예비 연료를 보탭니다."
     },
     {
-      "id": "quest_focus_study",
+      "id": "q_focus_watchmaker",
       "kind": "focusSession",
-      "title": "[초안] 시험 공부",
-      "passengerName": "[초안] 수습 기관사",
+      "title": "정밀 태엽 조립 시간",
+      "passengerName": "시계공 오토",
       "portraitKey": null,
-      "description": "[초안] 자격 시험 전날이래요. 집중 주행 한 번만 함께 달려 달래요.",
+      "description": "미세 태엽을 맞추는 동안 흔들림 없는 리듬이 필요하오. 집중 주행 한 구간을 함께 달려 주시겠소?",
       "target": 1,
       "maxDurationMinutes": 60,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 15, "fixedCoins": 0, "fuelRatio": 0, "gears": 15 },
+      "reward": {
+        "coinsMinutes": 15.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 12.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 수습 기관사가 공책을 덮고 크게 기지개를 켰어요."
+      "completionNote": "한 치의 어긋남도 없이 맞물렸구려. 공방에 보탤 정밀 톱니와 사례를 드리겠소."
     },
     {
-      "id": "quest_focus_knit",
+      "id": "q_focus_cartographer",
       "kind": "focusSession",
-      "title": "[초안] 뜨개질 마감",
-      "passengerName": "[초안] 할머니",
+      "title": "선로 측량 제도",
+      "passengerName": "측량사 칼",
       "portraitKey": null,
-      "description": "[초안] 손주 목도리를 오늘 끝내고 싶대요. 조용히 한 구간만 달려요.",
+      "description": "선로 곡률 도면을 그리는 동안 차분히 몰입할 시간이 필요합니다. 집중 주행 한 회를 부탁드립니다.",
       "target": 1,
-      "maxDurationMinutes": 50,
+      "maxDurationMinutes": 60,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 0, "fuelRatio": 0.25, "gears": 20 },
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.35,
+        "gears": 0.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 할머니가 완성한 목도리를 두 손으로 펼쳐 보였어요."
+      "completionNote": "선이 반듯하게 떨어졌습니다. 감사의 뜻으로 예비 연료를 보태 드리지요."
     },
     {
-      "id": "quest_deliver_gears_clock",
+      "id": "q_deliver_gears_coins",
       "kind": "deliverResource",
-      "title": "[초안] 시계 수리",
-      "passengerName": "[초안] 시계공",
+      "title": "예비 황동 톱니 급구",
+      "passengerName": "수리공 펠릭스",
       "portraitKey": null,
-      "description": "[초안] 고장 난 탑시계를 고치려면 톱니 20개가 필요하대요.",
-      "target": 1,
-      "maxDurationMinutes": 40,
-      "minSection": 0,
-      "weatherKind": null,
-      "deliverResource": "gears",
-      "deliverAmount": 20,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 28, "fuelRatio": 0, "gears": 0 },
-      "storyLines": null,
-      "storyChoices": null,
-      "completionNote": "[초안] 시계공이 톱니를 끼우자 탑시계가 다시 째깍거려요."
-    },
-    {
-      "id": "quest_deliver_gears_toy",
-      "kind": "deliverResource",
-      "title": "[초안] 태엽 장난감",
-      "passengerName": "[초안] 꼬마",
-      "portraitKey": null,
-      "description": "[초안] 망가진 태엽 강아지에 톱니 30개를 넣어 주고 싶대요.",
+      "description": "승강장 시계 수리에 쓸 황동 톱니 20개가 급합니다. 나눠 주시면 바로 28금화를 드리죠.",
       "target": 1,
       "maxDurationMinutes": 30,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "gears",
-      "deliverAmount": 30,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 40, "fuelRatio": 0, "gears": 0 },
+      "deliverAmount": 20.0,
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 28.0,
+        "fuelRatio": 0.0,
+        "gears": 0.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 태엽 강아지가 꼬리를 흔들며 객차를 한 바퀴 돌았어요."
+      "completionNote": "규격이 딱 맞습니다! 약속한 28금화를 바로 드립니다."
     },
     {
-      "id": "quest_deliver_fuel_lamp",
+      "id": "q_deliver_fuel_gears",
       "kind": "deliverResource",
-      "title": "[초안] 등대 연료",
-      "passengerName": "[초안] 등대지기",
+      "title": "온실 난로용 연료 나눔",
+      "passengerName": "약초상 노라",
       "portraitKey": null,
-      "description": "[초안] 등대 불이 꺼지기 직전이래요. 연료 30%를 나눠 줄 수 있을까요?",
+      "description": "온실 약초 상자를 데울 연료가 모자랍니다. 연료 40%를 나눠 주시면 모아 둔 톱니를 드릴게요.",
       "target": 1,
       "maxDurationMinutes": 30,
       "minSection": 0,
       "weatherKind": null,
       "deliverResource": "fuel",
-      "deliverAmount": 0.3,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 10, "fuelRatio": 0, "gears": 3 },
+      "deliverAmount": 0.40,
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 7.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 멀리 언덕 위 등대에 다시 노란 불이 켜졌어요."
+      "completionNote": "약초가 시들지 않겠어요. 고마운 마음을 담아 톱니 7개를 드립니다."
     },
     {
-      "id": "quest_deliver_fuel_bakery",
+      "id": "q_deliver_fuel_coins",
       "kind": "deliverResource",
-      "title": "[초안] 빵집 화덕",
-      "passengerName": "[초안] 제빵사",
+      "title": "난방용 석탄 급매입",
+      "passengerName": "상인 빅토르",
       "portraitKey": null,
-      "description": "[초안] 새벽 빵을 구울 화덕 연료가 모자라요. 연료 40%면 충분하대요.",
-      "target": 1,
-      "maxDurationMinutes": 40,
-      "minSection": 0,
-      "weatherKind": null,
-      "deliverResource": "fuel",
-      "deliverAmount": 0.4,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 2, "fuelRatio": 0, "gears": 8 },
-      "storyLines": null,
-      "storyChoices": null,
-      "completionNote": "[초안] 객차 안까지 갓 구운 빵 냄새가 솔솔 풍겨 와요."
-    },
-    {
-      "id": "quest_story_umbrella",
-      "kind": "listenStory",
-      "title": "[초안] 잃어버린 우산",
-      "passengerName": "[초안] 신사",
-      "portraitKey": null,
-      "description": "[초안] 창가 신사가 잃어버린 우산 이야기를 들려주고 싶대요.",
-      "target": 1,
-      "maxDurationMinutes": 30,
-      "minSection": 0,
-      "weatherKind": null,
-      "deliverResource": "none",
-      "deliverAmount": 0,
-      "reward": { "coinsMinutes": 8, "fixedCoins": 0, "fuelRatio": 0, "gears": 5 },
-      "storyLines": [
-        { "speaker": "passenger", "speakerName": "[초안] 신사", "text": "[초안] 젊을 때 비 오는 역에서 우산을 두고 내린 적이 있지요." },
-        { "speaker": "passenger", "speakerName": "[초안] 신사", "text": "[초안] 다음 날 찾으러 갔더니 누가 손잡이에 쪽지를 묶어 두었더군요." },
-        { "speaker": "passenger", "speakerName": "[초안] 신사", "text": "[초안] '덕분에 비를 피했어요. 돌려드립니다.' 그 한 줄이었소." },
-        { "speaker": "girl", "mood": "smile", "text": "[초안] 우산이 두 사람을 지켜 준 셈이네요." }
-      ],
-      "storyChoices": [
-        {
-          "id": "warm",
-          "label": "[초안] 따뜻하네요",
-          "replyLines": [ { "speaker": "passenger", "speakerName": "[초안] 신사", "text": "[초안] 그래서 나도 우산을 하나 더 들고 다닌다오." } ],
-          "suggestedAction": null
-        },
-        {
-          "id": "who",
-          "label": "[초안] 누구였을까요",
-          "replyLines": [ { "speaker": "passenger", "speakerName": "[초안] 신사", "text": "[초안] 끝내 몰랐지만, 모르는 편이 더 좋은 이야기도 있지요." } ],
-          "suggestedAction": null
-        }
-      ],
-      "completionNote": "[초안] 신사가 모자를 살짝 들어 인사하고 창밖을 바라봐요."
-    },
-    {
-      "id": "quest_story_lighthouse",
-      "kind": "listenStory",
-      "title": "[초안] 첫 기차 여행",
-      "passengerName": "[초안] 소년",
-      "portraitKey": null,
-      "description": "[초안] 처음 기차를 탄 소년이 오늘 본 것을 자랑하고 싶대요.",
+      "description": "난방용 석탄이 급히 필요하오. 연료 35%를 나눠 주면 시세보다 덜 쳐 주지만 바로 18금화를 드리지.",
       "target": 1,
       "maxDurationMinutes": 25,
       "minSection": 0,
       "weatherKind": null,
+      "deliverResource": "fuel",
+      "deliverAmount": 0.35,
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 18.0,
+        "fuelRatio": 0.0,
+        "gears": 0.0
+      },
+      "storyLines": null,
+      "storyChoices": null,
+      "completionNote": "화력이 좋겠군. 약속한 18금화, 깔끔하게 치렀소."
+    },
+    {
+      "id": "q_story_old_ticket",
+      "kind": "listenStory",
+      "title": "색 바랜 첫 승차권",
+      "passengerName": "은퇴 역무원 길버트",
+      "portraitKey": null,
+      "description": "오래 간직해 온 종이 승차권이 하나 있습니다. 잠깐 옛이야기를 들어 주시겠습니까?",
+      "target": 1,
+      "maxDurationMinutes": 30,
+      "minSection": 0,
+      "weatherKind": null,
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 0, "fuelRatio": 0.15, "gears": 8 },
+      "reward": {
+        "coinsMinutes": 10.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 10.0
+      },
       "storyLines": [
-        { "speaker": "passenger", "speakerName": "[초안] 소년", "text": "[초안] 아까 굴뚝 연기가 구름이랑 똑같은 모양이었어요!" },
-        { "speaker": "passenger", "speakerName": "[초안] 소년", "text": "[초안] 고가선 아래로 마을이 장난감처럼 작게 보였고요." },
-        { "speaker": "passenger", "speakerName": "[초안] 소년", "text": "[초안] 다음엔 꼭 맨 앞 칸에 타 볼 거예요." }
+        {
+          "speaker": "passenger",
+          "speakerName": "은퇴 역무원 길버트",
+          "text": "이 선로가 처음 놓이던 해에 찍힌 종이 승차권입니다."
+        },
+        {
+          "speaker": "passenger",
+          "speakerName": "은퇴 역무원 길버트",
+          "text": "그땐 증기 소리가 시끄럽다며 다들 귀를 막고 다녔죠."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "지금은 그 소리 들으려고 창가에 앉는 분도 많아요!"
+        },
+        {
+          "speaker": "passenger",
+          "speakerName": "은퇴 역무원 길버트",
+          "text": "허허, 세월이 참 묘하죠. 두 분은 어떤 소리가 제일 좋으십니까?"
+        }
       ],
       "storyChoices": [
         {
-          "id": "promise",
-          "label": "[초안] 꼭 타 보렴",
-          "replyLines": [ { "speaker": "passenger", "speakerName": "[초안] 소년", "text": "[초안] 네! 그때는 기관사 아저씨께 인사도 할래요." } ],
+          "id": "choice_rail",
+          "label": "선로 이음매 박자",
+          "replyLines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "은퇴 역무원 길버트",
+              "text": "역시 철도 사람 귀는 다르군요. 일정한 박자만큼 든든한 게 없죠."
+            },
+            {
+              "speaker": "scientist",
+              "mood": "warm",
+              "text": "그 박자가 흔들리지 않게 유지하는 게 기관차 만드는 재미지."
+            }
+          ],
           "suggestedAction": null
         },
         {
-          "id": "cloud",
-          "label": "[초안] 무슨 모양?",
-          "replyLines": [ { "speaker": "passenger", "speakerName": "[초안] 소년", "text": "[초안] 고래요! 꼬리까지 있는 커다란 고래!" } ],
-          "suggestedAction": null
-        },
-        {
-          "id": "nod",
-          "label": "[초안] 고개 끄덕이기",
-          "replyLines": [ { "speaker": "girl", "mood": "smile", "text": "[초안] 저도 처음엔 창문에서 눈을 못 뗐어요." } ],
+          "id": "choice_whistle",
+          "label": "역마다 울리는 기적",
+          "replyLines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "은퇴 역무원 길버트",
+              "text": "아, 멀리서 기적이 들리면 승강장 공기가 확 살아났지요."
+            },
+            {
+              "speaker": "girl",
+              "mood": "smile",
+              "text": "다음 역에 닿을 때 종소리와 기적이 제일 반가워요!"
+            }
+          ],
           "suggestedAction": null
         }
       ],
-      "completionNote": "[초안] 소년이 창문에 손바닥을 대고 바깥 풍경을 눈에 담아요."
+      "completionNote": "옛 이야기를 들어 주셔서 고맙습니다. 작은 톱니 꾸러미를 두고 가겠습니다."
     },
     {
-      "id": "quest_witness_rain",
-      "kind": "witnessWeather",
-      "title": "[초안] 빗소리 듣기",
-      "passengerName": "[초안] 시인",
+      "id": "q_story_viaduct_violin",
+      "kind": "listenStory",
+      "title": "종탑 아래 거리의 악사",
+      "passengerName": "바이올리니스트 소피",
       "portraitKey": null,
-      "description": "[초안] 가랑비 소리를 30초만 함께 들어 달래요. 시가 떠오를 것 같대요.",
-      "target": 30,
-      "maxDurationMinutes": 60,
+      "description": "광장에서 밤 연주를 마치고 돌아가는 길이에요. 제 연주에 얽힌 짧은 이야기 하나 들어 주실래요?",
+      "target": 1,
+      "maxDurationMinutes": 30,
+      "minSection": 0,
+      "weatherKind": null,
+      "deliverResource": "none",
+      "deliverAmount": 0,
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.25,
+        "gears": 0.0
+      },
+      "storyLines": [
+        {
+          "speaker": "passenger",
+          "speakerName": "바이올리니스트 소피",
+          "text": "옛 종탑 광장에서 밤마다 연주하고 돌아가는 길이에요."
+        },
+        {
+          "speaker": "passenger",
+          "speakerName": "바이올리니스트 소피",
+          "text": "바람 센 날엔 활이 떨리지만, 멀리 지나가는 열차 불빛이 박자를 잡아 줘요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "그 불빛 중에 우리 열차도 있었다면 좋겠어요! 메트로놈처럼요."
+        },
+        {
+          "speaker": "passenger",
+          "speakerName": "바이올리니스트 소피",
+          "text": "언젠가 광장에서 다시 만나면 어떤 느낌의 곡을 들려드릴까요?"
+        }
+      ],
+      "storyChoices": [
+        {
+          "id": "choice_calm",
+          "label": "잔잔한 밤의 선율",
+          "replyLines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "바이올리니스트 소피",
+              "text": "밤공기에 번지는 느린 곡이죠? 창문 너머로 은은하게 닿도록 켜 볼게요."
+            },
+            {
+              "speaker": "scientist",
+              "mood": "warm",
+              "text": "시끄럽지 않다면 야간 주행 배경으로 나쁘지 않겠군."
+            }
+          ],
+          "suggestedAction": null
+        },
+        {
+          "id": "choice_lively",
+          "label": "경쾌한 행진곡",
+          "replyLines": [
+            {
+              "speaker": "passenger",
+              "speakerName": "바이올리니스트 소피",
+              "text": "기관차 바퀴 소리에 맞춰 경쾌하게요! 승강장까지 신이 나겠어요."
+            },
+            {
+              "speaker": "girl",
+              "mood": "smile",
+              "text": "그 곡이 들리면 저도 모르게 발박자를 맞출 것 같아요!"
+            }
+          ],
+          "suggestedAction": null
+        }
+      ],
+      "completionNote": "기분 좋은 대화였어요. 다음 정류장까지 넉넉히 달리시라고 예비 연료를 보탤게요."
+    },
+    {
+      "id": "q_weather_light_rain",
+      "kind": "witnessWeather",
+      "title": "빗소리에 담는 수채화",
+      "passengerName": "화가 엘렌",
+      "portraitKey": null,
+      "description": "가랑비가 객차 지붕을 적시는 풍경을 수채로 담고 싶습니다. 창밖 가랑비를 15초만 함께 감상해 주세요.",
+      "target": 15,
+      "maxDurationMinutes": 50,
       "minSection": 0,
       "weatherKind": "lightRain",
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 10, "fixedCoins": 0, "fuelRatio": 0, "gears": 12 },
+      "reward": {
+        "coinsMinutes": 16.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 15.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 시인이 젖은 창에 손가락으로 시 한 줄을 적었어요."
+      "completionNote": "빗방울 번지는 색감을 딱 잡았습니다! 감사의 사례를 받아 주세요."
     },
     {
-      "id": "quest_witness_fireflies",
+      "id": "q_weather_fireflies",
       "kind": "witnessWeather",
-      "title": "[초안] 반딧불이 구경",
-      "passengerName": "[초안] 화가",
+      "title": "반딧불이 궤적 채집",
+      "passengerName": "채집가 이리스",
       "portraitKey": null,
-      "description": "[초안] 반딧불이를 20초만 바라보면 그림 색을 정할 수 있대요.",
-      "target": 20,
-      "maxDurationMinutes": 60,
+      "description": "선로 위로 반딧불이가 날아드는 장면을 기록하고 싶어요. 반딧불이 기상을 15초 동안 함께 지켜봐 주세요.",
+      "target": 15,
+      "maxDurationMinutes": 50,
       "minSection": 0,
       "weatherKind": "fireflies",
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 0, "fixedCoins": 0, "fuelRatio": 0.3, "gears": 12 },
+      "reward": {
+        "coinsMinutes": 0.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.35,
+        "gears": 0.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 화가가 연두색 물감을 붓에 듬뿍 묻혔어요."
+      "completionNote": "불빛 궤적이 선명하게 남았어요! 감사의 뜻으로 예비 연료를 보태 드릴게요."
     },
     {
-      "id": "quest_witness_meteor",
+      "id": "q_weather_meteor",
       "kind": "witnessWeather",
-      "title": "[초안] 별똥별 소원",
-      "passengerName": "[초안] 천문학자",
+      "title": "별똥별 궤적 관측",
+      "passengerName": "천문학생 베라",
       "portraitKey": null,
-      "description": "[초안] 별똥별을 40초 동안 같이 세어 주면 소원을 빌겠대요.",
-      "target": 40,
+      "description": "밤하늘을 가르는 별똥별의 각도를 재야 합니다. 별똥별 기상을 12초 이상 함께 관측해 주시겠어요?",
+      "target": 12,
       "maxDurationMinutes": 60,
       "minSection": 0,
       "weatherKind": "meteorShower",
       "deliverResource": "none",
       "deliverAmount": 0,
-      "reward": { "coinsMinutes": 18, "fixedCoins": 0, "fuelRatio": 0, "gears": 10 },
+      "reward": {
+        "coinsMinutes": 20.0,
+        "fixedCoins": 0.0,
+        "fuelRatio": 0.0,
+        "gears": 18.0
+      },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "[초안] 천문학자가 수첩에 별똥별 개수를 또박또박 적었어요."
+      "completionNote": "관측 좌표가 완벽합니다! 공방 정비에 쓰실 톱니와 사례를 드립니다."
     }
   ]
 }

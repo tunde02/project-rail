@@ -104,6 +104,10 @@ public partial class MediumOverlay : Control
             _questBadge.Pressed -= OnQuestBadgePressed;
             _questBadge.GuiInput -= OnAlertGuiInput;
         }
+        _questBadgeStyle?.Dispose();
+        _questBadgeStyle = null;
+        _questBadgeHoverStyle?.Dispose();
+        _questBadgeHoverStyle = null;
     }
 
     public void ApplyScale(float scale)

@@ -192,15 +192,15 @@ public partial class Main
         }
 
         Sim.GrantResources(0, 40);
-        Accept("quest_focus_study");
-        Accept("quest_focus_knit");
-        Accept("quest_keys_letter");
-        Accept("quest_keys_ledger");
-        _session.RecordDailyKeystrokes(800, utcNow);
+        Accept("q_focus_watchmaker");
+        Accept("q_focus_cartographer");
+        Accept("q_key_stenographer");
+        Accept("q_key_typesetter");
+        _session.RecordDailyKeystrokes(350, utcNow);
         _session.RecordDailyKeystrokes(420, utcNow);
-        Accept("quest_deliver_gears_clock");
-        string? storyId = Accept("quest_story_umbrella");
-        _session.ForceOfferQuest("quest_witness_meteor");
+        Accept("q_deliver_gears_coins");
+        string? storyId = Accept("q_story_old_ticket");
+        _session.ForceOfferQuest("q_weather_meteor");
         return storyId;
     }
 
