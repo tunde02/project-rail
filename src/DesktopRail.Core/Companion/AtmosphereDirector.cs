@@ -158,7 +158,7 @@ public static class AtmosphereDirector
     public static AtmosphereTint Evaluate(string skyTimeMode, double localHours, bool isCompanionUnlocked)
     {
         if (!isCompanionUnlocked
-            || !string.Equals(skyTimeMode, CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase))
+            || !CompanionStateSnapshot.IsCyclingSkyMode(skyTimeMode))
         {
             return AtmosphereTint.NeutralTwilight;
         }

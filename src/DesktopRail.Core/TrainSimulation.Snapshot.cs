@@ -45,6 +45,11 @@ public sealed partial class TrainSimulation
             QueuedCabinZones = _queuedCabinZones.ToList(),
             Crew = crew,
             LastArrival = LastArrival,
+            TotalDistanceUnits = SnapshotJson.SanitizeNonNegative(TotalDistanceUnits),
+            StallElapsedSeconds = SnapshotJson.SanitizeNonNegative(StallElapsedSeconds),
+            CurrentStallReason = CurrentStallReason,
+            OverloadRemainingSeconds = SnapshotJson.SanitizeNonNegative(OverloadRemainingSeconds),
+            PendingTunedWeather = PendingTunedWeather,
         };
     }
 
@@ -80,6 +85,11 @@ public sealed partial class TrainSimulation
             PendingOfflineCoins = SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineCoins),
             PendingOfflineSeconds = Math.Min(EconomyRules.OfflineMaxSeconds, SnapshotJson.SanitizeNonNegative(snapshot.PendingOfflineSeconds)),
             LastArrival = snapshot.LastArrival,
+            TotalDistanceUnits = SnapshotJson.SanitizeNonNegative(snapshot.TotalDistanceUnits),
+            StallElapsedSeconds = SnapshotJson.SanitizeNonNegative(snapshot.StallElapsedSeconds),
+            CurrentStallReason = Enum.IsDefined(snapshot.CurrentStallReason) ? snapshot.CurrentStallReason : StallReason.None,
+            OverloadRemainingSeconds = SnapshotJson.SanitizeNonNegative(snapshot.OverloadRemainingSeconds),
+            PendingTunedWeather = snapshot.PendingTunedWeather is { } ptw && Enum.IsDefined(ptw) && ptw != DesktopRail.Core.Companion.WeatherKind.Clear ? ptw : null,
         };
 
         int stationCount = EconomyRules.SectionStationCounts[section];
@@ -135,7 +145,14 @@ public sealed partial class TrainSimulation
         }
 
         sim._roster.RecalculateZoneCrewCounts();
-        sim.FuelTank = Math.Clamp(SnapshotJson.SanitizeNonNegative(snapshot.FuelTank), 0.0, sim.TankCapacity);
+        // COMPANION_V2_TECH 2.1·8.2절 + 단위 ① 지시: 탱크 용량을 넘는 보유량은 버리지 않고 SurplusFuel로 옮겨 다음 역에서 판매한다.
+        // 버전 조건을 두지 않는 이유: 단위 ①이 v3로 올린 뒤 단위 ②가 탱크를 8h→2h로 줄이므로, v3 세이브도 이관이 필요하다.
+        // (이전에는 초과분을 잘라 버렸다. 정상 운행 세이브는 FuelTank ≤ TankCapacity라 동작 차이가 없다.)
+        double savedFuel = SnapshotJson.SanitizeNonNegative(snapshot.FuelTank);
+        double tankCap = sim.TankCapacity;
+        sim.FuelTank = Math.Min(savedFuel, tankCap);
+        if (savedFuel > tankCap)
+            sim.SurplusFuel += savedFuel - tankCap;
         return sim;
     }
 }

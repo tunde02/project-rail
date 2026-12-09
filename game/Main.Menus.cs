@@ -466,7 +466,7 @@ public partial class Main
             if (skyIdx >= 0 && _session != null)
             {
                 bool unlocked = _session.IsCompanionUnlocked;
-                bool isReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                bool isReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
                 _viewMenu.SetItemDisabled(skyIdx, !unlocked);
                 _viewMenu.SetItemChecked(skyIdx, unlocked && isReal);
             }
@@ -642,10 +642,10 @@ public partial class Main
             case ViewMenuId.ToggleRealTimeSky:
                 if (_session.IsCompanionUnlocked)
                 {
-                    bool curReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                    bool curReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
                     string nextMode = curReal
                         ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
-                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime;
+                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle;
                     _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
                     ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "현실 시각 연동 하늘을 켰습니다.", _clock.Elapsed.TotalSeconds, 3.0);
                     QueueRedraw();

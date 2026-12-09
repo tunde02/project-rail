@@ -270,7 +270,7 @@ public partial class Main : Node2D
 
         double localHours = _devTimeHours ?? (DateTime.Now.Hour + DateTime.Now.Minute / 60.0);
         string skyMode = _devTimeHours.HasValue
-            ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime
+            ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle
             : _session.CompanionSettings.SkyTimeMode;
         _currentAtmosphere = DesktopRail.Core.Companion.AtmosphereDirector.Evaluate(
             skyMode, localHours, _devTimeHours.HasValue || _session.IsCompanionUnlocked);

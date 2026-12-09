@@ -571,6 +571,75 @@
           "text": "밤이 아주 깊었어요! 열차는 제가 기분 좋게 잘 지키고 있을 테니, 오늘은 꼭 푹 쉬시길 바랄게요."
         }
       ]
+    },
+    {
+      "id": "prompt_todo_progress",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["emotionless", "observing", "stirring"],
+      "requiresTodoTask": true,
+      "allowAsPrompt": true,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 메모에 적어 두신 {task|은/는} 어떻게 되어 가나요?"
+        }
+      ],
+      "choices": [
+        {
+          "id": "done",
+          "label": "다 끝냈어",
+          "suggestedAction": "complete_task",
+          "replyLines": [
+            { "speaker": "girl", "mood": "neutral", "text": "[초안] {task|을/를} 완료로 표시해 둘게요." }
+          ]
+        },
+        {
+          "id": "focus",
+          "label": "집중해 볼게",
+          "suggestedAction": "start_focus",
+          "replyLines": [
+            { "speaker": "girl", "mood": "neutral", "text": "[초안] 집중 주행을 시작할게요. 열차는 제가 볼게요." }
+          ]
+        },
+        {
+          "id": "later",
+          "label": "나중에",
+          "replyLines": [
+            { "speaker": "girl", "mood": "neutral", "text": "[초안] 알겠어요. 메모는 그대로 둘게요." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prompt_rest_check",
+      "title": "태엽 소녀와의 대화",
+      "girlStates": ["joy_unlocked"],
+      "allowAsPrompt": true,
+      "lines": [
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "[초안] 잠깐 창밖 보면서 쉬었다 갈까요?"
+        }
+      ],
+      "choices": [
+        {
+          "id": "rest",
+          "label": "조금 쉬자",
+          "replyLines": [
+            { "speaker": "girl", "mood": "smile", "text": "[초안] 좋아요. 저도 같이 쉴게요." }
+          ]
+        },
+        {
+          "id": "memo",
+          "label": "메모 볼래",
+          "suggestedAction": "open_todo",
+          "replyLines": [
+            { "speaker": "girl", "mood": "smile", "text": "[초안] 메모장을 열어 드릴게요." }
+          ]
+        }
+      ]
     }
   ]
 }

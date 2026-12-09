@@ -21,6 +21,17 @@ public enum TrainMotionState
 }
 
 /// <summary>
+/// 정지 사유(COMPANION_V2_TECH 2.2절). 단위 ①에서는 세이브 v3 필드로 저장·복원만 하고 동작은 단위 ②에서 붙인다.
+/// 세이브에서는 LenientEnumConverter로 읽어 모르는 값이 와도 None으로 떨어지게 한다(1.4절 1항 위험 회피).
+/// </summary>
+public enum StallReason
+{
+    None = 0,
+    OutOfFuel = 1,
+    WeatherTuner = 2,
+}
+
+/// <summary>
 /// 구간 k(0~6)의 경제·운행·서사 정준 정의(GDD 4.4절, tools/economy_sim.py 단일 권위 표, OOP 분석 C4).
 /// </summary>
 public sealed record SectionDefinition(
