@@ -16,7 +16,8 @@ public class SaveSchemaV3Tests
 
     private static CompanionStateSnapshot FullCompanion() => new()
     {
-        SkyTimeMode = CompanionStateSnapshot.SkyModeGameCycle,
+        // 기본값(game_cycle)과 달라야 리플렉션 왕복 검사가 의미가 있다(단위 ② 기본값 변경).
+        SkyTimeMode = CompanionStateSnapshot.SkyModeFixedTwilight,
         AutonomousChatterEnabled = false,
         FocusWorkMinutes = 40,
         FocusBreakMinutes = 7,
@@ -252,7 +253,7 @@ public class SaveSchemaV3Tests
         var loaded = SnapshotJson.Deserialize("""{ "schemaVersion": 1, "savedAtUtc": "2026-11-20T00:00:00Z" }""");
         Assert.Equal(3, loaded.SchemaVersion);
         Assert.NotNull(loaded.Companion);
-        Assert.Equal(CompanionStateSnapshot.SkyModeFixedTwilight, loaded.Companion!.SkyTimeMode);
+        Assert.Equal(CompanionStateSnapshot.SkyModeGameCycle, loaded.Companion!.SkyTimeMode);
         Assert.Equal(0, loaded.Companion.LifetimeStats.TotalKeystrokes);
     }
 

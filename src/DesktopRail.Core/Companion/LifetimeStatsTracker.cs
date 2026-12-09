@@ -47,4 +47,6 @@ public sealed class LifetimeStatsTracker
     }
 
     internal void AddTodoCompleted() => TotalTodosCompleted++;
+
+    internal void AddWeatherTuning() => TotalWeatherTunings++;
 }

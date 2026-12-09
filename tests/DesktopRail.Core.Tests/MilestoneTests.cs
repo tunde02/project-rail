@@ -55,7 +55,8 @@ public class MilestoneTests
             Assert.False(string.IsNullOrWhiteSpace(m.Title));
             Assert.InRange(m.Episode.Count, 1, MilestoneCatalog.MaxEpisodeLines);
         }
-        Assert.Equal(9, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
+        // 단위 ② 기상 조율기 개방으로 core 9종 + weather_1 = 10종
+        Assert.Equal(10, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
     }
 
     [Fact]
@@ -154,6 +155,7 @@ public class MilestoneTests
             s.DiscoverPostcard(p.Id);
         Assert.DoesNotContain("postcards_4", s.CompanionSettings.UnlockedMilestones.Keys);
         Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys);
+        // weather_1은 단위 ②에서 열렸다(조율 0회라 아직 받지 않음, 해금 판정은 WeatherTunerAndStallTests).
         Assert.DoesNotContain("weather_1", s.CompanionSettings.UnlockedMilestones.Keys);
     }
 

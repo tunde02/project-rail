@@ -103,8 +103,13 @@ public static class EconomyRules
     public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
     public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
     public const double GearSellBasePrice = 2.0;    // 역 톱니 기준 판매가 (역 시세 배율 적용, 2026-11-27 오너 피드백)
-    public const double TankHours = 8.0;            // 연료 탱크 용량: 1레벨 소비의 8시간분 × 하중
+    public const double TankHours = 2.0;            // 연료 탱크 용량: 1레벨 소비의 2시간분 × 하중(COMPANION_V2_TECH 2.1절, 이전 8시간분)
     public const double RestartMinutes = 10.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 10분분, 2026-11-28 오너 결정. 이전 30분)
+    /// <summary>
+    /// 정지(연료 부족·기상 조율기 냉각) 뒤 재출발까지 최소 정차 시간(초, COMPANION_V2_TECH 2.2절).
+    /// 이유: 탱크가 2시간분으로 줄어 정지가 잦아질 때 정지→1초 뒤 출발로 연출이 깜빡이는 것을 막는다.
+    /// </summary>
+    public const double MinStallSeconds = 180.0;
 
     public const double EngineStep = 0.05;          // 기관실 속도 배율 = 1 + 0.05(L-1)
 

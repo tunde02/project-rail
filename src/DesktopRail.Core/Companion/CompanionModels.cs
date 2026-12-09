@@ -55,14 +55,14 @@ public sealed record QuestInstanceSnapshot(
 public sealed record CompanionStateSnapshot
 {
     public const string SkyModeFixedTwilight = "fixed_twilight";
-    /// <summary>v3 하늘 순환 모드. 단위 ①에서는 기존 현실 시각 하늘 동작을 그대로 쓰고, 단위 ②에서 게임 내 90분 하루로 바뀐다.</summary>
+    /// <summary>게임 내 90분 하루 순환 모드(D-V2-3). 기본값이라 「기쁨」 해금 즉시 주야 순환이 열린다(해금 전에는 고정 황혼).</summary>
     public const string SkyModeGameCycle = "game_cycle";
     /// <summary>v2 이전 세이브의 순환 모드 문자열. SanitizeCompanion이 SkyModeGameCycle로 바꾼다(8.2절 3항).</summary>
     public const string SkyModeRealTime = "real_time";
     public const double DefaultGameTimeHours = 18.5;
     public const double TunedWeatherMaxSeconds = 1800.0;
 
-    public string SkyTimeMode { get; init; } = SkyModeFixedTwilight;
+    public string SkyTimeMode { get; init; } = SkyModeGameCycle;
     public bool AutonomousChatterEnabled { get; init; } = true;
     public int FocusWorkMinutes { get; init; } = 25;
     public int FocusBreakMinutes { get; init; } = 5;
@@ -72,7 +72,7 @@ public sealed record CompanionStateSnapshot
     public List<string> DiscoveredPostcardIds { get; init; } = new();
 
     // ── v3 (COMPANION_V2_TECH 8.1절, 단위 ①에서 전체 선행 정의) ──
-    /// <summary>단위 ② 게임 내 시각(0~24). 단위 ①에서는 저장·복원만 한다.</summary>
+    /// <summary>게임 내 시각(0~24). 실행 중에는 GameSession.GameTimeHours가 기준이고 저장할 때 여기에 담긴다.</summary>
     public double GameTimeHours { get; init; } = DefaultGameTimeHours;
     /// <summary>단위 ② 플레이어가 조율한 기상 종류 이름(WeatherKind 문자열). 하위 빌드가 모르는 이름도 버리지 않도록 문자열로 둔다.</summary>
     public string? TunedWeatherKind { get; init; }

@@ -49,7 +49,7 @@ public sealed partial class TrainSimulation : IStoryHost
     /// <summary>평생 누적 운행 거리(정차 사이 거리 단위). 누적 통계가 이 값을 파생해 쓴다(COMPANION_V2_TECH 7.1절).</summary>
     public double TotalDistanceUnits { get; private set; }
 
-    // 세이브 v3 선행 정의 필드(COMPANION_V2_TECH 2.2·2.3·8.1절). 단위 ①에서는 저장·복원만 하고 동작은 단위 ②에서 붙인다.
+    // 정지 경과·사유와 기상 조율기 예열 상태(COMPANION_V2_TECH 2.2·2.3·8.1절, 단위 ②에서 동작 연결).
     public double StallElapsedSeconds { get; private set; }
     public StallReason CurrentStallReason { get; private set; } = StallReason.None;
     public double OverloadRemainingSeconds { get; private set; }
@@ -81,6 +81,12 @@ public sealed partial class TrainSimulation : IStoryHost
     public event Action<int>? SectionAdvanced;
     public event Action<ZoneType, bool>? CabinQueueProcessed;
     public event Action? StateMutated;
+
+    /// <summary>기상 조율기 예열이 끝나 조율 기상이 열릴 때(냉각 정차·역 도착·오프라인 확정 공통, COMPANION_V2_TECH 2.3절).</summary>
+    public event Action<DesktopRail.Core.Companion.WeatherKind>? WeatherTunerTriggered;
+
+    /// <summary>예열이 주행 중에 끝나 냉각 정차했을 때. FuelStalled와 달리 StallCount를 올리지 않는다(2.3절 4항).</summary>
+    public event Action<DesktopRail.Core.Companion.WeatherKind>? WeatherTunerStalled;
 
     public ZoneState ZoneOf(ZoneType zone) => _zones[zone];
     public IReadOnlyList<CrewMember> Crew => _roster.Members;
@@ -226,6 +232,7 @@ public sealed partial class TrainSimulation : IStoryHost
         double producedFuel = FuelProductionPerMin(groupMultipliers[0]) * dtMin;
         double burnedFuel = 0.0;
         bool stalledNow = false;
+        DesktopRail.Core.Companion.WeatherKind? tunerStallKind = null;
 
         switch (MotionState)
         {
@@ -245,23 +252,30 @@ public sealed partial class TrainSimulation : IStoryHost
                 break;
 
             case TrainMotionState.StalledOutOfFuel:
+                // COMPANION_V2_TECH 2.2절: 최소 3분 정차와 재출발 연료(10분분)를 모두 채워야 출발한다.
+                StallElapsedSeconds += dtSeconds;
                 double restartNeed = FuelBurnPerMin(groupMultipliers[1]) * EconomyRules.RestartMinutes;
-                if (FuelTank + producedFuel + 1e-9 >= restartNeed)
-                    TransitionTo(TrainMotionState.Running);
+                if (StallElapsedSeconds + 1e-9 >= EconomyRules.MinStallSeconds && FuelTank + producedFuel + 1e-9 >= restartNeed)
+                    RestartFromStall();
                 break;
 
             case TrainMotionState.Running:
                 double speed = SpeedMultiplier(groupMultipliers[1]);
                 double need = EconomyRules.FuelPerMin * speed * LoadMultiplier * dtMin;
+                bool overloading = IsWeatherTunerWarmingUp;
                 if (FuelTank + producedFuel < need)
                 {
-                    TransitionTo(TrainMotionState.StalledOutOfFuel);
-                    StallCount++;
-                    stalledNow = true;
+                    // 예열 중에 연료가 먼저 바닥나도 비용을 낸 조율은 냉각 정차로 끝낸다(일반 연료 정지로 세지 않음).
+                    if (overloading)
+                        tunerStallKind = EndWeatherTunerWarmup();
+                    else
+                        stalledNow = true;
                 }
                 else
                 {
                     burnedFuel = need;
+                    if (overloading)
+                        burnedFuel += StepWeatherTunerOverload(dtSeconds, FuelTank + producedFuel - need, out tunerStallKind);
                     double advanced = speed * (dtMin / EconomyRules.BaseStopMinutes);
                     DistanceProgress += advanced;
                     TotalDistanceUnits += advanced;
@@ -280,8 +294,25 @@ public sealed partial class TrainSimulation : IStoryHost
 
         if (stalledNow)
         {
+            TransitionToStalled(StallReason.OutOfFuel);
             FuelStalled?.Invoke(StallCount);
             StateMutated?.Invoke();
+        }
+        else if (tunerStallKind is { } tunedKind)
+        {
+            // 예열이 끝난 초에 역에 닿았으면 역 도착이 조율 발동을 맡는다(2차 정지 없음, 2.3절 3항).
+            if (DistanceProgress + 1e-9 >= CurrentLegDistance)
+            {
+                PendingTunedWeather = tunedKind;
+                OverloadRemainingSeconds = 0.0;
+            }
+            else
+            {
+                TransitionToStalled(StallReason.WeatherTuner);
+                WeatherTunerTriggered?.Invoke(tunedKind);
+                WeatherTunerStalled?.Invoke(tunedKind);
+                StateMutated?.Invoke();
+            }
         }
 
         // H-1: 매 1초 스텝 경과 이벤트를 정류장 도착 판정 전에 발행해 큰 dt에서도 시간/정차 순서를 보장
@@ -351,6 +382,14 @@ public sealed partial class TrainSimulation : IStoryHost
         {
             TransitionTo(TrainMotionState.DockedAtStation);
             DwellRemainingSeconds = EconomyRules.DwellSeconds;
+        }
+
+        // COMPANION_V2_TECH 2.3절 3항: 예열 중 역에 닿으면 역 정차를 조율 정차로 인정해 즉시 발동한다(남은 탱크 유지, 2차 정지 없음).
+        if (PendingTunedWeather is { } tunedKind)
+        {
+            OverloadRemainingSeconds = 0.0;
+            PendingTunedWeather = null;
+            WeatherTunerTriggered?.Invoke(tunedKind);
         }
 
         // 2026-11-28 오너 결정 + 교차 검토 #1·#8: 고정 순서(DefaultCrewZoneOrder)로 예약 선실 증설을 실행하고 결과를 이벤트로 알린다
@@ -650,7 +689,8 @@ public sealed partial class TrainSimulation : IStoryHost
         {
             double minFuel = Math.Max(TankCapacity * 0.5, RestartFuelThreshold + 30.0);
             FuelTank = Math.Clamp(Math.Max(FuelTank, minFuel), 0.0, TankCapacity);
-            TransitionTo(TrainMotionState.Running, emitDeparted: false);
+            // 개발 점프는 최소 정차(3분)를 기다리지 않고 즉시 복구한다(COMPANION_V2_TECH 2.2절 단일 진입점).
+            RestartFromStall(emitDeparted: false);
         }
     }
 

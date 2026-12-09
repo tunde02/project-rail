@@ -167,7 +167,8 @@ public class TrainSimulationTests
     {
         var sim = new TrainSimulation();
         sim.GrantResources(500, 0);
-        sim.SetFuelTank(100);
+        // 탱크 2시간분(COMPANION_V2_TECH 2.1절)에서도 50을 살 빈 공간이 남도록 용량보다 70 적게 둔다.
+        sim.SetFuelTank(sim.TankCapacity - 70.0);
 
         // 주행 중에는 역 연료 구매 불가
         Assert.Equal(0.0, sim.TryBuyFuel(50), Tol);

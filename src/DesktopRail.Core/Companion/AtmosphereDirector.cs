@@ -79,13 +79,36 @@ public readonly record struct AtmosphereTint(
 }
 
 /// <summary>
-/// 현실 시각 연동 4구간 하늘·조명 계산기(COMPANION_CONTENT_TECH.md 2.1절, D-C1).
+/// 4구간 하늘·조명 계산기(COMPANION_CONTENT_TECH.md 2.1절, D-C1).
 /// - 경계(06/12/18/22시) ±30분 선형 보간(자정 넘는 Night 구간 포함).
 /// - Morning/Day는 하늘 0층을 저휘도 코드 그라데이션으로 교체하고 나머지 층은 15% 이하 중성 보간.
+/// - v2 단위 ②(D-V2-3): 현실 시계 연동을 없애고 게임 내 하루(24시간) = 실시간 90분으로 흐른다(16배속).
+///   시간대 실시간 길이: 아침·낮 22.5분, 황혼 15분, 밤 30분, 경계 보간 3.75분.
 /// </summary>
 public static class AtmosphereDirector
 {
     public const double TransitionHalfWindowHours = 0.5; // ±30분
+
+    /// <summary>게임 내 하루 24시간이 흐르는 실시간 길이(초). 오너 범위 1~2시간의 가운데(90분).</summary>
+    public const double GameDayRealSeconds = 5400.0;
+
+    /// <summary>
+    /// 배속 미적용 실경과(wallDeltaSeconds, 0~5초 클램프)만큼 게임 시각을 흘리고 [0, 24)로 감는다.
+    /// 부재·차고·해금 전 정지 여부는 호출 쪽(GameSession.AdvanceGameTime)이 판단한다.
+    /// </summary>
+    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds)
+    {
+        double start = double.IsNaN(currentHours) || double.IsInfinity(currentHours)
+            ? CompanionStateSnapshot.DefaultGameTimeHours
+            : currentHours;
+        double dt = double.IsNaN(wallDeltaSeconds) || double.IsInfinity(wallDeltaSeconds)
+            ? 0.0
+            : Math.Clamp(wallDeltaSeconds, 0.0, SessionFrameGuard.MaxRealtimeDeltaSeconds);
+        double next = start + dt / GameDayRealSeconds * 24.0;
+        double wrapped = next % 24.0;
+        if (wrapped < 0.0) wrapped += 24.0;
+        return wrapped >= 24.0 ? 0.0 : wrapped;
+    }
 
     private static readonly AtmosphereTint MorningPreset = new(
         Phase: DayPhase.Morning,
