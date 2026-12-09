@@ -6,6 +6,7 @@ namespace DesktopRail.Core.Companion;
 /// - 가랑비: 가로·세로로 이어지는 빗줄기 타일을 레일 위 하늘 전체에 깔고, 레일 위 물보라 띠를 따로 깐다.
 /// - 반딧불이: 한 마리 시트(깊이 3종)를 110개체가 각자 경로·위상·잔상으로 레일 근처부터 하늘 높이까지 떠다닌다.
 /// - 유성우: 단발 유성 시트 2종을 10초 주기 일정표로 하늘 전체 폭·2단 고도에 띄운다.
+/// - 단위 ④ 조율 기상: 서리눈·여우비는 가랑비 타일처럼 하늘 전체에, 황금 증기 안개는 물보라 띠처럼 레일 위에 가로로 깐다.
 /// 화면 밖(가로·세로) 스프라이트는 넣지 않는다.
 /// </summary>
 public static class WeatherFxLayout
@@ -40,6 +41,15 @@ public static class WeatherFxLayout
             case WeatherKind.MeteorShower:
                 CollectMeteorShower(intensity, animTime, vp, metrics, spritesOut);
                 break;
+            case WeatherKind.FrostSnow:
+                CollectSkyTile(RareFxSheets.FrostSnowTile, intensity, animTime, vp, metrics, tiledOut);
+                break;
+            case WeatherKind.SunshowerSparkle:
+                CollectSkyTile(RareFxSheets.SunshowerTile, intensity, animTime, vp, metrics, tiledOut);
+                break;
+            case WeatherKind.GoldenSteamMist:
+                CollectRailBand(RareFxSheets.SteamMistBand, intensity, animTime, vp, metrics, tiledOut);
+                break;
         }
     }
 
@@ -48,18 +58,29 @@ public static class WeatherFxLayout
     // -------------------------------------------------------------------------
     private static void CollectLightRain(float intensity, double animTime, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxTiledDraw> tiledOut)
     {
-        // 비 타일은 레일 위 보이는 하늘 전체. 격자는 레일(Bottom)에 맞춰 위로 쌓이므로 위 끝을 보이는 곳까지만 잡아도 무늬가 그대로다.
-        if (metrics(RareFxSheets.RainTile) is { } tile)
-            tiledOut.Add(new FxTiledDraw(RareFxSheets.RainTile, tile.FrameAt(animTime), vp.WorldOriginX,
-                vp.Left, vp.Right, vp.VisibleTopY, vp.RailY, intensity));
-
+        CollectSkyTile(RareFxSheets.RainTile, intensity, animTime, vp, metrics, tiledOut);
         // 레일 위 물보라·옅은 물안개 띠(효과의 y=0이 레일 윗면)
-        if (metrics(RareFxSheets.RainGround) is { } ground)
-        {
-            float bottom = vp.RailY + (ground.FrameH - ground.PivotY) * vp.Px;
-            tiledOut.Add(new FxTiledDraw(RareFxSheets.RainGround, ground.FrameAt(animTime), vp.WorldOriginX,
-                vp.Left, vp.Right, bottom - ground.FrameH * vp.Px, bottom, intensity));
-        }
+        CollectRailBand(RareFxSheets.RainGround, intensity, animTime, vp, metrics, tiledOut);
+    }
+
+    /// <summary>
+    /// 하늘 타일(가랑비·서리눈·여우비)을 레일 위 보이는 하늘 전체에 깐다. 격자는 레일(Bottom)에 맞춰 위로 쌓이므로
+    /// 위 끝을 보이는 곳까지만 잡아도 무늬가 그대로다.
+    /// </summary>
+    private static void CollectSkyTile(string sheetId, float intensity, double animTime, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxTiledDraw> tiledOut)
+    {
+        if (metrics(sheetId) is { } tile)
+            tiledOut.Add(new FxTiledDraw(sheetId, tile.FrameAt(animTime), vp.WorldOriginX,
+                vp.Left, vp.Right, vp.VisibleTopY, vp.RailY, intensity));
+    }
+
+    /// <summary>레일 위 가로 띠(물보라·황금 증기 안개). 시트의 기준점 y가 레일 윗면에 오도록 한 줄만 가로로 이어 깐다.</summary>
+    private static void CollectRailBand(string sheetId, float intensity, double animTime, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxTiledDraw> tiledOut)
+    {
+        if (metrics(sheetId) is not { } band) return;
+        float bottom = vp.RailY + (band.FrameH - band.PivotY) * vp.Px;
+        tiledOut.Add(new FxTiledDraw(sheetId, band.FrameAt(animTime), vp.WorldOriginX,
+            vp.Left, vp.Right, bottom - band.FrameH * vp.Px, bottom, intensity));
     }
 
     // -------------------------------------------------------------------------

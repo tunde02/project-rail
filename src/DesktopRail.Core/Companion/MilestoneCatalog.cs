@@ -42,7 +42,7 @@ public readonly record struct MilestoneProgress(LifetimeStatsSnapshot Lifetime, 
 
 /// <summary>
 /// 승차권 스탬프 카탈로그(7.2절). 14종 전체를 정의하되, 아직 구현되지 않은 단위의 featureGate는 닫아 두어
-/// 달성 판정에서 빼고 일지에는 잠긴 스탬프로 보여 준다(#5·#18).
+/// 달성 판정에서 빼고 일지에는 잠긴 스탬프로 보여 준다(#5·#18). 단위 ④부터 네 게이트가 모두 열려 14/14를 판정한다.
 /// </summary>
 public sealed class MilestoneCatalog
 {
@@ -63,12 +63,13 @@ public sealed class MilestoneCatalog
         GateCore, GateWeather, GateQuest, GateVariant,
     };
 
-    /// <summary>현재 빌드에서 달성 판정을 여는 단위. 단위 ②~④가 구현될 때 하나씩 추가한다(② 기상 조율기 → weather, ③ 승객 퀘스트 → quest).</summary>
+    /// <summary>현재 빌드에서 달성 판정을 여는 단위. 단위 ②~④가 구현될 때 하나씩 추가했다(② 기상 조율기 → weather, ③ 승객 퀘스트 → quest, ④ 풍경 변종 → variant).</summary>
     public static readonly IReadOnlySet<string> OpenFeatureGates = new HashSet<string>(StringComparer.Ordinal)
     {
         GateCore,
         GateWeather,
         GateQuest,
+        GateVariant,
     };
 
     public static readonly IReadOnlySet<string> ValidMetrics = new HashSet<string>(StringComparer.Ordinal)

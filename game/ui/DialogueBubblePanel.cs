@@ -15,6 +15,8 @@ public partial class DialogueBubblePanel : Control
 {
     /// <summary>승객 의뢰 이야기 말풍선의 SourceId 접두사(헤더 태그를 [승객 의뢰]로 바꾼다).</summary>
     public const string QuestStorySourcePrefix = "quest:";
+    /// <summary>희귀 풍경 첫 목격 관찰 대화의 SourceId 접두사(헤더 태그를 [관찰]로 바꾼다).</summary>
+    public const string SightingScriptSourcePrefix = "sighting:";
 
     public event Action? AdvanceRequested;
     public event Action? ContextMenuRequested;
@@ -188,7 +190,8 @@ public partial class DialogueBubblePanel : Control
 
         bool isCasualChat = bubble.IsCasualOpen;
         bool isQuestStory = isCasualChat && bubble.CasualSourceId?.StartsWith(QuestStorySourcePrefix, StringComparison.Ordinal) == true;
-        string kindTag = isQuestStory ? "[승객 의뢰]" : isCasualChat ? "[일상 대화]" : $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
+        bool isSightingObs = isCasualChat && bubble.CasualSourceId?.StartsWith(SightingScriptSourcePrefix, StringComparison.Ordinal) == true;
+        string kindTag = isQuestStory ? "[승객 의뢰]" : isSightingObs ? "[관찰]" : isCasualChat ? "[일상 대화]" : $"[{UiStyle.NarrativeKindLabel(current.Kind)}]";
         string speakerName = UiStyle.FormatSpeakerName(line);
         string stepSuffix = current.Lines.Count > 1 ? $" ({safeIdx + 1}/{current.Lines.Count})" : "";
         string headerText = $"{kindTag} {speakerName}{stepSuffix}";

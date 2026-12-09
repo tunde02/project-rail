@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "frost_snow_tile.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1792,
+   "h": 1440
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "frost-snow-tile",
+    "from": 0,
+    "to": 59,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/frost-snow-tile",
+   "name": "Frost snow tile",
+   "fps": 15,
+   "loop": true,
+   "frames": 60,
+   "frameSize": [
+    256,
+    160
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "columns": 7
+  }
+ }
+}

@@ -16,6 +16,10 @@ namespace DesktopRail.Game;
 /// - --dev-ui=sound-mixer|sound-mixer-expanded|weather-tuner : 단위 ② 믹서 펼침(일반 바·확장 5탭)·기상 조율 탭(예열 중) 캡처.
 /// - --dev-ui=quest-popup|quest-popup-expanded|quest-story : 단위 ③ 승객 의뢰 팝업(일반 바·확대 외부 뷰)·이야기 말풍선 캡처.
 /// - --dev-ui=quest-medium|quest-mini : 단위 ③ 중간 뷰 [의뢰 N] 배지·최소화 탭 "의뢰 N" 확인.
+/// - --dev-ui=weather-tuner : 단위 ④부터 6종 중 4종 해금 + 예열 상태.
+/// - --dev-ui=codex-postcards|codex-postcard-detail|sighting-obs : 단위 ④ 도감 엽서(수집 4 + 미수집 단서)·
+///   엽서 상세(감상문 + 첫 목격 관찰 기록)·일반 바 [관찰] 말풍선 캡처.
+/// - --dev-weather / --dev-sighting 값 해석(TryParseDevWeatherKind·ResolveDevSightingId)도 여기 둔다.
 /// - --dev-screen=1280x720@1.25 : 주 모니터 해상도·배율을 흉내 내 720p·125% 배치를 이 PC에서 캡처한다.
 /// </summary>
 public partial class Main
@@ -69,7 +73,8 @@ public partial class Main
     private DesktopRail.Core.GameSession CreateDevUiSession(DesktopRail.Core.GameSession fresh, IReadOnlyList<DesktopRail.Core.Story.StoryChapterData> chapters,
         DesktopRail.Core.Codex.CodexCatalog? codex, DateTimeOffset utcNow)
     {
-        if (_devUiMode is not ("weather-tuner" or "quest-popup" or "quest-popup-expanded" or "quest-story" or "quest-medium" or "quest-mini")) return fresh;
+        if (_devUiMode is not ("weather-tuner" or "quest-popup" or "quest-popup-expanded" or "quest-story" or "quest-medium" or "quest-mini"
+            or "codex-postcards" or "codex-postcard-detail" or "sighting-obs")) return fresh;
         var snap = fresh.CaptureSnapshot(utcNow);
         snap.Story.UnlockedEmotionIds.Add(CompanionGate.FirstEmotionId);
         return DesktopRail.Core.GameSession.FromSnapshot(snap, chapters, codex);
@@ -133,11 +138,11 @@ public partial class Main
             case "weather-tuner":
                 if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
                 _preCutsceneState = null;
-                Sim.GrantResources(0, 120);
+                Sim.GrantResources(0, 300);
                 DesktopRail.Core.Dev.DevJumps.SetLegProgressRatio(_session, 0.1);
                 Sim.SetFuelTank(Sim.TankCapacity);
-                _session.TryUnlockWeatherModule(WeatherKind.Fireflies, out _);
-                _session.TryUnlockWeatherModule(WeatherKind.LightRain, out _);
+                foreach (var k in new[] { WeatherKind.Fireflies, WeatherKind.LightRain, WeatherKind.FrostSnow, WeatherKind.SunshowerSparkle })
+                    _session.TryUnlockWeatherModule(k, out _);
                 if (!_session.TryStartWeatherTuner(WeatherKind.Fireflies, out string? tunerFail))
                     GD.PushWarning($"dev-ui weather-tuner: 가동 실패 {tunerFail}");
                 SwitchToInteriorView();
@@ -170,12 +175,71 @@ public partial class Main
                     OpenQuestPanel();
                 }
                 break;
+            case "codex-postcards":
+            case "codex-postcard-detail":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                foreach (string id in DevPostcardSeed)
+                {
+                    _session.DiscoverPostcard(id);
+                    if (_session.SightingScripts.FindByPostcardId(id) is { } seen) _session.MarkSightingScriptObserved(seen.Id);
+                }
+                SwitchToCodexView();
+                if (_devUiMode == "codex-postcards") _codexTab?.SelectPostcardFilter();
+                else _codexTab?.OpenPostcardDetail(PostcardCatalog.EtherAuroraId);
+                break;
+            case "sighting-obs":
+                if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
+                _preCutsceneState = null;
+                DrainAllPendingNarrative();
+                if (PostcardCatalog.FindById(PostcardCatalog.EtherAuroraId) is { } aurora && _session.DiscoverPostcard(aurora.Id)
+                    && !TryPlaySightingObservationScript(aurora, _clock.Elapsed.TotalSeconds))
+                    GD.PushWarning("dev-ui sighting-obs: 관찰 대화를 열지 못함");
+                break;
             default:
                 GD.PushWarning($"알 수 없는 --dev-ui 값: {_devUiMode}");
                 break;
         }
         GD.Print($"dev-ui: applied {_devUiMode} state={_state} view={_view} scale={_scale:0.00} win={_winSize}");
     }
+
+    /// <summary>캡처용 수집 엽서 4장(기본 2 + 변종 1 + 오로라). 나머지 5장은 미수집 단서로 보인다.</summary>
+    private static readonly string[] DevPostcardSeed =
+    {
+        PostcardCatalog.AirshipFleetId, PostcardCatalog.SunsetBirdsId,
+        PostcardCatalog.ClocktowerFireworksEtherId, PostcardCatalog.EtherAuroraId,
+    };
+
+    /// <summary>--dev-weather 값 → 기상(맑음이면 false).</summary>
+    private static bool TryParseDevWeatherKind(string value, out WeatherKind kind)
+    {
+        kind = value.ToLowerInvariant() switch
+        {
+            "rain" or "lightrain" => WeatherKind.LightRain,
+            "fireflies" => WeatherKind.Fireflies,
+            "meteor" or "meteorshower" => WeatherKind.MeteorShower,
+            "frost" or "frostsnow" => WeatherKind.FrostSnow,
+            "mist" or "goldensteammist" => WeatherKind.GoldenSteamMist,
+            "sunshower" or "sunshowersparkle" => WeatherKind.SunshowerSparkle,
+            _ => WeatherKind.Clear,
+        };
+        return kind != WeatherKind.Clear;
+    }
+
+    /// <summary>--dev-sighting 별칭 → 엽서 ID(별칭이 아니면 그대로 ID로 본다).</summary>
+    private static string ResolveDevSightingId(string value) => value.ToLowerInvariant() switch
+    {
+        "airship" => PostcardCatalog.AirshipFleetId,
+        "birds" => PostcardCatalog.SunsetBirdsId,
+        "fireworks" => PostcardCatalog.ClocktowerFireworksId,
+        "express" => PostcardCatalog.ExpressPassId,
+        "airship-gold" => PostcardCatalog.AirshipFleetGoldId,
+        "birds-frost" => PostcardCatalog.SunsetBirdsFrostId,
+        "fireworks-ether" => PostcardCatalog.ClocktowerFireworksEtherId,
+        "express-midnight" => PostcardCatalog.ExpressPassMidnightId,
+        "aurora" => PostcardCatalog.EtherAuroraId,
+        _ => value,
+    };
 
     /// <summary>
     /// 캡처용 의뢰 시드: 집중 2건(뒤쪽은 동종 대기)·완료 가능(타자)·진행(타자)·납품·이야기를 수락하고 감상 1건을 제안으로 둔다.

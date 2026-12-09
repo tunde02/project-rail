@@ -1,12 +1,18 @@
 namespace DesktopRail.Core.Companion;
 
-/// <summary>희귀 기상 종류(COMPANION_CONTENT_TECH.md 2.1절).</summary>
+/// <summary>
+/// 희귀 기상 종류(COMPANION_CONTENT_TECH.md 2.1절, COMPANION_V2_TECH 2.3절). 기존 값의 순서는 바꾸지 않는다
+/// (Clear=0, LightRain=1, Fireflies=2, MeteorShower=3). 단위 ④가 조율 기상 3종을 뒤에 덧붙였다.
+/// </summary>
 public enum WeatherKind
 {
     Clear,
     LightRain,
     Fireflies,
     MeteorShower,
+    FrostSnow,
+    GoldenSteamMist,
+    SunshowerSparkle,
 }
 
 /// <summary>
@@ -39,7 +45,8 @@ public sealed class WeatherDirector
     public WeatherKind ActiveKind { get; private set; } = WeatherKind.Clear;
     public WeatherKind TargetKind { get; private set; } = WeatherKind.Clear;
     public float Intensity { get; private set; }
-    public bool IsRainAudioActive => ActiveKind == WeatherKind.LightRain && Intensity > 0.01f;
+    /// <summary>빗소리를 깔 기상인지(가랑비·여우비).</summary>
+    public bool IsRainAudioActive => (ActiveKind == WeatherKind.LightRain || ActiveKind == WeatherKind.SunshowerSparkle) && Intensity > 0.01f;
 
     /// <summary>지금(또는 교차 전환 뒤) 열릴 기상이 플레이어가 기상 조율기로 연 것인지.</summary>
     public bool IsTunedByPlayer { get; private set; }
@@ -200,16 +207,32 @@ public sealed class WeatherDirector
         return startedNew;
     }
 
+    /// <summary>
+    /// 자연 기상 분포(단위 ④, 백분율). 해가 있는 아침·낮은 4기상(여우비 포함, 반딧불이·별똥별 없음),
+    /// 황혼은 5기상, 밤은 5기상(별똥별 포함, 해가 없어 여우비 없음). 가랑비가 늘 가장 흔하다.
+    /// </summary>
     public static WeatherKind PickWeatherForPhase(DayPhase phase, Random rng)
     {
         int roll = rng.Next(100);
         return phase switch
         {
-            DayPhase.Morning or DayPhase.Day => WeatherKind.LightRain,
-            DayPhase.Twilight => roll < 55 ? WeatherKind.LightRain : WeatherKind.Fireflies,
-            DayPhase.Night => roll < 40 ? WeatherKind.LightRain
-                : roll < 85 ? WeatherKind.Fireflies
-                : WeatherKind.MeteorShower,
+            // 가랑비 50 · 여우비 25 · 황금 증기 15 · 서리눈 10
+            DayPhase.Morning or DayPhase.Day => roll < 50 ? WeatherKind.LightRain
+                : roll < 75 ? WeatherKind.SunshowerSparkle
+                : roll < 90 ? WeatherKind.GoldenSteamMist
+                : WeatherKind.FrostSnow,
+            // 가랑비 35 · 반딧불이 30 · 여우비 15 · 황금 증기 10 · 서리눈 10
+            DayPhase.Twilight => roll < 35 ? WeatherKind.LightRain
+                : roll < 65 ? WeatherKind.Fireflies
+                : roll < 80 ? WeatherKind.SunshowerSparkle
+                : roll < 90 ? WeatherKind.GoldenSteamMist
+                : WeatherKind.FrostSnow,
+            // 가랑비 25 · 반딧불이 35 · 별똥별 15 · 서리눈 15 · 황금 증기 10
+            DayPhase.Night => roll < 25 ? WeatherKind.LightRain
+                : roll < 60 ? WeatherKind.Fireflies
+                : roll < 75 ? WeatherKind.MeteorShower
+                : roll < 90 ? WeatherKind.FrostSnow
+                : WeatherKind.GoldenSteamMist,
             _ => WeatherKind.LightRain,
         };
     }

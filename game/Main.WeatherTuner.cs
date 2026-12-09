@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using DesktopRail.Core;
 using DesktopRail.Core.Companion;
+using DesktopRail.Core.Story;
+using Godot;
 
 namespace DesktopRail.Game;
 
@@ -9,6 +12,7 @@ namespace DesktopRail.Game;
 /// - 세션 이벤트(조율 발동·냉각 정차)를 받아 WeatherDirector에 조율 기상(30분)을 연다.
 /// - 앱 시작 때 저장된 조율 기상(TunedWeatherKind/RemainingSec)을 이어서 연다.
 /// - 감정 조율 카드의 기상 탭 상태를 만들고 해금·가동 요청을 처리한다.
+/// 단위 ④(3.3·3.4절): 조율 시작 에지를 희귀 풍경 감독에 알리고, 풍경 첫 수집 때 3~5줄 관찰 대화를 연다.
 /// </summary>
 public partial class Main
 {
@@ -18,7 +22,60 @@ public partial class Main
         _session.WeatherTunerStalled += OnWeatherTunerStalled;
         // 로드 정산(LoadAndSettle)에서 예열이 확정된 경우도 세션 상태에 이미 반영돼 있다.
         if (_session.TunedWeatherKind is { } kind)
+        {
             _weatherDirector.RestoreTunedWeather(kind, _session.TunedWeatherRemainingSec);
+            // 저장에서 이어 연 조율 기상은 새 조율이 아니므로 풍경 대기를 다시 줄이지 않는다.
+            _rareSightingDirector.MarkTunedWeatherRestored();
+        }
+        _session.AttachSightingScripts(LoadSightingScripts());
+    }
+
+    private static SightingScriptCatalog LoadSightingScripts()
+    {
+        try
+        {
+            string? json = TryReadResOrAdjacentJson("res://data/sighting_scripts.json", "sighting_scripts.json");
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                GD.PushWarning("관찰 대화 파일(sighting_scripts.json)을 찾을 수 없습니다.");
+                return SightingScriptCatalog.Empty;
+            }
+            return SightingScriptCatalog.LoadFromJson(json);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"관찰 대화 카탈로그 로드 실패(비활성): {e.Message}");
+            return SightingScriptCatalog.Empty;
+        }
+    }
+
+    /// <summary>
+    /// 풍경을 처음 수집했을 때 관찰 대화를 한 번 기록하고, 말풍선을 열 수 있으면 [관찰] 대화로 연다.
+    /// 열지 못했어도 본 것으로 기록해 도감 상세에서 읽게 한다. 대화를 열었으면 true.
+    /// </summary>
+    private bool TryPlaySightingObservationScript(PostcardDefinition postcard, double now)
+    {
+        var script = _session.SightingScripts.FindByPostcardId(postcard.Id);
+        if (script is null || _session.HasObservedSightingScript(script.Id)) return false;
+        _session.MarkSightingScriptObserved(script.Id);
+        if (_isTextInputFocused || _bubble.IsOpen || _bubble.IsCasualOpen || _cutscene.IsActive
+            || _state is DockState.Collapsed or DockState.Medium)
+            return false;
+
+        var pres = new NarrativePresentation(
+            EntryId: $"sighting:{script.Id}",
+            SourceId: $"{DialogueBubblePanel.SightingScriptSourcePrefix}{script.Id}",
+            Kind: NarrativeKind.Ambient,
+            DisplayMode: CutsceneDisplayMode.Notification,
+            Title: script.Title,
+            Lines: script.Lines,
+            PlayAlertSound: false,
+            OccurredAtElapsedSeconds: Sim.ElapsedSeconds,
+            Priority: 0,
+            Presentation: DialoguePresentation.Ambient);
+        if (!_bubble.OpenCasual(pres, Story.GirlMoodState, Story.PendingStoryDialogueCount)) return false;
+        _bubble.Update(0f, _session, canDisplay: true);
+        return true;
     }
 
     private void TeardownWeatherTuner()
@@ -31,6 +88,7 @@ public partial class Main
     private void OnWeatherTunerTriggered(WeatherKind kind)
     {
         _weatherDirector.ForceWeather(kind, WeatherTunerCatalog.DurationSeconds, isTunedByPlayer: true);
+        _rareSightingDirector.OnPlayerWeatherTuned(_rng);
         // 냉각 정차로 열린 경우는 OnWeatherTunerStalled가 안내한다(역 도착·종료 확정만 여기서 안내).
         if (Sim.CurrentStallReason == StallReason.WeatherTuner) return;
         string name = WeatherNameOf(kind);

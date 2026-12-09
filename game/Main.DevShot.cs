@@ -100,13 +100,7 @@ public partial class Main
             }
             else if (TryMatchDevArg(userArgs, ref i, "--dev-weather", out string weatherVal))
             {
-                var kind = weatherVal.ToLowerInvariant() switch
-                {
-                    "rain" or "lightrain" => DesktopRail.Core.Companion.WeatherKind.LightRain,
-                    "fireflies" => DesktopRail.Core.Companion.WeatherKind.Fireflies,
-                    "meteor" or "meteorshower" => DesktopRail.Core.Companion.WeatherKind.MeteorShower,
-                    _ => DesktopRail.Core.Companion.WeatherKind.Clear,
-                };
+                TryParseDevWeatherKind(weatherVal, out var kind);
                 if (kind != DesktopRail.Core.Companion.WeatherKind.Clear)
                 {
                     _weatherDirector.ForceWeather(kind, 1800.0);
@@ -115,14 +109,7 @@ public partial class Main
             }
             else if (TryMatchDevArg(userArgs, ref i, "--dev-sighting", out string sightingVal))
             {
-                string sid = sightingVal.ToLowerInvariant() switch
-                {
-                    "airship" => DesktopRail.Core.Companion.PostcardCatalog.AirshipFleetId,
-                    "birds" => DesktopRail.Core.Companion.PostcardCatalog.SunsetBirdsId,
-                    "fireworks" => DesktopRail.Core.Companion.PostcardCatalog.ClocktowerFireworksId,
-                    "express" => DesktopRail.Core.Companion.PostcardCatalog.ExpressPassId,
-                    _ => sightingVal,
-                };
+                string sid = ResolveDevSightingId(sightingVal);
                 if (_rareSightingDirector.ForceSpawn(sid))
                     _devSightingForced = true;
             }

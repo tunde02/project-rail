@@ -26,9 +26,9 @@ public class RareFxAssetDataTests
 
     [Trait("Category", "Data")]
     [Fact]
-    public void RareFxSheets_AllSeventeenExistWithValidPixelfxMeta()
+    public void RareFxSheets_AllTwentyEightExistWithValidPixelfxMeta()
     {
-        Assert.Equal(17, RareFxSheets.All.Length);
+        Assert.Equal(28, RareFxSheets.All.Length);
         Assert.Equal(RareFxSheets.All.Length, RareFxSheets.All.Distinct(StringComparer.Ordinal).Count());
 
         foreach (string name in RareFxSheets.All)
@@ -79,6 +79,26 @@ public class RareFxAssetDataTests
 
         Assert.Equal(files.Count, files.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(RareFxSheets.All.OrderBy(x => x, StringComparer.Ordinal), files.OrderBy(x => x, StringComparer.Ordinal));
+    }
+
+    [Trait("Category", "Data")]
+    [Fact]
+    public void SightingScriptsJson_CoversAllNinePostcardsAsDrafts()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "data", "sighting_scripts.json");
+        Assert.True(File.Exists(path), $"sighting_scripts.json이 출력 경로에 없습니다: {path}");
+        var catalog = SightingScriptCatalog.LoadFromFile(path);
+
+        Assert.Equal(9, catalog.Scripts.Count);
+        foreach (var pc in PostcardCatalog.All)
+        {
+            var script = catalog.FindByPostcardId(pc.Id);
+            Assert.NotNull(script);
+            Assert.Same(script, catalog.FindById(script!.Id));
+            Assert.InRange(script.Lines.Count, SightingScriptCatalog.MinLines, SightingScriptCatalog.MaxLines);
+            // 오너 확정 전 임시 문구는 [초안] 표기를 단다.
+            Assert.All(script.Lines, l => Assert.StartsWith("[초안] ", l.Text, StringComparison.Ordinal));
+        }
     }
 
     private static (int Width, int Height) ReadPngSize(string path)

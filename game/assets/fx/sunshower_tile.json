@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "sunshower_tile.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1792,
+   "h": 1440
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sunshower-tile",
+    "from": 0,
+    "to": 59,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/sunshower-tile",
+   "name": "Sunshower tile",
+   "fps": 15,
+   "loop": true,
+   "frames": 60,
+   "frameSize": [
+    256,
+    160
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "columns": 7
+  }
+ }
+}

@@ -39,11 +39,12 @@ public class WeatherTunerAndStallTests
     }
 
     [Fact]
-    public void Catalog_HasThreeModulesWithDesignedCosts()
+    public void Catalog_HasSixModulesWithDesignedCosts()
     {
-        Assert.Equal(new[] { WeatherKind.LightRain, WeatherKind.Fireflies, WeatherKind.MeteorShower },
+        Assert.Equal(new[] { WeatherKind.LightRain, WeatherKind.Fireflies, WeatherKind.MeteorShower,
+                WeatherKind.FrostSnow, WeatherKind.GoldenSteamMist, WeatherKind.SunshowerSparkle },
             WeatherTunerCatalog.All.Select(m => m.Kind));
-        Assert.Equal(new[] { 20.0, 25.0, 30.0 }, WeatherTunerCatalog.All.Select(m => (double)m.UnlockGears));
+        Assert.Equal(new[] { 20.0, 25.0, 30.0, 40.0, 45.0, 50.0 }, WeatherTunerCatalog.All.Select(m => (double)m.UnlockGears));
         Assert.Equal(10.0, WeatherTunerCatalog.MaintenanceGears);
         Assert.Equal(0.80, WeatherTunerCatalog.FuelRatio);
         Assert.Equal(60.0, WeatherTunerCatalog.WarmupSeconds);
@@ -163,6 +164,38 @@ public class WeatherTunerAndStallTests
         Assert.Equal(1800.0, s.TunedWeatherRemainingSec);
         Assert.False(s.Simulation.IsWeatherTunerWarmingUp);
         Assert.Null(s.Simulation.PendingTunedWeather);
+    }
+
+    [Theory]
+    [InlineData(WeatherKind.FrostSnow, "frostsnow")]
+    [InlineData(WeatherKind.GoldenSteamMist, "goldensteammist")]
+    [InlineData(WeatherKind.SunshowerSparkle, "sunshowersparkle")]
+    public void Unit4Weathers_WarmUpTriggerAndSaveRestore(WeatherKind kind, string saveName)
+    {
+        var s = NewTunerReadySession(kind);
+        DevJumps.SetLegProgressRatio(s, 0.0);
+        var triggered = new List<WeatherKind>();
+        s.WeatherTunerTriggered += k => triggered.Add(k);
+
+        Assert.True(s.TryStartWeatherTuner(kind, out var fail), fail);
+        Assert.True(s.Simulation.IsWeatherTunerWarmingUp);
+        Assert.Equal(kind, s.Simulation.PendingTunedWeather);
+
+        // 예열 중 저장 → 불러와 정산하면 예열이 확정된다.
+        var warmSnap = s.CaptureSnapshot(T0);
+        var (settled, _) = GameSession.LoadAndSettle(warmSnap, Array.Empty<StoryChapterData>(), T0.AddSeconds(30));
+        Assert.Equal(kind, settled.TunedWeatherKind);
+
+        s.Advance(60.0, NoBuff);
+        Assert.Equal(new[] { kind }, triggered);
+        Assert.Equal(kind, s.TunedWeatherKind);
+
+        var snap = s.CaptureSnapshot(T0.AddMinutes(1));
+        Assert.Equal(saveName, snap.Companion!.TunedWeatherKind);
+        var restored = GameSession.FromSnapshot(snap, Array.Empty<StoryChapterData>());
+        Assert.Equal(kind, restored.TunedWeatherKind);
+        Assert.True(WeatherTunerCatalog.TryParseKind(saveName, out var parsed));
+        Assert.Equal(kind, parsed);
     }
 
     [Fact]

@@ -210,7 +210,7 @@ public class PassengerQuestTests
         AssertRejected(ValidWitness.Replace("\"maxDurationMinutes\": 60", "\"maxDurationMinutes\": 19"));
         AssertRejected(ValidWitness.Replace("\"weatherKind\": \"lightRain\"", "\"weatherKind\": null"));
         AssertRejected(ValidWitness.Replace("\"weatherKind\": \"lightRain\"", "\"weatherKind\": \"clear\""));
-        AssertRejected(ValidWitness.Replace("\"weatherKind\": \"lightRain\"", "\"weatherKind\": \"frostSnow\""));
+        AssertRejected(ValidWitness.Replace("\"weatherKind\": \"lightRain\"", "\"weatherKind\": \"solarEclipse\""));
         AssertRejected(ValidWitness.Replace("\"target\": 30", "\"target\": 0"));
         AssertRejected(ValidWitness.Replace("\"fuelRatio\": 0.5", "\"fuelRatio\": 0.51")); // 비납품 연료 상한 0.50
         AssertRejected(ValidWitness.Replace("\"kind\": \"witnessWeather\"", "\"kind\": \"WitnessWeather_\""));

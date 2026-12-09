@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "ether_aurora.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1600,
+   "h": 1120
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ether-aurora",
+    "from": 0,
+    "to": 47,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/ether-aurora",
+   "name": "Ether aurora curtain",
+   "fps": 12,
+   "loop": true,
+   "frames": 48,
+   "frameSize": [
+    320,
+    112
+   ],
+   "pivot": [
+    160,
+    96
+   ],
+   "columns": 5
+  }
+ }
+}

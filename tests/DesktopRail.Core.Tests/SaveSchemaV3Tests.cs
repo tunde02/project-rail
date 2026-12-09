@@ -285,16 +285,35 @@ public class SaveSchemaV3Tests
         string json = """
         {
           "schemaVersion": 3,
-          "train": { "currentStallReason": "solarFlare", "pendingTunedWeather": "frostSnow" },
-          "companion": { "tunedWeatherKind": "frostSnow", "tunedWeatherRemainingSec": 600 }
+          "train": { "currentStallReason": "solarFlare", "pendingTunedWeather": "solarEclipse" },
+          "companion": { "tunedWeatherKind": "solarEclipse", "tunedWeatherRemainingSec": 600 }
         }
         """;
         var loaded = SnapshotJson.Deserialize(json);
         Assert.Equal(StallReason.None, loaded.Train.CurrentStallReason);
         Assert.Null(loaded.Train.PendingTunedWeather);
         // 문자열로 둔 조율 기상은 하위 빌드가 모르는 이름이어도 버리지 않는다
-        Assert.Equal("frostSnow", loaded.Companion!.TunedWeatherKind);
+        Assert.Equal("solarEclipse", loaded.Companion!.TunedWeatherKind);
         Assert.Equal(600.0, loaded.Companion.TunedWeatherRemainingSec, Tol);
+    }
+
+    [Fact]
+    public void V3Save_Unit4WeatherNames_LoadAsKnownKinds()
+    {
+        // 단위 ④에서 서리눈·황금 증기·여우비가 생겼다. 예열 중 기상도 그대로 읽어야 한다.
+        string json = """
+        {
+          "schemaVersion": 3,
+          "train": { "pendingTunedWeather": "frostSnow", "overloadRemainingSeconds": 20 },
+          "companion": { "tunedWeatherKind": "goldensteammist", "tunedWeatherRemainingSec": 600 }
+        }
+        """;
+        var loaded = SnapshotJson.Deserialize(json);
+        Assert.Equal(DesktopRail.Core.Companion.WeatherKind.FrostSnow, loaded.Train.PendingTunedWeather);
+        Assert.True(DesktopRail.Core.Companion.WeatherTunerCatalog.TryParseKind(loaded.Companion!.TunedWeatherKind!, out var kind));
+        Assert.Equal(DesktopRail.Core.Companion.WeatherKind.GoldenSteamMist, kind);
+        Assert.True(DesktopRail.Core.Companion.WeatherTunerCatalog.TryParseKind("sunshowerSparkle", out var sun));
+        Assert.Equal(DesktopRail.Core.Companion.WeatherKind.SunshowerSparkle, sun);
     }
 
     [Fact]
