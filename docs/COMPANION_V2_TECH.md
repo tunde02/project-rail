@@ -1,0 +1,456 @@
+# 장기 방치 동반자 콘텐츠 v2 기술 설계서 (`COMPANION_V2_TECH`)
+
+- 작성일: 2026-12-09 (v0.2 확정 — Claude Opus 5.5 high 교차 검토 16회차 28건 반영 + 오너 결정 `D-V2-1`~`D-V2-3` 확정)
+- 선행 문서: [COMPANION_CONTENT_TECH.md](COMPANION_CONTENT_TECH.md) (1차 5종 + `pixelfx` 리디자인 + 순수 레이아웃 개편)
+- 근거: `/grill-me` 오너 합의, [claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) (16회차 28건), 오너 결정 `D-V2-1`~`D-V2-3` (2026-12-09)
+- 대상 범위: **기상 조율기 & 5채널 ASMR 믹서 · 게임 내 하루 90분 주기 · 신규 `pixelfx` 4종 & 복합 조건부 변종 · 포모도로 5분 단위 점진 보상 · 간이 메모(To-Do) & 선택지 대화 · 단편 승객 퀘스트 · 누적 통계 & 승차권 스탬프/마일스톤**
+
+---
+
+## 1. 설계 전제 · 불변 계약 · 해금 게이트 · 프로세스
+
+### 1.1 경제 영향 실측과 시뮬레이터 기준선
+1. **포모도로 완료 보상 (`D-V2-2`) · 퀘스트 보상**: [tools/economy_sim.py](../tools/economy_sim.py) 기본 실행은 포모도로 0회 · 퀘스트 0회 · 기상 조율기 0회 기준선이므로 기본 표 출력 수치에는 직접 영향을 주지 않는다. 다만 `D-V2-2` 결정에 따라 포모도로 보상은 0구간(해금 전)부터 지급하므로, 실제 플레이어가 0구간부터 25분 집중을 자주 완료하면 공방/기관실 업그레이드와 「기쁨」 해금이 기본 기준(~1.6시간)보다 앞당겨진다(오너가 의도한 보너스로 수용).
+2. **연료 탱크 용량 축소(`EconomyRules.TankHours`: `8.0 → 2.0`) 실측 결과**:
+   - `tools/economy_sim.py` 스크래치 복사본으로 `TANK_HOURS = 2` 및 "`TANK_HOURS = 2` + 최소 정지 3분(`MIN_STALL_MIN = 3`)"을 실측 비교한 결과, **7구간 보정표(핵심 사연 수·구간 정차 수·역당 방문·감정 조율 장치 톱니)와 평균·최저가 핵심 목표(기쁨 `1.6h`, 호기심 `10.0h`, 즐거움 `19.9h`)는 원본과 동일**하다.
+   - 잉여 연료가 더 일찍 넘쳐 역에서 자동 판매되므로 다음 미세 변동(남은 금화 ≤ 0.3)이 발생한다(기본·`--stress` 동일):
+     - 방치·최저가 기쁨 도달 `6.8h → 6.7h`, 평균·최저가 기쁨 남은 금화 `0.0 → 0.1`
+     - 방치·효율: 기쁨 남은 금화 `17.7 → 17.6`, 즐거움 `66.0 → 66.3`(+0.3), 슬픔 `120.3 → 120.4`, 분노 `152.2 → 152.3`, 사랑 `232.8 → 232.9`, 두려움 도달 `204.2h → 204.1h`
+     - 확인 지연 10분 행: 즐거움 `33.6h → 33.5h`, 슬픔 `57.2h → 57.1h`, 분노 `88.9h → 88.8h`, 두려움 `113.5h → 113.4h`, 사랑 `141.7h → 141.6h` (`호기심 16.1h`는 불변)
+     - 확인 지연 30분 행: 기쁨 `6.8h → 6.7h`
+   - 기본·`--stress` 전략 모두 연료 부족 정지가 0회여서 `MIN_STALL_MIN = 3` 추가 후에도 출력은 `TANK_HOURS = 2`와 완전 동일하다.
+   - **결정**: 단위 ② 구현 시 [EconomyRules.cs](../src/DesktopRail.Core/EconomyRules.cs) (`TankHours = 2.0`, `MinStallSeconds = 180.0`)와 [tools/economy_sim.py](../tools/economy_sim.py) (`TANK_HOURS = 2`, `MIN_STALL_MIN = 3`, 선택 시나리오 `--companion` — 조율기 하루 N회·포모도로 시간당 1회·퀘스트 수락 시 조율기 재가동 주기 및 효율 빌드 0구간 약 8h 실측 포함), [GDD.md](GDD.md)(4.4.5·4.4.11), [tools/economy_sim.expected.txt](../tools/economy_sim.expected.txt)(`.\tools\run_checks.ps1 -UpdateEconomyBaseline`)를 함께 갱신하는 이유: 코드·시뮬레이터·기준 출력 불일치를 막고 조율기 재가동 체감 주기를 수치로 확인하기 위해서다.
+
+### 1.2 단일 해금 게이트(`CompanionGate.IsUnlocked`) 경계
+`CompanionGate.IsUnlocked(Story)`(id = `"joy"`) 기준으로 개방 범위를 나눈다.
+
+| 기능 축 | 해금 전 (`!IsUnlocked`) | 해금 후 (`IsUnlocked`) | 이유 |
+|---|---|---|---|
+| 포모도로 타이머 & 5분 점진 보상 (`D-V2-2`) | **허용** (0구간 무감정 대사) | **허용** (감정 해금 대사) | 오너 결정 `D-V2-2`: 처음부터 5분 단위 점진 보상 지급, 대사 톤만 0구간과 맞춤 |
+| 5채널 설비 ASMR 믹서 | **허용** (연료 소비 0) | **허용** (연료 소비 0) | 작업용 백그라운드 유틸리티 가치 제공 |
+| 간이 메모(To-Do) | **허용** | **허용** | 일상 생산성 메모 도구, 연동 대화는 `girlStates` 필터로 0구간 호환 |
+| 누적 통계 & 1차 스탬프 | **카운트·표시 허용** | **전체 허용** | 처음 실행부터 타자·집중·정차 기록이 누락되지 않아야 함 |
+| 게임 내 하루 90분 주기 (`D-V2-3`) | **고정 황혼** (`0구간 분위기 보존`) | **자동 개방** (우클릭 토글 가능) | 0구간 "황혼의 구름 고가선" 첫인상을 보존한 뒤 해금 후 90분 주야 순환 개방 |
+| 기상 조율기(`WeatherTuner`) | **숨김 / 잠금 안내** | **개방** (1회 톱니 해금 + 연료 가동) | 0구간 조율 톱니(35) 및 첫 연료 정지 튜토리얼(`story_ch0.json`) 맥락 보호 |
+| 단편 승객 퀘스트 팝업 | **비활성** | **개방** | 0구간 핵심 사연(클라라·테오·마르타) 리듬과 구분 |
+| 선택지 배지·수수께끼 변종·단서 | 기본 대화만 | **전체 개방** | `WeatherDirector`·`RareSightingDirector`가 `IsUnlocked` 이후에만 작동 |
+
+### 1.3 비침습(`WS_EX_NOACTIVATE`) & 임시 포그라운드 전환 규약
+- **스타일·투과 불변**: 오버레이 창은 어떤 상태에서도 `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED`를 해제하지 않으며, 고정 캔버스(`fixed-canvas`)의 위쪽 투명 여백 클릭 투과(`FixedCanvasPolicy.ShouldPassClickThrough`)도 입력 중에 끄지 않는 이유: Win32 `WS_EX_NOACTIVATE`는 클릭 활성화만 막을 뿐 `SetForegroundWindow` 호출을 막지 않으며, 일반 바에서 투과를 끄면 위쪽 보이지 않는 영역이 바깥 클릭을 삼켜 포커스 복귀가 깨지기 때문이다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #2·#8).
+- **포그라운드 전환**: `TodoPopupPanel`의 입력 `LineEdit`를 클릭한 동안에만 이전 포그라운드 창 핸들(`_prevForeground`)을 저장한 뒤 `SetForegroundWindow(hwnd)`를 호출하고, 입력 확정/취소/외부 클릭 시 `_prevForeground`로 즉시 되돌린다(상세 5.2절).
+
+### 1.4 세이브 하위 호환(`SaveGameSnapshot.CurrentSchemaVersion = 3`)
+1. **v2 기존 타입의 열거형 동결 계약**: [StoryModels.cs](../src/DesktopRail.Core/Story/StoryModels.cs)의 `NarrativeKind` 등 v2 실행 파일이 직접 역직렬화하는 기존 열거형에는 **새 멤버를 절대 추가하지 않는다**. 이유: v2 바이너리의 `SnapshotJson.Deserialize`([Snapshots.cs](../src/DesktopRail.Core/Snapshots.cs#L188-L198))는 전체 역직렬화를 먼저 수행한 뒤 `SchemaVersion`을 검사하므로, `JsonStringEnumConverter`가 모르는 문자열 enum 값을 만나면 `NotSupportedException`(`FutureSchema`) 대신 `InvalidDataException`(`Corrupt`)을 던져 [SaveRepository.cs](../src/DesktopRail.Core/Persistence/SaveRepository.cs#L51-L55)가 원본을 손상 격리하기 때문이다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #1).
+   - 마일스톤 에피소드 및 첫 목격 관찰 스크립트 해금 기록은 `CompanionStateSnapshot` 전용 목록 또는 기존 `NarrativeKind.Ambient` + 출처 문자열 태그로 저장한다.
+2. **v3 선버전 검사(`JsonDocument`)**: v3의 `SnapshotJson.Deserialize`는 전체 역직렬화 전에 `JsonDocument`로 최상위 `schemaVersion`만 먼저 읽어 `> CurrentSchemaVersion`이면 즉시 `NotSupportedException`을 던져 v4 이후 세이브도 확실히 읽기 전용 보호한다.
+3. **v3 스냅샷 일괄 선행 정의**: 단위 ①에서 8.1절의 v3 필드 전체, `SanitizeCompanion`(`c with { ... }` 패턴), 리플렉션 왕복 테스트를 한 번에 정의하는 이유: 단위 ①~④ 빌드 사이 오갈 때 필드가 조용히 버려지거나 초기화되는 사고를 막기 위해서다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #6·#7).
+
+### 1.5 Control UI · 파일 분할 · 대사 제작/교차 검토 규약
+- **신규 UI**: 모두 `game/ui/*.tscn` + `ArtAssets.LoadUiTheme()`(`Galmuri11`) + 도트 아이콘 텍스처로 작성(컬러 이모지 금지)하며 `ExpandedShell` 최상위 5탭(`구역 상세 | 일지 | 승무원 | 자원 효율 | 도감`)을 유지한다.
+- **800줄 분할 규약**: `Main.Layout.cs`, `Main.ControlUi.cs`, `Main.Input.cs` 등 기존 파일 비대화를 막기 위해 신규 기능은 `Main.Todo.cs`, `Main.Quest.cs`, `Main.WeatherTuner.cs`로 분리하고 순수 로직은 `src/DesktopRail.Core/Companion/`과 `src/DesktopRail.Core/Story/`에 둔다.
+- **대사·스크립트 작성 및 검토 절차([AGENTS.md](../AGENTS.md))**: 선택지 일상 대화(`girl_chat.json`), 마일스톤 에피소드(`milestones.json`), 단편 승객 퀘스트(`passenger_quests.json`), 희귀 풍경 관찰 스크립트(`sighting_scripts.json`)는 **Gemini(Antigravity)**가 작성하고 확정 전 **Claude Opus High** 교차 검토(말의 앞뒤 흐름·모순·화자 말투·트리거 정합성)를 거친 뒤 `Category=Data` 테스트로 검증한다.
+
+---
+
+## 2. 기상 조율기 · 5채널 ASMR 믹서 · 게임 내 90분 하루 주기
+
+### 2.1 연료 탱크 용량 축소(`TankHours: 8.0 → 2.0`) 및 안전 마진
+주행 중 기상 조율기 가동 시 탱크 대부분을 소모해 자연스럽게 정차 이벤트와 날씨 전환이 맞물리도록 `EconomyRules.TankHours`를 **`2.0`**으로 축소한다.
+
+최대 승무원 배율 **`1.45`**(`1 + (0.2×2 + 0.05×1) / 1`, [EconomyRules.cs](../src/DesktopRail.Core/EconomyRules.cs#L75-L76), [EconomyRules.cs#L185-L186](../src/DesktopRail.Core/EconomyRules.cs#L185-L186)) 및 각 구간 최대 기관실·선실·×1.5 풀버프 기준 `RestartMinutes = 10.0` 안전 마진 검증표는 아래와 같다:
+
+| 구간 | 최대 기관실 / 최대 선실(구역당) | 최대 하중 배율 | 최대 속도 배율 (`×1.5×1.45`) | `TankCapacity` (2h) | 10분 재출발 요구량 | 탱크 대비 비율 |
+|---|---|---|---|---|---|---|
+| 0 (기쁨) | Lv.7 / 5선실 | `1.48` | `×2.83` (`1.30×1.5×1.45`) | `177.6` | `41.9` | `23.6%` |
+| 1 (호기심) | Lv.10 / 10선실 | `2.08` | `×3.15` (`1.45×1.5×1.45`) | `249.6` | `65.6` | `26.3%` |
+| 2 (즐거움) | Lv.13 / 15선실 | `2.68` | `×3.48` (`1.60×1.5×1.45`) | `321.6` | `93.3` | `29.0%` |
+| 3 (슬픔) | Lv.16 / 20선실 | `3.28` | `×3.81` (`1.75×1.5×1.45`) | `393.6` | `124.8` | `31.7%` |
+| 4 (분노) | Lv.19 / 25선실 | `3.88` | `×4.13` (`1.90×1.5×1.45`) | `465.6` | `160.3` | `34.4%` |
+| 5 (두려움) | Lv.22 / 30선실 | `4.48` | `×4.46` (`2.05×1.5×1.45`) | `537.6` | `199.8` | `37.2%` |
+| 6 (사랑) | Lv.25 / 35선실 | `5.08` | `×4.79` (`2.20×1.5×1.45`) | `609.6` | `243.1` | `39.9%` |
+
+- **데드락 불가 불변식**: `RestartMinutes × SpeedMultiplier < TankHours × 60`, 즉 **`SpeedMultiplier < 12.0`** (`LoadMultiplier`는 양쪽에서 약분). 전 구간 최대 속도(`×4.79`)가 상한 `12.0`보다 크게 낮아 영구 정지 데드락은 불가능하다.
+- **v2→v3 구 세이브 연료 이관**: `SchemaVersion <= 2` 스냅샷을 처음 읽을 때 구 `8h` 탱크 보유량 중 새 `2h` `TankCapacity`를 넘는 초과분(`FuelTank - TankCapacity`)은 버리지 않고 `SurplusFuel`에 더해 다음 역에서 자동 판매 처리한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #22).
+
+### 2.2 연료 정지(`StalledOutOfFuel`) 최소 정차 시간 3분 보장
+- **상수 추가([EconomyRules.cs](../src/DesktopRail.Core/EconomyRules.cs))**: `public const double MinStallSeconds = 180.0;` (3분).
+- **상태 추적**:
+  - `public enum StallReason { None = 0, OutOfFuel = 1, WeatherTuner = 2 }`
+  - `TrainSimulation`: `StallElapsedSeconds` (`double`), `CurrentStallReason` (`StallReason`).
+- **재출발 판정 및 단일 진입점 (`RestartFromStall()`)**:
+  - `StalledOutOfFuel` 매 1초 스텝: `StallElapsedSeconds += dtSeconds`.
+  - 재출발 조건: `StallElapsedSeconds + 1e-9 >= EconomyRules.MinStallSeconds && FuelTank + producedFuel + 1e-9 >= restartNeed`.
+  - **단일 재출발 메서드 `RestartFromStall(bool emitDeparted = false)`**: `StepSingle`, `ClaimOfflineRewards`, `EnsureRunningForDev` 모두 이 메서드를 통해 `Running`으로 복귀하며 `StallElapsedSeconds = 0.0`, `CurrentStallReason = StallReason.None`, `OverloadRemainingSeconds = 0.0`, `PendingTunedWeather = null`을 일괄 초기화한다.
+- **오프라인 정산 ([TrainSimulation.Offline.cs](../src/DesktopRail.Core/TrainSimulation.Offline.cs))**:
+  - 오프라인 경과 가산은 `ApplyOffline` 한 곳에서만(`applied > 0.0` 계산 후 `MotionState == TrainMotionState.StalledOutOfFuel`이면 `StallElapsedSeconds += applied`) 수행한다.
+  - `ClaimOfflineRewards`의 재출발 분기([TrainSimulation.Offline.cs#L65](../src/DesktopRail.Core/TrainSimulation.Offline.cs#L65))에서도 `StallElapsedSeconds + 1e-9 >= EconomyRules.MinStallSeconds`를 함께 검사해 잠깐 차고 진입으로 3분 최소 정차가 우회되는 것을 막는다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #14).
+- **기존 테스트 영향 명시**:
+  - 1초 만에 재출발을 단언하는 [tests/DesktopRail.Core.Tests/AudioTests.cs](../tests/DesktopRail.Core.Tests/AudioTests.cs#L150-L158) (정지→탱크 가득→1초 뒤 Running) 및 `StalledOutOfFuel`에서 복구·정산하는 [tests/DesktopRail.Core.Tests/DebugShortcutTests.cs](../tests/DesktopRail.Core.Tests/DebugShortcutTests.cs#L42), [DebugShortcutTests.cs#L100](../tests/DesktopRail.Core.Tests/DebugShortcutTests.cs#L100), [tests/DesktopRail.Core.Tests/TrainSimulationPhase3Tests.cs](../tests/DesktopRail.Core.Tests/TrainSimulationPhase3Tests.cs#L196-L205)를 단위 ②에서 `MinStallSeconds` 계약에 맞춰 함께 확인·갱신한다.
+
+### 2.3 기상 조율기(`WeatherTuner`) 동작 규칙 · 자원 소모 · 정지 분리
+- **1차 원칙 예외 명시**: [COMPANION_CONTENT_TECH.md](COMPANION_CONTENT_TECH.md) 1절 1항에서는 오르골을 감정 조율 재화(톱니)와 경쟁시키지 않기 위해 금화 전용으로 두었으나, 기상 조율기는 오너 합의(2026-12-09)에 따라 *"초반에는 톱니가 신경 쓰이지만 중후반엔 연료가 주 소모원이 되는"* 구조로 **1회 해금·소량 정비 톱니 + 탱크 대량 연료 소모**를 채택한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #23).
+- **모듈 목록 (`WeatherTunerCatalog`) — 1레벨 공방 창고 상한(`50.4`톱니, [TrainSimulation.cs#L163](../src/DesktopRail.Core/TrainSimulation.cs#L163)) 이하 책정**:
+
+| 구현 개방 단계 | WeatherKind | 표시 이름 | 1회 해금 톱니 | 1회 가동 정비 톱니 | 가동 연료 소비 | 지속 시간 |
+|---|---|---|---|---|---|---|
+| **단위 ②** (기존 3종) | `LightRain` | 가랑비 응축 코일 | `20` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+| **단위 ②** (기존 3종) | `Fireflies` | 반딧불이 유인 등불 | `25` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+| **단위 ②** (기존 3종) | `MeteorShower` | 별똥별 관측 프리즘 | `30` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+| **단위 ④** (신규 그림 합류 후) | `FrostSnow` | 은빛 서리눈 결정판 | `40` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+| **단위 ④** (신규 그림 합류 후) | `GoldenSteamMist` | 황금 증기 분사 밸브 | `45` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+| **단위 ④** (신규 그림 합류 후) | `SunshowerSparkle` | 여우비 프리즘 거울 | `50` | `10` | 보유량 80% 즉시 + 60초 예열 소진 | `30분 (1800초)` |
+
+- **가동 선행 조건**: `CompanionGate.IsUnlocked(Story)` && `!IsInGarage` && `MotionState == TrainMotionState.Running` && `OverloadRemainingSeconds <= 0` && 모듈 해금 완료 && `FuelTank + 1e-9 >= TankCapacity * 0.80` && `Gears + 1e-9 >= 10.0`.
+- **2단계 연소 · 역 도착 · 정지 분리 규칙**:
+  1. **즉시 소모**: `Gears -= 10.0`, `instantDrain = Math.Min(FuelTank * 0.80, TankCapacity * 0.80)` 차감(`FuelTank -= instantDrain` → 80% 보유 경계에서도 잔여 `16%`가 남아 첫 1초 즉시 정지를 막고 예열 감각을 제공).
+  2. **60초 예열 과부하 (`OverloadRemainingSeconds = 60.0`)**:
+     - 예열 잔여 초는 `Running` 중 매 1초 스텝에서 `1.0`초씩 차감하고, 그 초에 소비할 과부하 연료를 `(현재 FuelTank + producedFuel - 기본 주행 소비) / 남은 OverloadRemainingSeconds`로 계산해 60초 시점에 잔여 연료가 정확히 `0`에 도달하게 만든다.
+     - `OverloadRemainingSeconds`가 `0`에 도달하면 즉시 `OverloadRemainingSeconds = 0`, `PendingTunedWeather = null`, **`TransitionToStalled(StallReason.WeatherTuner)`** + `WeatherTunerTriggered(kind)` 이벤트를 발행한다.
+  3. **예열 중 역 도착(`DockedAtStation`) 처리**:
+     - 60초 예열 도중 역에 도착하면 **역 정차를 기상 전환 정차 연출로 인정**해 즉시 잔여 예열을 종료(`OverloadRemainingSeconds = 0`, `PendingTunedWeather = null`)하고 `WeatherTunerTriggered(kind)`를 발동한다(남은 탱크는 그 상태로 유지). 이유: 역 도착이나 머무르기(`StayOnNextStation`) 중 날씨가 영영 안 열리거나, 재출발 직후 2차 정지가 나는 결함을 원천 차단하기 위해서다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #4).
+  4. **일반 연료 부족 정지와의 분리**:
+     - `StallReason.WeatherTuner`로 정지할 때는 **`StallCount`를 증가시키지 않고 `FuelStalled` 이벤트를 발행하지 않는다.** 대신 전용 **`WeatherTunerStalled(WeatherKind kind)`** 이벤트를 발행한다.
+     - 이유: `FuelStalled`를 그대로 타면 0구간 「기쁨」 해금 직후 구간 전환 전 상태에서 `story_ch0.json`의 `ch0_first_stall_tutorial`("연료가 바닥났다, 연료실을 올려라")이 오발동하고 `fuel_stall` 경고음이 울리기 때문이다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #12). 조율기 정지는 전용 효과음(`weather_tuner_cool`)과 *"기상 조율기 냉각 정차 — [기상명]이 열립니다."* 토스트만 출력한다.
+  5. **지속 저장 & 이벤트 경로 & 교차 보간**:
+     - 이벤트 경로: `TrainSimulation.WeatherTunerTriggered` → `GameSession.WeatherTunerTriggered` → `Main` → `WeatherDirector.ForceWeather(kind, 1800.0, isTunedByPlayer: true)`.
+     - **차고·앱 종료 시 상태 보존**: 30분 조율 기상 상태(`TunedWeatherKind`, `TunedWeatherRemainingSec`)를 `CompanionStateSnapshot`에 저장·복원한다. 또한 60초 예열 중에 차고에 들어가거나 앱을 종료할 때는 `ApplyOffline`/저장 정리 시 비용을 이미 지불한 플레이어가 날씨를 잃지 않도록 `PendingTunedWeather`를 즉시 발동 완료 상태(`TunedWeatherRemainingSec = 1800.0`)로 확정하고 `OverloadRemainingSeconds = 0`으로 정리한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #13).
+     - `WeatherDirector.ForceWeather(WeatherKind kind, double durationSeconds = 1800.0, bool isTunedByPlayer = false)`: 이미 다른 기상이 활성 상태였다면 `Intensity`를 부드럽게 교차 전환(짧은 페이드아웃 후 새 기상 `Intensity 0→1` 4초 보간)하고 `IsTunedByPlayer` 속성을 유지한다.
+- **UI 통합 (`EmotionTunerCard.tscn` 확장 — 별도 카드 추가 폐기)**:
+  - 공방 단면 위 `EmotionTunerCard` 상단에 **`[감정 조율 | 기상 조율]`** 전환 탭을 두어 한 카드 안에 통합한다(해금 전에는 탭 숨김 또는 잠금 툴팁).
+  - 이유: 별도 좌하단 카드를 추가하면 720p·125% 좁은 뷰포트에서 단면을 과도하게 가리고 `Main.Layout.cs:611` 툴팁 제외·드래그 차단 지점을 늘리지만, 기존 `EmotionTunerCard` 탭 통합은 기존 `CardRect`·클릭 차단·스타일·툴팁 제외 계약을 그대로 재사용할 수 있기 때문이다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #17).
+
+### 2.4 5채널 설비 ASMR 믹서 (`SoundPanel` + `AudioController`)
+- **계층 구조**: 기존 마스터 `ASMR` 버스(`AudioChannel.Asmr`)를 유지하고, 그 아래에 5개 하위 환경음 채널을 둔다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #26).
+
+| 채널 ID | 이름 | 음원 경로 | 기본 볼륨 | 재생 규칙 (`!IsAway && !IsInGarage`) |
+|---|---|---|---|---|
+| `rail` | 선로 주행음 | 현재 바이옴 `theme.AsmrWavPath` (폴백 `res://audio/asmr_rail_loop.wav`) | `1.0f` | 주행 페이드(`_asmrFade`) × `AsmrRailVolume` (0이면 `Stop()`) |
+| `rain` | 가랑비 빗소리 | `res://audio/asmr_rain_loop.wav` | `0.0f` | `[기상 빗소리 연동]`(`AsmrRainWeatherLink=true`) 켜짐 시 `Max(weatherRainIntensity * 0.65f, AsmrRainVolume)`, 꺼짐 시 `AsmrRainVolume` (최종 0이면 `Stop()`) |
+| `firebox` | 화구 불꽃 | `res://audio/asmr_firebox_loop.wav` | `0.0f` | 연속 루프 × `AsmrFireboxVolume` (0이면 `Stop()`) |
+| `clocktower` | 시계탑 초침 | `res://audio/asmr_clocktower_loop.wav` | `0.0f` | 연속 루프 × `AsmrClocktowerVolume` (0이면 `Stop()`) |
+| `night_wind` | 밤바람 소리 | `res://audio/asmr_night_wind_loop.wav` | `0.0f` | 연속 루프 × `AsmrNightWindVolume` (0이면 `Stop()`) |
+
+- **오디오 코드 영향**: `AudioSettingsSnapshot`에 `AsmrRailVolume`, `AsmrRainVolume`, `AsmrFireboxVolume`, `AsmrClocktowerVolume`, `AsmrNightWindVolume`, `AsmrRainWeatherLink` 추가. `AudioLogic`에 하위 채널 Enum(`AsmrLayerChannel`) 및 `AudioMath` 헬퍼 추가(`AudioTests` 확장). `tools/gen_placeholder_audio.py`로 신규 3종 루프 WAV 생성 및 [AUDIO_SFX_CHECKLIST.md](AUDIO_SFX_CHECKLIST.md) `AUD-21~23` 등록.
+- **`SoundPanel.tscn` 높이 초과 방지**: 일반 바(`compact=true`)에서 기존 채널 + 오르골 + 5채널 믹서 펼침 시 창 높이를 넘지 않도록, **일반 바·확장 뷰 모두에 최대 높이 `winSize.Y - 54dp` + `ScrollContainer`**를 적용하고 5채널은 `[설비 환경음 믹서 ▾]` 접이식(기본 접힘)으로 배치한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #17).
+
+### 2.5 게임 내 하루 90분 자체 시간 주기 (`D-V2-3`)
+- **오너 결정 원문**: *"게임 속 시간을 실시간과 연동하지 말고, 게임 속 시간은 게임속대로 흐르게 변경. 게임 속 하루는 대충 1시간~2시간 정도로 설정하면 될 듯."*
+- **(해석)**: 실시간 시계(`DateTime.Now`) 연동을 폐지하고, **게임 내 하루(24시간) = 실시간 90분 (`AtmosphereDirector.GameDayRealSeconds = 5400.0`)**으로 설정한다(1~2시간 범위의 정중앙, `24h / 90m = 16배속`).
+  - **시간대별 실시간 길이**:
+    - `Morning` (`06:00~11:59`, 6h): **22.5분**
+    - `Day` (`12:00~17:59`, 6h): **22.5분**
+    - `Twilight` (`18:00~21:59`, 4h): **15.0분**
+    - `Night` (`22:00~05:59`, 8h): **30.0분**
+    - 경계 `±30분(게임 시간)` 선형 보간 = 실시간 **3.75분**.
+  - **상태 및 진행**:
+    - `CompanionStateSnapshot.GameTimeHours` (`double`, 범위 `[0.0, 24.0)`, 기본값 **`18.5`** — 황혼 진입 시점).
+    - `SkyTimeMode`: `"fixed_twilight"` | `"game_cycle"` (`SkyModeGameCycle`). `CompanionGate` 해금 시 기본 모드가 `game_cycle`로 작동하며(구 세이브 `"real_time"`은 `SanitizeCompanion`에서 `"game_cycle"`로 자동 변환), 우클릭 메뉴는 `"게임 내 시간 흐름 (하루 90분)"` 토글로 바꾼다.
+    - 매 프레임 `SessionFrameGuard`가 산출한 실시간 델타(`AppliedRealtimeDelta`, 상한 5초)만큼 `(deltaSec / 5400.0) * 24.0`을 더하고 `mod 24.0`으로 감는다(`IsInGarage` 또는 `IsAway` 중에는 시간 흐름 정지).
+    - `GirlChatContext.LocalHour`는 `DateTime.Now.Hour` 대신 `(int)Math.Floor(GameTimeHours)`를 전달한다(단, `DailyStatsTracker.DateKey`의 오늘/자정 통계 롤오버와 스탬프 날짜는 현실 달력 `utcNow.ToLocalTime()` 유지).
+    - `--dev-time=HH:mm` 개발 옵션은 기존과 동일하게 `GameTimeHours`를 임시 덮어써 4구간 캡처를 즉시 검증할 수 있다.
+  - **효과**: 기본 사용자도 90분 플레이 주기마다 반드시 `Night` 30분을 지나므로, 인위적 시간 치환 없이 밤 전용 변종·오로라 3종과 `postcards_all`을 100% 수집할 수 있다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #15).
+
+---
+
+## 3. 신규 `pixelfx` 4종 · 팔레트 변종 4종 · 복합 조건부 유인 · 도감 단서
+
+### 3.1 신규 순수 이펙트 4종 (`tools/pixelfx/fx/rail/*.js`)
+[tools/pixelfx/BRIEF.md](../tools/pixelfx/BRIEF.md) 계약(`patch-gg/pixelfx` **0.3.1**, 배경 채우기 금지, 1도트=2px, 저휘도·빛 버퍼 k=0.2~0.5, `Math.random` 금지)을 따른다. 모두 **단위 ④**에서 제작한다.
+
+1. **은빛 서리눈 (`WeatherKind.FrostSnow`, `frost_snow_tile.js`)**: `256×160` 타일 루프. 사선 낙하 눈송이 + 드문 육각 반짝임, `FxLayer.Foreground`.
+2. **황금 증기 안개 (`WeatherKind.GoldenSteamMist`, `steam_mist_band.js`)**: `256×96` 수평 타일 띠. 저채도 호박·황동 증기 흐름, `FxLayer.Foreground`.
+3. **여우비 빛가루 (`WeatherKind.SunshowerSparkle`, `sunshower_tile.js`)**: `256×160` 타일 루프. 가는 빗줄기 + 금빛 프리즘 입자, `FxLayer.Foreground`.
+4. **에테르 오로라 커튼 (`postcard_ether_aurora`, `ether_aurora.js`)**: `DurationSeconds = 150.0`. 확대 뷰 `FxLayer.SkyBackdrop`, 일반·중간 뷰(`SkyCeilingArt < SkyFxFrontCeilingArt`) `FxLayer.SkyFront` + `RareFxMath.FitSkyAlt`.
+
+### 3.2 기존 4종 풍경 팔레트 변종 4종 & 복합 유인 조건
+신규 `.js` 없이 [tools/pixelfx/fx.mjs](../tools/pixelfx/fx.mjs) `SHEETS` 표의 `opts.palette` / `opts.core`만 추가해 굽는다.
+
+| ID / 이름 | 변종 원본 / 신규 시트 | 시간대(`DayPhase`) | 기상(`WeatherKind`) | 오르골(`SelectedTrackId`) |
+|---|---|---|---|---|
+| `postcard_airship_fleet_gold`<br>**황금 축전 비행선 편대** | `airship_gold`, `airship_small_gold` | `Twilight` | `SunshowerSparkle` 또는 `GoldenSteamMist` | `musicbox_twilight_waltz` |
+| `postcard_sunset_birds_frost`<br>**서리날개 백조 무리** | `sunset_bird_frost` | `Morning`, `Twilight` | `FrostSnow` | 무관 |
+| `postcard_clocktower_fireworks_ether`<br>**에테르 성운 불꽃놀이** | `firework_ether_a`, `firework_ether_b` | `Night` | `MeteorShower` | `musicbox_night_rail` |
+| `postcard_express_pass_midnight`<br>**심야 유령 특급 교차** | `express_loco_midnight`, `express_coach_midnight` | `Night` | `GoldenSteamMist` 또는 `LightRain` | 무관 |
+| `postcard_ether_aurora`<br>**에테르 오로라 커튼** *(신규)* | `ether_aurora` | `Night` | `FrostSnow` 또는 `MeteorShower` | 무관 |
+
+### 3.3 `RareSightingDirector` 복합 조건 매칭 & 에지 1회 쿨다운 단축
+- **`SightingUpdateContext` 레코드**: 기존 14개 인자 + 신규 3개 인자(`ActiveWeather`, `IsWeatherTunedByPlayer`, `ActiveMusicTrackId`)를 단일 `readonly record struct SightingUpdateContext`로 묶어 호출부를 단순화한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #24).
+- **선발 규칙 (`PickForContext`)**: `AllowedPhases`, `AllowedWeathers`, `RequiredTrackId` 3조건 일치 풀 중 복합 조건을 충족한 미수집 변종·오로라가 있으면 **85% 확률로 우선 선택**한다.
+- **조율기 시작 에지 1회 쿨다운 단축**: 매 프레임 `Min`을 덮어쓰면 300초로 수렴하는 버그(#24)를 막기 위해, **플레이어 조율 기상이 새로 시작되는 에지(`OnPlayerWeatherTuned()`)에서 딱 1회만** `_cooldownSec = Math.Min(_cooldownSec, RollRange(rng, 300.0, 720.0))`를 굴려 `5~12분` 분포를 보존한다.
+
+### 3.4 도감 단서 & 첫 목격 3~5줄 관찰 스크립트
+- **`CodexTab` 엽서 잠금 단서**: 미수집 엽서 카드에 `UnlockHint` 1줄을 노출해 시간대·기상·오르골 조건을 추리할 수 있게 한다.
+- **첫 목격 관찰 스크립트(`game/data/sighting_scripts.json`)**: 첫 수집(`DiscoverPostcard == true`) 시 3~5줄 관찰 대화(`SightingScriptCatalog`)를 재생하며, **저장 시에는 1.4절 계약대로 `NarrativeKind` 새 enum 값 대신 `CompanionStateSnapshot.UnlockedSightingScriptIds` 또는 기존 `NarrativeKind.Ambient` + `[관찰]` 태그로 일지에 기록**한다.
+- **무결성 검증**: `RareFxSheets`에 신규 시트명 등록 후 `RareFxAssetDataTests`로 `fx.mjs` `SHEETS`·PNG·JSON·`PostcardCatalog`·`SightingScriptCatalog` 1:1 일치를 검증한다.
+
+---
+
+## 4. 포모도로 5분 단위 점진 자원 보상 (`D-V2-2`)
+
+- **오너 결정 원문**: *"처음부터 즉시 자원 보상을 지급하되, 악용을 막기 위해 5분 단위로 점진적으로 보상이 올라가도록 설계"*
+- **(해석) 구간별 점진 체증 공식**:
+  - 0구간(해금 전)부터 즉시 지급하며, 5분 미만(`1~4분`)은 보상 0(`Math.Max(10.0, ...)` 하한 제거).
+  - 5~25분 구간은 5분 단위 블록 수 `b = Math.Min(5, sessionWorkMinutes / 5)`에 대해 **삼각수 비례(`b * (b + 1) / 30.0`)**로 보상이 체증한다 → `25분 1회(15.0분치)`가 `5분 × 5회(7.5분치)`보다 정확히 **2배 유리**해 짧은 반복 쪼개기 악용 동기를 제거한다. `30~50분`은 5분당 `+3.0분치 금화 / +5.0% 연료`가 붙어 `50분 = 30.0분치 금화 / 50.0% 연료`로 이어진다.
+
+| 설정 집중 시간 (`SessionWorkMinutes`) | 적용 블록 `b` | 금화 보상(분당 기본 수입 기준) | 연료 보충(`TankCapacity` 비율) | 5분 쪼개기 대비 효율 |
+|---|---|---|---|---|
+| `1 ~ 4분` | `0` | `0` | `0%` | 차단 |
+| `5 ~ 9분` | `1` | `1.5분치` | `+2.5%` | 1.0× |
+| `10 ~ 14분` | `2` | `3.75분치` | `+6.25%` | 1.25× |
+| `15 ~ 19분` | `3` | `6.75분치` | `+11.25%` | 1.50× |
+| `20 ~ 24분` | `4` | `10.5분치` | `+17.5%` | 1.75× |
+| `25 ~ 29분` (기본) | `5` | `15.0분치` | `+25.0%` | **2.00×** |
+| `30 ~ 50분` (`50분` 상한) | `6 ~ 10` | `15.0 + (b-5)×3.0` (`50분 = 30.0분치`) | `25% + (b-5)×5%` (`50분 = +50.0%`) | `2.00×` 유지 |
+
+- **3중 악용 방어 ([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #3)**:
+  1. **세션 길이 스냅샷 고정**: `FocusTimer.StartFocus(...)` 시 `SessionWorkMinutes`와 `SessionBreakMinutes`를 세션 전용 필드에 고정한다. 도중에 `ConfigurePresets`로 프리셋을 바꿔도 진행 중 세션의 보상·통계는 `SessionWorkMinutes`를 쓴다.
+  2. **프레임 델타 실경과 95% 검증**: 완료 판정은 벽시계 `utcNow >= _endsAtUtc`를 유지하되, 별도로 `SessionFrameGuard`의 클램프된 델타(`AppliedRealtimeDelta`, 상한 5초)로 `ActiveFocusedSeconds`를 누적한다(`Focusing` 중이고 `!IsAway && !IsInGarage`일 때만 가산). 완료 순간 `ActiveFocusedSeconds >= SessionWorkMinutes * 60.0 * 0.95`를 통과해야 보상을 지급한다(시스템 시계 앞당김 차단).
+  3. **초과 매각 차단**: `TrainSimulation.RefillFuelClamped(double amount)`로 `FuelTank = Math.Min(TankCapacity, FuelTank + amount)`만 수행해 `SurplusFuel` 판매를 막는다.
+- **UI 피드백**: `FocusTimer.FocusRewardCalculator.Calculate(sessionWorkMinutes)` 순수 함수 결과를 토스트와 소녀 완료 대사(0구간은 `neutral` 무감정 톤, 해금 후는 `smile` 톤)에 표시한다.
+
+---
+
+## 5. 간이 메모(To-Do) · 선택지 대화 · 한글 조사 · Win32 포그라운드
+
+### 5.1 간이 메모(`TodoMemoStore` & `game/ui/TodoPopupPanel.tscn`)
+- **데이터 모델 (`TodoItem`)**: `string Id`, `string Text` (최대 **28자**, 개행·제어문자 제거·Trim), `bool IsCompleted`, `bool WasEverCompleted` (완료 체크 토글을 반복해 통계·마일스톤을 부풀리는 것 차단, #18), `DateTimeOffset CreatedAtUtc`.
+- **상한**: 최대 **5항목**(미완료 + 완료 합계).
+- **UI**: `FocusTimerChip.tscn` 옆 `[메모]` 버튼 + `ExpandedShell` 헤더 / 우클릭 메뉴에서 `TodoPopupPanel.tscn` 토글. 우측 도킹 슬롯 상호 배타 규칙(6.4절)에 편입하며 `winSize.Y - 12dp` 높이 클램프.
+
+### 5.2 Win32 포그라운드 전환 & 한글 IME 프로토콜 (`WindowStyles.cs` + `Main.Todo.cs`)
+- **핵심 원칙 (#2, #8)**: `WS_EX_NOACTIVATE` 스타일 자체는 끄지 않으며, `FixedCanvasPolicy.ShouldPassClickThrough`도 입력 중 변경하지 않는다.
+- **전환 흐름**:
+  1. `TodoPopupPanel`의 `LineEdit` 클릭 / 편집 시작 시 `EnterTextInputMode()`:
+     - 현재 `WindowStyles.GetForegroundWindow()`가 우리 프로세스가 아니면 `_prevForeground`에 보관.
+     - `WindowStyles.SetForeground(NativeHandle())` 호출(실패해도 다음 프레임 체크에서 안전 정리).
+  2. 입력 중 보호 (#9):
+     - `TodoPopupPanel`의 `[추가]`·체크박스·`[×]`·`[완료 비우기]` 버튼은 모두 **`FocusMode = None`** (클릭 시 `LineEdit` 포커스를 뺏어 한글 IME 마지막 음절이 날아가는 것을 방지).
+     - `LineEdit.ContextMenuEnabled = false` (`embed_subwindows=false` 환경에서 Godot 우클릭 팝업 창으로 포커스가 이탈하는 문제 차단).
+     - `Main` 키 단축키·디버그 키 처리 진입부에 `if (_isTextInputFocused) return;` 가드 추가.
+     - 포그라운드 이탈 판정은 `NativeHandle()` 단일 핸들이 아니라 **`WindowStyles.IsWindowInCurrentProcess(fg)`** 기준 사용.
+  3. **IME 조합 확정 & 4중 자동 복귀 (`ExitTextInputMode()`)**:
+     - 텍스트 읽기(`[추가]` 클릭·`TextSubmitted`) 직전 Godot 4.7 `LineEdit.ApplyIme()` API 유무 확인 후 있으면 호출, 없으면 Win32 `ImmGetContext` → `ImmNotifyIME(NI_COMPOSITIONSTR, CPS_COMPLETE)` → `ImmReleaseContext`로 조합 중 마지막 음절을 먼저 확정한 뒤 문자열 읽기.
+     - 가능하면 `LineEdit.EditingToggled` 신호(Godot 4.7 존재 여부 단위 ① 착수 시 확인)를 우선 사용하고, 이탈 조건 4종(① Enter/`[추가]`, ② `Esc`/닫기, ③ `!IsWindowInCurrentProcess(GetForegroundWindow())`, ④ `Collapsed`/`Medium`/컷신 전환) 시 `ExitTextInputMode()` 호출 → `_prevForeground`가 유효(`IsWindow && IsWindowVisible`)하면 `SetForegroundWindow(_prevForeground)`, 아니면 `ReleaseForeground(NativeHandle())`로 복귀.
+
+### 5.3 한글 조사 자동 처리 (`src/DesktopRail.Core/Story/KoreanParticle.cs`)
+- **지원 토큰**: `{task}`, `{task|은/는}`, `{task|이/가}`, `{task|을/를}`, `{task|과/와}`, `{task|으로/로}`, `{task|아/야}`, `{task|이/}`.
+- **끝 글자 판별 (`InspectEnding(string text)`)**:
+  1. 뒤쪽 공백·닫는 괄호(`)`, `]`, `}`, `>`, `」`, `』`)·따옴표·문장부호 건너뜀.
+  2. **한글 음절(`0xAC00..0xD7A3`)**: `jong = (ch - 0xAC00) % 28` (`0`=무받침, `8`=ㄹ받침, 그 외=받침).
+  3. **숫자(`0..9`)**: `0,1,3,6,7,8` 받침(`1,7,8` ㄹ받침), `2,4,5,9` 무받침.
+  4. **영문자 ([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #25 반영)**:
+     - 끝 토큰이 **대문자 2자 이상 연속 약어**(예: `PPT`, `API`, `SQL`, `PR`, `HTML`)이면 알파벳 글자 이름 읽기 규칙 적용: **`L, M, N, R`만 받침 있음**(그중 `L, R`은 ㄹ받침) → `PPT를`, `API를`, `PR로`, `SQL로`, `HTML로`, `LLM을`.
+     - 그 외 소문자/혼합 단어(예: `docker`, `react`, `node`): `a,e,i,o,u,y,h,r` 무받침(`docker를`), `l` ㄹ받침, 나머지 자음 받침.
+
+### 5.4 선택지 일상 대화 & 조용한 알림 배지
+- **모델 (`GirlChatModels.cs`)**: `GirlChatChoice(string Id, string Label, List<DialogueLine> ReplyLines, string? SuggestedAction)`, `GirlChatEntry`에 `Choices`, `RequiresTodoTask`, `AllowAsPrompt` 추가(`AllowBeforeJoy`는 두지 않고 기존 `GirlStates` 필터로 단일화, #16).
+- **검증 (`GirlChatCatalog.Validate`)**: `Choices.Count > 0`이면 2~3개, `{task` 포함 시 `RequiresTodoTask == true` 필수 및 허용 조사 토큰 외 차단.
+- **일반 풀 분리 (#16)**: `GetMatchingEntries(GirlChatContext ctx, ..., bool includeInteractivePrompts = false)`로 확장해 기본 `[대화]` 버튼의 무작위 풀에서는 `Choices.Count > 0 || RequiresTodoTask` 항목을 제외한다(`{task}` 날문자 노출 방지).
+- **배지·열기·클릭 제어 (#16)**:
+  - 배지 표기는 컬러 이모지(`💬`) 대신 도트 아이콘 텍스처 + 알림 점 사용.
+  - 사용자가 알림 배지 붙은 대화 버튼을 눌러 열기 직전 **`boundTaskId`가 아직 미완료 상태로 존재하는지 재검증**하고, 삭제·완료되었으면 현재 미완료 목록에서 다시 바인딩(없으면 비메모 대화로 폴백)한다.
+  - `DialogueBubblePanel.tscn`: `Choices.Count > 0`인 마지막 줄에서는 **`HintLabel`("클릭: 다음 ▶")을 선택지 버튼 행(`ChoiceRow`)으로 교체하고 본문 패널 좌클릭 진행(`AdvanceRequested`)을 차단**해 선택지 건너뛰기를 막는다. 720p·125% 일반 바에서 세로 높이가 부족하면 선택지 버튼을 패널 우측 세로 열로 배치해 초상화/본문과 겹치지 않게 한다(`--dev-capture` 720p/1080p × 100%/125% 필수 확인).
+
+---
+
+## 6. 단편 승객 퀘스트 팝업 (`PassengerQuestEngine` & `QuestPopupPanel.tscn`)
+
+### 6.1 원칙 및 동시 진행 규칙 (`D-V2-1`)
+- **무강제 · 무페널티**: 제안 만료·거절·중도 포기·기한 초과 실패 모두 자원·호감도·운행 페널티 0.
+- **동시 진행 A안 (`D-V2-1` 오너 결정)**:
+  - **수락한 `Active` 퀘스트 개수 제한 없음**(스크롤 목록 수용).
+  - 단, **같은 `QuestKind` 진행 카운트는 가장 먼저 수락한 1건에만 순차 누적**되어 타자/포모도로 1회로 여러 건 보상이 배수로 터지는 것을 차단한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #10). 뒤쪽에 대기 중인 동종 퀘스트 카드에는 `"대기 중 (앞선 동일 의뢰 완료 후 진행)"` 안내 문구를 표시한다.
+- **최소화/중간 뷰**: 작은 `[의뢰]` 알림 점만 표시(클릭 시 창 복귀 후 퀘스트 팝업 열기).
+
+### 6.2 퀘스트 상태 머신 · 스냅샷 · 시계 규칙 (#28)
+```text
+[역 정차 스폰(30%, 쿨다운 15분)]
+   ─▶ Offered (OfferRemainingSeconds = 1200s, 틱 차감·저장, 최대 3건)
+        ├─ [거절] / 대기 만료 ─▶ 소멸
+        └─ [수락] ─▶ Active (RemainingSeconds, 모든 유형 유한 MaxDuration)
+                       ├─ [포기] / 기한 0 ─▶ 소멸
+                       └─ 목표 달성 ─▶ ReadyToComplete ─▶ [완료] ─▶ Completed
+```
+- **시계 규칙**:
+  - `Active`의 `RemainingSeconds` 및 `Offered`의 `OfferRemainingSeconds` 모두 `SessionFrameGuard` 델타(상한 5초)로 차감하고 `IsAway || IsInGarage` 중 정지한다.
+  - 특히 **`WitnessWeather` 유형**은 `WeatherDirector`와 동일하게 **`Collapsed`/`Medium` 뷰에서도 기한 타이머를 일시정지**한다(#28).
+  - 모든 퀘스트 유형(`ListenStory`, `DeliverResource` 포함)에 유한한 기한(`MaxDuration` 20~60분)을 강제해 완료 안 한 퀘스트가 세이브에 영구 적체되지 않게 한다.
+
+### 6.3 퀘스트 유형 5종 & 보상 안전 장치 (`game/data/passenger_quests.json`)
+| 유형(`QuestKind`) | 목표 예시 | 진행 판정 | 보상/안전 규칙 |
+|---|---|---|---|
+| `Keystrokes` | 기한 내 타자 N회 | 물리 키 카운트(선두 1건 누적) | 금화(10~20분치) 또는 연료 20~40%(클램프) / 톱니 10~30 |
+| `FocusSession` | 기한 내 집중 주행 1회 | `FocusTimer` 완료(선두 1건 누적) | 위와 동일 |
+| `DeliverResource` | 톱니 20개 또는 연료 30% | `[납품 & 완료]` 클릭 시 즉시 | **동종 자원 보상 금지** 및 **보상 가치 < 납품 가치** (`Category=Data` 검증, #10) |
+| `ListenStory` | 단편 이야기(3~5줄+선택) | `DialogueBubble` 완료 시 | 완료 즉시 `ReadyToComplete` |
+| `WitnessWeather` | 특정 기상 10초+ 감상 | 해당 기상 활성 10초 누적 | 기상 조율기와 직결 |
+
+### 6.4 우측 도킹 슬롯 상호 배타 & 레이아웃 규격 (#17)
+- **단일 우측 도킹 슬롯 규칙(`Main.ControlUi.cs`)**: 일반 뷰·외부 뷰·확대 뷰에서 우측 도킹 영역에 뜨는 팝업 **`SoundPanel`, `QuestPopupPanel`, `TodoPopupPanel`, `DialogueBubblePanel`** 은 **한 번에 하나만 열린다.** 새 팝업(또는 말풍선)을 열면 기존 열린 팝업을 자동으로 닫고(진행 상태는 유지, 배지만 유지) 배타 전환한다.
+- **뷰별 위치·높이(px/dp 구분)**:
+  - **확대 외부 뷰**: 창 우측 상단(`width: 310dp`, `maxHeight: min(360dp, winSize.Y - 56dp)`).
+  - **확대 5탭 뷰**: `ExpandedShell` 헤더를 덮지 않도록 **`_expandedContentRect` 안쪽 우측 상단**에 배치(헤더 탭·머무르기·닫기 버튼 보호, #17).
+  - **일반 뷰(18% 높이)**: 1080p 100%에서 `194px(=194dp)`, 720p 125%에서 `max(129.6, (108+16)*1.25) = 155px(=124dp)`이므로 팝업 높이를 **`maxHeight = winSize.Y - 12dp`**, 폭 `300dp`로 클램프하고 내부 `ScrollContainer`로 수용한다.
+- **배지 통합**: `HudOverlays.tscn`, `ExpandedShell.tscn`에 소형 `QuestBadgeButton`, `MiniTabPanel.tscn`·`MediumOverlay.tscn`에 알림 수 반영.
+
+---
+
+## 7. 누적 통계 · 승차권 스탬프 & 마일스톤
+
+### 7.1 누적 통계 (`LifetimeStatsSnapshot`)
+일일 롤오버(`DailyStatsTracker`)와 분리하되 **출처 중복과 이중 집계를 원천 차단**한다([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #18).
+
+- **단일 출처 분리**:
+  - **정차 수 · 운행 거리**: 이미 `TrainSimulation.TotalStops` 및 누적 거리가 평생 누적값이므로 `LifetimeStats`에 중복 저장하지 않고 **`TrainSimulation`에서 직접 파생**(기존 누적 거리 필드가 없으면 `TrainSimulation.TotalDistanceUnits` 하나로 관리)해 v2→v3 이관 시 숫자가 어긋나지 않게 한다.
+  - **동반자 누적치 (`LifetimeStatsSnapshot`)**: `long TotalKeystrokes`, `int TotalFocusSessions`, `int TotalFocusMinutes`, `int TotalTodosCompleted`, `int TotalQuestsCompleted`, `int TotalWeatherTunings`.
+- **단일 증가 지점 (`GameSession`)**: `DailyStats`가 롤오버할 때 합산하지 않고 `GameSession`의 실시간 진입점(`RecordDailyKeystrokes`, `UpdateFocusTimer`, `CompleteTodo`, `CompleteQuest`, `OnWeatherTuned`)에서만 실시간 증가시킨다.
+- **UI (`ResourceTab.tscn`)**: 720p 낮은 창 높이에서 8카드 그리드와 겹치지 않게 `ResourceTab` 본문 영역 또는 하단 패널에 `ScrollContainer`를 적용해 오늘 기록 + 누적 기록을 안전히 표시한다.
+
+### 7.2 승차권 스탬프 & 마일스톤 **14종** (`MilestoneCatalog`, `game/data/milestones.json`)
+- **총 14종 목록 및 단위별 `FeatureGate` ([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md) #5·#18)**:
+  - **단위 ① (`core`, 9종)**: 집중 `1/5/15/30회` (`focus_1`, `focus_5`, `focus_15`, `focus_30`), 누적 타자 `10,000/50,000/150,000타` (`keys_10k`, `keys_50k`, `keys_150k`), 메모 완료 `1/10회` (`todo_1`, `todo_10`, `WasEverCompleted` 기준 1회만 카운트).
+  - **단위 ② (`weather`, 1종)**: 첫 기상 조율 (`weather_1`).
+  - **단위 ③ (`quest`, 2종)**: 단편 의뢰 완료 `1/5회` (`quest_1`, `quest_5`).
+  - **단위 ④ (`variant`, 2종)**: 엽서 `4종` 수집 (`postcards_4`), **엽서 전체 9종 수집 (`postcards_all`, 고정 9개 카탈로그 완주 기준 — ④ 개방 전까지는 달성 처리하지 않음)**.
+- **해금 · 마이그레이션 · 저장 규칙 (#1, #18)**:
+  - v2→v3 최초 전환 시 기존 `TrainSimulation`/엽서 수치로 이미 충족한 마일스톤(`postcards_4` 등)은 **에피소드 알림 폭주 없이 스탬프와 날짜만 조용히 일괄 부여**한다.
+  - 에피소드(3~6줄 고유 대화)는 1.4절 계약대로 `Story.Journal`에 새 `NarrativeKind`를 넣지 않고 `CompanionStateSnapshot.UnlockedMilestones` 및 `milestones.json` 카탈로그를 통해 **`JournalTab.tscn` 내 `[승차권 스탬프 (N/14)]` 전용 뷰**에서 열람·재감상한다(미확인 스탬프가 있으면 `JournalTab` 알림 배지에 합산).
+
+---
+
+## 8. 세이브 스키마 v3 통합 명세 (`SaveGameSnapshot.CurrentSchemaVersion = 3`)
+
+### 8.1 확장 스냅샷 구조 (단위 ①에서 전체 선행 정의)
+```csharp
+// TrainStateSnapshot 추가 필드
+public double TotalDistanceUnits { get; init; }
+public double StallElapsedSeconds { get; init; }
+public StallReason CurrentStallReason { get; init; } = StallReason.None;
+public double OverloadRemainingSeconds { get; init; }
+public WeatherKind? PendingTunedWeather { get; init; }
+
+// AudioSettingsSnapshot 추가 필드
+public float AsmrRailVolume { get; init; } = 1.0f;
+public float AsmrRainVolume { get; init; } = 0.0f;
+public float AsmrFireboxVolume { get; init; } = 0.0f;
+public float AsmrClocktowerVolume { get; init; } = 0.0f;
+public float AsmrNightWindVolume { get; init; } = 0.0f;
+public bool AsmrRainWeatherLink { get; init; } = true;
+
+// TodoItemSnapshot / QuestInstanceSnapshot / LifetimeStatsSnapshot
+public sealed record TodoItemSnapshot(string Id, string Text, bool IsCompleted, bool WasEverCompleted, DateTimeOffset CreatedAtUtc);
+public sealed record QuestInstanceSnapshot(
+    string InstanceId,
+    string QuestId,
+    string Kind,
+    string State,
+    int Current,
+    int Target,
+    double RemainingSeconds,
+    double OfferRemainingSeconds);
+
+// CompanionStateSnapshot 추가 필드 (v3)
+public double GameTimeHours { get; init; } = 18.5;
+public string? TunedWeatherKind { get; init; }
+public double TunedWeatherRemainingSec { get; init; }
+public LifetimeStatsSnapshot LifetimeStats { get; init; } = new();
+public List<TodoItemSnapshot> TodoItems { get; init; } = new();
+public List<QuestInstanceSnapshot> OfferedQuests { get; init; } = new();
+public List<QuestInstanceSnapshot> ActiveQuests { get; init; } = new();
+public double QuestSpawnCooldownSec { get; init; }
+public List<string> UnlockedWeatherModules { get; init; } = new();
+public Dictionary<string, string> UnlockedMilestones { get; init; } = new();
+public List<string> UnseenMilestoneIds { get; init; } = new();
+public List<string> ObservedSightingScriptIds { get; init; } = new();
+```
+
+### 8.2 역직렬화 · `Sanitize` · 마이그레이션 방어 규칙
+1. **선버전 검사**: `SnapshotJson.Deserialize`에서 `JsonDocument`로 `schemaVersion`을 먼저 확인해 `> CurrentSchemaVersion(3)`이면 즉시 `NotSupportedException` 발생(#1).
+2. **유실 방지 (`c with { ... }`)**: `SanitizeCompanion`은 반드시 `c with { ... }` 레코드 복사식을 사용해 향후 필드 누락 시 0 초기화를 방지하고, 리플렉션 기반 왕복 테스트로 모든 공개 속성의 무손실 직렬화를 검증한다(#7).
+3. **v2 → v3 마이그레이션**:
+   - `SkyTimeMode`: 구 `"real_time"` → `"game_cycle"`, 그 외 미정의 값은 `"fixed_twilight"`로 정규화 (`GameTimeHours`는 `[0.0, 24.0)` 래핑).
+   - `FuelTank`: `SchemaVersion <= 2`에서 v3로 처음 복원할 때 새 `TankCapacity`(2h) 초과분을 `SurplusFuel`로 이관(#22).
+4. **정규화 상한**: 볼륨 `[0, 1]` 클램프, 메모 최대 5개·28자 절단·공백/제어문자 제거·중복 `Id` 제거, `OfferedQuests` 최대 3건, `ActiveQuests` 중복 `InstanceId` 제거 및 기한 `[0, MaxDuration]` 클램프, `UnlockedMilestones` 날짜 검증 및 `UnseenMilestoneIds` 정합성 유지.
+5. **기존 테스트 호환**: v1 고정 픽스처([SaveSnapshotTests.cs#L86](../tests/DesktopRail.Core.Tests/SaveSnapshotTests.cs#L86))는 그대로 유지하며, `SaveSnapshotTests`와 `PersistenceTests`에서 v1/v2→v3 마이그레이션 및 v4 `FutureSchema` 보호를 검증한다(v2 하드코딩 단언은 없음 확인, #27).
+
+---
+
+## 9. 재정렬된 4단계 구현 로드맵 (`D-V2-1`~`3` 및 #5·#6 반영)
+
+모든 구현 단위는 **Claude Opus 5.5 high (`--worktree new-child --agent claude --model claude-opus-5-5 --effort high`)** 워커로 진행하고, 신규 JSON 대본/대사 초안은 **Gemini 작성 → Claude Opus High 교차 검토**를 거친다. 각 단위 완료 시 `.\tools\run_checks.ps1` + `.\tools\run_checks.ps1 -Tier godot` 검증 후 `main`에 병합·푸시한다.
+
+| 순서 | 단위 | 범위 (의존성 순방향 정렬) | 주요 파일 |
+|---|---|---|---|
+| **1** | **단위 ①**<br>v3 기반 · 메모 · 선택지 대화 · 누적/1차 스탬프 | **세이브 v3 전체 스냅샷 선행 정의** + `JsonDocument` 선버전 검사 + `c with` + 리플렉션 테스트, `KoreanParticle`(약어 규칙), `TodoMemoStore`, Win32 `_prevForeground` 전환 + IME/버튼 `FocusMode=None` + `todo-input` 스모크, `GirlChatCatalog` 선택지/일반풀 분리 + `DialogueBubblePanel` 선택지, `LifetimeStats`, `MilestoneCatalog` 1차(9종) + `JournalTab` 스탬프 뷰, `girl_chat.json` · `milestones.json` | `TodoMemoStore.cs`, `KoreanParticle.cs`, `MilestoneCatalog.cs`, `TodoPopupPanel.tscn/.cs`, `Main.Todo.cs`, `milestones.json` |
+| **2** | **단위 ②**<br>90분 시간 주기 · 기상 조율기(기본 3종) · 5채널 ASMR · 포모도로 보상 | `AtmosphereDirector` 하루 90분 주기(`game_cycle`), `EconomyRules.TankHours=2.0` · `MinStallSeconds=180.0`, `RestartFromStall()`, `StallReason` & `WeatherTunerStalled` 분리, **기상 조율기 기본 3종(`20/25/30`톱니) + `EmotionTunerCard` 탭 통합** + 60초 예열/역 도착 완료/기상 저장, 5채널 ASMR(`SoundPanel` 스크롤 + 3WAV), 포모도로 5분 점진 보상 + 95% 실경과 검증(`0구간` 즉시), `weather_1` 스탬프, **`economy_sim.py`/GDD/기준선 갱신** | `WeatherTunerCatalog.cs`, `FocusRewardCalculator.cs`, `Main.WeatherTuner.cs`, `asmr_firebox/clocktower/night_wind_loop.wav` |
+| **3** | **단위 ③**<br>단편 승객 퀘스트 | `PassengerQuestEngine`(5유형, `D-V2-1` A안 선두 1건 순차 누적, 납품 동종 보상 금지, 유한 기한), `QuestPopupPanel.tscn/.cs`(우측 슬롯 배타·확장 뷰 콘텐츠 안 배치·스크롤), `Main.Quest.cs`, 3뷰 알림 배지, `quest_1/5` 스탬프, `passenger_quests.json` | `PassengerQuestEngine.cs`, `QuestModels.cs`, `QuestPopupPanel.tscn/.cs`, `Main.Quest.cs`, `passenger_quests.json` |
+| **4** | **단위 ④**<br>신규 `pixelfx` 4종 · 변종 4종 · 조율기 신규 3종 · 도감 단서 | `frost_snow_tile.js`, `steam_mist_band.js`, `sunshower_tile.js`, `ether_aurora.js`, `fx.mjs` 팔레트 변종 4종, `RareFxSheets`/`WeatherFxLayout`/`SightingFxLayout` 확장, 기상 조율기 신규 3종(`40/45/50`톱니) 개방, `RareSightingDirector`(`SightingUpdateContext` + 에지 1회 쿨다운 단축), `CodexTab` 힌트, `sighting_scripts.json`, `postcards_4`/`postcards_all` 스탬프 | `tools/pixelfx/fx/rail/*.js` 4종, 시트 PNG/JSON, `SightingScriptCatalog.cs`, `sighting_scripts.json` |
+
+---
+
+## 10. 4단계 테스트 검증 계획 ([AGENTS.md](../AGENTS.md) 기준)
+
+1. **① 데이터 검증 (`[Trait("Category", "Data")]`)**:
+   - `girl_chat.json`(선택지 2~3개, `{task}` 플래그·허용 조사), `milestones.json`(14종 및 `FeatureGate`), `passenger_quests.json`(납품 동종 보상 금지·보상 가치 < 납품 가치·유한 기한), `sighting_scripts.json` 검증.
+   - `RareFxAssetDataTests`: 신규 4종 + 팔레트 변종 시트 포함 `RareFxSheets` vs `fx.mjs` `SHEETS` 1:1 및 PNG/JSON 정합성 검증.
+2. **② 시뮬레이션 (`Category!=Data&Category!=Godot`)**:
+   - `SaveSnapshotTests` / `PersistenceTests`: 리플렉션 기반 v3 전 속성 왕복 보존, v3 JSON 선버전 검사(`FutureSchema` 보호), v2→v3 8h 초과 연료 `SurplusFuel` 이관·`"real_time"→"game_cycle"` 매핑.
+   - `KoreanParticleTests`: 한글 받침/ㄹ/숫자 + 대문자 약어(`PPT를`, `PR로`, `SQL로`, `API를`, `HTML로`) + 소문자 `r`(`docker를`).
+   - `TodoMemoTests`: 5개 상한, 28자 절단, `WasEverCompleted` 토글 중복 차단.
+   - `FocusRewardTests`: 0~4분 0원, 5~25분 체증표, 30~50분 선형, `SessionWorkMinutes` 변경 무시, 95% 미만 시계 앞당김 차단, `RefillFuelClamped` 초과 매각 차단.
+   - `AtmosphereWeatherTests`: 90분 하루 주기 진행·경계 보간·차고/부재 정지.
+   - `WeatherTunerAndStallTests`: `TankHours=2` 전 구간 `SpeedMultiplier < 12` 불변식, 최소 180초 정지(`RestartFromStall`, 오프라인 수령 우회 차단), 80% 즉시+60초 소진 정지, 예열 중 역 도착 시 즉시 발동 및 2차 정지 없음, `WeatherTunerStalled` 분리(`StallCount`·`onFuelStall` 비트리거), 기존 영향 테스트(`AudioTests.cs:150-158`, `DebugShortcutTests.cs`, `TrainSimulationPhase3Tests.cs`) 갱신.
+   - `PassengerQuestTests`: 5유형, A안 동종 순차 누적, `WitnessWeather` 최소화 정지, `OfferRemainingSeconds` 저장.
+   - `MilestoneTests`: 14종, `FeatureGate`, v2→v3 일괄 부여 시 에피소드 비폭주.
+   - `RareSightingVariantTests`: 복합 조건 매칭, 에지 1회 쿨다운 `300~720초` 분포.
+3. **③ 실제 실행 시나리오 (`[Trait("Category", "Godot")]`)**:
+   - 기존 5종 스모크(`boot`, `window`, `party`, `save-roundtrip`, `medium-start`) + 신규 `--dev-smoke=todo-input` (포그라운드 전환·복귀 및 `WS_EX_NOACTIVATE` 유지 검증).
+   - `--dev-capture` 720p·1080p × 100%·125% 일반 바 선택지 대화·퀘스트 팝업·사운드 패널 스크롤·신규 `pixelfx` 캡처 검수.
+4. **④ 플레이 테스트 (`owner-check`)**:
+   - 한글 IME 마지막 음절 + Enter/`[추가]`/바깥 클릭(고정 캔버스 일반 바 위쪽 빈 영역 클릭 포함) 포커스 반환, 기상 조율기 60초 예열 → 냉각 정차 + 날씨 전환 체감, 5채널 ASMR 음향 균형, 신규 `pixelfx` 눈부심·시인성 확인.
+
+---
+
+## 11. Claude Opus 5.5 high 교차 검토 16회차 반영표 ([claude_review.md](ai-log/assets/companion-v2-design/claude_review.md))
+
+| # | 심각도 | 지적 요지 | 처리 | 이유·위치 |
+|---|---|---|---|---|
+| 1 | 높음 | `Story.Journal`에 `NarrativeKind` 새 enum 추가 시 v2 실행 파일이 버전 검사 전 `JsonException`으로 세이브를 손상 격리 | **반영** | v2 기존 enum 동결 계약, v3 `JsonDocument` 선버전 검사, 마일스톤·관찰 기록 분리 (1.4·3.4·7.2절) |
+| 2 | 높음 | 고정 캔버스 일반 바에서 입력 중 클릭 투과를 끄면 상단 투명 여백이 바깥 클릭을 삼켜 포커스 복귀 실패 | **반영** | 입력 중에도 `ShouldPassClickThrough` 유지 (1.3·5.2절) |
+| 3 | 높음 | 포모도로 보상이 세션 중 프리셋 변경(7.2배)·시계 앞당김·1분 하한(10G)으로 부풀려짐 | **반영** | `SessionWorkMinutes` 고정 + 95% 실경과 검증 + 0~4분 보상 0 (`D-V2-2` 5분 체증, 4절) |
+| 4 | 높음 | 과부하 예열이 `Running`만 정의돼 역 도착/머무르기/재출발 후 2차 정지·80% 경계 1초 즉시 정지 발생 | **반영** | 보유량 80% 차감(16% 잔여) + 60초 선형 소진 + 역 도착 즉시 발동/예열 종료 (2.3절) |
+| 5 | 높음 | 단위 ③이 ④의 미구현 기상 3종 판매, ① 마일스톤이 ②~④ 참조, 탱크 축소 전 ② 연료 퀘스트 균형 깨짐 | **반영** | 단위 순서 재정렬(①기반/메모/대화→②조율기3종/ASMR/포모도로→③퀘스트→④pixelfx·신규3종), `FeatureGate` (2.3·7.2·9장) |
+| 6 | 중간 | 스키마 v3를 ①에 올리고 ②~④에 필드를 덧붙이면 중간 빌드 간 데이터 유실 | **반영** | 단위 ①에서 8.1절 v3 필드 전체 선행 정의 (1.4·8.1·9장) |
+| 7 | 중간 | `SanitizeCompanion`이 새 객체 필드 나열이라 필드 누락 시 매 저장마다 초기화 | **반영** | `c with { ... }` 복사식 + 리플렉션 전 속성 왕복 테스트 (1.4·8.2절) |
+| 8 | 중간 | `WS_EX_NOACTIVATE` 해제는 불필요, 스타일 유지 + `_prevForeground` 저장·복원이 안전 | **반영** | `WS_EX_NOACTIVATE` 유지, `_prevForeground` 저장/원복으로 전환 (1.3·5.2절) |
+| 9 | 중간 | IME 마지막 음절 유실, `embed_subwindows=false` 별도 창, 입력 중 단축키 오발동 | **반영** | 버튼 `FocusMode=None`, `ApplyIme()`/`ImmNotifyIME`, `IsWindowInCurrentProcess`, `ContextMenuEnabled=false`, 단축키 가드 (5.2절) |
+| 10 | 중간 | 퀘스트 `Active` 무제한 시 동종 목표 배수 보상, 납품 퀘스트 순이익, 유한 기한 누락 | **오너 결정 반영(`D-V2-1`)** | 오너 A안(목록 무제한 + 동종 선두 1건 순차 누적) + 납품 동종 보상 금지 + 전 유형 유한 기한 (6.1~6.3절) |
+| 11 | 중간 | 해금 전 포모도로 금화가 0구간 페이싱(35톱니·1.6h)과 충돌하는데 표시 누락 | **오너 결정 반영(`D-V2-2`)** | 오너 지시대로 해금 전부터 5분 점진 보상 지급 수용, 1.1·1.2절에 0구간 페이싱 영향 명시 |
+| 12 | 중간 | 조율기 정지가 `FuelStalled`·`StallCount`·0구간 `onFuelStall` 튜토리얼을 오발동 | **반영** | `StallCount`/`FuelStalled` 제외, 전용 `WeatherTunerStalled` 이벤트·효과음 분리 (2.3절) |
+| 13 | 중간 | 조율 날씨(30분) 미저장, `ForceWeather` 시그니처/교차 보간 및 이벤트 경로 누락, 예열 중 종료 손실 | **반영** | `TunedWeatherKind`/`RemainingSec` 저장, 예열 중 종료 시 즉시 발동 확정, 이벤트 경로·보간 명세 (2.3·8.1절) |
+| 14 | 중간 | 최소 3분 정지가 `ClaimOfflineRewards`·`EnsureRunningForDev`에서 우회, 가산 이중 기재, 영향 테스트 오류 | **반영** | `ApplyOffline` 단일 가산 + `RestartFromStall()` 통합 + `AudioTests.cs`·`DebugShortcutTests` 등 실제 영향 명시 (2.2절) |
+| 15 | 중간 | 밤 전용 변종 3종이 기본 `fixed_twilight` 모드에서 영구 수집 불가 | **오너 결정 반영(`D-V2-3`)** | 오너 결정으로 실시간 연동 폐지 → 해금 후 게임 내 하루 90분 주기 자동 순환으로 대체 (2.5절) |
+| 16 | 중간 | 선택지 대화 일반 바 높이 초과, 본문 클릭 건너뛰기, 일반 풀 혼입, `boundTaskId` 무효화, 이모지 | **반영** | 본문 클릭 차단, 힌트→선택지 교체/우측 열 폴백, 일반 풀 분리, 열기 시 재바인딩, `AllowBeforeJoy` 삭제, 도트 아이콘, 4종 캡처 (5.4절) |
+| 17 | 중간 | 우측 팝업 4~5종 배타 규칙 불완전, 확장 헤더 덮음, 소리 패널 높이 초과, px/dp 혼용, 조율기 겹침 | **반영** | 우측 도킹 1슬롯 배타, 확장 뷰 `_expandedContentRect` 배치, `SoundPanel` 스크롤, 공방 `EmotionTunerCard` 탭 통합, px/dp 정확 표기 (2.3·2.4·6.4절) |
+| 18 | 중간 | `TotalStops` 출처 중복, 증가 지점 미정, 메모 토글 농사, 마일스톤 12 vs 14 불일치, 마이그레이션 폭주 | **반영** | 정차/거리 `Simulation` 파생, `GameSession` 단일 증가, `WasEverCompleted`, 14종 통일, 일괄 부여 비팝업 (7.1·7.2절) |
+| 19 | 낮음 | 2.1절 최대 승무원 배율 `1.4→1.45` 오산(6구간 `39.9%`) 및 데드락 불변식 `SpeedMultiplier < 12` 부정확 | **반영** | 전 구간 `1.45` 재계산 표 + `SpeedMultiplier < 12.0` 불변식 정정 (2.1절) |
+| 20 | 낮음 | 1.1절 시뮬레이터 변동 수치 오기(`≤ 0.1` vs `66.0→66.3`, 10분 행 예시 오류, 30분 행 누락) | **반영** | 스크래치 실측 수치로 정확히 정정 (`≤ 0.3`, 1.1절) |
+| 21 | 낮음 | 시뮬레이터에 `MIN_STALL_MIN=3`과 동반자 사용(`--companion`) 시나리오 누락 | **반영** | 단위 ② `economy_sim.py`에 `MIN_STALL_MIN=3` 및 `--companion` 추가·재가동 주기 실측 명시 (1.1절) |
+| 22 | 낮음 | 탱크 `8h→2h` 축소 시 구 세이브 연료가 잘리는데 "손실 없이"로 서술 | **반영** | v2→v3 최초 마이그레이션 시 초과 연료를 `SurplusFuel`로 이관해 무손실 판매 (2.1·8.2절) |
+| 23 | 낮음 | 조율기 톱니 비용이 1차 "톱니 경쟁 회피" 원칙과 다른 점 미표기 및 1레벨 창고(`50.4`) 초과 모듈 가격 | **반영** | 1차 원칙 예외 명시 + 해금 비용 `20/25/30`·`40/45/50`톱니로 1레벨 창고 이하 조정 (2.3절) |
+| 24 | 낮음 | 쿨다운 단축 식 매 프레임 적용 시 300초 수렴 + `Update` 인자 17개 과다 | **반영** | `OnPlayerWeatherTuned()` 에지 1회만 굴림 + `SightingUpdateContext` 레코드 통합 (3.3절) |
+| 25 | 낮음 | 한글 조사 영문 약어 규칙이 실제 읽기와 반대(`PPT을`, `PR으로`) | **반영** | 대문자 연속 약어 알파벳 읽기 규칙(`L·M·N·R`만 받침) 및 소문자 `r` 무받침 적용 (5.3절) |
+| 26 | 낮음 | 5채널 ASMR `rail` 고정 경로 오기, 빗소리 끄기 불가, 볼륨 0 Stop·`AudioChannel`/`AudioTests` 누락 | **반영** | 바이옴 `theme.AsmrWavPath` 반영, `[기상 빗소리 연동]` 토글, 볼륨 0 `Stop()`, `AudioMath` 확장 명시 (2.4절) |
+| 27 | 낮음 | 문서 `file:///C:/` 절대 링크, 존재하지 않는 `SaveRepositoryTests`·`SchemaVersion==2` 단언 언급 | **반영** | 전 문서 상대 링크 전환, `SaveSnapshotTests`/`PersistenceTests` 정정, v1 픽스처 유지 명시 (전체·8.2절) |
+| 28 | 낮음 | `Offered` 만료 시계 및 `QuestInstanceSnapshot` 미정의, `WitnessWeather` 최소화 정지·`todo-input` 스모크 누락 | **반영** | `OfferRemainingSeconds` 틱 저장, `QuestInstanceSnapshot` 8필드, `WitnessWeather` 최소화 정지, `todo-input` 스모크 추가 (6.2·8.1·10절) |
+
+---
+
+## 12. 오너 최종 합의 및 결정 표 (2026-12-09)
+
+| ID | 항목 | 확정안 | 오너 답 (원문) |
+|---|---|---|---|
+| `모델` | Claude 워커 기본 모델 | **`Opus 5.5 high`** (`--model claude-opus-5-5 --effort high`), 60% 초과 시 하향 | `"- 보완: 현재 claude 토큰량이 많으니, 기본 모델을 opus medium에서 opus high로 변경. 나머지는 그대로 진행하면 돼."` |
+| `D-V2-1` | 퀘스트 동시 진행 | **A안** — 목록 무제한(스크롤) + 동종 `QuestKind` 선두 1건 순차 누적 | `"- 결정 카드 1 / - A안"` |
+| `D-V2-2` | 포모도로 자원 보상 | **0구간부터 즉시 지급 + 5분 단위 점진 체증 보상** *(해석: 0~4분 0, 5~25분 삼각수 체증 `1.5→15.0분치`·`2.5→25%`, 30~50분 선형, 95% 실경과 검증)* | `"- 결정 카드 2 / - 처음부터 즉시 자원 보상을 지급하되, 악용을 막기 위해 5분 단위로 점진적으로 보상이 올라가도록 설계"` |
+| `D-V2-3` | 하늘 시간 주기 | **실시간 연동 폐지 + 게임 내 하루 자체 흐름** *(해석: 하루 = 실시간 90분 `5,400초`, 「기쁨」 해금 후 기본 활성화, 우클릭 토글 유지)* | `"- 결정 카드 3 / - 게임 속 시간을 실시간과 연동하지 말고, 게임 속 시간은 게임속대로 흐르게 변경. 게임 속 하루는 대충 1시간~2시간 정도로 설정하면 될 듯."` |

@@ -8,6 +8,7 @@
 - `docs/HANDOFF.md`: 진행 상태, 다음 할 일, 새 환경 준비(설치·확인 순서). 세션을 시작하면 먼저 읽고, `.checks/wip-handoff.md`(중간 인계)가 있으면 이어서 읽는다.
 - `docs/GDD.md`: 기준 문서(Single Source of Truth). 설계 결정과 근거는 여기에 쓴다. 경제는 4.4절(공식 4.4.5, 열린 질문 4.4.10, 시뮬레이션 결과 4.4.11), 로드맵은 7장.
 - `docs/PHASE*_TECH.md`: 단계별 기술 설계·검증·교차 검토 기록(1 오버레이, 2 경제·운행·뷰, 3 서사 수직 슬라이스, 3B2 확장 뷰 개편, 3D 저장·오디오, 3E 코어 루프 개편). 진단 실행 옵션은 `PHASE1_TECH.md` 9절.
+- `docs/COMPANION_CONTENT_TECH.md`, `docs/COMPANION_V2_TECH.md`: 장기 방치 동반자 콘텐츠 1차(5종·pixelfx) 및 v2(기상 조율기·5채널 ASMR·포모도로 보상·간이 메모/선택지 대화·단편 승객 퀘스트·누적 통계/스탬프·신규 pixelfx/복합 조건부 변종) 기술 설계서.
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ART_AND_CONTROL_UI_PLAN.md`: 수직 슬라이스·본편 도트 아트 명세·예상 비용 및 즉시 그리기(`_Draw`) UI의 Control 장면(`game/ui/*.tscn`) 전환 전수 체크리스트(UI-01~UI-13). 앞으로 추가되는 신규 UI는 처음부터 Control 장면으로 작성한다.
@@ -58,17 +59,17 @@
 
 ## 작업 위임과 모델 배정
 - 독립적으로 떼어 낼 큰 일은 Orca 워커나 하위 모델 서브 에이전트에 맡긴다.
-- **현재 기본 운용 방침(2026-12-09 오너 결정 B안, 상세는 `docs/HANDOFF.md` 0절)**: `project-rail` `main` 브랜치 세션에서 **Gemini Neon Orchestrator**가 메인(설계·지시서 작성·1~2파일 소규모 수정·실기 피드백 빠른 조정·문서/AI 로그 갱신·검증 판단)을 직접 맡고, 독립적으로 떼어 낼 중형 이상 구현·다중 파일 변경·구조 개편·독립 코드 검토는 Orca 워커(`orca orchestration worker-start --worktree new-child --agent claude ...`)로 **Claude 위주**로 배정한다.
-- 대사·스토리 스크립트(`game/data/story_*.json` 등)와 이미지 생성은 기존 규칙대로 Gemini(Antigravity) 담당을 유지한다.
+- **현재 기본 운용 방침(2026-12-09 오너 결정 B안 + 보완, 상세는 `docs/HANDOFF.md` 0절)**: `project-rail` `main` 브랜치 세션에서 **Gemini Neon Orchestrator**가 메인(설계·지시서 작성·1~2파일 소규모 수정·실기 피드백 빠른 조정·문서/AI 로그 갱신·검증 판단)을 직접 맡고, 독립적으로 떼어 낼 중형 이상 구현·다중 파일 변경·구조 개편·독립 코드 검토는 Orca 워커(`orca orchestration worker-start --worktree new-child --agent claude ...`)로 **Claude 위주**로 배정한다. Claude 토큰 여유가 충분하므로 현재 Claude 워커의 **기본 모델을 `Opus 5.5 high` (`--model claude-opus-5-5 --effort high`)로 운용**한다(2026-12-09 오너 보완: *"현재 claude 토큰량이 많으니, 기본 모델을 opus medium에서 opus high로 변경."*). 주간 사용량 60% 초과 시 아래 60% 규칙 및 Sonnet/Opus medium 하향으로 복귀한다.
+- 대사·스토리 스크립트(`game/data/story_*.json`, `girl_chat.json`, `ambient_chatter.json`, 퀘스트·마일스톤·관찰 스크립트 등)와 이미지 생성은 기존 규칙대로 Gemini(Antigravity) 담당을 유지하며, 작성한 대사·스크립트는 확정 전 **Claude 교차 검토**를 거친다(아래 대본 규칙 참고).
 - 직접 하는 경우: 분배·취합 비용이 작업량보다 클 때, 결과를 보고 바로 다음 결정을 내려야 하는 순서형 작업(예: 경제 공식 변경과 보정).
 - 모델. 판단이 어려우면 한 단계 위. `gemini-4-neon-high`는 최상 요구치에만 쓴다(2026-11-27 오너 지시, 이전에는 사용자가 지시할 때만). Claude 데스크탑 앱을 주 에이전트로 쓰는 세션에서는 `agy`를 띄우지 않고, Gemini 몫은 지시문을 오너에게 주어 구글 앱에서 돌린다(2026-11-26). 그래서 이 세션에서 바로 맡길 수 있는 것은 Claude 열이다(2026-11-27 추가).
 
-| 요구치 | Gemini | Claude | 예시 작업 |
+| 요구치 | Gemini | Claude (현재 기본: `Opus 5.5 high`) | 예시 작업 |
 |---|---|---|---|
 | 낮음 | `gemini-4-hydrogen-medium` | Haiku 5.5 | 파일·문자열 찾기, 출력을 표로 옮기기, 이미지 크기·이름 확인, 링크 일괄 수정, 검증 로그 요약 |
-| 중간 | `gemini-4-neon-medium` | Sonnet 5.5 | 문서 초안, 시안 검수, 테스트 작성, C# 기능 추가, 플레이 테스트 가이드 초안 |
-| 높음 | `gemini-4-neon-medium` | Opus 5.5 | 경제 공식 분석, 문서 일관성, P/Invoke, 원인 모를 버그, 실패한 테스트의 원인 추적 |
-| 최상 | `gemini-4-neon-high` | Opus 5.5 | 시스템 전체 구조 설계, 경제 전체 개편, 다른 에이전트 결과의 독립 검토 |
+| 중간 | `gemini-4-neon-medium` | Opus 5.5 high *(평소/60% 초과 시 Sonnet 5.5)* | 문서 초안, 시안 검수, 테스트 작성, C# 기능 추가, 플레이 테스트 가이드 초안 |
+| 높음 | `gemini-4-neon-medium` | Opus 5.5 high *(평소/60% 초과 시 Opus 5.5 medium)* | 경제 공식 분석, 문서 일관성, P/Invoke, 원인 모를 버그, 실패한 테스트의 원인 추적 |
+| 최상 | `gemini-4-neon-high` | Opus 5.5 high | 시스템 전체 구조 설계, 경제 전체 개편, 다른 에이전트 결과의 독립 검토 |
 
 - 이미지 생성은 표와 무관하게 Gemini 담당이다(아래 "비주얼·이미지 생성").
 
@@ -76,7 +77,9 @@
 - 설계·결정 작업은 같은 급이면 Claude가 조금 낫다. 사용량 여유는 사용자가 알려 준 상황을 따른다.
 - **맡을 계열의 주간 사용량이 60%를 넘으면** 토큰이 많이 드는 작업(구현, 설계 문서, 대규모 분석)은 다른 회사 모델에 맡기고, 작은 변경의 교차 검토는 생략한다. 계열을 정해 둔 작업(대본)은 진행 전에 사용자에게 확인한다.
 - Claude Fable은 쓰지 않는다. 꼭 필요하면 이유를 밝히고 사용자 허락을 받는다.
-- **대사·대본(`game/data/story_*.json` 등)은 Gemini(Antigravity)가 쓴다.** 이유: 같은 피드백으로 비교했을 때 오너가 Gemini 대본을 더 자연스럽다고 채택(2026-11-25). 톤은 오너가 직접 판단하고, 데이터 무결성은 테스트로 확인한다.
+- **대사·대본(`game/data/story_*.json`, `girl_chat.json`, `ambient_chatter.json`, 퀘스트·마일스톤·관찰 스크립트 등)은 Gemini(Antigravity)가 쓰고, Claude가 교차 검토한다.**
+  - 작성 이유: 같은 피드백으로 비교했을 때 오너가 Gemini 대본을 더 자연스럽다고 채택(2026-11-25).
+  - 교차 검토 규칙(2026-12-09 오너 지시): 작성된 대사·스크립트는 확정 전 **Claude 교차 검토**를 거쳐 **말의 앞뒤 연결, 설정·맥락 모순, 화자별 말투 일관성, 트리거/플래그/승무원 조건 정합성**을 검증한다(오탈자·1줄 문구 수정 등 사소한 변경은 기존 규칙대로 생략 가능). 톤은 오너가 직접 판단하고, 데이터 무결성은 `Category=Data` 테스트로 확인한다.
 - **설계·결정은 다른 계열의 동급 모델이 교차 검토한 뒤 확정한다**(Claude Opus급 ↔ `gemini-4-neon-medium`).
   - 검토자에게는 결론이 아니라 결과물(diff, 결정 요약, 근거 시뮬레이션 출력)을 주고 틀린 수치·빠진 파급·더 나은 대안을 찾게 한다. 결론을 먼저 주면 그대로 동의하기 쉽다.
   - 지적은 메인 에이전트가 하나씩 확인해 반영하거나 반영하지 않은 이유를 남긴다. 검토는 한 번이 기본이고, 되돌리기 쉬운 작은 결정(문구, 파일명, 가벼운 수치)은 생략한다.

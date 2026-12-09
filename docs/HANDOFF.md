@@ -4,8 +4,8 @@
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
 
 ## 0. 주 에이전트 운용 (2026-11-27, 11-29, 12-09 고침)
-- **현재 운용 방식 (2026-12-09 오너 확정 — B안)**: `project-rail` `main` 브랜치 세션에서 **Gemini Neon Orchestrator**가 메인(설계·지시서·소규모 실기 수정·문서/AI 로그·검증 판단)을 맡고, 중형 이상 구현·다중 파일 변경·구조 개편·독립 코드 검토는 Orca 워커(`--agent claude`, `--worktree new-child`)로 **Claude 위주**로 배정한다.
-  - **예외(기존 유지)**: 대사·스토리 스크립트(`game/data/story_*.json` 등)와 이미지 생성은 Gemini(Antigravity) 담당.
+- **현재 운용 방식 (2026-12-09 오너 확정 — B안 + 보완)**: `project-rail` `main` 브랜치 세션에서 **Gemini Neon Orchestrator**가 메인(설계·지시서·소규모 실기 수정·문서/AI 로그·검증 판단)을 맡고, 중형 이상 구현·다중 파일 변경·구조 개편·독립 코드 검토는 Orca 워커(`--agent claude`, `--worktree new-child`)로 **Claude 위주**로 배정한다. Claude 토큰 여유에 따라 현재 기본 워커 모델은 **`--model claude-opus-5-5 --effort high` (`Opus 5.5 high`)**를 적용한다.
+  - **예외(기존 유지 + 교차 검토 강화)**: 대사·스토리 스크립트(`game/data/story_*.json`, `girl_chat.json`, `ambient_chatter.json`, 퀘스트·마일스톤·관찰 스크립트 등)와 이미지 생성은 Gemini(Antigravity) 담당. 작성한 대사·스크립트는 확정 전 **Claude 교차 검토**(말의 앞뒤 흐름·모순·화자 말투·트리거 정합성)를 거친다.
   - **세션 시작**: 새 `main` 세션은 `AGENTS.md` → `docs/HANDOFF.md` → `.checks/wip-handoff.md`(있을 때) 순으로 읽고, 5절 "다음에 할 일"의 미완료 항목부터 진행한다.
 - **주 에이전트는 오너의 남은 토큰량에 따라 Claude(데스크탑 앱)와 Gemini(Antigravity) 중에서 그때그때 고른다**(2026-11-29 오너). 어느 쪽이든 세션을 시작하면 이 문서부터 읽고, 끝낼 때 이 문서를 갱신한다. 세션 사이 연속성은 이 문서가 맡는다. `AGENTS.md`의 "메인 에이전트" 규칙은 모델과 무관하게 그대로 적용된다.
 - 반복 절차는 모델 중립 문서 `docs/procedures/*.md`(decision-card, owner-check, ai-handoff, finish-unit, ai-log, wip-handoff)를 직접 읽고 따른다. `.claude/skills/`는 Claude용 껍데기라 Gemini는 무시해도 된다.
@@ -131,7 +131,10 @@
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-~~0. **희귀 날씨·풍경 실기 재확인 (12-09)**: `.\run.cmd --dev-time=21:30 --no-save --dev-weather=meteor`, `--dev-sighting=fireworks`, `.\run.cmd --dev-time=19:00 --no-save --dev-sighting=birds`.~~ **완료**(12-09 오너 실기 확인 OK. 후속 희귀 효과 순수 레이아웃 개편 및 `--dev-start-view=medium`·`medium-start` 스모크 추가 완료 — 다음 테스트부터 `--dev-start-view=medium` 바로 사용 가능. 지속 콘텐츠 리서치 `docs/ai-log/assets/companion-retention-research/research.md` 기반 추가 적용 여부는 오너 선택 대기)
+~~0. **희귀 날씨·풍경 실기 재확인 (12-09)**: `.\run.cmd --dev-time=21:30 --no-save --dev-weather=meteor`, `--dev-sighting=fireworks`, `.\run.cmd --dev-time=19:00 --no-save --dev-sighting=birds`.~~ **완료**(12-09 오너 실기 확인 OK. 후속 희귀 효과 순수 레이아웃 개편 및 `--dev-start-view=medium`·`medium-start` 스모크 추가 완료 — 다음 테스트부터 `--dev-start-view=medium` 바로 사용 가능. 지속 콘텐츠 리서치 `docs/ai-log/assets/companion-retention-research/research.md` 기반 후속 방향은 아래 `0-b. 동반자 v2`로 확정)
+0-b. **동반자 v2 (`docs/COMPANION_V2_TECH.md`)**:
+   - **현재 단계**: 설계서 `docs/COMPANION_V2_TECH.md` **v0.2 확정 완료** (Claude Opus 5.5 high 교차 검토 16회차 28건 반영 + 오너 결정 `D-V2-1`~`D-V2-3`). 단위 ① 착수 대기.
+   - **구현 순서(의존성 재정렬 4단위, `--model claude-opus-5-5 --effort high`)**: ① 스키마 v3 전체 선행·선택지 대화·간이 메모·Win32 포그라운드/IME·누적 통계·1차 스탬프 → ② 게임 내 90분 하루 주기·기상 조율기(기본 3종)·`TankHours 8→2h`/최소 3분 정차·5채널 ASMR·포모도로 5분 점진 보상·`economy_sim`/GDD 갱신 → ③ 단편 승객 퀘스트 팝업 → ④ 신규 `pixelfx` 4종·조율기 신규 3종·팔레트 변종 4종·복합 조건부 유인·도감 단서·관찰 스크립트.
 1. **수직 슬라이스 최종 실기 점검 (`.\run.cmd story` / `.\run.cmd fast`)**:
    - 새 0구간 3×3 스토리(클라라·테오·마르타, B'안 소녀 말투, `브람` 초상화), 5분 정차·1.5h 컷신 리듬 체감 확인.
    - `TrackProjection` 출발·도착 감속, 일반↔중간 뷰 뒷배경 일치, 6프레임 증기 v2(v1 4프레임 복귀 여부), 고속 주행 역 접근 연출 비중, 기존 세이브 로드 직후 패럴랙스 점프 여부 확인.
@@ -142,6 +145,7 @@
 3. **남은 선택 `owner-check` 항목 (기회 될 때)**:
    - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구, 5~10분 장기 방치 시 RAM(Working Set) GC 회수 확인.
 4. **보류·후속 항목**:
+   - **객실 클릭 → 인터랙티브 내부 뷰(후순위)**: [interior_2_workshop.jpg](moodboard/interior_2_workshop.jpg) · [interior_3_inn.jpg](moodboard/interior_3_inn.jpg) 시안처럼 기차 객실을 클릭하면 내부 공간 뷰로 들어가 인물·소품에 커서를 올렸을 때 테두리 하이라이트로 직접 상호작용(현재 버튼 기반 태엽 소녀 대화를 자연스럽게 대체). 전용 내부 아트, 배경과 자연스럽게 녹아드는 인물 배치, 멈춰 보이지 않게 하는 미세 아이들 애니메이션/효과 확보 시점에 착수.
    - 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 안경 on/off 옵션, 신규 승객(테오 등) 초상화 추가 여부.
    - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시). *(희귀 효과 순수 레이아웃·컬링·시간 기준·반전·상류 버전 고정 7건은 12-09 해소 완료)*
 
