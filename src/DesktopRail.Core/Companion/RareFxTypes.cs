@@ -193,10 +193,11 @@ public static class RareFxMath
     public static FxLayer SkyLayerFor(in FxViewport vp) =>
         vp.SkyCeilingArt < SkyFxFrontCeilingArt ? FxLayer.SkyFront : FxLayer.SkyBackdrop;
 
-    /// <summary>스프라이트 사각형이 보이는 영역 [Left, Right] x [VisibleTopY, Bottom]과 겹치는지.</summary>
-    public static bool IsSpriteVisible(in FxViewport vp, in FxSheetMetrics m, float pivotX, float pivotY)
+    /// <summary>스프라이트 사각형이 보이는 영역 [Left, Right] x [VisibleTopY, Bottom]과 겹치는지(flipX 시 반전 기준점 반영).</summary>
+    public static bool IsSpriteVisible(in FxViewport vp, in FxSheetMetrics m, float pivotX, float pivotY, bool flipX = false)
     {
-        float left = MathF.Floor(pivotX) - m.PivotX * vp.Px;
+        float pivotOffsetX = flipX ? (m.FrameW - m.PivotX) : m.PivotX;
+        float left = MathF.Floor(pivotX) - pivotOffsetX * vp.Px;
         float top = MathF.Floor(pivotY) - m.PivotY * vp.Px;
         return left + m.FrameW * vp.Px >= vp.Left && left <= vp.Right
             && top + m.FrameH * vp.Px >= vp.VisibleTopY && top <= vp.Bottom;
@@ -205,7 +206,7 @@ public static class RareFxMath
     /// <summary>보일 때만 넣는다. 프레임이 -1(끝난 단발 효과)이면 넣지 않는다.</summary>
     public static void AddIfVisible(List<FxSpriteDraw> output, in FxViewport vp, in FxSheetMetrics m, in FxSpriteDraw draw)
     {
-        if (draw.Frame < 0 || !IsSpriteVisible(vp, m, draw.PivotX, draw.PivotY)) return;
+        if (draw.Frame < 0 || !IsSpriteVisible(vp, m, draw.PivotX, draw.PivotY, draw.FlipX)) return;
         output.Add(draw);
     }
 }

@@ -43,6 +43,15 @@ public sealed class GodotSmokeTests
     }
 
     [Fact]
+    public void MediumStart_LaunchesDirectlyInMediumViewAndAdvancesForcedSighting()
+    {
+        var result = RunGodotSmoke("--dev-smoke=medium-start", "--dev-start-view=medium", "--dev-sighting=birds", "--no-save");
+        AssertCleanSmokePass(result, "medium-start");
+        Assert.Contains("state=Medium", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("sightingProgress=", result.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Party_TransitionsEmotionTunerReadyToAwaitingSceneToCompleted()
     {
         var result = RunGodotSmoke("--dev-smoke=party", "--no-save");

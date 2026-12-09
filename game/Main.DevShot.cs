@@ -13,6 +13,7 @@ namespace DesktopRail.Game;
 /// 개발용 화면 캡처(--dev-shot) 및 Phase 3D-1b Godot 스모크 러너(--dev-smoke)(docs/PHASE3D_TECH.md 5절).
 /// - --dev-smoke=boot           : 3초 진행, 예외·지속 오류 없음, 리스너 keyboard target=ours 단언
 /// - --dev-smoke=window         : 일반·확장·최소화 전환마다 확장 스타일 비트·창 Rect·클릭 투과 왕복 단언(마우스 미사용)
+/// - --dev-smoke=medium-start   : --dev-start-view=medium 시작 직후 중간 뷰 크기·오버레이·강제 풍경 진행 단언
 /// - --dev-smoke=party          : 조율 직전 점프 → Ready → AwaitingScene → 클라이맥스 완료 → Completed 단언
 /// - --dev-smoke=save-roundtrip : 1회차(새 게임) 점프 후 저장 종료 / 2회차(복원) 정차·자원 일치 및 ~600초 1회 정산·배지 단언
 /// - --dev-shot=tuner|party     : 기존 캡처 경로 유지(--dev-story 전용)
@@ -47,6 +48,7 @@ public partial class Main
         {
             ["boot"] = () => new BootSmokeScenario(),
             ["window"] = () => new WindowSmokeScenario(),
+            ["medium-start"] = () => new MediumStartSmokeScenario(),
             ["party"] = () => new PartySmokeScenario(),
             ["save-roundtrip"] = () => new SaveRoundtripSmokeScenario(),
         };
@@ -356,7 +358,7 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 1:
-                    if (!AssertWindowState(host, "Docked", expectClickThrough: false, out _dockedSize, out message))
+                    if (!AssertOverlayWindowState(host, "Docked", expectClickThrough: false, out _dockedSize, out message))
                         return SmokeStepResult.Failed;
                     _dockedReveal = host._revealAnim.CurrentHeight;
                     host.SwitchToInteriorView();
@@ -365,7 +367,7 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 2:
-                    if (!AssertWindowState(host, "Expanded", expectClickThrough: false, out _expandedSize, out message))
+                    if (!AssertOverlayWindowState(host, "Expanded", expectClickThrough: false, out _expandedSize, out message))
                         return SmokeStepResult.Failed;
                     // fixed-canvas에서는 OS 창 크기가 상태와 무관하게 같고, 노출 높이(_revealAnim)가 늘어난다.
                     float expandedReveal = host._revealAnim.CurrentHeight;
@@ -381,7 +383,7 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 3:
-                    if (!AssertWindowState(host, "Collapsed", expectClickThrough: null, out _collapsedSize, out message))
+                    if (!AssertOverlayWindowState(host, "Collapsed", expectClickThrough: null, out _collapsedSize, out message))
                         return SmokeStepResult.Failed;
                     var expectedCollapsed = new Vector2I(host.Px(CollapsedSizeDp.X), host.Px(CollapsedSizeDp.Y));
                     if (_collapsedSize != expectedCollapsed)
@@ -412,7 +414,7 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 4:
-                    if (!AssertWindowState(host, "Medium", expectClickThrough: false, out _mediumSize, out message))
+                    if (!AssertOverlayWindowState(host, "Medium", expectClickThrough: false, out _mediumSize, out message))
                         return SmokeStepResult.Failed;
                     var expectedMedium = new Vector2I(host.Px(MediumSizeDp.X), host.Px(MediumSizeDp.Y));
                     if (_mediumSize != expectedMedium)
@@ -434,7 +436,7 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 5:
-                    if (!AssertWindowState(host, "DockedRestored", expectClickThrough: false, out var restoredSize, out message))
+                    if (!AssertOverlayWindowState(host, "DockedRestored", expectClickThrough: false, out var restoredSize, out message))
                         return SmokeStepResult.Failed;
                     if (restoredSize != _dockedSize)
                     {
@@ -449,56 +451,135 @@ public partial class Main
                     return SmokeStepResult.Failed;
             }
         }
+    }
 
-        private static bool AssertWindowState(
-            Main host,
-            string label,
-            bool? expectClickThrough,
-            out Vector2I actualSize,
-            out string? error)
+    private sealed class MediumStartSmokeScenario : ISmokeScenario
+    {
+        private int _step;
+        private double _nextAt = 0.4;
+        private Vector2I _mediumSize;
+        private double _initialProgress;
+
+        public string Name => "medium-start";
+        public bool SuppressForcedCutscene => true;
+
+        public SmokeStepResult Tick(Main host, double elapsedSeconds, out string? message)
         {
-            actualSize = DisplayServer.WindowGetSize();
-            error = null;
+            message = null;
+            if (elapsedSeconds < _nextAt)
+                return SmokeStepResult.Continue;
 
-            IntPtr hwnd = NativeHandle();
-            if (hwnd == IntPtr.Zero)
+            switch (_step)
             {
-                error = $"{label}: native hwnd is zero";
-                return false;
-            }
+                case 0:
+                    if (host._state != DockState.Medium)
+                    {
+                        message = $"expected initial DockState.Medium from --dev-start-view=medium, got {host._state}";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (!AssertOverlayWindowState(host, "MediumStart", expectClickThrough: false, out _mediumSize, out message))
+                        return SmokeStepResult.Failed;
+                    var expectedMedium = new Vector2I(host.Px(MediumSizeDp.X), host.Px(MediumSizeDp.Y));
+                    if (_mediumSize != expectedMedium)
+                    {
+                        message = $"expected Medium view {expectedMedium}, got {_mediumSize}";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (host._mediumOverlay is not { Visible: true })
+                    {
+                        message = $"expected MediumOverlay.Visible == true (exists={host._mediumOverlay is not null})";
+                        return SmokeStepResult.Failed;
+                    }
+                    if (host._hudRect.Size.X > 0f || (host._compactHud?.Visible ?? false) || (host._hudOverlays?.Visible ?? false)
+                        || (host._bubblePanel?.Visible ?? false) || (host._cutscenePanel?.Visible ?? false)
+                        || host._exteriorReturnBtnRect.Size.X > 0f || host._dialogueBadgeRect.Size.X > 0f)
+                    {
+                        message = $"MediumStart leaked non-empty hitboxes/controls (hud={host._hudRect}, compactHud={host._compactHud?.Visible}, extRet={host._exteriorReturnBtnRect})";
+                        return SmokeStepResult.Failed;
+                    }
+                    _initialProgress = host._rareSightingDirector.Progress;
+                    _step = 1;
+                    _nextAt = elapsedSeconds + 0.8;
+                    return SmokeStepResult.Continue;
 
-            var ex = WindowStyles.ReadExStyle(hwnd);
-            if (!ex.Layered || !ex.ToolWindow || !ex.NoActivate || ex.AppWindow)
-            {
-                error = $"{label}: overlay style mismatch (ex=0x{ex.Raw:X} layered={ex.Layered} tool={ex.ToolWindow} noActivate={ex.NoActivate} app={ex.AppWindow})";
-                return false;
+                case 1:
+                    if (host._state != DockState.Medium)
+                    {
+                        message = $"expected DockState.Medium to persist, got {host._state}";
+                        return SmokeStepResult.Failed;
+                    }
+                    double afterProgress = host._rareSightingDirector.Progress;
+                    if (host._devSightingForced)
+                    {
+                        if (!host._rareSightingDirector.IsActive)
+                        {
+                            message = "forced rare sighting stopped unexpectedly in Medium view";
+                            return SmokeStepResult.Failed;
+                        }
+                        if (afterProgress <= _initialProgress)
+                        {
+                            message = $"expected forced rare sighting progress to advance in Medium view ({_initialProgress:F4} -> {afterProgress:F4})";
+                            return SmokeStepResult.Failed;
+                        }
+                    }
+                    message = $"state={host._state} size={_mediumSize} sightingProgress={_initialProgress:F3}->{afterProgress:F3}";
+                    return SmokeStepResult.Passed;
+
+                default:
+                    message = $"invalid step {_step}";
+                    return SmokeStepResult.Failed;
             }
-            // fixed-canvas에서는 클릭 투과가 실제 마우스 위치(투명 여백 위인지)에 달려 있어 상태만으로 기대값을 정할 수 없다.
-            // 투과 토글 자체는 SetClickThrough 왕복 검사가 맡는다.
-            if (host.IsFixedCanvasActive && label != "Collapsed")
-                expectClickThrough = null;
-            if (expectClickThrough.HasValue && ex.Transparent != expectClickThrough.Value)
-            {
-                error = $"{label}: WS_EX_TRANSPARENT={ex.Transparent}, expected={expectClickThrough.Value}";
-                return false;
-            }
-            if (actualSize != host._osWinSize)
-            {
-                error = $"{label}: DisplayServer size {actualSize} != target {host._osWinSize}";
-                return false;
-            }
-            if (!WindowGeometry.TryGetRect(hwnd, out _, out _, out int nw, out int nh))
-            {
-                error = $"{label}: WindowGeometry.TryGetRect failed";
-                return false;
-            }
-            if (nw != host._osWinSize.X || nh != host._osWinSize.Y)
-            {
-                error = $"{label}: native rect size ({nw}x{nh}) != target ({host._osWinSize.X}x{host._osWinSize.Y})";
-                return false;
-            }
-            return true;
         }
+    }
+
+    private static bool AssertOverlayWindowState(
+        Main host,
+        string label,
+        bool? expectClickThrough,
+        out Vector2I actualSize,
+        out string? error)
+    {
+        actualSize = DisplayServer.WindowGetSize();
+        error = null;
+
+        IntPtr hwnd = NativeHandle();
+        if (hwnd == IntPtr.Zero)
+        {
+            error = $"{label}: native hwnd is zero";
+            return false;
+        }
+
+        var ex = WindowStyles.ReadExStyle(hwnd);
+        if (!ex.Layered || !ex.ToolWindow || !ex.NoActivate || ex.AppWindow)
+        {
+            error = $"{label}: overlay style mismatch (ex=0x{ex.Raw:X} layered={ex.Layered} tool={ex.ToolWindow} noActivate={ex.NoActivate} app={ex.AppWindow})";
+            return false;
+        }
+        // fixed-canvas에서는 클릭 투과가 실제 마우스 위치(투명 여백 위인지)에 달려 있어 상태만으로 기대값을 정할 수 없다.
+        // 투과 토글 자체는 SetClickThrough 왕복 검사가 맡는다.
+        if (host.IsFixedCanvasActive && label != "Collapsed")
+            expectClickThrough = null;
+        if (expectClickThrough.HasValue && ex.Transparent != expectClickThrough.Value)
+        {
+            error = $"{label}: WS_EX_TRANSPARENT={ex.Transparent}, expected={expectClickThrough.Value}";
+            return false;
+        }
+        if (actualSize != host._osWinSize)
+        {
+            error = $"{label}: DisplayServer size {actualSize} != target {host._osWinSize}";
+            return false;
+        }
+        if (!WindowGeometry.TryGetRect(hwnd, out _, out _, out int nw, out int nh))
+        {
+            error = $"{label}: WindowGeometry.TryGetRect failed";
+            return false;
+        }
+        if (nw != host._osWinSize.X || nh != host._osWinSize.Y)
+        {
+            error = $"{label}: native rect size ({nw}x{nh}) != target ({host._osWinSize.X}x{host._osWinSize.Y})";
+            return false;
+        }
+        return true;
     }
 
     private sealed class PartySmokeScenario : ISmokeScenario

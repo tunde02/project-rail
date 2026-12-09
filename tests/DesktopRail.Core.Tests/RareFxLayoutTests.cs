@@ -386,8 +386,29 @@ public class RareFxLayoutTests
         foreach (var vp in new[] { NormalView, ExpandedView })
         {
             var r = CollectSighting(p.Id, progress, vp);
-            Assert.All(r.Sprites, d => Assert.True(RareFxMath.IsSpriteVisible(vp, Sheets[d.SheetId], d.PivotX, d.PivotY)));
+            Assert.All(r.Sprites, d => Assert.True(RareFxMath.IsSpriteVisible(vp, Sheets[d.SheetId], d.PivotX, d.PivotY, d.FlipX)));
             Assert.All(r.Sprites, d => Assert.True(d.Frame >= 0));
         }
+    }
+
+    [Fact]
+    public void IsSpriteVisible_RespectsAsymmetricPivotWhenFlipped()
+    {
+        // 비대칭 시트 ExpressLoco(FrameW=136, PivotX=16, px=2):
+        // 정방향 그려짐 [pivotX - 32, pivotX + 240], 좌우 반전 그려짐 [pivotX - 240, pivotX + 32].
+        var loco = Sheets[RareFxSheets.ExpressLoco];
+        // pivotX=250 → 정방향 [218, 490], 반전 [10, 282]. 뷰포트 Left=300이면 정방향만 겹치고 반전은 밖이다.
+        var rightViewport = ExpandedView with { Left = 300f, Right = 1920f };
+        Assert.True(RareFxMath.IsSpriteVisible(rightViewport, loco, 250f, 500f, flipX: false));
+        Assert.False(RareFxMath.IsSpriteVisible(rightViewport, loco, 250f, 500f, flipX: true));
+
+        // 반대로 pivotX=-100 → 정방향 [-132, 140], 반전 [-340, -68]. 뷰포트 Left=0이면 정방향은 보이고 반전은 왼쪽 밖이다.
+        Assert.True(RareFxMath.IsSpriteVisible(ExpandedView, loco, -100f, 500f, flipX: false));
+        Assert.False(RareFxMath.IsSpriteVisible(ExpandedView, loco, -100f, 500f, flipX: true));
+
+        // pivotX=100 → 정방향 [68, 340], 반전 [-140, 132]. 뷰포트 Right=50이면 반전만 겹친다.
+        var leftViewport = ExpandedView with { Left = -500f, Right = 50f };
+        Assert.False(RareFxMath.IsSpriteVisible(leftViewport, loco, 100f, 500f, flipX: false));
+        Assert.True(RareFxMath.IsSpriteVisible(leftViewport, loco, 100f, 500f, flipX: true));
     }
 }

@@ -26,7 +26,7 @@ public partial class Main
     private PerfRecorder? _perf;
     private bool _devWindowCycle;
     private bool _devFlickerProbe;
-    private bool _devStartExpanded;
+    private DevStartView _devStartView = DevStartView.Normal;
     private double _devPerfSeconds;
     private double _devCycleSeconds = 3.0;
     private double _windowCycleTimer;
@@ -49,7 +49,7 @@ public partial class Main
         _devWindowCycle = string.Equals(ReadDevOptionValue(userArgs, "--dev-window-mode"), "cycle", StringComparison.OrdinalIgnoreCase);
         _devFlickerProbe = userArgs.Contains("--dev-flicker-probe");
         _probeFullWindow = string.Equals(ReadDevOptionValue(userArgs, "--dev-probe-region"), "full", StringComparison.OrdinalIgnoreCase);
-        _devStartExpanded = string.Equals(ReadDevOptionValue(userArgs, "--dev-start-view"), "expanded", StringComparison.OrdinalIgnoreCase);
+        _devStartView = DevStartViewParser.Parse(userArgs);
         _devAnimEnabled = !string.Equals(ReadDevOptionValue(userArgs, "--dev-anim"), "off", StringComparison.OrdinalIgnoreCase);
         if (string.Equals(ReadDevOptionValue(userArgs, "--dev-motion"), "stopped", StringComparison.OrdinalIgnoreCase))
         {
@@ -70,7 +70,7 @@ public partial class Main
         RenderingServer.ViewportSetMeasureRenderTime(rid, true);
         _measureRenderTime = true;
         if (_devFlickerProbe) _probe = new ScreenStripProbe();
-        GD.Print($"dev-perf: recording to {_perf.Prefix} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName} anim={_devAnimEnabled} start_expanded={_devStartExpanded})");
+        GD.Print($"dev-perf: recording to {_perf.Prefix} (cycle={_devWindowCycle} probe={_devFlickerProbe} resize={ResizeModeName} anim={_devAnimEnabled} start_view={_devStartView})");
     }
 
     private static double ReadDevNumber(string[] args, string flagName, double fallback, double min, double max)

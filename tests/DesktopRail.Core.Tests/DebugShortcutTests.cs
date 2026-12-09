@@ -123,4 +123,22 @@ public sealed class DebugShortcutTests
         Assert.NotNull(tuner);
         Assert.True(tuner!.CanUnlock, $"Expected emotion tuner unlockable, blockReason={tuner.BlockReason}");
     }
+
+    [Fact]
+    public void DevStartViewParser_ParsesAllViewsAndHandlesCmdSplitAndInvalidValues()
+    {
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(null));
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(Array.Empty<string>()));
+        Assert.Equal(DevStartView.Medium, DevStartViewParser.Parse(new[] { "--dev-start-view=medium" }));
+        Assert.Equal(DevStartView.Medium, DevStartViewParser.Parse(new[] { "--dev-start-view=MEDIUM" }));
+        Assert.Equal(DevStartView.Medium, DevStartViewParser.Parse(new[] { "--dev-start-view", "medium" }));
+        Assert.Equal(DevStartView.Expanded, DevStartViewParser.Parse(new[] { "--dev-start-view=expanded" }));
+        Assert.Equal(DevStartView.Collapsed, DevStartViewParser.Parse(new[] { "--dev-start-view=collapsed" }));
+        Assert.Equal(DevStartView.Collapsed, DevStartViewParser.Parse(new[] { "--dev-start-view", "mini" }));
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(new[] { "--dev-start-view=normal" }));
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(new[] { "--dev-start-view=unknown" }));
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(new[] { "--dev-start-view", "--no-save" }));
+        Assert.Equal(DevStartView.Normal, DevStartViewParser.Parse(new[] { "--dev-start-view=" }));
+        Assert.Equal(DevStartView.Medium, DevStartViewParser.Parse(new[] { "--dev-start-view=expanded", "--dev-start-view", "medium" }));
+    }
 }
