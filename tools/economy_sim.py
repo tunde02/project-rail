@@ -9,6 +9,7 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
     python tools/economy_sim.py --autobuy  # 연료 자동 구매를 켠 경우
     python tools/economy_sim.py --stress   # 연료실을 미루는 구매 습관도 검증(연료 부족 정지 확인)
     python tools/economy_sim.py --idle-confirm=60  # 방치 사용자가 사연 대화를 확인하기까지 걸리는 시간(분)을 바꿔 본다
+    python tools/economy_sim.py --companion  # 동반자 v2: 기상 조율기 하루 N회·포모도로 시간당 1회·조율기 재가동 주기(0구간 효율 빌드)
 
 가정:
 - 하루 ONLINE_HOURS 실행 후 나머지는 꺼 둔다(4.4.8 오프라인 정산 포함). 시간은 모두 "누적 실행 시간".
@@ -25,7 +26,7 @@ GDD 4.4.5~4.4.8의 공식을 1분 단위로 돌려, 감정 해금 시점(누적 
   "효율"(연료실은 소비를 못 따라갈 때만, 나머지는 기관실·여관·공방 중 가장 싼 것).
 - 장식품은 살 업그레이드가 하나도 없을 때만 남는 금화로 가장 싼 것부터 산다.
 - 연료 구매는 기본이 수동이라 사지 않는다. --autobuy면 탱크가 AUTO_BUY_BELOW 아래일 때 그 역 시세로 자동 구매한다.
-- 연료가 바닥나면 선로 위에 멈추고, 지금 속도로 RESTART_MIN분 달릴 연료가 차면 다시 출발한다.
+- 연료가 바닥나면 선로 위에 멈추고, 최소 MIN_STALL_MIN분이 지나고 지금 속도로 RESTART_MIN분 달릴 연료가 차면 다시 출발한다.
 - 탑승률은 역마다 다르고(OCC_PATTERN, 구간 평균 75%), 운임의 그룹 3 버프는 역 사이 구간의 평균을 쓴다.
 - 마지막에 키보드 버프를 상수 대신 가상 입력 패턴(DAY_TEMPLATES)으로 분마다 바꿔 넣은 결과도 출력한다.
 
@@ -154,7 +155,7 @@ FUEL_PER_MIN = 1.0  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비
 FUEL_STEP = 0.15  # 연료실 배율 = 1 + 0.15(L-1)
 LOAD_PER_CABIN = 0.04  # 기본 3선실(연료·여관·공방 각 1) 초과 선실당 연료 소비 +4% (임시값, ④에서 확정)
 FUEL_PRICE = 0.5
-TANK_HOURS = 8
+TANK_HOURS = 2  # 동반자 v2 단위 ②: 탱크는 1레벨 소비 2시간분(이전 8시간). 조율기 연료 80% 비용이 중후반 주 소모원이 되게 한다
 ENGINE_STEP = 0.05  # 기관실 속도 배율 = 1 + 0.05(L-1)
 SEATS = 4
 OCCUPANCY = 0.75
@@ -192,6 +193,16 @@ AUTO_BUY_BELOW = 0.25  # 자동 구매: 탱크가 이 비율 아래로 내려가
 AUTO_BUY_TO = 0.5  # 이 비율까지 채운다. 다음 업그레이드에 쓸 금화는 남긴다
 AUTO_BUY = "--autobuy" in sys.argv  # 기본은 수동 구매(시뮬레이터에서는 사지 않음). 설정에서 켜는 경우를 따로 검증한다
 RESTART_MIN = 10  # 연료가 바닥나 멈추면, 탱크에 지금 속도로 10분 달릴 연료가 찰 때 다시 출발한다(2026-11-28 오너 결정, 이전 30분)
+MIN_STALL_MIN = 3  # 동반자 v2 단위 ②: 정지하면 연료가 차도 최소 3분은 서 있는다(정차 풍경·조율 기상 감상 시간)
+
+# ---- 동반자 v2 단위 ② (--companion, COMPANION_V2_TECH 2.3·4절) ----
+COMPANION = "--companion" in sys.argv
+TUNER_UNLOCK_GEARS = 20  # 첫 모듈(가랑비) 해금 톱니. 「기쁨」 해금 뒤에만 쓴다
+TUNER_MAINT_GEARS = 10  # 가동마다 정비 톱니
+TUNER_FUEL_RATIO = 0.80  # 가동 조건·즉시 비용: 탱크 용량의 80%. 남은 연료도 60초 예열 동안 모두 태우고 냉각 정차한다
+TUNINGS_PER_DAY = (1, 2, 3)  # 비교할 하루 조율 횟수
+POMODORO_EVERY_MIN = 60  # 실행 시간 1시간마다 25분 집중 1회 완료로 본다
+POMODORO_MIN = 25
 GEAR_SELL_BASE_PRICE = 2.0  # 톱니 1개당 기준 판매가(역 시세 배율 적용, 창고 초과분 자동 판매 및 정류장 수동 판매)
 
 # ---- 역별 탑승률 (GDD 4.4.5) ----
@@ -350,6 +361,7 @@ class Train:
         self.decor = [0] * 7  # 구간별로 산 장식품 수
         self.stalled = False
         self.stall_count = 0
+        self.stall_min = 0  # 이번 정지가 이어진 분
         self.gen_crew = 0
         self.decor_coins = self.fuel_bought = self.fuel_spent = 0.0
 
@@ -498,10 +510,29 @@ class Train:
             self.purchases += 1
 
 
-def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
+def pomodoro_reward(blocks):
+    """포모도로 5분 단위 점진 보상(COMPANION_V2_TECH 4절): (금화 분 수, 탱크 비율)."""
+    b = max(0, min(10, blocks))
+    if b <= 5:
+        return 0.375 * b * (b + 3), 0.00625 * b * (b + 3)
+    return 15 + (b - 5) * 3, 0.25 + (b - 5) * 0.05
+
+
+def run(buffs, policy, stories=None, tuner=None, confirm_min=0, companion=None, limit_min=400 * 60, hold_section=False, stats=None):
     """stories가 없으면 목표 시간에 강제로 해금하며 기록만 한다(보정 모드).
-    confirm_min은 사연 단계가 전달된 뒤 확인까지의 실행 시간(분). 열차는 기다리지 않고 사연 진행만 늦어진다."""
+    confirm_min은 사연 단계가 전달된 뒤 확인까지의 실행 시간(분). 열차는 기다리지 않고 사연 진행만 늦어진다.
+    companion: None이면 동반자 v2 활동 없음. {"tunings": 하루 조율 횟수, "pomodoro": bool}이면 「기쁨」 해금 뒤 조율기를
+    하루 실행 시간에 고르게 나눠 가동하고(조건이 맞을 때까지 미룸), 포모도로는 0구간부터 실행 1시간마다 1회 보상을 받는다.
+    hold_section이면 감정을 해금하지 않고 0구간에 머문다(재가동 주기 측정). stats에 정지·조율·포모도로 집계를 넣는다."""
     t = Train(buffs, policy)
+    st = stats if stats is not None else {}
+    st.update({"stall_starts": [], "stall_minutes": 0, "tunings": 0, "tuner_gears": 0.0, "tuner_fuel": 0.0,
+               "tuner_stall_minutes": 0, "pomodoro_coins": 0.0, "pomodoro_fuel": 0.0, "pomodoros": 0, "online": 0,
+               "refill_min": None, "fuel_ratio": None})
+    last_tune = None
+    tuner_unlocked = False
+    tuner_stalled = False
+    tuner_done_today = 0
     k = stops = minute = online = dwell = 0
     first = True
     rec = []
@@ -514,7 +545,14 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
                 "stalled": 0, "stall_count": t.stall_count}
 
     sec = new_sec()
-    while k < len(TARGET_HOURS) and online < 400 * 60:
+    def base_coin_per_min():
+        dist = SECTION_DIST[k]
+        base_speed = (1 + ENGINE_STEP * (t.level["engine"] - 1)) * t.crew_mult("engine")
+        base_fare = SEATS * t.zone_sum("inn", mult) * OCCUPANCY * dist * FARE + STOP_BONUS * dist * (2 ** k)
+        base_cycle = (dist * BASE_STOP_MIN) / base_speed + DWELL_MIN
+        return base_fare / base_cycle
+
+    while k < len(TARGET_HOURS) and online < limit_min:
         minute += 1
         if minute % (24 * 60) == ONLINE_HOURS * 60:  # 그날 실행 끝: 오프라인 정산 후 다음 날로
             h = min(OFFLINE_HOURS, OFFLINE_MAX_HOURS) * 60 * OFFLINE_RATE
@@ -530,6 +568,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             base_cycle = (dist * BASE_STOP_MIN) / base_speed + DWELL_MIN
             t.coins += (base_fare / base_cycle) * h
             minute += OFFLINE_HOURS * 60 - 1
+            tuner_done_today = 0
             continue
         online += 1
         if story is not None:
@@ -550,14 +589,21 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
         else:
             v = t.speed()
             need = t.burn(v)
-            if t.stalled and t.tank + prod >= need * RESTART_MIN:
-                t.stalled = False  # 10분 달릴 연료가 찼다: 다시 출발
+            if t.stalled and t.stall_min >= MIN_STALL_MIN and t.tank + prod >= need * RESTART_MIN:
+                t.stalled = False  # 최소 3분이 지났고 10분 달릴 연료가 찼다: 다시 출발
+                tuner_stalled = False
             if not t.stalled and t.tank + prod < need:
                 t.stalled = True  # 연료가 바닥났다: 선로 위에 멈춰 풍경 감상
+                t.stall_min = 0
                 t.stall_count += 1
+                st["stall_starts"].append(online)
             if t.stalled:
+                t.stall_min += 1
                 v = need = 0.0
                 sec["stalled"] += 1
+                st["stall_minutes"] += 1
+                if tuner_stalled:
+                    st["tuner_stall_minutes"] += 1
         t.tank = max(0.0, t.tank + prod - need)
         if t.tank > t.tank_cap():
             t.surplus += t.tank - t.tank_cap()
@@ -588,9 +634,43 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
                     t.crew_pending += 1  # 0구간 브람 만남 확인 다음 정류장 첫 승무원, 구간 중간 사연 확인 다음 정류장 승무원
             elif k == 0 and stops == FIRST_CREW_STOP:
                 t.crew_pending += 1  # 보정 모드(사연 없음)의 첫 승무원
+        if companion is not None:
+            day_min = (online - 1) % (ONLINE_HOURS * 60) + 1
+            if companion.get("pomodoro") and online % POMODORO_EVERY_MIN == 0:
+                coin_min, fuel_ratio = pomodoro_reward(POMODORO_MIN // 5)
+                coins = coin_min * base_coin_per_min()
+                fuel = min(fuel_ratio * t.tank_cap(), max(0.0, t.tank_cap() - t.tank))
+                t.coins += coins
+                t.tank += fuel
+                st["pomodoros"] += 1
+                st["pomodoro_coins"] += coins
+                st["pomodoro_fuel"] += fuel
+            n = companion.get("tunings", 0)
+            slot_due = n > 0 and tuner_done_today < n and day_min >= ONLINE_HOURS * 60 * (tuner_done_today + 1) / (n + 1)
+            unlock_cost = 0 if tuner_unlocked else TUNER_UNLOCK_GEARS
+            forced = companion.get("tune_at") == online  # 재가동 주기 측정: 이 실행 분에 한 번 조율한다(톱니·구간 조건 생략)
+            if last_tune is not None and st["refill_min"] is None and t.tank + EPS >= t.tank_cap() * TUNER_FUEL_RATIO:
+                st["refill_min"] = online - last_tune  # 탱크가 다시 80%가 되어 조율기를 또 쓸 수 있게 됐다
+            if forced or (slot_due and k >= 1 and not t.stalled and dwell == 0
+                    and t.tank + EPS >= t.tank_cap() * TUNER_FUEL_RATIO and t.gears + EPS >= TUNER_MAINT_GEARS + unlock_cost):
+                if forced:
+                    unlock_cost = 0
+                    st["fuel_ratio"] = t.fuel_prod() / t.burn(t.speed())
+                tuner_unlocked = True
+                last_tune = online
+                t.gears = max(0.0, t.gears - TUNER_MAINT_GEARS - unlock_cost)
+                st["tuner_gears"] += TUNER_MAINT_GEARS + unlock_cost
+                st["tuner_fuel"] += t.tank  # 80% 즉시 + 남은 연료 60초 예열로 모두 태운다
+                t.tank = 0.0
+                t.stalled = tuner_stalled = True  # 냉각 정차(연료 부족 정지 횟수에는 넣지 않는다)
+                t.stall_min = 0
+                tuner_done_today += 1
+                st["tunings"] += 1
         sec["minutes"] += 1
         before = t.purchases
-        if stories is None:
+        if hold_section:
+            reserve, ready = False, False
+        elif stories is None:
             reserve, ready = False, online >= TARGET_HOURS[k] * 60
         else:
             reserve = story.complete  # 마지막 사연의 마지막 단계를 확인함
@@ -638,6 +718,7 @@ def run(buffs, policy, stories=None, tuner=None, confirm_min=0):
             if stories is not None and k < len(stories):
                 story = StoryProgress(stories[k], STORY_LEN[k], first_crew=False)
             sec = new_sec()
+    st["online"] = online
     return rec
 
 
@@ -738,6 +819,36 @@ def main():
         mean = "/".join(f"{x:.2f}" for x in pat.mean())
         print(f"| {name} | ×{mean} | " + " | ".join(f"{r['hour']:.1f}h" for r in rec) + " |")
 
+    if COMPANION:
+        companion_report(stories, tuner)
+
+
+def companion_report(stories, tuner):
+    """동반자 v2 단위 ②: 기상 조율기·포모도로가 감정 도달 시간과 연료·톱니 흐름에 주는 영향(COMPANION_V2_TECH 2.3·4절)."""
+    print(f"\n## 동반자 v2: 기상 조율기 하루 N회 · 포모도로 시간당 1회 (평균 사용자, 최저가 구매, 탱크 {TANK_HOURS}시간분·최소 정지 {MIN_STALL_MIN}분)\n")
+    print("| 설정 | " + " | ".join(EMOTIONS) + " | 조율 횟수 | 조율 톱니 | 조율 연료 | 냉각 정차(분) | 포모도로 금화 | 포모도로 연료 |")
+    print("|---|" + "---|" * len(EMOTIONS) + "---|---|---|---|---|---|")
+    configs = [("기본", None), ("포모도로만", {"pomodoro": True, "tunings": 0})]
+    configs += [(f"포모도로 + 조율 {n}회/일", {"pomodoro": True, "tunings": n}) for n in TUNINGS_PER_DAY]
+    for label, comp in configs:
+        stt = {}
+        rec = run(SCENARIOS["평균"], "최저가", stories, tuner, 0, companion=comp, stats=stt)
+        cells = [f"{r['hour']:.1f}h" for r in rec] + ["-"] * (len(EMOTIONS) - len(rec))
+        print(f"| {label} | " + " | ".join(cells) + f" | {stt['tunings']} | {stt['tuner_gears']:,.0f} | {stt['tuner_fuel']:,.0f} "
+              f"| {stt['tuner_stall_minutes']:,} | {stt['pomodoro_coins']:,.0f} | {stt['pomodoro_fuel']:,.0f} |")
+
+    print("\n## 동반자 v2: 조율기 재가동 주기 (평균 사용자, 0구간 유지, 1회 조율 → 탱크가 다시 80%가 될 때까지의 실행 시간)\n")
+    print("| 구매 습관 | 조율 시점 | 포모도로 | 연료 생산/소비 | 냉각 정차 | 80% 회복까지 | 포모도로 연료 |")
+    print("|---|---|---|---|---|---|---|")
+    for policy in ("효율", "최저가"):
+        for tune_at in (60, 180):  # 첫날 실행 6시간 안(오프라인 정산이 회복에 섞이지 않게)
+            for pomo in (False, True):
+                stt = {}
+                run(SCENARIOS["평균"], policy, None, None, 0, companion={"pomodoro": pomo, "tunings": 0, "tune_at": tune_at},
+                    limit_min=60 * 60, hold_section=True, stats=stt)
+                refill = f"{stt['refill_min'] / 60:.1f}h" if stt["refill_min"] is not None else "60h 안에 못 참"
+                print(f"| {policy} | 실행 {tune_at // 60}h | {'시간당 1회' if pomo else '없음'} | {stt['fuel_ratio']:.2f} "
+                      f"| {stt['tuner_stall_minutes']}분 | {refill} | {stt['pomodoro_fuel']:,.0f} |")
 
 if __name__ == "__main__":
     main()
