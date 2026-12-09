@@ -102,9 +102,9 @@ public class CompanionUnit1Tests
         Assert.Equal(CompanionStateSnapshot.SkyModeFixedTwilight, loaded.Companion!.SkyTimeMode);
         Assert.Equal(25, loaded.Companion.FocusWorkMinutes);
 
-        // 2) 미래 스키마 v3 차단
-        string v3Json = """{ "schemaVersion": 3 }""";
-        Assert.Throws<NotSupportedException>(() => SnapshotJson.Deserialize(v3Json));
+        // 2) 미래 스키마 차단(v3 도입 뒤에는 v4부터 미래)
+        string v4Json = """{ "schemaVersion": 4 }""";
+        Assert.Throws<NotSupportedException>(() => SnapshotJson.Deserialize(v4Json));
 
         // 3) 손상된 Companion 필드 정규화(음수 분·미해금 트랙·중복·깨진 DateKey)
         var dirty = new CompanionStateSnapshot

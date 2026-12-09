@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DesktopRail.Core;
 using DesktopRail.Core.Story;
 using Godot;
@@ -32,6 +33,17 @@ public sealed class DialogueBubble
 
     /// <summary>태엽 소녀와의 일상 대화가 열려 있는지.</summary>
     public bool IsCasualOpen => _casualEntry is not null;
+
+    /// <summary>
+    /// 선택지 일상 대화의 마지막 줄에서 선택을 기다리는 중인지(COMPANION_V2_TECH 5.4절).
+    /// 이때는 본문 클릭으로 넘기거나 닫지 않는다(선택지 건너뛰기 방지).
+    /// </summary>
+    public bool IsAwaitingChoice =>
+        !_open
+        && _casualEntry is { Choices.Count: > 0 } casual
+        && _lineIndex + 1 >= casual.Lines.Count;
+
+    public IReadOnlyList<GirlChatChoice>? PendingChoices => IsAwaitingChoice ? _casualEntry!.Choices : null;
 
     public NarrativePresentation? Current => _current;
     public int LineIndex => _lineIndex;
@@ -130,6 +142,9 @@ public sealed class DialogueBubble
             return true;
         }
 
+        if (IsAwaitingChoice)
+            return false;
+
         if (_casualEntry is not null && !_open)
         {
             Close();
@@ -152,6 +167,40 @@ public sealed class DialogueBubble
         _lineElapsed = 0f;
         _current = bubble;
     }
+
+    /// <summary>
+    /// 선택지를 고르면 같은 말풍선에서 그 선택지의 답 대사를 이어서 보여 준다. 답 대사가 없으면 닫는다.
+    /// 선택을 기다리는 중이 아니거나 id가 없으면 null.
+    /// </summary>
+    public GirlChatChoice? SelectChoice(string choiceId)
+    {
+        if (!IsAwaitingChoice) return null;
+        var casual = _casualEntry!;
+        GirlChatChoice? choice = null;
+        foreach (var c in casual.Choices!)
+        {
+            if (string.Equals(c.Id, choiceId, StringComparison.Ordinal)) { choice = c; break; }
+        }
+        if (choice is null) return null;
+
+        if (choice.ReplyLines.Count == 0)
+        {
+            Close();
+            return choice;
+        }
+        var reply = casual with
+        {
+            EntryId = $"{casual.EntryId}:reply:{choice.Id}",
+            Lines = choice.ReplyLines,
+            Choices = null,
+        };
+        _casualEntry = reply;
+        BeginEntry(reply);
+        return choice;
+    }
+
+    /// <summary>우측 도킹 슬롯을 다른 팝업에 내줄 때 닫는다. 스토리 대화는 확인하지 않은 채 대기열에 남는다(알림 배지 유지).</summary>
+    public void Dismiss() => Close();
 
     private void Hide() => _current = null;
 

@@ -120,6 +120,7 @@ public partial class JournalTab : Control
             _replayBtn.Pressed += OnReplayPressed;
             _replayBtn.GuiInput += OnPassthroughGuiInput;
         }
+        ReadyStamps();
 
         Visible = false;
         ApplyScale(1f);
@@ -130,6 +131,7 @@ public partial class JournalTab : Control
         if (_bgPanel is not null) _bgPanel.GuiInput -= OnPassthroughGuiInput;
         if (_markAllReadBtn is not null) _markAllReadBtn.Pressed -= OnMarkAllRead;
         if (_replayBtn is not null) _replayBtn.Pressed -= OnReplayPressed;
+        ExitStamps();
 
         _bgStyle?.Dispose(); _bgStyle = null;
         _cardStyle?.Dispose(); _cardStyle = null;
@@ -246,6 +248,7 @@ public partial class JournalTab : Control
             _detailMeta.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9f, scale, 8));
             _detailMeta.AddThemeColorOverride("font_color", UiStyle.TextSecondary);
         }
+        ApplyStampsScale(scale, btnFs);
 
         _lastListSignature = "";
         _lastDetailSignature = "";
@@ -319,6 +322,8 @@ public partial class JournalTab : Control
             }
         }
 
+        if (UpdateStampsView(session))
+            return;
         RefreshStoryCard(chapter, story);
         RefreshListAndDetail(session);
     }

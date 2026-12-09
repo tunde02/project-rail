@@ -294,6 +294,7 @@ public partial class HudOverlays : Control
                 _exteriorTalkBtn.Size = exteriorTalkRect.Size;
                 _exteriorTalkBtn.Modulate = new Color(1f, 1f, 1f, exteriorReturnAlpha);
                 _exteriorTalkBtn.Disabled = !canTalk;
+                _exteriorTalkBtn.Text = _talkPromptPending ? "💬 대화 ●" : "💬 대화";
             }
         }
 
@@ -380,4 +381,9 @@ public partial class HudOverlays : Control
             }
         }
     }
+
+    private bool _talkPromptPending;
+
+    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 다음 UpdateState에서 외부 뷰 [대화] 버튼에 반영한다.</summary>
+    public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;
 }

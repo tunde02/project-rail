@@ -53,6 +53,16 @@ public sealed record TrainStateSnapshot
     public List<ZoneType> QueuedCabinZones { get; init; } = new();
     public List<CrewMemberSnapshot> Crew { get; init; } = new();
     public StationArrivalSummary? LastArrival { get; init; }
+
+    // ── v3 (COMPANION_V2_TECH 8.1절). TotalDistanceUnits만 단위 ①부터 누적하고, 나머지는 단위 ②에서 동작을 붙인다 ──
+    /// <summary>평생 누적 운행 거리(정차 사이 거리 단위). 누적 통계가 이 값을 그대로 파생해 쓴다(7.1절).</summary>
+    public double TotalDistanceUnits { get; init; }
+    public double StallElapsedSeconds { get; init; }
+    [JsonConverter(typeof(LenientEnumConverter<StallReason>))]
+    public StallReason CurrentStallReason { get; init; } = StallReason.None;
+    public double OverloadRemainingSeconds { get; init; }
+    [JsonConverter(typeof(LenientNullableEnumConverter<WeatherKind>))]
+    public WeatherKind? PendingTunedWeather { get; init; }
 }
 
 /// <summary>
@@ -113,7 +123,16 @@ public sealed record AudioSettingsSnapshot(
     bool BgmMuted = false,
     float SfxVolume = 0.8f,
     bool SfxMuted = false,
-    bool KeyClickSfx = false);
+    bool KeyClickSfx = false)
+{
+    // ── v3 5채널 ASMR(COMPANION_V2_TECH 2.4·8.1절). 단위 ①에서는 저장·복원·정규화만 한다 ──
+    public float AsmrRailVolume { get; init; } = 1.0f;
+    public float AsmrRainVolume { get; init; } = 0.0f;
+    public float AsmrFireboxVolume { get; init; } = 0.0f;
+    public float AsmrClocktowerVolume { get; init; } = 0.0f;
+    public float AsmrNightWindVolume { get; init; } = 0.0f;
+    public bool AsmrRainWeatherLink { get; init; } = true;
+}
 
 /// <summary>
 /// UI 설정 스냅샷.
@@ -135,7 +154,7 @@ public sealed record UiSettingsSnapshot(
 /// </summary>
 public sealed record SaveGameSnapshot
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public DateTimeOffset SavedAtUtc { get; init; } = DateTimeOffset.UtcNow;
@@ -152,7 +171,7 @@ public sealed record SaveGameSnapshot
 /// Core 전체의 단일 System.Text.Json 직렬화 규칙(M5).
 /// 문자열 열거형, camelCase, 주석/후행 쉼표 허용, 비유한 숫자 정화를 통일한다.
 /// </summary>
-public static class SnapshotJson
+public static partial class SnapshotJson
 {
     public static readonly JsonSerializerOptions Options = CreateOptions();
 
@@ -182,6 +201,13 @@ public static class SnapshotJson
         if (string.IsNullOrWhiteSpace(json))
             throw new InvalidDataException("Save JSON must not be empty.");
 
+        // COMPANION_V2_TECH 1.4절 2항: 전체 역직렬화 전에 최상위 schemaVersion만 먼저 읽어
+        // 미래 세이브는 모르는 필드·열거형 때문에 Corrupt로 격리되기 전에 FutureSchema로 보호한다.
+        int? declaredVersion = PeekSchemaVersion(json);
+        if (declaredVersion > SaveGameSnapshot.CurrentSchemaVersion)
+            throw new NotSupportedException(
+                $"Save schema version {declaredVersion} is newer than supported version {SaveGameSnapshot.CurrentSchemaVersion}.");
+
         SaveGameSnapshot? snapshot;
         try
         {
@@ -204,6 +230,33 @@ public static class SnapshotJson
 
         // M-1 & L-5: Deserialize 시 null 하위 객체·null 리스트 항목·비유한값·범위 이탈을 일괄 정규화
         return Sanitize(snapshot);
+    }
+
+    private static readonly JsonDocumentOptions PeekOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>최상위 schemaVersion 숫자만 읽는다(대소문자 무시). 없거나 숫자가 아니면 null, JSON이 깨졌으면 InvalidDataException.</summary>
+    internal static int? PeekSchemaVersion(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json, PeekOptions);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (!string.Equals(prop.Name, "schemaVersion", StringComparison.OrdinalIgnoreCase)) continue;
+                if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetInt32(out int v)) return v;
+                return null;
+            }
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"Failed to parse save JSON: {ex.Message}", ex);
+        }
     }
 
     /// <summary>
@@ -291,18 +344,26 @@ public static class SnapshotJson
             PendingOfflineGears = SanitizeNonNegative(t.PendingOfflineGears),
             PendingOfflineCoins = SanitizeNonNegative(t.PendingOfflineCoins),
             PendingOfflineSeconds = SanitizeNonNegative(t.PendingOfflineSeconds),
+            TotalDistanceUnits = SanitizeNonNegative(t.TotalDistanceUnits),
+            StallElapsedSeconds = SanitizeNonNegative(t.StallElapsedSeconds),
+            CurrentStallReason = Enum.IsDefined(t.CurrentStallReason) ? t.CurrentStallReason : StallReason.None,
+            OverloadRemainingSeconds = SanitizeNonNegative(t.OverloadRemainingSeconds),
+            PendingTunedWeather = t.PendingTunedWeather is { } ptw && Enum.IsDefined(ptw) && ptw != WeatherKind.Clear ? ptw : null,
             Zones = cleanZones,
             QueuedCabinZones = (t.QueuedCabinZones ?? new()).Where(z => Enum.IsDefined(z) && z != ZoneType.Engine).Distinct().ToList(),
             Crew = cleanCrew,
+            // 8.2절 2항: 새 객체를 필드 나열로 만들지 않고 with 복사식으로 정규화해 필드가 늘어도 값이 버려지지 않게 한다
             LastArrival = t.LastArrival is null
                 ? null
-                : new StationArrivalSummary(
-                    t.LastArrival.StationName ?? "",
-                    SanitizeNonNegative(t.LastArrival.FareEarned),
-                    SanitizeNonNegative(t.LastArrival.FuelSoldCoins),
-                    SanitizeNonNegative(t.LastArrival.OccupancyRate),
-                    SanitizeNonNegative(t.LastArrival.AverageInnBuff, 1.0),
-                    SanitizeNonNegative(t.LastArrival.GearSoldCoins)),
+                : t.LastArrival with
+                {
+                    StationName = t.LastArrival.StationName ?? "",
+                    FareEarned = SanitizeNonNegative(t.LastArrival.FareEarned),
+                    FuelSoldCoins = SanitizeNonNegative(t.LastArrival.FuelSoldCoins),
+                    OccupancyRate = SanitizeNonNegative(t.LastArrival.OccupancyRate),
+                    AverageInnBuff = SanitizeNonNegative(t.LastArrival.AverageInnBuff, 1.0),
+                    GearSoldCoins = SanitizeNonNegative(t.LastArrival.GearSoldCoins),
+                },
         };
 
         var cleanJournal = (st.Journal ?? new())
@@ -373,10 +434,17 @@ public static class SnapshotJson
             AsmrVolume = SanitizeVolume(a.AsmrVolume, 0.7f),
             BgmVolume = SanitizeVolume(a.BgmVolume, 0.5f),
             SfxVolume = SanitizeVolume(a.SfxVolume, 0.8f),
+            AsmrRailVolume = SanitizeVolume(a.AsmrRailVolume, 1.0f),
+            AsmrRainVolume = SanitizeVolume(a.AsmrRainVolume, 0.0f),
+            AsmrFireboxVolume = SanitizeVolume(a.AsmrFireboxVolume, 0.0f),
+            AsmrClocktowerVolume = SanitizeVolume(a.AsmrClocktowerVolume, 0.0f),
+            AsmrNightWindVolume = SanitizeVolume(a.AsmrNightWindVolume, 0.0f),
         };
 
         var cleanUi = SanitizeUi(u);
         var cleanCompanion = SanitizeCompanion(s.Companion);
+        if (s.SchemaVersion <= 2)
+            cleanCompanion = MigrateCompanionFromV2(cleanCompanion);
 
         return s with
         {
@@ -386,56 +454,6 @@ public static class SnapshotJson
             Audio = cleanAudio,
             Ui = cleanUi,
             Companion = cleanCompanion,
-        };
-    }
-
-    public static CompanionStateSnapshot SanitizeCompanion(CompanionStateSnapshot? c)
-    {
-        c ??= new CompanionStateSnapshot();
-        string skyMode = string.Equals(c.SkyTimeMode, CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase)
-            ? CompanionStateSnapshot.SkyModeRealTime
-            : CompanionStateSnapshot.SkyModeFixedTwilight;
-
-        var unlockedTracks = (c.UnlockedTrackIds ?? new())
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Select(x => x.Trim())
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        string? selectedTrack = !string.IsNullOrWhiteSpace(c.SelectedTrackId)
-            ? c.SelectedTrackId.Trim()
-            : null;
-        if (selectedTrack is not null && !unlockedTracks.Contains(selectedTrack, StringComparer.Ordinal))
-            selectedTrack = null;
-
-        var postcards = (c.DiscoveredPostcardIds ?? new())
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Select(x => x.Trim())
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(x => x, StringComparer.Ordinal)
-            .ToList();
-
-        var ds = c.DailyStats ?? new DailyStatsSnapshot();
-        var cleanDaily = new DailyStatsSnapshot
-        {
-            DateKey = DailyStatsTracker.IsValidDateKey(ds.DateKey) ? ds.DateKey.Trim() : "",
-            KeystrokesToday = Math.Max(0, ds.KeystrokesToday),
-            FocusSessionsCompleted = Math.Max(0, ds.FocusSessionsCompleted),
-            FocusMinutesToday = Math.Max(0, ds.FocusMinutesToday),
-            StopsToday = Math.Max(0, ds.StopsToday),
-            DistanceUnitsToday = Math.Max(0.0, SanitizeFinite(ds.DistanceUnitsToday, 0.0)),
-        };
-
-        return new CompanionStateSnapshot
-        {
-            SkyTimeMode = skyMode,
-            AutonomousChatterEnabled = c.AutonomousChatterEnabled,
-            FocusWorkMinutes = Math.Clamp(c.FocusWorkMinutes, FocusTimer.MinMinutes, FocusTimer.MaxMinutes),
-            FocusBreakMinutes = Math.Clamp(c.FocusBreakMinutes, FocusTimer.MinMinutes, FocusTimer.MaxMinutes),
-            DailyStats = cleanDaily,
-            UnlockedTrackIds = unlockedTracks,
-            SelectedTrackId = selectedTrack,
-            DiscoveredPostcardIds = postcards,
         };
     }
 }

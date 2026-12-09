@@ -87,6 +87,7 @@ public partial class Main
 
         // 0) 상호작용
         _viewMenu.AddItem("태엽 소녀와 대화하기", (int)ViewMenuId.TalkToGirl);
+        _viewMenu.AddItem("메모 열기/닫기", ViewMenuTodoMemoId);
         _viewMenu.AddSubmenuNodeItem("집중 주행 (포모도로)", _focusMenu, (int)ViewMenuId.FocusSubmenu);
         _viewMenu.AddSeparator();
         // 1) 뷰 모드 전환
@@ -466,7 +467,7 @@ public partial class Main
             if (skyIdx >= 0 && _session != null)
             {
                 bool unlocked = _session.IsCompanionUnlocked;
-                bool isReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                bool isReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
                 _viewMenu.SetItemDisabled(skyIdx, !unlocked);
                 _viewMenu.SetItemChecked(skyIdx, unlocked && isReal);
             }
@@ -590,6 +591,7 @@ public partial class Main
 
     private void OnViewMenu(long id)
     {
+        if (id == ViewMenuTodoMemoId) { ToggleTodoPanel(); return; }
         switch ((ViewMenuId)id)
         {
             case ViewMenuId.TalkToGirl:
@@ -642,10 +644,10 @@ public partial class Main
             case ViewMenuId.ToggleRealTimeSky:
                 if (_session.IsCompanionUnlocked)
                 {
-                    bool curReal = string.Equals(_session.CompanionSettings.SkyTimeMode, DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime, StringComparison.OrdinalIgnoreCase);
+                    bool curReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
                     string nextMode = curReal
                         ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
-                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeRealTime;
+                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle;
                     _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
                     ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "현실 시각 연동 하늘을 켰습니다.", _clock.Elapsed.TotalSeconds, 3.0);
                     QueueRedraw();

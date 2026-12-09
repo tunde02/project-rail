@@ -39,6 +39,7 @@ public partial class Main
         _scale = DisplayServer.ScreenGetDpi(screen) / 96f;
         if (Taskbar.IsAutoHide())
             usable = new Rect2I(usable.Position, usable.Size.X, usable.Size.Y - AutoHideGap);
+        ApplyDevScreenOverride(ref usable, ref screenSize);
 
         var collapsedSize = new Vector2I(Px(CollapsedSizeDp.X), Px(CollapsedSizeDp.Y));
         var legacyCollapsedSize = new Vector2I(Px(LegacyCollapsedDp), Px(LegacyCollapsedDp));

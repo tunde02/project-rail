@@ -34,7 +34,7 @@ public class SaveSnapshotTests
         string json = SnapshotJson.Serialize(snap);
 
         // M5: camelCase 및 문자열 열거형 직렬화 확인
-        Assert.Contains("\"schemaVersion\": 2", json);
+        Assert.Contains("\"schemaVersion\": 3", json);
         Assert.Contains("\"motionState\": \"running\"", json);
         Assert.Contains("\"zone\": \"inn\"", json);
         Assert.Contains("\"kind\": \"story\"", json);

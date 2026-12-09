@@ -53,6 +53,10 @@ public partial class Main
         if (now - _casualClosedAtSec < CasualReopenCooldownSec)
             return;
 
+        // 5.4절: 알림 점이 붙은 선택지 대화가 있으면 그것을 먼저 연다.
+        if (TryOpenChatPrompt())
+            return;
+
         var ctx = BuildGirlChatContext();
 
         var entry = _girlChat.PickNext(ctx, _rng);

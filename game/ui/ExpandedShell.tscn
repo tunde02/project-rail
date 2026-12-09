@@ -68,6 +68,12 @@ focus_mode = 0
 mouse_filter = 0
 text = "대화"
 
+[node name="MemoButton" type="Button" parent="HeaderBar/HeaderHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "메모"
+
 [node name="StayButton" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0

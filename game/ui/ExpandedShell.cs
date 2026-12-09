@@ -11,6 +11,7 @@ public partial class ExpandedShell : Control
 {
     public event Action<int>? TabSelected; // 0:Interior, 1:Journal, 2:Crew, 3:Resource, 4:Codex
     public event Action? TalkPressed;
+    public event Action? MemoPressed;
     public event Action? StayPressed;
     public event Action? ExteriorPressed;
     public event Action? CloseLeftPressed;
@@ -25,6 +26,9 @@ public partial class ExpandedShell : Control
     private Label? _summaryLabel;
     private Control? _devSpacer;
     private Button? _talkBtn;
+    private Button? _memoBtn;
+    private bool _talkPromptPending;
+    private Texture2D? _talkIcon;
     private Button? _stayBtn;
     private Button? _exteriorBtn;
     private Button? _closeBtn;
@@ -73,6 +77,8 @@ public partial class ExpandedShell : Control
         _summaryLabel = GetNodeOrNull<Label>("HeaderBar/HeaderHBox/SummaryLabel");
         _devSpacer = GetNodeOrNull<Control>("HeaderBar/HeaderHBox/DevSpacer");
         _talkBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TalkButton");
+        _memoBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/MemoButton");
+        _talkIcon = ArtAssets.LoadIcon("art_girl_clockwork");
         _stayBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/StayButton");
         _exteriorBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/ExteriorButton");
         _closeBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/CloseButton");
@@ -98,6 +104,12 @@ public partial class ExpandedShell : Control
             _talkBtn.FocusMode = FocusModeEnum.None;
             _talkBtn.Pressed += OnTalkPressed;
             _talkBtn.GuiInput += OnPassthroughGuiInput;
+        }
+        if (_memoBtn is not null)
+        {
+            _memoBtn.FocusMode = FocusModeEnum.None;
+            _memoBtn.Pressed += OnMemoPressed;
+            _memoBtn.GuiInput += OnPassthroughGuiInput;
         }
         if (_stayBtn is not null)
         {
@@ -125,7 +137,8 @@ public partial class ExpandedShell : Control
     public override void _ExitTree()
     {
         if (_headerBar is not null) _headerBar.GuiInput -= OnPassthroughGuiInput;
-        if (_talkBtn is not null) { _talkBtn.Pressed -= OnTalkPressed; _talkBtn.GuiInput -= OnPassthroughGuiInput; }
+        if (_talkBtn is not null) { _talkBtn.Pressed -= OnTalkPressed; _talkBtn.GuiInput -= OnPassthroughGuiInput; _talkBtn.Icon = null; }
+        if (_memoBtn is not null) { _memoBtn.Pressed -= OnMemoPressed; _memoBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_stayBtn is not null) { _stayBtn.Pressed -= OnStayPressed; _stayBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_exteriorBtn is not null) { _exteriorBtn.Pressed -= OnExteriorPressed; _exteriorBtn.GuiInput -= OnPassthroughGuiInput; }
         if (_closeBtn is not null) { _closeBtn.Pressed -= OnClosePressed; _closeBtn.GuiInput -= OnCloseGuiInput; }
@@ -242,6 +255,17 @@ public partial class ExpandedShell : Control
             _talkBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
             _talkBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
         }
+        if (_memoBtn is not null)
+        {
+            _memoBtn.CustomMinimumSize = new Vector2(Mathf.Round(44f * scale), hdrH);
+            _memoBtn.AddThemeFontSizeOverride("font_size", btnFs);
+            _memoBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+            _memoBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
+            _memoBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
+            _memoBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
+        }
+        if (_talkBtn is not null)
+            _talkBtn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(MathF.Max(12f, 16f * scale)));
         if (_stayBtn is not null)
         {
             _stayBtn.CustomMinimumSize = new Vector2(Mathf.Round(80f * scale), hdrH);
@@ -363,7 +387,13 @@ public partial class ExpandedShell : Control
         if (_talkBtn is not null)
         {
             bool narrow = expandedRect.Size.X < 640f * scale;
-            _talkBtn.Text = narrow ? "💬" : "대화";
+            // 5.4절: 좁은 헤더에서도 컬러 이모지 대신 도트 아이콘, 선택지 대화 대기 시 알림 점(●)
+            _talkBtn.Icon = narrow ? _talkIcon : null;
+            _talkBtn.Text = narrow ? (_talkPromptPending ? "●" : "") : (_talkPromptPending ? "대화 ●" : "대화");
+            if (_talkPromptPending)
+                _talkBtn.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+            else
+                _talkBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
             _talkBtn.CustomMinimumSize = new Vector2(Mathf.Round((narrow ? 28f : 52f) * scale), Mathf.Round(26f * scale));
             _talkBtn.Disabled = !canTalk;
         }
@@ -392,6 +422,10 @@ public partial class ExpandedShell : Control
     }
 
     private void OnTalkPressed() => TalkPressed?.Invoke();
+    private void OnMemoPressed() => MemoPressed?.Invoke();
+
+    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 다음 UpdateState에서 [대화] 버튼에 반영한다.</summary>
+    public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;
     private void OnStayPressed() => StayPressed?.Invoke();
     private void OnExteriorPressed() => ExteriorPressed?.Invoke();
     private void OnClosePressed() => CloseLeftPressed?.Invoke();

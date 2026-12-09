@@ -219,7 +219,8 @@ public sealed record NarrativePresentation(
     bool PlayAlertSound,
     double OccurredAtElapsedSeconds,
     int Priority,
-    DialoguePresentation Presentation = DialoguePresentation.Story);
+    DialoguePresentation Presentation = DialoguePresentation.Story,
+    IReadOnlyList<GirlChatChoice>? Choices = null);
 
 /// <summary>공방 감정 조율 장치 UI 조회 DTO.</summary>
 public sealed record EmotionTunerStatus(

@@ -48,6 +48,7 @@ public partial class Main
         if (!InitResizeMode(userArgs)) return;
         InitDevPerf(userArgs);
         InitDevShot(userArgs);
+        InitDevCompanion(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         TextureFilter = TextureFilterEnum.Nearest;
@@ -58,6 +59,7 @@ public partial class Main
         SetupMenus();
         SetupWorldCanvas();
         SetupControlUi();
+        SetupCompanionUi();
         ApplyState(DockState.Docked);
         switch (_devStartView)
         {
@@ -138,6 +140,7 @@ public partial class Main
         _session.OfflineSettled += OnRuntimeOfflineSettled;
         _session.Simulation.CabinQueueProcessed += OnCabinQueueProcessed;
         _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
+        InitCompanionV2(utcNow);
         _unreadCacheDirty = true;
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);
         _alwaysOnTop = _session.UiSettings.AlwaysOnTop;

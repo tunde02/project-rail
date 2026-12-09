@@ -60,6 +60,16 @@ public sealed class GodotSmokeTests
     }
 
     [Fact]
+    public void TodoInput_SwitchesAndRestoresForegroundWithoutChangingOverlayStyles()
+    {
+        // 메모 입력 모드 진입/종료를 코드로만 호출한다(사용자 마우스·키보드 입력 없음, COMPANION_V2_TECH 5.2·10절).
+        var result = RunGodotSmoke("--dev-smoke=todo-input", "--no-save");
+        AssertCleanSmokePass(result, "todo-input");
+        Assert.Contains("styles=ok clickThrough=unchanged exclusivity=ok", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("exits=submit,view-change,escape", result.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SaveRoundtrip_RestoresStateAndSettlesOfflineOnceWithBadge()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"desktoprail-smoke-{Guid.NewGuid():N}");

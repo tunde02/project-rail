@@ -51,6 +51,7 @@ public partial class Main
             ["medium-start"] = () => new MediumStartSmokeScenario(),
             ["party"] = () => new PartySmokeScenario(),
             ["save-roundtrip"] = () => new SaveRoundtripSmokeScenario(),
+            ["todo-input"] = () => new TodoInputSmokeScenario(),
         };
 
     private static bool TryMatchDevArg(string[] userArgs, ref int index, string optionName, out string value)

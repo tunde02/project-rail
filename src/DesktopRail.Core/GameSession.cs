@@ -9,7 +9,7 @@ namespace DesktopRail.Core;
 /// TrainSimulation + StoryEngine + OfflineSinceUtc + IsAway + IsDirty를 단일 경계로 묶어
 /// Godot Main.cs·xUnit E2E·--dev-story가 이벤트 구독/재구독·저장 타이밍·오프라인 정산을 중복 구현하지 않게 한다.
 /// </summary>
-public sealed class GameSession
+public sealed partial class GameSession
 {
     public GameSession(
         TrainSimulation simulation,
@@ -34,6 +34,8 @@ public sealed class GameSession
         FocusTimer.ConfigurePresets(CompanionSettings.FocusWorkMinutes, CompanionSettings.FocusBreakMinutes);
         DailyStats = new DailyStatsTracker(nowUtc);
         DailyStats.Restore(CompanionSettings.DailyStats, nowUtc);
+        Lifetime = new LifetimeStatsTracker();
+        Lifetime.Restore(CompanionSettings.LifetimeStats);
 
         Simulation.StationNameResolver = Story.ResolveChapterStationName;
         Simulation.StartStationNameResolver = Story.ResolveChapterStartStationName;
@@ -196,6 +198,7 @@ public sealed class GameSession
 
         var next = new List<string>(CompanionSettings.DiscoveredPostcardIds) { postcardId };
         CompanionSettings = CompanionSettings with { DiscoveredPostcardIds = next };
+        CheckMilestones(DateTimeOffset.UtcNow);
         MarkDirty();
         return true;
     }
@@ -256,11 +259,13 @@ public sealed class GameSession
         return true;
     }
 
-    /// <summary>오늘의 물리 키 입력 카운트를 누적한다(문자 내용은 기록하지 않음).</summary>
+    /// <summary>오늘·평생 물리 키 입력 카운트를 누적한다(문자 내용은 기록하지 않음, 평생 통계 단일 증가 지점 7.1절).</summary>
     public void RecordDailyKeystrokes(int count, DateTimeOffset utcNow)
     {
-        if (count > 0)
-            DailyStats.RecordKeystrokes(count, utcNow);
+        if (count <= 0) return;
+        DailyStats.RecordKeystrokes(count, utcNow);
+        Lifetime.AddKeystrokes(count);
+        CheckMilestones(utcNow);
     }
 
     /// <summary>포모도로 타이머를 벽시계(utcNow) 기준으로 갱신하고 완료 시 일일 통계에 반영한다.</summary>
@@ -271,6 +276,8 @@ public sealed class GameSession
         if (ev == FocusTimerEvent.FocusCompleted)
         {
             DailyStats.RecordFocusCompleted(FocusTimer.WorkMinutes, utcNow);
+            Lifetime.AddFocusSession(FocusTimer.WorkMinutes);
+            CheckMilestones(utcNow);
             MarkDirty();
         }
         return ev;
@@ -390,6 +397,7 @@ public sealed class GameSession
             FocusWorkMinutes = FocusTimer.WorkMinutes,
             FocusBreakMinutes = FocusTimer.BreakMinutes,
             DailyStats = DailyStats.ToSnapshot(utcNow),
+            LifetimeStats = Lifetime.ToSnapshot(CompanionSettings.LifetimeStats),
         },
     };
 

@@ -446,6 +446,21 @@ public partial class CompactHud : Control
 
     private void OnHandlePressed() => HandleLeftPressed?.Invoke();
     private void OnTalkPressed() => TalkPressed?.Invoke();
+
+    private bool _talkPromptShown;
+
+    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 컬러 이모지 대신 글꼴 점과 황동색 글자로 표시한다.</summary>
+    public void SetTalkPrompt(bool pending)
+    {
+        if (_talkButton is null || pending == _talkPromptShown) return;
+        _talkPromptShown = pending;
+        _talkButton.Text = pending ? "대화 ●" : "대화";
+        if (pending)
+            _talkButton.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+        else
+            _talkButton.RemoveThemeColorOverride("font_color");
+        _talkButton.TooltipText = pending ? "태엽 소녀가 할 말이 있는 것 같습니다." : "";
+    }
     private void OnStayPressed() => StayPressed?.Invoke();
     private void OnExteriorPressed() => ExteriorPressed?.Invoke();
 

@@ -46,6 +46,15 @@ public sealed partial class TrainSimulation : IStoryHost
     public double SurplusGears { get; private set; }
     public double DistanceProgress { get; private set; }
 
+    /// <summary>평생 누적 운행 거리(정차 사이 거리 단위). 누적 통계가 이 값을 파생해 쓴다(COMPANION_V2_TECH 7.1절).</summary>
+    public double TotalDistanceUnits { get; private set; }
+
+    // 세이브 v3 선행 정의 필드(COMPANION_V2_TECH 2.2·2.3·8.1절). 단위 ①에서는 저장·복원만 하고 동작은 단위 ②에서 붙인다.
+    public double StallElapsedSeconds { get; private set; }
+    public StallReason CurrentStallReason { get; private set; } = StallReason.None;
+    public double OverloadRemainingSeconds { get; private set; }
+    public DesktopRail.Core.Companion.WeatherKind? PendingTunedWeather { get; private set; }
+
     private readonly HashSet<ZoneType> _queuedCabinZones = new();
     public IReadOnlySet<ZoneType> QueuedCabinZones => _queuedCabinZones;
     public bool IsCabinQueued(ZoneType zone) => _queuedCabinZones.Contains(zone);
@@ -253,7 +262,9 @@ public sealed partial class TrainSimulation : IStoryHost
                 else
                 {
                     burnedFuel = need;
-                    DistanceProgress += speed * (dtMin / EconomyRules.BaseStopMinutes);
+                    double advanced = speed * (dtMin / EconomyRules.BaseStopMinutes);
+                    DistanceProgress += advanced;
+                    TotalDistanceUnits += advanced;
                 }
                 break;
         }

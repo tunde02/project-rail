@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "_comment": "승차권 스탬프 14종(COMPANION_V2_TECH 7.2절). id·조건·featureGate·제목은 확정값, episode 대사는 [초안] 자리표시(Gemini 작성 → Claude 교차 검토 후 교체).",
+  "milestones": [
+    {
+      "id": "focus_1",
+      "featureGate": "core",
+      "title": "첫 집중 주행",
+      "description": "집중 주행 1회 완료",
+      "metric": "focus_sessions",
+      "threshold": 1,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「첫 집중 주행」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "focus_5",
+      "featureGate": "core",
+      "title": "집중 주행 5회",
+      "description": "집중 주행 5회 완료",
+      "metric": "focus_sessions",
+      "threshold": 5,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「집중 주행 5회」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "focus_15",
+      "featureGate": "core",
+      "title": "집중 주행 15회",
+      "description": "집중 주행 15회 완료",
+      "metric": "focus_sessions",
+      "threshold": 15,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「집중 주행 15회」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "focus_30",
+      "featureGate": "core",
+      "title": "집중 주행 30회",
+      "description": "집중 주행 30회 완료",
+      "metric": "focus_sessions",
+      "threshold": 30,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「집중 주행 30회」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "keys_10k",
+      "featureGate": "core",
+      "title": "타자 1만 타",
+      "description": "누적 타자 10,000타",
+      "metric": "keystrokes",
+      "threshold": 10000,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「타자 1만 타」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "keys_50k",
+      "featureGate": "core",
+      "title": "타자 5만 타",
+      "description": "누적 타자 50,000타",
+      "metric": "keystrokes",
+      "threshold": 50000,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「타자 5만 타」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "keys_150k",
+      "featureGate": "core",
+      "title": "타자 15만 타",
+      "description": "누적 타자 150,000타",
+      "metric": "keystrokes",
+      "threshold": 150000,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「타자 15만 타」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "todo_1",
+      "featureGate": "core",
+      "title": "첫 메모 완료",
+      "description": "메모 1개 완료",
+      "metric": "todos_completed",
+      "threshold": 1,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「첫 메모 완료」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "todo_10",
+      "featureGate": "core",
+      "title": "메모 완료 10회",
+      "description": "메모 10개 완료",
+      "metric": "todos_completed",
+      "threshold": 10,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「메모 완료 10회」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "weather_1",
+      "featureGate": "weather",
+      "title": "첫 기상 조율",
+      "description": "기상 조율기 1회 가동",
+      "metric": "weather_tunings",
+      "threshold": 1,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「첫 기상 조율」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "quest_1",
+      "featureGate": "quest",
+      "title": "첫 단편 의뢰",
+      "description": "단편 승객 의뢰 1건 완료",
+      "metric": "quests_completed",
+      "threshold": 1,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「첫 단편 의뢰」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "quest_5",
+      "featureGate": "quest",
+      "title": "단편 의뢰 5건",
+      "description": "단편 승객 의뢰 5건 완료",
+      "metric": "quests_completed",
+      "threshold": 5,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「단편 의뢰 5건」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "postcards_4",
+      "featureGate": "variant",
+      "title": "엽서 4종 수집",
+      "description": "풍경 엽서 4종 수집",
+      "metric": "postcards_collected",
+      "threshold": 4,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「엽서 4종 수집」 스탬프를 찍어 둘게요."
+        }
+      ]
+    },
+    {
+      "id": "postcards_all",
+      "featureGate": "variant",
+      "title": "엽서 전집 완성",
+      "description": "풍경 엽서 9종 전부 수집",
+      "metric": "postcards_collected",
+      "threshold": 9,
+      "episode": [
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "[초안] 「엽서 전집 완성」 스탬프를 찍어 둘게요."
+        }
+      ]
+    }
+  ]
+}

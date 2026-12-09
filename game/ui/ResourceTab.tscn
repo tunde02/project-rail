@@ -12,39 +12,57 @@ script = ExtResource("1")
 focus_mode = 0
 mouse_filter = 0
 
-[node name="RootVBox" type="VBoxContainer" parent="BgPanel"]
+[node name="BodyScroll" type="ScrollContainer" parent="BgPanel"]
 layout_mode = 2
+focus_mode = 0
+mouse_filter = 1
+horizontal_scroll_mode = 0
+
+[node name="RootVBox" type="VBoxContainer" parent="BgPanel/BodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="BuffHeader" type="Label" parent="BgPanel/RootVBox"]
+[node name="BuffHeader" type="Label" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 mouse_filter = 2
 text = "키보드 리듬 버프 (무작위 1/4 분배 · 게이지당 40타 · 최대 +50% — 카드에 마우스를 올리면 상세 안내)"
 
-[node name="BuffRow" type="HBoxContainer" parent="BgPanel/RootVBox"]
+[node name="BuffRow" type="HBoxContainer" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 0.44
 mouse_filter = 2
 
-[node name="ResHeader" type="Label" parent="BgPanel/RootVBox"]
+[node name="ResHeader" type="Label" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 mouse_filter = 2
 text = "자원 현황 및 운행 효율 (카드 호버 시 획득·사용처 설명 표시)"
 
-[node name="ResGrid" type="GridContainer" parent="BgPanel/RootVBox"]
+[node name="ResGrid" type="GridContainer" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 0.56
 columns = 4
 mouse_filter = 2
 
-[node name="DailyReportPanel" type="PanelContainer" parent="BgPanel/RootVBox"]
+[node name="DailyReportPanel" type="PanelContainer" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="DailyReportLabel" type="Label" parent="BgPanel/RootVBox/DailyReportPanel"]
+[node name="DailyVBox" type="VBoxContainer" parent="BgPanel/BodyScroll/RootVBox/DailyReportPanel"]
 layout_mode = 2
 mouse_filter = 2
-clip_text = true
+
+[node name="DailyReportLabel" type="Label" parent="BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox"]
+layout_mode = 2
+mouse_filter = 2
+autowrap_mode = 3
 text = "오늘의 운행 기록"
+
+[node name="LifetimeLabel" type="Label" parent="BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox"]
+layout_mode = 2
+mouse_filter = 2
+autowrap_mode = 3
+text = "누적 운행 기록"
