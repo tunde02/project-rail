@@ -1,216 +1,673 @@
 {
   "schemaVersion": 1,
-  "_comment": "승차권 스탬프 14종(COMPANION_V2_TECH 7.2절). id·조건·featureGate·제목은 확정값, episode 대사는 [초안] 자리표시(Gemini 작성 → Claude 교차 검토 후 교체).",
+  "_comment": "승차권 스탬프 14종(COMPANION_V2_TECH 7.2절). id·조건·featureGate는 코드 기준, title·stampText·대사는 Gemini 작성 + Claude 교차 검토 반영(2026-12-09).",
   "milestones": [
     {
       "id": "focus_1",
       "featureGate": "core",
-      "title": "첫 집중 주행",
+      "title": "첫 집중 구간",
       "description": "집중 주행 1회 완료",
       "metric": "focus_sessions",
       "threshold": 1,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "첫 집중 주행 완주예요! 같이 한 구간을 끝낸 기분이네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "별일도 아닌데 목소리가 한 톤 올라갔군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님이 집중하시는 동안 저도 옆에서 박자를 맞췄거든요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "첫 집중 주행 스탬프, 승차권에 꾹 찍어 둘게요!"
+        }
+      ],
+      "stampText": "첫 집중 주행을 무사히 완주했다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「첫 집중 주행」 스탬프를 찍어 둘게요."
+          "text": "선생님, 첫 번째 집중 주행이 끝났어요. 수고하셨어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "타이머 맞춰 놓고 굴러 보니 생각보다 리듬이 괜찮군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "보일러 압력도 처음부터 끝까지 일정하게 유지됐어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "다음에도 필요하시면 언제든 맞춰 드릴게요."
         }
       ]
     },
     {
       "id": "focus_5",
       "featureGate": "core",
-      "title": "집중 주행 5회",
+      "title": "익숙한 보폭",
       "description": "집중 주행 5회 완료",
       "metric": "focus_sessions",
       "threshold": 5,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "집중 주행 다섯 번째 완주예요! 이제 우리만의 리듬이 생겼네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "열차 소리에 맞춰 일하는 게 제법 손에 익었어."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님 보폭이랑 열차 바퀴 소리가 딱 맞을 때 참 좋아요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "다섯 번 완주 스탬프도 반듯하게 찍어 뒀어요!"
+        }
+      ],
+      "stampText": "다섯 번의 집중 주행으로 리듬을 잡았다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「집중 주행 5회」 스탬프를 찍어 둘게요."
+          "text": "벌써 다섯 번째 집중 주행이에요. 이제 제법 익숙해지셨네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "그냥 일하다 보니 다섯 번 채운 것뿐이야."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "그래도 처음보다 타이머 울릴 때 어깨가 덜 굳어 보이세요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "쓸데없는 것만 잘 본다니까. 뭐, 나쁘진 않군."
         }
       ]
     },
     {
       "id": "focus_15",
       "featureGate": "core",
-      "title": "집중 주행 15회",
+      "title": "꾸준한 선로",
       "description": "집중 주행 15회 완료",
       "metric": "focus_sessions",
       "threshold": 15,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "어느새 열다섯 번째 집중 주행이에요! 승차권이 묵직해졌네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "그만큼 네 옆에서 같이 보낸 시간도 늘었다는 뜻이겠지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "맞아요! 스탬프가 늘 때마다 같이 달린 날들이 떠올라요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "잠깐 숨 돌리시고, 다음 구간도 기분 좋게 가 봐요!"
+        }
+      ],
+      "stampText": "열다섯 번의 집중이 차곡차곡 쌓였다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「집중 주행 15회」 스탬프를 찍어 둘게요."
+          "text": "기록부를 보니 집중 주행이 열다섯 번을 채웠어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "짧은 시간 같아도 모아 두니까 꽤 긴 노선이 됐네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "하루하루 굴러온 거리가 숫자로 남으니 제법 그럴싸하군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "선생님 페이스대로 가시면 돼요. 저는 늘 옆 칸에 있을게요."
         }
       ]
     },
     {
       "id": "focus_30",
       "featureGate": "core",
-      "title": "집중 주행 30회",
+      "title": "오랜 동행의 박자",
       "description": "집중 주행 30회 완료",
       "metric": "focus_sessions",
       "threshold": 30,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "서른 번째 집중 주행 완주예요! 정말 오래 함께 달렸네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "이렇게 꾸준히 채울 줄은 나도 몰랐어."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님이 한 칸씩 해내실 때마다 저도 같이 자라는 기분이에요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "서른 번 달린 길이 승차권 한 칸에 다 담겼네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "그래, 다음 서른 번도 이 열차에서 같이 채워 보지."
+        }
+      ],
+      "stampText": "서른 번의 집중 주행, 든든한 동행이 됐다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「집중 주행 30회」 스탬프를 찍어 둘게요."
+          "text": "선생님, 오늘로 집중 주행이 서른 번째예요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "처음 출고할 때보다 열차도, 이 시간도 훨씬 자연스러워졌어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "서른 번이라. 혼자 공방에 틀어박혀 있을 땐 상상도 못 했지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "이제는 타이머가 없어도 선생님이 집중하실 때를 알 것 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "오래 같이 굴렀다는 증거군. 앞으로도 잘 부탁한다."
         }
       ]
     },
     {
       "id": "keys_10k",
       "featureGate": "core",
-      "title": "타자 1만 타",
+      "title": "만 번의 두드림",
       "description": "누적 타자 10,000타",
       "metric": "keystrokes",
       "threshold": 10000,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님, 누적 타자가 벌써 만 타를 넘겼어요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "만 번이라니, 선로 이음매를 지나온 횟수보다 많을지도 몰라요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "손가락이 고생한 보람이 있군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "잠깐 손목 털어 주시고, 만 타 기념 스탬프 받아 가세요!"
+        }
+      ],
+      "stampText": "누적 타자 1만 타, 첫 고개를 넘었다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「타자 1만 타」 스탬프를 찍어 둘게요."
+          "text": "바깥에서 들려온 타자 소리가 벌써 만 번을 넘었어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "그걸 일일이 세고 있었던 거냐."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "기계라 숫자는 자동으로 남아 있어요. 꽤 부지런한 박자였어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "덕분에 열차도 잘 굴러갔으니 손해는 아니군."
         }
       ]
     },
     {
       "id": "keys_50k",
       "featureGate": "core",
-      "title": "타자 5만 타",
+      "title": "오만 타의 궤적",
       "description": "누적 타자 50,000타",
       "metric": "keystrokes",
       "threshold": 50000,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "오만 타 달성! 선생님 손끝의 소리가 벌써 이만큼 쌓였어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "그 정도면 손가락 마디마다 굳은살이 박였겠군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "타자 소리가 들리면 바로 곁에 계신 것 같아 반가워요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "오만 타 스탬프도 반짝이게 찍어 둘게요!"
+        }
+      ],
+      "stampText": "누적 타자 5만 타, 긴 여정이 이어진다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「타자 5만 타」 스탬프를 찍어 둘게요."
+          "text": "누적 타자가 오만 타에 닿았어요. 선로만큼이나 긴 기록이네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "오만 번이나 두드렸나. 손가락이 고생 좀 했군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "가끔 빠르다가 느려지는 그 박자가 이제는 아주 익숙해요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "손목 무리 가지 않게 가끔은 쉬어 가세요."
         }
       ]
     },
     {
       "id": "keys_150k",
       "featureGate": "core",
-      "title": "타자 15만 타",
+      "title": "십오만 타의 서사",
       "description": "누적 타자 150,000타",
       "metric": "keystrokes",
       "threshold": 150000,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "십오만 타 돌파예요! 정말 어마어마한 시간이 쌓였네요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님이 두드리신 수많은 박자 옆에 우리 열차가 늘 함께였어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "이제는 네 태엽 소리랑 타자 소리가 한 쌍처럼 들리는군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "저도 그 소리가 세상에서 제일 듣기 좋은 합주처럼 느껴져요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "앞으로도 선생님의 모든 박자 옆에서 같이 달릴게요."
+        }
+      ],
+      "stampText": "누적 타자 15만 타, 수많은 날의 흔적.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「타자 15만 타」 스탬프를 찍어 둘게요."
+          "text": "선생님, 타자 기록이 십오만 타를 넘어섰어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "그동안 들려온 소리가 전부 여기 쌓였네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "십오만 타라…… 꽤 먼 길을 같이 왔군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "열차가 여기까지 힘차게 달려온 건 선생님 덕분이에요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "네가 옆에서 묵묵히 지켜 준 덕도 있지."
         }
       ]
     },
     {
       "id": "todo_1",
       "featureGate": "core",
-      "title": "첫 메모 완료",
+      "title": "첫 완료 표시",
       "description": "메모 1개 완료",
       "metric": "todos_completed",
       "threshold": 1,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "첫 번째 메모 완료 축하드려요! 줄 하나 긋는 게 참 상쾌하네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "확실히 눈앞에서 하나 지워지니 속이 좀 트이는군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "작은 일이라도 끝낸 표시가 남으면 기분이 한결 가벼워지더라고요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "앞으로도 메모 정리하는 건 저한테 맡겨 주세요!"
+        }
+      ],
+      "stampText": "첫 번째 할 일 메모를 깔끔히 끝냈다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「첫 메모 완료」 스탬프를 찍어 둘게요."
+          "text": "적어 두신 메모 하나가 처음으로 완료됐네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "적어 놓고 끝내는 게 뭐 대단한 일이라고."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "공방에 계실 땐 메모지만 쌓아 두고 잊으시는 날이 많았잖아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "……반박은 안 하마. 다음 것도 챙겨 두지."
         }
       ]
     },
     {
       "id": "todo_10",
       "featureGate": "core",
-      "title": "메모 완료 10회",
+      "title": "열 번의 매듭",
       "description": "메모 10개 완료",
       "metric": "todos_completed",
       "threshold": 10,
       "episode": [
         {
           "speaker": "girl",
+          "mood": "smile",
+          "text": "완료 메모 열 개 달성! 차곡차곡 매듭지으신 보람이 있네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "네가 옆에서 틈틈이 챙겨 준 덕이 크지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "선생님이 하나씩 끝내실 때마다 저도 같이 뿌듯해지더라고요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "열 번째 매듭 기념 스탬프, 예쁘게 찍어 뒀어요."
+        }
+      ],
+      "stampText": "열 개의 메모를 차근차근 매듭지었다.",
+      "episodeBeforeJoy": [
+        {
+          "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 「메모 완료 10회」 스탬프를 찍어 둘게요."
+          "text": "완료된 메모가 벌써 열 개를 채웠어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "하나씩 지워 나가는 걸 보니 공방 선반이 정리되는 느낌이에요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "열 개나 끝냈군. 나치고는 부지런했어."
+        },
+        {
+          "speaker": "girl",
+          "mood": "neutral",
+          "text": "무리하지 않으셔도 돼요. 지금처럼 하나씩만 끝내도 충분해요."
         }
       ]
     },
     {
       "id": "weather_1",
       "featureGate": "weather",
-      "title": "첫 기상 조율",
+      "title": "첫 하늘 조율",
       "description": "기상 조율기 1회 가동",
       "metric": "weather_tunings",
       "threshold": 1,
       "episode": [
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 「첫 기상 조율」 스탬프를 찍어 둘게요."
+          "mood": "smile",
+          "text": "선생님, 창밖 좀 보세요! 조율기가 정말로 날씨를 바꿔 냈어요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "연료를 꽤 태우긴 했지만, 이론대로 깔끔하게 떨어졌군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "날씨 하나 바꾸는 데 이만큼 공이 드는 줄은 몰랐어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "원하는 날씨를 골라 볼 수 있다니, 창밖 보는 맛이 한결 좋아지겠네요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "연료랑 톱니만 넉넉하면 또 돌려 주지."
         }
-      ]
+      ],
+      "stampText": "기상 조율기로 고가선의 날씨를 바꿨다."
     },
     {
       "id": "quest_1",
       "featureGate": "quest",
-      "title": "첫 단편 의뢰",
+      "title": "첫 승객 의뢰",
       "description": "단편 승객 의뢰 1건 완료",
       "metric": "quests_completed",
       "threshold": 1,
       "episode": [
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 「첫 단편 의뢰」 스탬프를 찍어 둘게요."
+          "mood": "smile",
+          "text": "부탁을 들어 드린 손님이 정말 환하게 웃으셨어요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "별거 아닌 부탁 하나 들어준 것뿐인데 호들갑이군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "그래도 누군가에게 도움이 된다는 게 이렇게 기분 좋네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "……뭐, 다음에도 시간 맞으면 한 번쯤 더 받아 보지."
         }
-      ]
+      ],
+      "stampText": "첫 번째 승객의 작은 부탁을 들어줬다."
     },
     {
       "id": "quest_5",
       "featureGate": "quest",
-      "title": "단편 의뢰 5건",
+      "title": "믿음직한 열차",
       "description": "단편 승객 의뢰 5건 완료",
       "metric": "quests_completed",
       "threshold": 5,
       "episode": [
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 「단편 의뢰 5건」 스탬프를 찍어 둘게요."
+          "mood": "smile",
+          "text": "어느새 다섯 분의 부탁을 들어 드렸어요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "승강장에서 우리 열차를 알아보고 손 흔드는 분도 늘어난 것 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "자작 기관차 치고는 꽤 평판이 좋아졌군."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "친절하고 든든한 열차라고 소문이 났나 봐요. 저도 기쁘네요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "기분 좋다고 다 받을 생각은 없다. 남는 시간에 하는 거니까."
         }
-      ]
+      ],
+      "stampText": "다섯 명의 승객과 따뜻한 인연을 맺었다."
     },
     {
       "id": "postcards_4",
       "featureGate": "variant",
-      "title": "엽서 4종 수집",
+      "title": "네 장의 풍경",
       "description": "풍경 엽서 4종 수집",
       "metric": "postcards_collected",
       "threshold": 4,
       "episode": [
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 「엽서 4종 수집」 스탬프를 찍어 둘게요."
+          "mood": "smile",
+          "text": "엽서첩에 벌써 네 장이나 모였어요! 볼 때마다 그날 하늘이 떠올라요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "우연히 마주친 풍경치고는 제법 볼 만한 것들이었지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "늘 지나던 고가선인데도 시간이나 날씨가 다르면 참 새롭네요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "아직 빈칸이 남아 있으니 다음엔 또 어떤 풍경을 만나게 될까요!"
         }
-      ]
+      ],
+      "stampText": "희귀한 고가선 풍경 4종을 엽서에 담았다."
     },
     {
       "id": "postcards_all",
       "featureGate": "variant",
-      "title": "엽서 전집 완성",
+      "title": "아홉 빛깔 하늘",
       "description": "풍경 엽서 9종 전부 수집",
       "metric": "postcards_collected",
       "threshold": 9,
       "episode": [
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 「엽서 전집 완성」 스탬프를 찍어 둘게요."
+          "mood": "smile",
+          "text": "선생님, 드디어 엽서첩 아홉 칸이 전부 채워졌어요!"
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "아침부터 한밤중까지, 별똥별 내리던 밤도 다 함께 봤네요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "고가선 하늘을 이만큼 구석구석 본 사람은 우리밖에 없을 거다."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "예전엔 지나가는 배경이었는데, 이제는 한 장씩 소중한 추억이에요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "잘 챙겨 둬. 나중에 공방에 돌아가서도 꺼내 볼 만하겠군."
         }
-      ]
+      ],
+      "stampText": "고가선의 모든 희귀 풍경 9종을 완성했다."
     }
   ]
 }

@@ -221,7 +221,8 @@ public partial class JournalTab
         string mark = got ? "✓" : gateOpen ? "○" : "-";
         var title = new Label
         {
-            Text = isNew ? $"{mark} {def.Title}  NEW" : $"{mark} {def.Title}",
+            // 제목이 10자까지라 좁은 칸에서 "NEW"가 잘려, 도감 탭과 같은 점 하나로 표시한다.
+            Text = isNew ? $"{mark} {def.Title} ●" : $"{mark} {def.Title}",
             ClipText = true,
             MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -274,6 +275,8 @@ public partial class JournalTab
         bool got = unlocked.TryGetValue(def.Id, out string? date);
         AddDetailLabel(def.Title, 11f, got ? UiStyle.BrassBright : UiStyle.TextPrimary);
         AddDetailLabel(def.Description, 9f, UiStyle.TextSecondary);
+        if (!string.IsNullOrWhiteSpace(def.StampText))
+            AddDetailLabel(def.StampText, 9f, UiStyle.TextMuted);
         if (got)
         {
             AddDetailLabel($"{date} 획득", 9f, UiStyle.SuccessMint);

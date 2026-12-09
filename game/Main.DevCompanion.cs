@@ -87,7 +87,7 @@ public partial class Main
             case "choice":
             case "choice-dot":
                 SeedTodos();
-                _chatPrompt.Arm(_girlChat, BuildGirlChatContext(), _session.TodoItems, "prompt_todo_progress");
+                _chatPrompt.Arm(_girlChat, BuildGirlChatContext(), _session.TodoItems, "chat_todo_progress_before");
                 if (_devUiMode == "choice")
                     OpenGirlCasualChat();
                 break;

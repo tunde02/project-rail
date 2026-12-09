@@ -13,6 +13,8 @@ public sealed record MilestoneDef
     public string Title { get; init; } = "";
     /// <summary>스탬프 아래 한 줄 설명(조건 요약).</summary>
     public string Description { get; init; } = "";
+    /// <summary>스탬프 상세에 조건 설명 아래 보여 줄 한 줄 소개(선택, 대사 작업 담당 작성).</summary>
+    public string StampText { get; init; } = "";
     public string Metric { get; init; } = "";
     public long Threshold { get; init; }
     /// <summary>스탬프를 열었을 때 재생하는 짧은 에피소드 대사(3~6줄, Gemini 작성·Claude 교차 검토).</summary>
