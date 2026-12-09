@@ -54,7 +54,8 @@
         - ~~**단위 4 (`C-6` 희귀 풍경 목격 & 엽서 도감)**~~: **완료**(12-08, `PostcardCatalog` 4종·`RareSightingDirector` 노출 50%+ 자동 수집/클릭 즉시 수집 + 소녀 코멘트(D-C2)·`ExteriorView.Sightings.cs` 4종 렌더·`CodexTab` `풍경 엽서` 필터 및 상세 감상문·`--dev-sighting`, 데이터 12 + 시뮬레이션 314 = **326/326 PASS**·빌드 경고 0)
         - ~~**단위 5 (`B-5` 오르골 악보 수집 & BGM 주크박스)**~~: **완료**(12-08, `MusicBoxCatalog` 3곡 금화 전용(`economy_sim` 0구간 말 시간당 수입 근거 3,000/5,000/8,000G)·`MusicTrackPresentation` Game 경로 분리·합성 오르골 루프 WAV 3곡(D-C3)·`AudioController` 보조 플레이어 1.2초 크로스페이드/선택곡 우선·`SoundPanel` 오르골 주크박스 1줄 UI, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·빌드 경고 0). **장기 동반자 콘텐츠 5단위 전량 완료!**
         - ~~**희귀 날씨·풍경 pixelfx 리디자인**~~: **완료**(12-09, 코드 도형 그리기를 pixelfx 스프라이트 시트로 교체 — 전용 효과 원본 `tools/pixelfx/fx/rail/*.js`·굽기 `tools/pixelfx/fx.mjs sheets`·`game/assets/fx/`·`PixelFxSheet` 지연 로드/8초 미사용 해제, 유성우·불꽃놀이는 도시 실루엣 뒤로, 지속 시간 그대로, `--dev-capture` 연속 캡처 추가, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·Godot 스모크 4/4·빌드 경고 0, `docs/COMPANION_CONTENT_TECH.md` 2.6절). **오너 실기 확인 대기**(아래 5절 0번).
-        - ~~**희귀 효과 실기 피드백 수정**~~: **완료**(12-09, 중간 뷰에서 진행 중 풍경·날씨 시계가 멈춰 얼어붙던 버그 수정, 일반·중간 뷰는 유성·불꽃을 도시 실루엣 앞·창 위쪽 띠에 그림(`FitSkyAlt`), 불꽃 시트 프레임당 1장 미리 올리기로 터질 때 25ms 끊김 제거, `PixelFxSheet` 내보내기 대체 로드·실패 캐시·접힘 중 해제, 성능 측정 결과 비·불꽃 프레임 저하 없음, 구조 검토 5.6/10과 남은 개편 후보는 AI 로그 58번, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·Godot 스모크 4/4·빌드 경고 0). **오너 실기 재확인 대기**(5절 0번).
+        - ~~**희귀 효과 실기 피드백 수정**~~: **완료**(12-09, 중간 뷰에서 진행 중 풍경·날씨 시계가 멈춰 얼어붙던 버그 수정, 일반·중간 뷰는 유성·불꽃을 도시 실루엣 앞·창 위쪽 띠에 그림(`FitSkyAlt`), 불꽃 시트 프레임당 1장 미리 올리기로 터질 때 25ms 끊김 제거, `PixelFxSheet` 내보내기 대체 로드·실패 캐시·접힘 중 해제, 성능 측정 결과 비·불꽃 프레임 저하 없음, 구조 검토 5.6/10과 남은 개편 후보는 AI 로그 58번, 데이터 12 + 시뮬레이션 316 = **328/328 PASS**·Godot 스모크 4/4·빌드 경고 0). **오너 실기 재확인 완료**(12-09 10:10 KST).
+        - ~~**희귀 효과 순수 레이아웃 개편 · 중간 뷰 자동 실행 · 지속 콘텐츠 리서치**~~: **완료**(12-09, 58번 구조 검토 보류 7건 + 클로저 할당 해소: Core 순수 배치 `RareFxTypes`/`WeatherFxLayout`/`SightingFxLayout` 분리, 풍경 시간 기준 `elapsed` 통일, 가로+세로 컬링 + `FlipX` 보강, `_animTime` `double`, `DrawTextureRectRegion` 음수 너비 반전 실측 픽셀 차이 0, `pixelfx` `0.3.1` 고정, `--dev-start-view=medium`·`medium-start` 스모크 신설, 데이터 **14/14** + 시뮬레이션 **344/344** = **358/358 PASS** · Godot 스모크 **5/5 PASS** · 빌드 경고 0, AI 로그 59번 · 리서치 원문 `docs/ai-log/assets/companion-retention-research/research.md`)
 
 ## 1. 새 환경 준비
 | 항목 | 방법 | 확인 |
@@ -66,7 +67,7 @@
 | Orca + Antigravity | 이미지 생성·위임 작업용 워커(`--agent antigravity`) | `orca agent installed`에 `antigravity`가 보여야 한다 |
 
 설치 뒤 확인: `.\tools\run_checks.ps1` → 5줄 모두 PASS (Godot 실기 스모크는 `.\tools\run_checks.ps1 -Tier godot`)
-- ① 데이터 9개 + ② 시뮬레이션 289개 = 298개 통과 + ③ Godot 스모크 4개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
+- ① 데이터 14개 + ② 시뮬레이션 344개 = 358개 통과 + ③ Godot 스모크 5개 통과(로컬 `project.godot`에 MCP 오토로드가 켜져 있으면 종료 시 리소스 경고로 실패할 수 있음)
 - 게임 빌드 경고 0, KeyProbe `--selftest` PASS(백그라운드 비포커스 실행 시 환경 제약으로 실패할 수 있음), 경제 시뮬레이터 출력 = `tools/economy_sim.expected.txt`(GDD 4.4.11의 근거 출력)
 
 ## 2. 이전 환경에만 있던 것
@@ -130,7 +131,7 @@
 ## 5. 다음에 할 일 (2026-11-28 오너 확정 순서)
 > **프로토타입 완성 목표 (2026-11-25 결정)**: 우선 **오프닝 → 0구간 → 첫 감정 「기쁨」 해금까지**의 스토리를 담은 수직 슬라이스 완성에 집중한다. 전체 밸런스·플레이타임·후반 확장은 그 이후에 다룬다.
 
-0. **희귀 날씨·풍경 실기 재확인 (12-09)**: `.\run.cmd --dev-time=21:30 --no-save --dev-weather=meteor`, `--dev-sighting=fireworks`, `.\run.cmd --dev-time=19:00 --no-save --dev-sighting=birds`. 1차 피드백(중간 뷰 정지, 일반 뷰 유성·불꽃 안 보임) 수정 확인: 일반 뷰에서 유성 사선·불꽃이 지붕 앞에 보이는지(앞에 그리는 것이 어색하지 않은지), 철새·불꽃 도중 중간 뷰로 바꿔도 계속 움직이는지. 1차 항목 반딧불이 밝기·철새 윗날개 잘림은 오너 확인 OK(12-09).
+~~0. **희귀 날씨·풍경 실기 재확인 (12-09)**: `.\run.cmd --dev-time=21:30 --no-save --dev-weather=meteor`, `--dev-sighting=fireworks`, `.\run.cmd --dev-time=19:00 --no-save --dev-sighting=birds`.~~ **완료**(12-09 오너 실기 확인 OK. 후속 희귀 효과 순수 레이아웃 개편 및 `--dev-start-view=medium`·`medium-start` 스모크 추가 완료 — 다음 테스트부터 `--dev-start-view=medium` 바로 사용 가능. 지속 콘텐츠 리서치 `docs/ai-log/assets/companion-retention-research/research.md` 기반 추가 적용 여부는 오너 선택 대기)
 1. **수직 슬라이스 최종 실기 점검 (`.\run.cmd story` / `.\run.cmd fast`)**:
    - 새 0구간 3×3 스토리(클라라·테오·마르타, B'안 소녀 말투, `브람` 초상화), 5분 정차·1.5h 컷신 리듬 체감 확인.
    - `TrackProjection` 출발·도착 감속, 일반↔중간 뷰 뒷배경 일치, 6프레임 증기 v2(v1 4프레임 복귀 여부), 고속 주행 역 접근 연출 비중, 기존 세이브 로드 직후 패럴랙스 점프 여부 확인.
@@ -142,7 +143,7 @@
    - B-5 로그오프 1회 저장 실측, C-1 1280×720·125% 표시, C-2 다중 모니터 이동·복구, 5~10분 장기 방치 시 RAM(Working Set) GC 회수 확인.
 4. **보류·후속 항목**:
    - 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 안경 on/off 옵션, 신규 승객(테오 등) 초상화 추가 여부.
-   - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시).
+   - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시). *(희귀 효과 순수 레이아웃·컬링·시간 기준·반전·상류 버전 고정 7건은 12-09 해소 완료)*
 
 ## 6. 참고: 이번 세션에서 배운 것
 - Godot `WindowSetMousePassthrough`는 Windows에서 영역 밖을 그리지 않는다. `ScreenGetScale`은 Windows에서 늘 1.0이다. `StatusIndicator`에 메뉴를 붙이면 `Pressed`가 오지 않는다(모두 Godot 문서로 확인).
