@@ -179,12 +179,12 @@ public sealed partial class ExteriorView
         if (LastSpeedPx < 4f * scale)
             return 0f;
         float speedRatio = Mathf.Clamp(LastSpeedPx / (65f * scale), 0.2f, 1.0f);
-        return Mathf.Sin(_animTime * 8.5f + couplerIndex * 1.8f) * 1.35f * scale * speedRatio;
+        return (float)Math.Sin(_animTime * 8.5f + couplerIndex * 1.8f) * 1.35f * scale * speedRatio;
     }
 
     private void DrawCarAmbientGlow(CanvasItem canvas, Rect2 destRect, ZoneType zone, float buffLevel, float scale)
     {
-        float flicker = 0.78f + 0.22f * Mathf.Sin(_animTime * 4.2f + (int)zone * 1.9f);
+        float flicker = 0.78f + 0.22f * (float)Math.Sin(_animTime * 4.2f + (int)zone * 1.9f);
         float alpha = (0.07f + buffLevel * 0.11f) * flicker;
 
         switch (zone)
@@ -212,7 +212,7 @@ public sealed partial class ExteriorView
     /// </summary>
     private void DrawEngineCarAlive(CanvasItem canvas, Rect2 r, float buffLevel, float scale)
     {
-        float flicker = 0.76f + 0.24f * Mathf.Sin(_animTime * 5.2f);
+        float flicker = 0.76f + 0.24f * (float)Math.Sin(_animTime * 5.2f);
         float alpha = (0.08f + buffLevel * 0.12f) * flicker;
 
         // 1) 화실 하부 레일 반사광(따뜻한 주황빛 명멸)
@@ -235,13 +235,13 @@ public sealed partial class ExteriorView
             var wRect = new Rect2(wx, cabTopY, cabW, cabH);
 
             // 화실 쪽에서 비치는 따뜻한 주황빛 호흡
-            float cabPulse = 0.70f + 0.30f * Mathf.Sin(_animTime * (4.8f + buffLevel * 3f) + i * 1.3f);
+            float cabPulse = 0.70f + 0.30f * (float)Math.Sin(_animTime * (4.8f + buffLevel * 3f) + i * 1.3f);
             canvas.DrawRect(wRect, new Color(1.0f, 0.68f, 0.26f, (0.09f + buffLevel * 0.11f) * cabPulse));
 
             // 오른쪽(앞쪽) 운전실 창문에 전방을 주시하며 가끔 움직이는 기관사 실루엣
             if (i == 1)
             {
-                float lean = Mathf.Sin(_animTime * 1.4f) > 0.65f ? 1.1f * scale : 0f;
+                float lean = (float)Math.Sin(_animTime * 1.4f) > 0.65f ? 1.1f * scale : 0f;
                 float headR = MathF.Max(1.4f, 1.9f * scale);
                 float sx = cx + 0.5f * scale + lean * 0.4f;
                 float sy = cabTopY + cabH * 0.46f + lean * 0.35f;
@@ -253,7 +253,7 @@ public sealed partial class ExteriorView
         }
 
         // 3) 상단 황동 안전 밸브/기적(u=0.408, v=0.085)에서 간헐적으로 피어오르는 가는 압력 김
-        float valveCycle = (_animTime * (0.22f + buffLevel * 0.18f)) % 1.0f;
+        float valveCycle = (float)((_animTime * (0.22f + buffLevel * 0.18f)) % 1.0);
         if (valveCycle < 0.32f)
         {
             float vt = valveCycle / 0.32f; // 0..1
@@ -278,7 +278,7 @@ public sealed partial class ExteriorView
             float[] domeUs = { 0.408f, 0.568f };
             for (int d = 0; d < domeUs.Length; d++)
             {
-                float gp = ((_animTime * 0.16f) + d * 0.28f) % 1.0f;
+                float gp = (float)(((_animTime * 0.16f) + d * 0.28f) % 1.0);
                 if (gp > 0.16f) continue;
                 float gt = gp / 0.16f;
                 float gx = r.Position.X + r.Size.X * (domeUs[d] + 0.028f - gt * 0.056f);
@@ -304,8 +304,8 @@ public sealed partial class ExteriorView
         {
             var center = new Vector2(r.Position.X + r.Size.X * portUs[p], r.Position.Y + r.Size.Y * 0.465f);
             float rad = r.Size.Y * 0.068f;
-            float phase = _animTime * (7.5f + buffLevel * 4.0f) + p * 2.4f;
-            float flamePulse = 0.65f + 0.35f * Mathf.Sin(phase);
+            double phase = _animTime * (7.5f + buffLevel * 4.0f) + p * 2.4f;
+            float flamePulse = 0.65f + 0.35f * (float)Math.Sin(phase);
 
             // 화구 외곽 은은한 열기 반사
             canvas.DrawCircle(center, rad * 1.45f, new Color(1.0f, 0.46f, 0.12f, (0.14f + buffLevel * 0.10f) * flamePulse));
@@ -313,8 +313,8 @@ public sealed partial class ExteriorView
             // 3갈래 도트 불꽃 혀(위아래로 춤춤)
             for (int t = -1; t <= 1; t++)
             {
-                float tongueH = rad * (0.55f + 0.42f * Mathf.Sin(phase * 1.3f + t * 1.6f) + buffLevel * 0.18f);
-                float tx = center.X + t * (rad * 0.38f) + Mathf.Sin(phase + t) * 0.8f * scale;
+                float tongueH = rad * (0.55f + 0.42f * (float)Math.Sin(phase * 1.3f + t * 1.6f) + buffLevel * 0.18f);
+                float tx = center.X + t * (rad * 0.38f) + (float)Math.Sin(phase + t) * 0.8f * scale;
                 float ty = center.Y + rad * 0.48f - tongueH;
                 canvas.DrawRect(new Rect2(Mathf.Round(tx - px * 0.6f), Mathf.Round(ty), px * 1.2f, tongueH),
                     new Color(1.0f, 0.82f, 0.28f, 0.68f));
@@ -337,7 +337,7 @@ public sealed partial class ExteriorView
         for (int s = 0; s < segs; s++)
         {
             float frac = (s + 1f) / segs;
-            float waveY = Mathf.Sin(_animTime * flutterFreq - s * 0.95f) * flutterAmp * frac;
+            float waveY = (float)Math.Sin(_animTime * flutterFreq - s * 0.95f) * flutterAmp * frac;
             float dropY = (1f - MathF.Min(1f, speedNorm)) * frac * 2.2f * scale; // 정차 시 살짝 처짐
             float fx = poleX - (s + 1) * segW;
             float fy = poleBaseY - poleH + 1f * scale + waveY + dropY;
@@ -360,7 +360,7 @@ public sealed partial class ExteriorView
         float winW = r.Size.X * 0.132f;
 
         // 1) 창문 안쪽 승객 실루엣(3개 창문 중 하나를 천천히 오가거나 창밖을 바라보며 고개 끄덕임)
-        float walkCycle = (_animTime * 0.12f) % 1.0f; // ~8.3초 주기
+        float walkCycle = (float)((_animTime * 0.12f) % 1.0); // ~8.3초 주기
         int activeWin = (int)(_animTime * 0.11f) % 3;
         var silCol = new Color(0.32f, 0.16f, 0.10f, 0.55f);
         for (int i = 0; i < 3; i++)
@@ -369,12 +369,12 @@ public sealed partial class ExteriorView
             float wx = cx - winW * 0.5f;
 
             // 은은한 가스등 숨쉬기
-            float glowPulse = 0.72f + 0.28f * Mathf.Sin(_animTime * 3.8f + i * 2.1f);
+            float glowPulse = 0.72f + 0.28f * (float)Math.Sin(_animTime * 3.8f + i * 2.1f);
             canvas.DrawRect(new Rect2(wx, winTopY, winW, winH),
                 new Color(1.0f, 0.85f, 0.42f, (0.06f + buffLevel * 0.09f) * glowPulse));
 
             // 흔들리는 천장 랜턴(상단 중앙에서 진자 운동)
-            float swing = Mathf.Sin(_animTime * (2.6f + speedNorm * 2.2f) + i * 1.4f) * (1.2f + speedNorm * 1.4f) * scale;
+            float swing = (float)Math.Sin(_animTime * (2.6f + speedNorm * 2.2f) + i * 1.4f) * (1.2f + speedNorm * 1.4f) * scale;
             var hook = new Vector2(cx, winTopY + 1f * scale);
             var bulb = new Vector2(cx + swing, winTopY + winH * 0.28f);
             canvas.DrawLine(hook, bulb, new Color(0.28f, 0.18f, 0.12f, 0.75f), MathF.Max(1f, scale));
@@ -384,7 +384,7 @@ public sealed partial class ExteriorView
             if (i == activeWin)
             {
                 float shiftX = (walkCycle - 0.5f) * winW * 0.55f;
-                float bobY = Mathf.Abs(Mathf.Sin(_animTime * 4.5f)) * 1.0f * scale;
+                float bobY = Mathf.Abs((float)Math.Sin(_animTime * 4.5f)) * 1.0f * scale;
                 float sx = cx + shiftX;
                 float headR = MathF.Max(1.6f, 2.2f * scale);
                 canvas.DrawCircle(new Vector2(sx, winBotY - winH * 0.34f - bobY), headR, silCol);
@@ -393,7 +393,7 @@ public sealed partial class ExteriorView
             else if (i == (activeWin + 1) % 3)
             {
                 // 창가에 앉아 가끔 고개를 끄덕이는 승객
-                float nod = Mathf.Sin(_animTime * 1.8f + i) > 0.7f ? 0.9f * scale : 0f;
+                float nod = (float)Math.Sin(_animTime * 1.8f + i) > 0.7f ? 0.9f * scale : 0f;
                 float sx = cx + (i == 0 ? -winW * 0.12f : winW * 0.12f);
                 float headR = MathF.Max(1.5f, 2.0f * scale);
                 canvas.DrawCircle(new Vector2(sx, winBotY - winH * 0.28f + nod), headR, new Color(silCol.R, silCol.G, silCol.B, 0.42f));
@@ -411,7 +411,7 @@ public sealed partial class ExteriorView
     private void DrawWorkshopCarAlive(CanvasItem canvas, Rect2 r, float buffLevel, float scale)
     {
         float gearSpeed = (0.85f + buffLevel * 1.65f) * (LastSpeedPx > 2f * scale ? 1.35f : 0.65f);
-        float baseAngle = _animTime * gearSpeed;
+        double baseAngle = _animTime * gearSpeed;
 
         // 1) car_workshop.png 측면의 4개 맞물린 톱니바퀴(u, v, 반지름 비율, 회전 방향/기어비)
         (float u, float v, float rFrac, float dirRatio)[] gears =
@@ -432,7 +432,7 @@ public sealed partial class ExteriorView
             var (u, v, rFrac, dirRatio) = gears[g];
             var center = new Vector2(r.Position.X + r.Size.X * u, r.Position.Y + r.Size.Y * v);
             float rad = r.Size.Y * rFrac;
-            float angle = baseAngle * dirRatio;
+            float angle = (float)((baseAngle * dirRatio) % Math.Tau); // sin·cos 주기라 위상 튐 없음
 
             // 내부를 살짝 덮고 회전하는 스포크 + 외곽 회전 톱니 하이라이트를 그려 회전이 또렷하게 보이게 함
             canvas.DrawCircle(center, rad * 0.74f, darkBg);
@@ -472,7 +472,7 @@ public sealed partial class ExteriorView
             var wRect = new Rect2(wx, winTopY, ww, winH);
 
             // 공방 내부 용접/조율 불꽃(가운데·우측 창문에서 주기적으로 짧게 번쩍임)
-            float arcWave = Mathf.Sin(_animTime * (5.2f + i * 2.7f) + i * 1.9f) * Mathf.Sin(_animTime * 1.3f + i);
+            float arcWave = (float)Math.Sin(_animTime * (5.2f + i * 2.7f) + i * 1.9f) * (float)Math.Sin(_animTime * 1.3f + i);
             if (arcWave > 0.76f)
             {
                 float intensity = (arcWave - 0.76f) / 0.24f;
@@ -499,7 +499,7 @@ public sealed partial class ExteriorView
 
         // 약 5~8.5초 간격으로 드물게 발생하고, 통과 시간도 약 0.9~1.5초로 느리고 부드럽게 이동
         float cycleSec = Mathf.Clamp(440f * scale / MathF.Max(10f, LastSpeedPx), 5.0f, 8.5f);
-        float p = ((_animTime / cycleSec) + phaseOffset) % 1.0f;
+        float p = (float)(((_animTime / cycleSec) + phaseOffset) % 1.0);
         const float activeWindow = 0.18f;
         if (p > activeWindow)
             return;
@@ -525,8 +525,8 @@ public sealed partial class ExteriorView
     private void DrawHeadlightBeam(CanvasItem canvas, Rect2 engineRect, TrainMotionState motion, float buffLevel, float scale)
     {
         float baseAlpha = motion == TrainMotionState.StalledOutOfFuel
-            ? 0.08f + 0.07f * Mathf.Sin(_animTime * 4.5f)
-            : (0.24f + buffLevel * 0.10f) * (0.94f + 0.06f * Mathf.Sin(_animTime * 3.1f));
+            ? 0.08f + 0.07f * (float)Math.Sin(_animTime * 4.5f)
+            : (0.24f + buffLevel * 0.10f) * (0.94f + 0.06f * (float)Math.Sin(_animTime * 3.1f));
 
         var origin = new Vector2(engineRect.End.X - 10f * scale, engineRect.Position.Y + engineRect.Size.Y * 0.34f);
 
@@ -558,16 +558,16 @@ public sealed partial class ExteriorView
         // 5) 빛줄기 안 부유 먼지 입자(주행 시 뒤로 천천히 흐름)
         if (baseAlpha > 0.10f)
         {
-            float drift = LastSpeedPx > 2f * scale ? _animTime * 0.45f : _animTime * 0.10f;
+            double drift = LastSpeedPx > 2f * scale ? _animTime * 0.45f : _animTime * 0.10f;
             float moteSize = Mathf.Max(1.2f, Mathf.Round(1.5f * scale));
             for (int m = 0; m < 6; m++)
             {
-                float u = 1f - ((drift + m * 0.173f) % 0.88f + 0.08f); // 0.04..0.92
-                float v = Mathf.Sin(_animTime * (1.2f + m * 0.35f) + m * 2.1f) * 0.55f;
+                float u = 1f - (float)((drift + m * 0.173f) % 0.88 + 0.08); // 0.04..0.92
+                float v = (float)Math.Sin(_animTime * (1.2f + m * 0.35f) + m * 2.1f) * 0.55f;
                 float mx = origin.X + u * 116f * scale;
                 float halfSpread = Mathf.Lerp(3f, 20f, u) * scale;
                 float my = origin.Y + u * 6f * scale + v * halfSpread;
-                float moteAlpha = baseAlpha * (1f - u) * (0.55f + 0.45f * Mathf.Sin(_animTime * 3.5f + m * 1.7f));
+                float moteAlpha = baseAlpha * (1f - u) * (0.55f + 0.45f * (float)Math.Sin(_animTime * 3.5f + m * 1.7f));
                 canvas.DrawRect(new Rect2(Mathf.Round(mx), Mathf.Round(my), moteSize, moteSize),
                     new Color(1.0f, 0.95f, 0.74f, moteAlpha));
             }

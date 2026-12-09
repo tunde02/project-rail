@@ -59,8 +59,18 @@ public partial class Main
         SetupWorldCanvas();
         SetupControlUi();
         ApplyState(DockState.Docked);
-        if (_devStartExpanded)
-            SwitchToExteriorView(expanded: true, hideHud: true);
+        switch (_devStartView)
+        {
+            case DevStartView.Expanded:
+                SwitchToExteriorView(expanded: true, hideHud: true);
+                break;
+            case DevStartView.Medium:
+                SwitchToMediumView();
+                break;
+            case DevStartView.Collapsed:
+                CollapseToMiniTab();
+                break;
+        }
         UpdateControlUiLayout(0f);
         SyncForcedCutscene();
         Callable.From(ReleaseStartupFocus).CallDeferred();

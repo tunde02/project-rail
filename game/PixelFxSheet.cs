@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Text.Json;
+using DesktopRail.Core.Companion;
 using Godot;
 
 namespace DesktopRail.Game;
@@ -14,6 +16,7 @@ namespace DesktopRail.Game;
 /// - 내보낸 빌드에서는 PNG가 임포트된 리소스로만 들어가므로 ResourceLoader로 대신 읽는다(ArtAssets와 같은 방식).
 ///   JSON은 리소스가 아니라 export_presets.cfg의 include_filter(assets/fx/*.json)로 넣는다.
 /// - 그리기는 도트 1칸 = px 화면 픽셀의 정수 배율이고, 위치는 효과의 기준점(pivot)을 화면 좌표에 맞춘다.
+/// - 메타(FxSheetMetrics)와 프레임 계산은 Core(RareFxTypes.cs)에 있고, 배치는 Core의 WeatherFxLayout·SightingFxLayout이 정한다.
 /// </summary>
 public sealed class PixelFxSheet
 {
@@ -24,26 +27,13 @@ public sealed class PixelFxSheet
     private readonly bool _ownsTexture;
     private ulong _lastUsedMs;
 
-    public int FrameW { get; }
-    public int FrameH { get; }
-    public int Columns { get; }
-    public int Frames { get; }
-    public float Fps { get; }
-    public bool Loop { get; }
-    public Vector2 Pivot { get; }
-    public float Duration => Frames / Fps;
+    public FxSheetMetrics Metrics { get; }
 
-    private PixelFxSheet(Texture2D texture, bool ownsTexture, int frameW, int frameH, int columns, int frames, float fps, bool loop, Vector2 pivot)
+    private PixelFxSheet(Texture2D texture, bool ownsTexture, FxSheetMetrics metrics)
     {
         _texture = texture;
         _ownsTexture = ownsTexture;
-        FrameW = frameW;
-        FrameH = frameH;
-        Columns = Math.Max(1, columns);
-        Frames = Math.Max(1, frames);
-        Fps = fps > 0f ? fps : 15f;
-        Loop = loop;
-        Pivot = pivot;
+        Metrics = metrics;
     }
 
     /// <summary>game/assets/fx/{name}.png·.json을 읽는다. 없거나 깨졌으면 null(호출부는 그 효과를 건너뛴다).</summary>
@@ -58,6 +48,9 @@ public sealed class PixelFxSheet
             sheet._lastUsedMs = Time.GetTicksMsec();
         return sheet;
     }
+
+    /// <summary>Core 배치 함수에 넘기는 메타 조회(필요하면 시트를 올린다). 없거나 깨진 시트는 null.</summary>
+    public static FxSheetMetrics? GetMetrics(string name) => Get(name)?.Metrics;
 
     /// <summary>한동안 그리지 않은 시트를 내린다. 매 프레임 불러도 된다.</summary>
     public static void Sweep()
@@ -91,7 +84,7 @@ public sealed class PixelFxSheet
     /// 첫 사용 프레임(예: 불꽃이 터지는 순간)의 디코드 끊김(한 장 약 25ms)을 없애되,
     /// 여러 장을 한 프레임에 몰아 읽어 끊김이 커지지(4장 약 120ms, 2026-12-09 측정) 않게 한다.
     /// </summary>
-    public static void Prewarm(ReadOnlySpan<string> names)
+    public static void Prewarm(ImmutableArray<string> names)
     {
         foreach (string name in names)
         {
@@ -130,12 +123,15 @@ public sealed class PixelFxSheet
             var meta = doc.RootElement.GetProperty("meta").GetProperty("pixelfx");
             var size = meta.GetProperty("frameSize");
             var pivot = meta.GetProperty("pivot");
-            int frameW = size[0].GetInt32(), frameH = size[1].GetInt32();
-            int columns = meta.GetProperty("columns").GetInt32();
-            int frames = meta.GetProperty("frames").GetInt32();
-            float fps = meta.GetProperty("fps").GetSingle();
-            bool loop = meta.GetProperty("loop").GetBoolean();
-            var pivotV = new Vector2(pivot[0].GetSingle(), pivot[1].GetSingle());
+            var metrics = new FxSheetMetrics(
+                frameW: size[0].GetInt32(),
+                frameH: size[1].GetInt32(),
+                columns: meta.GetProperty("columns").GetInt32(),
+                frames: meta.GetProperty("frames").GetInt32(),
+                fps: meta.GetProperty("fps").GetSingle(),
+                loop: meta.GetProperty("loop").GetBoolean(),
+                pivotX: pivot[0].GetSingle(),
+                pivotY: pivot[1].GetSingle());
 
             Texture2D? tex;
             if (rawPng)
@@ -150,7 +146,7 @@ public sealed class PixelFxSheet
                 tex = ResourceLoader.Load<Texture2D>(png);
             }
             if (tex is null) return null;
-            return new PixelFxSheet(tex, rawPng, frameW, frameH, columns, frames, fps, loop, pivotV);
+            return new PixelFxSheet(tex, rawPng, metrics);
         }
         catch (Exception ex)
         {
@@ -159,30 +155,36 @@ public sealed class PixelFxSheet
         }
     }
 
-    /// <summary>경과 시간(초)의 프레임. 반복이면 감고, 한 번이면 끝난 뒤 -1.</summary>
-    public int FrameAt(float seconds)
+    /// <summary>경과 시간(초)의 프레임. 반복이면 감고, 한 번이면 끝난 뒤 -1(FxSheetMetrics.FrameAt).</summary>
+    public int FrameAt(double seconds) => Metrics.FrameAt(seconds);
+
+    private Rect2 SourceRect(int frame)
     {
-        int f = (int)MathF.Floor(seconds * Fps);
-        if (Loop)
-            return ((f % Frames) + Frames) % Frames;
-        return f < 0 || f >= Frames ? -1 : f;
+        var m = Metrics;
+        return new Rect2((frame % m.Columns) * m.FrameW, (frame / m.Columns) * m.FrameH, m.FrameW, m.FrameH);
     }
 
-    /// <summary>프레임 하나를 기준점(pivot)이 pivotPos에 오도록 px 배율로 그린다. flipX면 좌우 반전(기준점 기준).</summary>
+    /// <summary>
+    /// 프레임 하나를 기준점(pivot)이 pivotPos에 오도록 px 배율로 그린다. flipX면 좌우 반전(기준점 기준).
+    /// 반전은 캔버스 변환(DrawSetTransform)을 건드리지 않고 목적 사각형의 음수 너비로 한다. 호출부가 걸어 둔 변환을
+    /// 덮어쓰거나 단위 변환으로 되돌려 버리지 않게 하기 위해서다.
+    /// Godot 4.7.2 Compatibility 실측(2026-12-09, --dev-capture, express_loco 기준점 (16,55) 비대칭 시트):
+    /// - Rect2(x - (W - pivotX)*px, y, -W*px, H*px): 위치는 그대로 왼쪽 끝이고 [x-(W-pivotX)px, x+pivotX*px]에 좌우 반전으로 그려진다.
+    ///   예전 DrawSetTransform(x, scale(-1, 1)) 방식과 픽셀 차이 0.
+    /// - 위치를 x + pivotX*px로 두면(음수 너비 사각형을 정규화한다고 가정) W만큼 오른쪽으로 밀린다. 정규화하지 않는다.
+    /// - src 너비를 음수로 줘도 같은 결과(차이 0)였다. 여기서는 목적 사각형 쪽을 쓴다.
+    /// </summary>
     public void Draw(CanvasItem canvas, int frame, Vector2 pivotPos, float px, Color modulate, bool flipX = false)
     {
         if (frame < 0 || modulate.A <= 0.004f) return;
-        var src = new Rect2((frame % Columns) * FrameW, (frame / Columns) * FrameH, FrameW, FrameH);
+        var m = Metrics;
         float x = Mathf.Floor(pivotPos.X);
-        float y = Mathf.Floor(pivotPos.Y) - Pivot.Y * px;
-        if (!flipX)
-        {
-            canvas.DrawTextureRectRegion(_texture, new Rect2(x - Pivot.X * px, y, FrameW * px, FrameH * px), src, modulate);
-            return;
-        }
-        canvas.DrawSetTransform(new Vector2(x, 0f), 0f, new Vector2(-1f, 1f));
-        canvas.DrawTextureRectRegion(_texture, new Rect2(-Pivot.X * px, y, FrameW * px, FrameH * px), src, modulate);
-        canvas.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        float y = Mathf.Floor(pivotPos.Y) - m.PivotY * px;
+        float w = m.FrameW * px;
+        var dest = flipX
+            ? new Rect2(x - (m.FrameW - m.PivotX) * px, y, -w, m.FrameH * px)
+            : new Rect2(x - m.PivotX * px, y, w, m.FrameH * px);
+        canvas.DrawTextureRectRegion(_texture, dest, SourceRect(frame), modulate);
     }
 
     /// <summary>
@@ -192,9 +194,10 @@ public sealed class PixelFxSheet
     public void DrawTiled(CanvasItem canvas, int frame, float anchorX, float left, float right, float top, float bottom, float px, Color modulate)
     {
         if (frame < 0 || modulate.A <= 0.004f) return;
-        float tw = FrameW * px;
-        float th = FrameH * px;
-        var src = new Rect2((frame % Columns) * FrameW, (frame / Columns) * FrameH, FrameW, FrameH);
+        var m = Metrics;
+        float tw = m.FrameW * px;
+        float th = m.FrameH * px;
+        var src = SourceRect(frame);
         float startX = anchorX + MathF.Floor((left - anchorX) / tw) * tw;
         for (float ty = bottom - th; ty + th > top; ty -= th)
             for (float tx = startX; tx < right; tx += tw)
