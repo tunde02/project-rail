@@ -99,7 +99,8 @@ public class CompanionUnit1Tests
         var loaded = SnapshotJson.Deserialize(v1Json);
         Assert.Equal(SaveGameSnapshot.CurrentSchemaVersion, loaded.SchemaVersion);
         Assert.NotNull(loaded.Companion);
-        Assert.Equal(CompanionStateSnapshot.SkyModeFixedTwilight, loaded.Companion!.SkyTimeMode);
+        // 단위 ②: 하늘 기본값은 게임 내 90분 하루(해금 전에는 AtmosphereDirector가 고정 황혼을 돌려준다)
+        Assert.Equal(CompanionStateSnapshot.SkyModeGameCycle, loaded.Companion!.SkyTimeMode);
         Assert.Equal(25, loaded.Companion.FocusWorkMinutes);
 
         // 2) 미래 스키마 차단(v3 도입 뒤에는 v4부터 미래)

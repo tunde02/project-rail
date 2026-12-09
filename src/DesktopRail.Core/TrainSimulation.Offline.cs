@@ -25,6 +25,10 @@ public sealed partial class TrainSimulation
         PendingOfflineCoins += coins;
         PendingOfflineSeconds += applied;
 
+        // COMPANION_V2_TECH 2.2절: 정지 경과는 여기 한 곳에서만 더한다(차고 시간도 최소 정차에 포함).
+        if (applied > 0.0 && MotionState == TrainMotionState.StalledOutOfFuel)
+            StallElapsedSeconds += applied;
+
         if (autoClaim)
             ClaimOfflineRewards();
         else if (applied > 0.0)
@@ -62,9 +66,12 @@ public sealed partial class TrainSimulation
 
         bool restarted = false;
         double baseRestartNeed = FuelBurnPerMin(1.0) * EconomyRules.RestartMinutes;
-        if (MotionState == TrainMotionState.StalledOutOfFuel && FuelTank + 1e-9 >= baseRestartNeed)
+        // 잠깐 차고에 들어갔다 나와 최소 3분 정차를 건너뛰지 못하게 경과도 함께 본다(#14).
+        if (MotionState == TrainMotionState.StalledOutOfFuel
+            && StallElapsedSeconds + 1e-9 >= EconomyRules.MinStallSeconds
+            && FuelTank + 1e-9 >= baseRestartNeed)
         {
-            TransitionTo(TrainMotionState.Running);
+            RestartFromStall();
             restarted = true;
         }
 

@@ -190,7 +190,10 @@ public partial class Main
         if (_tunerCard is not null)
         {
             if (showInteriorUi && IsTunerCardVisible)
+            {
+                _tunerCard.SetWeatherState(BuildWeatherTunerCardState());
                 _tunerCard.UpdateState(_interior.ViewportRect, EmotionTunerPanel.Evaluate(Story, Sim), now, _scale);
+            }
             else
                 _tunerCard.Visible = false;
         }
@@ -370,7 +373,11 @@ public partial class Main
                 _session.CompanionSettings.UnlockedTrackIds,
                 _session.CompanionSettings.SelectedTrackId,
                 Sim.Coins);
-            _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact);
+            // 확장 5탭 뷰에서는 탭 내용 영역 안에, 확장 외부 뷰·일반 바는 창 높이 안에 맞춘다(단위 ②).
+            Rect2? soundContentRect = !compact && IsPanelExpandedView && _expandedContentRect.Size.Y > 1f
+                ? _expandedContentRect
+                : null;
+            _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact, soundContentRect);
         }
 
         UpdateCompanionUi(dt, winVec);

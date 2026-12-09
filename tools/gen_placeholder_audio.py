@@ -435,6 +435,115 @@ def gen_bgm_main() -> list[float]:
     return raw
 
 
+# ── 동반자 v2 단위 ②: 설비 환경음 3채널 + 기상 조율기 냉각음(COMPANION_V2_TECH 3절, AUD-21~24) ──
+
+
+def _loop_crossfade(raw: list[float], seconds: float = 0.1) -> list[float]:
+    """끝 구간을 시작과 크로스페이드해 루프 경계 클릭음을 없앤다."""
+    n = len(raw)
+    xfade = int(SAMPLE_RATE * seconds)
+    for i in range(xfade):
+        alpha = i / xfade
+        raw[i] = raw[i] * alpha + raw[n - xfade + i] * (1.0 - alpha)
+    return raw
+
+
+def gen_asmr_firebox_loop() -> list[float]:
+    """6.0초 심리스 루프: 화실 낮은 불길 웅웅거림 + 장작 타닥임(랩어라운드 배치)."""
+    dur = 6.0
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(211)
+    pops = [(rng.uniform(0.0, dur), rng.uniform(0.25, 0.7), rng.uniform(900.0, 2400.0)) for _ in range(26)]
+    lp = 0.0
+    lp2 = 0.0
+    raw: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.97 + white * 0.03
+        lp2 = lp2 * 0.992 + lp * 0.008
+        # 6초를 정수로 나누는 주기(2초·3초)의 맥동이라 루프 경계가 이어진다
+        breath = 0.75 + 0.15 * math.sin(2.0 * math.pi * t / 2.0) + 0.10 * math.sin(2.0 * math.pi * t / 3.0)
+        bed = (lp2 * 1.6 + lp * 0.25) * breath + math.sin(2.0 * math.pi * 48.0 * t) * 0.025
+        crackle = 0.0
+        for pt, amp, freq in pops:
+            dt = (t - pt) % dur
+            if dt < 0.035:
+                crackle += amp * math.exp(-dt * 160.0) * math.sin(2.0 * math.pi * freq * dt) * (0.6 + 0.4 * white)
+        raw.append((bed + crackle * 0.35) * 0.6)
+    return _loop_crossfade(raw)
+
+
+def gen_asmr_clocktower_loop() -> list[float]:
+    """4.0초 심리스 루프: 멀리서 들리는 시계탑 톱니 째깍(1초 간격, 틱·톡 교대) + 잔잔한 실내 잡음."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(307)
+    lp = 0.0
+    raw: list[float] = []
+    ticks = [(0.0, 1850.0), (1.0, 1420.0), (2.0, 1850.0), (3.0, 1420.0)]
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        lp = lp * 0.995 + rng.uniform(-1.0, 1.0) * 0.005
+        bed = lp * 0.5
+        tick = 0.0
+        for bt, freq in ticks:
+            dt = (t - bt) % dur
+            if dt < 0.09:
+                e = math.exp(-dt * 70.0) * (1.0 - math.exp(-dt * 2000.0))
+                tick += e * (0.30 * math.sin(2.0 * math.pi * freq * dt) + 0.12 * math.sin(2.0 * math.pi * freq * 2.7 * dt))
+            # 톱니 맞물림의 작은 뒷소리
+            dt2 = (t - bt - 0.045) % dur
+            if dt2 < 0.03:
+                tick += 0.06 * math.exp(-dt2 * 150.0) * math.sin(2.0 * math.pi * 620.0 * dt2)
+        raw.append((bed + tick) * 0.6)
+    return _loop_crossfade(raw, 0.06)
+
+
+def gen_asmr_night_wind_loop() -> list[float]:
+    """8.0초 심리스 루프: 창밖 밤바람(대역 잡음 + 느린 숨결 변조, 8초를 나누는 주기)."""
+    dur = 8.0
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(401)
+    lp = 0.0
+    lp2 = 0.0
+    raw: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.93 + white * 0.07
+        lp2 = lp2 * 0.96 + lp * 0.04
+        band = lp - lp2 * 0.8
+        gust = 0.55 + 0.30 * math.sin(2.0 * math.pi * t / 8.0 - 1.2) + 0.15 * math.sin(2.0 * math.pi * t / 4.0)
+        whistle = 0.02 * math.sin(2.0 * math.pi * 420.0 * t) * max(0.0, gust - 0.6)
+        raw.append((band * gust * 1.4 + whistle) * 0.55)
+    return _loop_crossfade(raw, 0.15)
+
+
+def gen_sfx_weather_tuner_cool() -> list[float]:
+    """1.6초 기상 조율기 냉각 정차음: 증기 배출 쉬익 + 하강 금속 공명 + 끝 딸깍."""
+    dur = 1.6
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(509)
+    lp = 0.0
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.55 + white * 0.45
+        hiss = (white - lp) * env_ar(t, 0.03, dur, 0.9) * math.exp(-t * 1.6) * 0.45
+        freq = 880.0 * math.exp(-t * 0.9) + 330.0
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        ring = (0.30 * math.sin(phase) + 0.10 * math.sin(phase * 2.76)) * math.exp(-t * 2.2) * env_ar(t, 0.01, dur, 0.3)
+        click = 0.0
+        dt = t - 1.32
+        if 0.0 <= dt < 0.05:
+            click = 0.35 * math.exp(-dt * 120.0) * math.sin(2.0 * math.pi * 1600.0 * dt)
+        out.append((hiss + ring + click) * 0.7)
+    return out
+
+
 def main() -> None:
     generators = {
         "asmr_rail_loop.wav": gen_asmr_rail_loop,
@@ -452,6 +561,10 @@ def main() -> None:
         "sfx_denied.wav": gen_sfx_denied,
         "sfx_page_turn.wav": gen_sfx_page_turn,
         "sfx_view_switch.wav": gen_sfx_view_switch,
+        "asmr_firebox_loop.wav": gen_asmr_firebox_loop,
+        "asmr_clocktower_loop.wav": gen_asmr_clocktower_loop,
+        "asmr_night_wind_loop.wav": gen_asmr_night_wind_loop,
+        "sfx_weather_tuner_cool.wav": gen_sfx_weather_tuner_cool,
     }
     for filename, fn in generators.items():
         path = OUT_DIR / filename

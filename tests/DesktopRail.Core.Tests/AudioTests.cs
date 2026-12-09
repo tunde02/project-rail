@@ -147,13 +147,15 @@ public sealed class AudioTests
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
         Assert.Equal(3, departedCount);
 
-        // 4) 연료 정지 후 연료 회복 -> 미발행
+        // 4) 연료 정지 후 연료 회복 -> 미발행 (최소 3분 정차 뒤에만 재출발, COMPANION_V2_TECH 2.2절)
         session.Simulation.SetFuelTank(0.0);
         session.Advance(1.0, new[] { 1.0, 2.0, 1.0, 1.0 });
         Assert.Equal(TrainMotionState.StalledOutOfFuel, session.Simulation.MotionState);
         session.Simulation.SetFuelTank(session.Simulation.TankCapacity);
         int beforeRecoveryTick = departedCount;
         session.Advance(1.0, NoBuff);
+        Assert.Equal(TrainMotionState.StalledOutOfFuel, session.Simulation.MotionState);
+        session.Advance(EconomyRules.MinStallSeconds, NoBuff);
         Assert.Equal(TrainMotionState.Running, session.Simulation.MotionState);
         Assert.Equal(beforeRecoveryTick, departedCount);
 
@@ -286,5 +288,65 @@ public sealed class AudioTests
         // 차고(오프라인): 둘 다 정지
         Assert.False(AmbientPlaybackPolicy.ShouldPlayAsmr(TrainMotionState.Running, isInGarage: true, isAway: false));
         Assert.False(AmbientPlaybackPolicy.ShouldPlayBgm(isInGarage: true, isAway: false));
+    }
+
+    // ── 동반자 v2 단위 ②: 설비 환경음 5채널 믹서(COMPANION_V2_TECH 3절) ──
+
+    [Fact]
+    public void AsmrLayers_FiveChannelsReadAndWriteMatchingSettings()
+    {
+        Assert.Equal(5, AudioMath.AllAsmrLayers.Length);
+        Assert.Equal(5, Enum.GetValues<AsmrLayerChannel>().Length);
+        var settings = new AudioSettingsSnapshot();
+        float v = 0.1f;
+        foreach (var layer in AudioMath.AllAsmrLayers)
+        {
+            settings = AudioMath.WithLayerVolume(settings, layer, v);
+            Assert.Equal(v, AudioMath.GetLayerVolume(settings, layer), 5);
+            v += 0.15f;
+        }
+        Assert.Equal(1f, AudioMath.GetLayerVolume(AudioMath.WithLayerVolume(settings, AsmrLayerChannel.Firebox, 3f), AsmrLayerChannel.Firebox));
+        Assert.Equal(0f, AudioMath.GetLayerVolume(AudioMath.WithLayerVolume(settings, AsmrLayerChannel.Firebox, -1f), AsmrLayerChannel.Firebox));
+    }
+
+    [Fact]
+    public void EffectiveRainLayer_FollowsWeatherOnlyWhenLinked()
+    {
+        var linked = new AudioSettingsSnapshot { AsmrRainVolume = 0.2f, AsmrRainWeatherLink = true };
+        Assert.Equal(0.65f, AudioMath.ComputeEffectiveAsmrLayerVolume(linked, AsmrLayerChannel.Rain, false, false, 1f, 1f), 5);
+        Assert.Equal(0.2f, AudioMath.ComputeEffectiveAsmrLayerVolume(linked, AsmrLayerChannel.Rain, false, false, 1f, 0f), 5);
+
+        var unlinked = linked with { AsmrRainWeatherLink = false };
+        Assert.Equal(0.2f, AudioMath.ComputeEffectiveAsmrLayerVolume(unlinked, AsmrLayerChannel.Rain, false, false, 1f, 1f), 5);
+        var silent = unlinked with { AsmrRainVolume = 0f };
+        Assert.Equal(0f, AudioMath.ComputeEffectiveAsmrLayerVolume(silent, AsmrLayerChannel.Rain, false, false, 1f, 1f));
+    }
+
+    [Fact]
+    public void EffectiveLayers_AreZeroInGarageOrAwayAndRailUsesFade()
+    {
+        var all = new AudioSettingsSnapshot
+        {
+            AsmrRailVolume = 0.8f, AsmrRainVolume = 0.5f, AsmrFireboxVolume = 0.5f,
+            AsmrClocktowerVolume = 0.5f, AsmrNightWindVolume = 0.5f,
+        };
+        foreach (var layer in AudioMath.AllAsmrLayers)
+        {
+            Assert.Equal(0f, AudioMath.ComputeEffectiveAsmrLayerVolume(all, layer, isAway: true, isInGarage: false, 1f, 1f));
+            Assert.Equal(0f, AudioMath.ComputeEffectiveAsmrLayerVolume(all, layer, isAway: false, isInGarage: true, 1f, 1f));
+        }
+        Assert.Equal(0.4f, AudioMath.ComputeEffectiveAsmrLayerVolume(all, AsmrLayerChannel.Rail, false, false, 0.5f, 0f), 5);
+        Assert.Equal(0.5f, AudioMath.ComputeEffectiveAsmrLayerVolume(all, AsmrLayerChannel.Clocktower, false, false, 0f, 0f), 5);
+    }
+
+    [Fact]
+    public void LayerVolumeZero_StopsPlayer()
+    {
+        var off = new AudioSettingsSnapshot { AsmrFireboxVolume = 0f };
+        float eff = AudioMath.ComputeEffectiveAsmrLayerVolume(off, AsmrLayerChannel.Firebox, false, false, 1f, 0f);
+        Assert.True(AudioMath.ShouldStopLayer(eff));
+        Assert.False(AudioMath.ShouldStopLayer(0.3f));
+        var railStopped = new AudioSettingsSnapshot { AsmrRailVolume = 1f };
+        Assert.True(AudioMath.ShouldStopLayer(AudioMath.ComputeEffectiveAsmrLayerVolume(railStopped, AsmrLayerChannel.Rail, false, false, 0f, 0f)));
     }
 }

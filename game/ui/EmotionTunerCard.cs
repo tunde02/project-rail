@@ -8,6 +8,7 @@ namespace DesktopRail.Game;
 /// 공방 감정 조율 장치 카드 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-09b).
 /// - MouseFilter=Stop으로 카드 위 클릭·휠 이벤트를 모두 소비해 뒤 2D 단면 드래그/줌을 차단한다(교차 검토 L6).
 /// - 도트 아이콘(emotion_joy.png) + 진행 ProgressBar + [감정 조율 실행]/[장면 보기 ▶] 버튼.
+/// - 동반자 v2 단위 ②: 「기쁨」 해금 후 [감정 조율 | 기상 조율] 탭(EmotionTunerCard.Weather.cs).
 /// </summary>
 public partial class EmotionTunerCard : Control
 {
@@ -71,6 +72,7 @@ public partial class EmotionTunerCard : Control
         if (_actionBtn is not null) { _actionBtn.FocusMode = FocusModeEnum.None; _actionBtn.Pressed += OnActionPressed; _actionBtn.GuiInput += OnPassthroughGuiInput; }
 
         BuildProgressRows();
+        ReadyWeatherTab();
 
         Visible = false;
         ApplyScale(1f);
@@ -81,6 +83,7 @@ public partial class EmotionTunerCard : Control
         if (_emotionIcon is not null) _emotionIcon.Texture = null;
         if (_cardPanel is not null) _cardPanel.GuiInput -= OnCardGuiInput;
         if (_actionBtn is not null) { _actionBtn.Pressed -= OnActionPressed; _actionBtn.GuiInput -= OnPassthroughGuiInput; }
+        ExitWeatherTab();
 
         _cardStyle?.Dispose(); _cardStyle = null;
         _barBgStyle?.Dispose(); _barBgStyle = null;
@@ -204,12 +207,14 @@ public partial class EmotionTunerCard : Control
             _actionBtn.AddThemeStyleboxOverride("hover", _btnHighlightStyle);
             _actionBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
         }
+        ApplyWeatherScale(scale);
     }
 
     public void UpdateState(Rect2 viewport, EmotionTunerPanelState state, double now, float scale)
     {
         _lastPhase = state.Phase;
-        if (state.Phase == EmotionTunerPhase.None || viewport.Size.X <= 1f || _cardPanel is null)
+        bool weatherAvailable = _weatherState?.Available ?? false;
+        if ((state.Phase == EmotionTunerPhase.None && !weatherAvailable) || viewport.Size.X <= 1f || _cardPanel is null)
         {
             Visible = false;
             return;
@@ -219,6 +224,18 @@ public partial class EmotionTunerCard : Control
         Visible = true;
         Position = Vector2.Zero;
         Size = viewport.End + new Vector2(12f * scale, 12f * scale);
+
+        if (UpdateTabs(state.Phase))
+        {
+            if (_cardStyle is not null)
+            {
+                _cardStyle.BorderColor = UiStyle.Brass;
+                _cardStyle.BgColor = new Color(0.09f, 0.10f, 0.14f, 0.96f);
+            }
+            UpdateWeatherContent(now);
+            LayoutCard(viewport, scale);
+            return;
+        }
 
         bool unlocked = state.Phase is EmotionTunerPhase.AwaitingScene or EmotionTunerPhase.Completed;
         bool flashing = now < _flashUntil;
@@ -299,6 +316,12 @@ public partial class EmotionTunerCard : Control
             _actionBtn.AddThemeColorOverride("font_color", !btnEnabled ? UiStyle.TextMuted : (hi ? new Color(1f, 0.95f, 0.80f) : UiStyle.TextPrimary));
         }
 
+        LayoutCard(viewport, scale);
+    }
+
+    private void LayoutCard(Rect2 viewport, float scale)
+    {
+        if (_cardPanel is null) return;
         float cardW = MathF.Min(264f * scale, viewport.Size.X - 16f * scale);
         // 상단 [뷰 리셋] 버튼(약 26dp) 아래 공간을 넘지 않도록 높이를 제한하고, 모자라면 안내 줄을 숨긴다(교차 검토 3-2).
         float topLimitY = viewport.Position.Y + 28f * scale;
@@ -308,6 +331,12 @@ public partial class EmotionTunerCard : Control
         if (minSz.Y > maxCardH && _noteLabel is { Visible: true })
         {
             _noteLabel.Visible = false;
+            _cardPanel.ResetSize();
+            minSz = _cardPanel.GetCombinedMinimumSize();
+        }
+        if (minSz.Y > maxCardH && _weatherHint is { Visible: true } && _weatherBox is { Visible: true })
+        {
+            _weatherHint.Visible = false;
             _cardPanel.ResetSize();
             minSz = _cardPanel.GetCombinedMinimumSize();
         }

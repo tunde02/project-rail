@@ -259,16 +259,54 @@ public partial class Main : Node2D
         // H1 프레임 처리 계약: (1) 시스템 이벤트 드레인 → (2) 벽시계 30초/잠금 60분 오프라인 판정 → (3) 5초 상한 실시간 Tick
         DateTimeOffset utcNow = DateTimeOffset.UtcNow;
         _session.RecordDailyKeystrokes(totalStrokes, utcNow);
-        var focusEvent = _session.UpdateFocusTimer(utcNow);
+        // 단위 ②: 프레임 가드를 먼저 돌려 이번 프레임의 배속 미적용 실경과(AppliedWallDeltaSeconds)를 얻은 뒤
+        // 집중 타이머 95% 검증·게임 내 시각·하늘 계산이 같은 값을 쓴다(차고·부재·오프라인 정산 프레임은 0).
+        bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
+        double prevPendingOfflineSec = Sim.PendingOfflineSeconds;
+
+        var sysEvents = _listener?.DrainSystemEvents();
+        var frameOutcome = _frameGuard.ProcessFrame(
+            _session,
+            rawDeltaSeconds: delta,
+            speedScale: _simSpeedScale,
+            groupMultipliers: mults,
+            utcNow: utcNow,
+            systemEvents: sysEvents,
+            autoClaimBelowReportThreshold: true);
+
+        // M-C: WM_QUERYENDSESSION/WM_ENDSESSION 수신 시 차고 진입을 유지한다.
+        // Phase 3D에서 DesktopListener.OnSessionEndingSync + SaveService 동기 저장 핸드셰이크를 연결하며,
+        // 다른 앱이 종료를 취소하면 WM_ENDSESSION(wParam=FALSE) → SessionEndingCancelled로 차고에서 자동 복귀한다.
+        if (frameOutcome.SessionEndingRequested && _devDiag)
+            GD.Print("session ending: entered garage and awaiting OS shutdown or cancel");
+
+        if (frameOutcome.SettledOffline)
+        {
+            if (_devDiag)
+            {
+                GD.Print($"offline settled: applied={frameOutcome.Settlement.AppliedSeconds:0}s fuel={frameOutcome.Settlement.FuelProduced:0.0} " +
+                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline}");
+            }
+
+            // L-B: 이전 미수령 밤사이 정산(5분 이상)이 새 짧은 정산에 의해 자동 수령된 경우 토스트 안내
+            if (hadReportableOffline && frameOutcome.AutoClaimedOffline && !Sim.HasPendingOfflineRewards)
+            {
+                ShowStatusToast($"이전 밤사이 정산({UiStyle.FormatElapsed(prevPendingOfflineSec)})을 자동 수령했습니다.", now);
+            }
+        }
+
+        double wallDt = frameOutcome.AppliedWallDeltaSeconds;
+        var focusEvent = _session.UpdateFocusTimer(utcNow, wallDt);
         if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.FocusCompleted)
             OnFocusTimerCompleted();
         else if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.BreakCompleted)
             OnFocusBreakCompleted();
+        _session.AdvanceGameTime(wallDt);
 
         bool isCompactOrPanel = _state is DockState.Collapsed or DockState.Medium || IsPanelExpandedView;
         bool allowTwoLines = _state == DockState.Expanded && _view == ActiveView.ExteriorView;
 
-        double localHours = _devTimeHours ?? (DateTime.Now.Hour + DateTime.Now.Minute / 60.0);
+        double localHours = _devTimeHours ?? _session.GameTimeHours;
         string skyMode = _devTimeHours.HasValue
             ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle
             : _session.CompanionSettings.SkyTimeMode;
@@ -291,6 +329,8 @@ public partial class Main : Node2D
             rng: _rng);
         if (weatherStarted && _session.CompanionSettings.AutonomousChatterEnabled)
             _ambientChatterScheduler.RequestTrigger("weather_start");
+        // 조율 기상 남은 시간을 세션 저장 상태에 맞춘다(dirty 미발행, 60초 주기 저장이 담당).
+        _session.SyncTunedWeather(_weatherDirector.TunedKindForSave, _weatherDirector.ActiveRemainingSeconds);
 
         bool sightingExposed = _view is ActiveView.NormalBar or ActiveView.ExteriorView
             && _state is not (DockState.Collapsed or DockState.Medium)
@@ -333,40 +373,6 @@ public partial class Main : Node2D
             keystrokesToday: _session.DailyStats.KeystrokesToday,
             ctx: BuildGirlChatContext(),
             rng: _rng);
-
-        bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
-        double prevPendingOfflineSec = Sim.PendingOfflineSeconds;
-
-        var sysEvents = _listener?.DrainSystemEvents();
-        var frameOutcome = _frameGuard.ProcessFrame(
-            _session,
-            rawDeltaSeconds: delta,
-            speedScale: _simSpeedScale,
-            groupMultipliers: mults,
-            utcNow: utcNow,
-            systemEvents: sysEvents,
-            autoClaimBelowReportThreshold: true);
-
-        // M-C: WM_QUERYENDSESSION/WM_ENDSESSION 수신 시 차고 진입을 유지한다.
-        // Phase 3D에서 DesktopListener.OnSessionEndingSync + SaveService 동기 저장 핸드셰이크를 연결하며,
-        // 다른 앱이 종료를 취소하면 WM_ENDSESSION(wParam=FALSE) → SessionEndingCancelled로 차고에서 자동 복귀한다.
-        if (frameOutcome.SessionEndingRequested && _devDiag)
-            GD.Print("session ending: entered garage and awaiting OS shutdown or cancel");
-
-        if (frameOutcome.SettledOffline)
-        {
-            if (_devDiag)
-            {
-                GD.Print($"offline settled: applied={frameOutcome.Settlement.AppliedSeconds:0}s fuel={frameOutcome.Settlement.FuelProduced:0.0} " +
-                         $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline}");
-            }
-
-            // L-B: 이전 미수령 밤사이 정산(5분 이상)이 새 짧은 정산에 의해 자동 수령된 경우 토스트 안내
-            if (hadReportableOffline && frameOutcome.AutoClaimedOffline && !Sim.HasPendingOfflineRewards)
-            {
-                ShowStatusToast($"이전 밤사이 정산({UiStyle.FormatElapsed(prevPendingOfflineSec)})을 자동 수령했습니다.", now);
-            }
-        }
 
         // Phase 3D-1a: 정산 직후·차고 진입·OS 종료 즉시 저장 + 5초 dirty 디바운스 + 60초 주기 저장
         ProcessPersistenceFrame(frameOutcome, sysEvents, utcNow);
@@ -568,7 +574,11 @@ public partial class Main : Node2D
     private void Quit(int exitCode = 0, bool save = true)
     {
         if (save)
+        {
+            // 예열 중 종료면 비용을 낸 조율 기상을 확정한 뒤 저장한다(평상시 자동 저장은 확정하지 않음, 2.3절 5항).
+            _session?.FinalizePendingWeatherTunerForOffline();
             SaveNow(DateTimeOffset.UtcNow, "quit");
+        }
         if (_log?.Flush() is { } last) AppendLog(last);
         _listener?.Dispose();
         _listener = null;

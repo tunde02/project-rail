@@ -16,6 +16,25 @@ mouse_filter = 0
 layout_mode = 2
 mouse_filter = 2
 
+[node name="TabRow" type="HBoxContainer" parent="CardPanel/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="EmotionTab" type="Button" parent="CardPanel/VBox/TabRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_filter = 0
+text = "감정 조율"
+
+[node name="WeatherTab" type="Button" parent="CardPanel/VBox/TabRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_filter = 0
+text = "기상 조율"
+
 [node name="HeaderRow" type="HBoxContainer" parent="CardPanel/VBox"]
 layout_mode = 2
 mouse_filter = 2

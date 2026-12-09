@@ -40,6 +40,17 @@
 | **AUD-19** | 서사 SFX | 컷신 화자별 타이핑 틱 (과학자/소녀/승객 톤 구분) | 선택 보강 | `[ ]` | 옵션 토글 연동 권장 |
 | **AUD-20** | UI SFX | 도감 신규 항목 해금 차임 | 선택 보강 | `[ ]` | 도감 첫 기록 순간 재생 |
 
+### 2-1. 동반자 v2 단위 ② 설비 환경음 믹서·기상 조율기 (COMPANION_V2_TECH 3절)
+
+ASMR 버스 아래 5채널(레일·빗소리·화실·시계탑·밤바람)을 `AudioMath.ComputeEffectiveAsmrLayerVolume`으로 각각 계산한다. 차고·부재 중에는 모두 0, 채널 음량 0이면 플레이어를 정지한다. 레일은 구간 테마 `AsmrWavPath`(없으면 `asmr_rail_loop.wav`)를 쓰고, 빗소리는 `[기상 빗소리 연동]`이 켜져 있으면 가랑비 세기 × 0.65와 슬라이더 중 큰 값을 쓴다.
+
+| ID | 분류 | 항목 | 파일 | 트리거 / 연결 지점 | 상태 | 출처 | 비고 |
+|---|---|---|---|---|---|---|---|
+| **AUD-21** | ASMR | 화실 불길·장작 타닥임 루프 | `asmr_firebox_loop.wav` | `AudioController.UpdateExtraAsmrLayers` (화실 슬라이더, 기본 0) | `[x]` | 임시 합성 | 6.0초 심리스 루프 |
+| **AUD-22** | ASMR | 먼 시계탑 톱니 째깍 루프 | `asmr_clocktower_loop.wav` | `AudioController.UpdateExtraAsmrLayers` (시계탑 슬라이더, 기본 0) | `[x]` | 임시 합성 | 4.0초 심리스 루프, 1초 틱·톡 |
+| **AUD-23** | ASMR | 창밖 밤바람 루프 | `asmr_night_wind_loop.wav` | `AudioController.UpdateExtraAsmrLayers` (밤바람 슬라이더, 기본 0) | `[x]` | 임시 합성 | 8.0초 심리스 루프 |
+| **AUD-24** | 운행 SFX | 기상 조율기 냉각 정차음 | `sfx_weather_tuner_cool.wav` | `GameSession.WeatherTunerStalled` → `AudioController.OnWeatherTunerStalled` (`weather_tuner_cool`) | `[x]` | 임시 합성 | 증기 배출 + 하강 금속 공명, 연료 정지음과 분리 |
+
 ---
 
 ## 3. 음원 교체·검증 규칙

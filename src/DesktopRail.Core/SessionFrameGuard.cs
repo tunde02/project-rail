@@ -20,7 +20,13 @@ public readonly record struct FrameStepOutcome(
     bool AutoClaimedOffline,
     bool SessionEndingRequested,
     double AppliedRealtimeDelta,
-    bool EnteredGarage = false);
+    bool EnteredGarage = false,
+    double AppliedWallDeltaSeconds = 0.0)
+{
+    // AppliedRealtimeDelta는 개발 배속(20~40배)이 곱해진 시뮬레이션 진행량이다.
+    // AppliedWallDeltaSeconds는 배속을 곱하지 않은 실제 경과(0~5초)로, 포모도로 95% 실경과 검증과
+    // 게임 내 90분 하루 주기는 반드시 이 값을 쓴다(COMPANION_V2_TECH 2.5·4절, 배속 실행에서 왜곡 방지).
+}
 
 /// <summary>
 /// PHASE3_TECH.md 4.3절 H1 프레임 처리 계약 구현체.
@@ -213,18 +219,20 @@ public sealed class SessionFrameGuard
 
         // 3. 실시간 Tick (오프라인 정산 직후 프레임·차고 중·세션 종료 대기·잠금 멈춤 보정 프레임은 생략, 정상 프레임은 5초 상한 적용)
         double appliedDelta = lockCatchUpDelta;
+        double appliedWallDelta = 0.0;
         if (!settledOffline && !_sessionEndingPending && !session.IsInGarage && lockCatchUpDelta <= 0.0)
         {
             double safeDelta = double.IsNaN(rawDeltaSeconds) || double.IsInfinity(rawDeltaSeconds)
                 ? 0.0
                 : Math.Clamp(rawDeltaSeconds, 0.0, MaxRealtimeDeltaSeconds);
 
+            appliedWallDelta = safeDelta;
             appliedDelta = safeDelta * safeScale;
             if (appliedDelta > 0.0)
                 session.Advance(appliedDelta, groupMultipliers);
         }
 
         bool enteredGarage = !wasInGarage && session.IsInGarage;
-        return new FrameStepOutcome(settledOffline, settlement, autoClaimed, sessionEnding, appliedDelta, enteredGarage);
+        return new FrameStepOutcome(settledOffline, settlement, autoClaimed, sessionEnding, appliedDelta, enteredGarage, appliedWallDelta);
     }
 }

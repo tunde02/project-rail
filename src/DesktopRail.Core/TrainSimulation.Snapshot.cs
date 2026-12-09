@@ -144,6 +144,17 @@ public sealed partial class TrainSimulation
             }
         }
 
+        // 예열 상태는 (남은 초 > 0, 기상 있음)이 짝을 이룰 때만 살린다. 남은 초는 예열 길이(60초)를 넘지 않는다.
+        if (sim.PendingTunedWeather is null || sim.OverloadRemainingSeconds <= 0.0)
+        {
+            sim.PendingTunedWeather = null;
+            sim.OverloadRemainingSeconds = 0.0;
+        }
+        else
+        {
+            sim.OverloadRemainingSeconds = Math.Min(sim.OverloadRemainingSeconds, DesktopRail.Core.Companion.WeatherTunerCatalog.WarmupSeconds);
+        }
+
         sim._roster.RecalculateZoneCrewCounts();
         // COMPANION_V2_TECH 2.1·8.2절 + 단위 ① 지시: 탱크 용량을 넘는 보유량은 버리지 않고 SurplusFuel로 옮겨 다음 역에서 판매한다.
         // 버전 조건을 두지 않는 이유: 단위 ①이 v3로 올린 뒤 단위 ②가 탱크를 8h→2h로 줄이므로, v3 세이브도 이관이 필요하다.

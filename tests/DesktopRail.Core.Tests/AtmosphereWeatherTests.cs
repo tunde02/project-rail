@@ -124,4 +124,152 @@ public class AtmosphereWeatherTests
             Assert.Equal(WeatherKind.LightRain, WeatherDirector.PickWeatherForPhase(DayPhase.Day, rng));
         }
     }
+
+    // ── 동반자 v2 단위 ②: 게임 내 90분 하루와 조율 기상 교차 전환(COMPANION_V2_TECH 2.5·2.3절) ──
+
+    private static readonly DateTimeOffset T0 = new(2026, 12, 9, 3, 0, 0, TimeSpan.Zero);
+
+    private static GameSession NewCompanionSession(bool unlocked)
+    {
+        var baseSession = new GameSession(new TrainSimulation(), new StoryEngine(Array.Empty<StoryChapterData>()), initialUtcNow: T0);
+        var snap = baseSession.CaptureSnapshot(T0);
+        if (unlocked)
+            snap.Story!.UnlockedEmotionIds.Add(CompanionGate.FirstEmotionId);
+        return GameSession.FromSnapshot(snap, Array.Empty<StoryChapterData>());
+    }
+
+    [Fact]
+    public void AdvanceGameHours_FullDayIsNinetyRealMinutesAndWraps()
+    {
+        Assert.Equal(5400.0, AtmosphereDirector.GameDayRealSeconds);
+        Assert.Equal(24.0 / 1080.0, AtmosphereDirector.AdvanceGameHours(0.0, 5.0), 9);
+
+        double h = 18.0;
+        for (int i = 0; i < 5400 / 5; i++)
+            h = AtmosphereDirector.AdvanceGameHours(h, 5.0);
+        Assert.Equal(18.0, h, 6);
+
+        double wrap = 23.9;
+        for (int i = 0; i < 90; i++)
+            wrap = AtmosphereDirector.AdvanceGameHours(wrap, 5.0);
+        Assert.Equal(1.9, wrap, 6);
+        // 한 프레임 실경과는 5초로 자른다(긴 정지 뒤 하늘이 튀지 않게)
+        Assert.Equal(AtmosphereDirector.AdvanceGameHours(0.0, 5.0), AtmosphereDirector.AdvanceGameHours(0.0, 600.0), 9);
+        Assert.Equal(7.0, AtmosphereDirector.AdvanceGameHours(7.0, -3.0), 9);
+    }
+
+    [Fact]
+    public void GameCycleMode_EvaluatesLikeLegacyRealTimeIncludingBoundaryBlend()
+    {
+        var dawn = AtmosphereDirector.Evaluate(CompanionStateSnapshot.SkyModeGameCycle, 6.0, isCompanionUnlocked: true);
+        Assert.False(dawn.IsFixedTwilight);
+        Assert.InRange(dawn.ProceduralSkyBlend, 0.45f, 0.55f);
+        Assert.InRange(dawn.StarOpacity, 0.45f, 0.55f);
+
+        var night = AtmosphereDirector.Evaluate(CompanionStateSnapshot.SkyModeGameCycle, 1.0, isCompanionUnlocked: true);
+        Assert.Equal(DayPhase.Night, night.Phase);
+    }
+
+    [Fact]
+    public void Session_GameTimeAdvancesOnlyWhenUnlockedCyclingAndPresent()
+    {
+        var locked = NewCompanionSession(unlocked: false);
+        double lockedStart = locked.GameTimeHours;
+        Assert.False(locked.AdvanceGameTime(5.0));
+        Assert.Equal(lockedStart, locked.GameTimeHours);
+
+        var s = NewCompanionSession(unlocked: true);
+        s.SetGameTimeHours(10.0);
+        s.ClearDirty();
+        Assert.True(s.AdvanceGameTime(5.0));
+        Assert.Equal(10.0 + 5.0 / 5400.0 * 24.0, s.GameTimeHours, 9);
+        Assert.False(s.IsDirty);
+
+        double h = s.GameTimeHours;
+        s.SetAway(true);
+        Assert.False(s.AdvanceGameTime(5.0));
+        s.SetAway(false);
+        Assert.Equal(h, s.GameTimeHours);
+
+        s.EnterOffline(T0);
+        Assert.False(s.AdvanceGameTime(5.0));
+        Assert.Equal(h, s.GameTimeHours);
+        s.SettleOffline(T0.AddSeconds(1), autoClaim: true);
+
+        s.UpdateCompanionSettings(s.CompanionSettings with { SkyTimeMode = CompanionStateSnapshot.SkyModeFixedTwilight });
+        Assert.False(s.AdvanceGameTime(5.0));
+        Assert.Equal(h, s.GameTimeHours);
+    }
+
+    [Theory]
+    [InlineData(null, CompanionStateSnapshot.SkyModeGameCycle)]
+    [InlineData("  ", CompanionStateSnapshot.SkyModeGameCycle)]
+    [InlineData("real_time", CompanionStateSnapshot.SkyModeGameCycle)]
+    [InlineData("game_cycle", CompanionStateSnapshot.SkyModeGameCycle)]
+    [InlineData("fixed_twilight", CompanionStateSnapshot.SkyModeFixedTwilight)]
+    [InlineData("invalid_mode", CompanionStateSnapshot.SkyModeFixedTwilight)]
+    public void NormalizeSkyMode_MapsLegacyAndUnknownValues(string? input, string expected)
+    {
+        Assert.Equal(expected, SnapshotJson.NormalizeSkyMode(input));
+    }
+
+    [Fact]
+    public void ForceWeather_SameKindExtendsAndKeepsIntensity()
+    {
+        var d = new WeatherDirector(new Random(1));
+        double last = 0.0;
+        d.ForceWeather(WeatherKind.Fireflies, 1800.0, isTunedByPlayer: true);
+        d.Update(4.0, 4.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Equal(1f, d.Intensity);
+        d.Update(5.0, 9.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Equal(1791.0, d.ActiveRemainingSeconds, 6);
+
+        d.ForceWeather(WeatherKind.Fireflies, 1800.0, isTunedByPlayer: true);
+        Assert.Equal(1f, d.Intensity);
+        Assert.Equal(1800.0, d.ActiveRemainingSeconds, 6);
+        Assert.Equal(WeatherKind.Fireflies, d.TunedKindForSave);
+    }
+
+    [Fact]
+    public void ForceWeather_DifferentKindCrossfadesThenOpensTunedWeather()
+    {
+        var d = new WeatherDirector(new Random(1));
+        double last = 0.0;
+        d.ForceWeather(WeatherKind.LightRain, 1500.0);
+        d.Update(4.0, 4.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Null(d.TunedKindForSave);
+
+        d.ForceWeather(WeatherKind.MeteorShower, 1800.0, isTunedByPlayer: true);
+        Assert.Equal(WeatherKind.LightRain, d.ActiveKind);
+        Assert.Equal(WeatherKind.MeteorShower, d.TunedKindForSave);
+        Assert.Equal(1800.0, d.ActiveRemainingSeconds, 6);
+
+        d.Update(1.0, 5.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.InRange(d.Intensity, 0.45f, 0.55f);
+        d.Update(1.5, 6.5, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Equal(WeatherKind.MeteorShower, d.ActiveKind);
+        Assert.Equal(0f, d.Intensity);
+        Assert.True(d.IsTunedByPlayer);
+
+        d.Update(4.0, 10.5, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Equal(1f, d.Intensity);
+    }
+
+    [Fact]
+    public void TunedWeather_ExpiresAndClearsSaveState_AndPausesWhileAway()
+    {
+        var d = new WeatherDirector(new Random(1));
+        double last = 0.0;
+        d.RestoreTunedWeather(WeatherKind.Fireflies, 10.0);
+        Assert.Equal(WeatherKind.Fireflies, d.TunedKindForSave);
+
+        d.Update(5.0, 5.0, ref last, true, isAway: true, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Equal(10.0, d.ActiveRemainingSeconds, 6);
+
+        d.Update(5.0, 10.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        d.Update(5.0, 15.0, ref last, true, false, false, false, false, false, DayPhase.Night, new Random(1));
+        Assert.Null(d.TunedKindForSave);
+        Assert.False(d.IsTunedByPlayer);
+        Assert.Equal(0.0, d.ActiveRemainingSeconds);
+    }
 }

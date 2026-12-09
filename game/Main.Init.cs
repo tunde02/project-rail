@@ -42,13 +42,14 @@ public partial class Main
         if (userArgs.Contains("--dev-steal-raw"))
             GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
 
+        // --dev-ui는 무저장 세션 생성(CreateDevUiSession)에 쓰이므로 세션 초기화보다 먼저 읽는다(인자 파싱만 한다).
+        InitDevCompanion(userArgs);
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
         if (!InitResizeMode(userArgs)) return;
         InitDevPerf(userArgs);
         InitDevShot(userArgs);
-        InitDevCompanion(userArgs);
         Engine.MaxFps = 30;
         GetViewport().TransparentBg = true;
         TextureFilter = TextureFilterEnum.Nearest;
@@ -141,6 +142,7 @@ public partial class Main
         _session.Simulation.CabinQueueProcessed += OnCabinQueueProcessed;
         _cutscene.Stage.SetEventIds(EmotionTunerPanel.CelebrationEventIds(_session.Story));
         InitCompanionV2(utcNow);
+        InitWeatherTuner();
         _unreadCacheDirty = true;
         _exteriorHeightPercent = SnapshotJson.SanitizeExteriorHeightPercent(_session.UiSettings.ExteriorHeightPercent);
         _alwaysOnTop = _session.UiSettings.AlwaysOnTop;

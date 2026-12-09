@@ -36,6 +36,7 @@ public sealed partial class GameSession
         DailyStats.Restore(CompanionSettings.DailyStats, nowUtc);
         Lifetime = new LifetimeStatsTracker();
         Lifetime.Restore(CompanionSettings.LifetimeStats);
+        InitCompanionRuntimeState();
 
         Simulation.StationNameResolver = Story.ResolveChapterStationName;
         Simulation.StartStationNameResolver = Story.ResolveChapterStartStationName;
@@ -179,11 +180,14 @@ public sealed partial class GameSession
         MarkDirty();
     }
 
-    /// <summary>동반자 설정/진행을 변경하고 자동 저장 dirty 플래그를 세운다.</summary>
+    /// <summary>
+    /// 동반자 설정/진행을 변경하고 자동 저장 dirty 플래그를 세운다.
+    /// 게임 시각·조율 기상 남은 시간은 실행 중 값이 기준이라, 넘어온 스냅샷이 오래된 값이어도 되돌리지 않는다(단위 ②).
+    /// </summary>
     public void UpdateCompanionSettings(CompanionStateSnapshot settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        CompanionSettings = SnapshotJson.SanitizeCompanion(settings);
+        CompanionSettings = WithCompanionRuntimeState(SnapshotJson.SanitizeCompanion(settings));
         FocusTimer.ConfigurePresets(CompanionSettings.FocusWorkMinutes, CompanionSettings.FocusBreakMinutes);
         MarkDirty();
     }
@@ -268,15 +272,21 @@ public sealed partial class GameSession
         CheckMilestones(utcNow);
     }
 
-    /// <summary>포모도로 타이머를 벽시계(utcNow) 기준으로 갱신하고 완료 시 일일 통계에 반영한다.</summary>
-    public FocusTimerEvent UpdateFocusTimer(DateTimeOffset utcNow)
+    /// <summary>
+    /// 포모도로 타이머를 벽시계(utcNow) 기준으로 갱신하고 완료 시 일일 통계·보상에 반영한다.
+    /// activeWallDeltaSeconds는 배속 미적용 프레임 실경과(FrameStepOutcome.AppliedWallDeltaSeconds)로 95% 실경과 검증에 쓴다.
+    /// 통계·보상은 시작할 때 고정한 세션 길이(SessionWorkMinutes)를 쓴다(도중 프리셋 변경 무시, 4절).
+    /// </summary>
+    public FocusTimerEvent UpdateFocusTimer(DateTimeOffset utcNow, double activeWallDeltaSeconds = 0.0)
     {
         DailyStats.EnsureCurrentDate(utcNow);
-        var ev = FocusTimer.Update(utcNow, IsAway || IsInGarage);
+        var ev = FocusTimer.Update(utcNow, IsAway || IsInGarage, activeWallDeltaSeconds);
         if (ev == FocusTimerEvent.FocusCompleted)
         {
-            DailyStats.RecordFocusCompleted(FocusTimer.WorkMinutes, utcNow);
-            Lifetime.AddFocusSession(FocusTimer.WorkMinutes);
+            int minutes = FocusTimer.SessionWorkMinutes;
+            DailyStats.RecordFocusCompleted(minutes, utcNow);
+            Lifetime.AddFocusSession(minutes);
+            LastFocusReward = GrantFocusReward();
             CheckMilestones(utcNow);
             MarkDirty();
         }
@@ -329,6 +339,8 @@ public sealed partial class GameSession
     /// </summary>
     public void EnterOffline(DateTimeOffset utcNow)
     {
+        // 예열 중 차고·절전·종료·앱 재시작 정산에 들어가면 비용을 낸 조율 기상을 즉시 발동 완료로 확정한다(2.3절 5항, #13).
+        Simulation.FinalizePendingWeatherTunerForOffline();
         if (!OfflineSinceUtc.HasValue || utcNow < OfflineSinceUtc.Value)
         {
             OfflineSinceUtc = utcNow;
@@ -392,7 +404,7 @@ public sealed partial class GameSession
         Story = Story.CaptureSnapshot(),
         Audio = AudioSettings,
         Ui = UiSettings,
-        Companion = CompanionSettings with
+        Companion = WithCompanionRuntimeState(CompanionSettings) with
         {
             FocusWorkMinutes = FocusTimer.WorkMinutes,
             FocusBreakMinutes = FocusTimer.BreakMinutes,

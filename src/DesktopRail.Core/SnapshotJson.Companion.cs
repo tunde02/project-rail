@@ -15,10 +15,7 @@ public static partial class SnapshotJson
     {
         c ??= new CompanionStateSnapshot();
 
-        // 8.2절 3항: 구 real_time과 game_cycle은 game_cycle, 그 외 미정의 값은 fixed_twilight
-        string skyMode = CompanionStateSnapshot.IsCyclingSkyMode(c.SkyTimeMode)
-            ? CompanionStateSnapshot.SkyModeGameCycle
-            : CompanionStateSnapshot.SkyModeFixedTwilight;
+        string skyMode = NormalizeSkyMode(c.SkyTimeMode);
 
         var unlockedTracks = CleanIdList(c.UnlockedTrackIds, sort: false);
 
@@ -114,6 +111,18 @@ public static partial class SnapshotJson
                 TotalFocusMinutes = c.DailyStats.FocusMinutesToday,
             },
         };
+    }
+
+    /// <summary>
+    /// 하늘 모드 정규화(8.2절 3항 + 단위 ② 기본값 변경): 비어 있으면 기본값 game_cycle, 구 real_time·game_cycle은 game_cycle,
+    /// fixed_twilight는 그대로, 그 밖의 손상 문자열은 고정 황혼(fixed_twilight)으로 안전하게 떨어뜨린다.
+    /// </summary>
+    public static string NormalizeSkyMode(string? mode)
+    {
+        if (string.IsNullOrWhiteSpace(mode)) return CompanionStateSnapshot.SkyModeGameCycle;
+        string trimmed = mode.Trim();
+        if (CompanionStateSnapshot.IsCyclingSkyMode(trimmed)) return CompanionStateSnapshot.SkyModeGameCycle;
+        return CompanionStateSnapshot.SkyModeFixedTwilight;
     }
 
     public static double WrapGameHours(double hours)
