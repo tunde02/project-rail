@@ -177,12 +177,22 @@ public class RareSightingVariantTests
     {
         var d = new RareSightingDirector(new Random(10));
         double last = -1000.0;
+        double now = 1000.0;
 
         // 첫 조율(LightRain) 후 풍경이 한 번 지나가며 쿨다운이 35~70분으로 돌아간 상황을 만든다.
         d.OnPlayerWeatherTuned(WeatherKind.LightRain, new Random(1));
-        Assert.True(d.Update(Ctx(750.0, 1000.0, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(2)));
-        double dur = d.Active!.DurationSeconds;
-        d.Update(Ctx(dur + 1.0, 1000.0 + dur + 1.0, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(3));
+        bool spawned = false;
+        for (int i = 0; i < 200 && !spawned; i++)
+        {
+            spawned = d.Update(Ctx(5.0, now, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(2 + i));
+            now += 5.0;
+        }
+        Assert.True(spawned);
+        for (int i = 0; i < 60 && d.IsActive; i++)
+        {
+            d.Update(Ctx(5.0, now, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(300 + i));
+            now += 5.0;
+        }
         Assert.False(d.IsActive);
         double resetCooldown = d.CooldownSeconds;
         Assert.InRange(resetCooldown, RareSightingDirector.CooldownMinSec, RareSightingDirector.CooldownMaxSec);
@@ -192,7 +202,7 @@ public class RareSightingVariantTests
         Assert.Equal(resetCooldown, d.CooldownSeconds, 6);
 
         // 다른 기상(FrostSnow)으로 바꾸면 새 에지로 인정해 300~720초로 한 번 줄인다.
-        d.Update(Ctx(1.0, 2000.0, WeatherKind.FrostSnow, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(5));
+        d.Update(Ctx(1.0, now + 10.0, WeatherKind.FrostSnow, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(5));
         double shortened = d.CooldownSeconds;
         Assert.InRange(shortened, 299.0, 720.0);
 

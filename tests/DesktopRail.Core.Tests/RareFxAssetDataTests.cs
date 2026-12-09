@@ -83,7 +83,7 @@ public class RareFxAssetDataTests
 
     [Trait("Category", "Data")]
     [Fact]
-    public void SightingScriptsJson_CoversAllNinePostcardsAsDrafts()
+    public void SightingScriptsJson_CoversAllNinePostcardsWithoutDrafts()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "data", "sighting_scripts.json");
         Assert.True(File.Exists(path), $"sighting_scripts.json이 출력 경로에 없습니다: {path}");
@@ -96,8 +96,12 @@ public class RareFxAssetDataTests
             Assert.NotNull(script);
             Assert.Same(script, catalog.FindById(script!.Id));
             Assert.InRange(script.Lines.Count, SightingScriptCatalog.MinLines, SightingScriptCatalog.MaxLines);
-            // 오너 확정 전 임시 문구는 [초안] 표기를 단다.
-            Assert.All(script.Lines, l => Assert.StartsWith("[초안] ", l.Text, StringComparison.Ordinal));
+            Assert.All(script.Lines, l => Assert.DoesNotContain("[초안]", l.Text, StringComparison.Ordinal));
+            Assert.DoesNotContain("[초안]", pc.Title, StringComparison.Ordinal);
+            Assert.DoesNotContain("[초안]", pc.Summary, StringComparison.Ordinal);
+            Assert.DoesNotContain("[초안]", pc.UnlockHint, StringComparison.Ordinal);
+            Assert.DoesNotContain("[초안]", pc.GirlComment, StringComparison.Ordinal);
+            Assert.DoesNotContain("[초안]", pc.GirlNote, StringComparison.Ordinal);
         }
     }
 
