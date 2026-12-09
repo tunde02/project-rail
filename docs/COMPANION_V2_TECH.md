@@ -602,3 +602,30 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 - 수정 후 `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-211155.log` — ① 데이터 **19/19** + ② 시뮬레이션 **518/518** (`PassengerQuestTests` 26건 포함, `MilestoneTests` 스탬프 12종) = **537**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
 - `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-211210.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
 - **남은 오너 실기(`owner-check`) 및 열린 의문**: ① 실제 마우스 조작(수락·거절·완료, 3뷰 배지 클릭, 접힌 카드 툴팁)과 이야기 4줄 완독 → 완료 토스트 흐름, ② 실제 720p 모니터 가독성, ③ *(열린 의문)* 같은 유형 대기 의뢰(`Active` 2번째 이후)의 기한도 흐르게 둘지 일시정지할지, ④ *(열린 의문)* 확장 5탭(차량 내부 등)에서는 기상 감상 시간(`WitnessWeather`) 누적을 멈추는 현재 방식이 맞는지.
+
+## 17. 단위 ④ 구현 결과 · Claude 대사 교차 검토 19회차 · Gemini 구현 검토 13회차 (2026-12-09)
+
+### 17.1 구현 범위와 커밋
+- 워커 브랜치 `tunde02/companion-v2-unit4` 4커밋(`3d4011e` pixelfx, `742023c` Core·데이터·테스트, `aacff7e` 게임·UI, `3024bb5` 보고서·캡처)을 `main`에 `--no-ff` 병합(`32a0b88`)하고, 정식 대사 확정·Gemini 13회차 수정(`3c00b72`)과 테스트 갱신(`6bda600`)까지 마쳤다(이로써 동반자 v2 4개 단위 전체 완료).
+- **`pixelfx` 신규 4종 + 변종 7시트 (`tools/pixelfx/`)**: `frost-snow-tile.js`(256×160·15fps), `steam-mist-band.js`(256×96·12fps), `sunshower-tile.js`(256×160·15fps), `ether-aurora.js`(320×112·12fps)를 각 3회 이상 Look/Judge/Fix와 `fx.mjs check` 4/4 통과로 제작하고, `fx.mjs sheets` 필터 굽기로 `airship_gold`, `airship_small_gold`, `sunset_bird_frost`, `firework_ether_a/b`, `express_loco_midnight`, `express_coach_midnight`까지 총 **28시트**(`RareFxSheets.All`)를 등록했다(기존 17종 34파일 sha1 불변).
+- **코어·스탬프 14/14**: `WeatherKind` 3종 추가(기존 값 불변) 및 `WeatherDirector` 자연 분포·`IsRainAudioActive`(가랑비+여우비), `WeatherTunerCatalog` 6모듈(20/25/30/40/45/50톱니), `WeatherFxLayout` 3기상, `PostcardCatalog` 9종(`AllowedWeathers`/`RequiredTrackId`/`Matches`), `SightingFxLayout` 변종 4종+오로라 3장, `RareSightingDirector`(`SightingUpdateContext`·미수집 변종 85%·`OnPlayerWeatherTuned` 에지 300~720초·`MarkTunedWeatherRestored`), `SightingScriptCatalog` + `game/data/sighting_scripts.json` 9종, `MilestoneCatalog.OpenFeatureGates` `GateVariant` 개방 → **14/14** 스탬프 전체 개방.
+- **게임·UI**: `Main.WeatherTuner.cs`(`TryPlaySightingObservationScript`), `Main.cs`·`Main.Input.cs` 연동, `DialogueBubblePanel.cs`(`SightingScriptSourcePrefix = "sighting:"`, `[관찰]` 태그), `CodexTab.cs`(749줄 — 미수집 단서 2줄+툴팁, 엽서 상세 `[첫 목격 관찰 기록]`), `Main.DevCompanion.cs`·`Main.DevShot.cs`(767줄 — `--dev-weather`/`--dev-sighting`/`--dev-ui=codex-postcards|codex-postcard-detail|sighting-obs`).
+
+### 17.2 설계 대비 보완·하단 바 휘도 실측
+- **오로라 고도 식(`SightingFxLayout.AuroraAltArt`)**: 지시서의 `FitSkyAlt(..., -12, 28)`은 커튼 기준점이 밑단(위로 96도트)이라 일반 뷰(천장 78)에서 커튼이 창 위로 나가고 1080p 확대 뷰(천장 224)에서도 상단이 잘렸다. 일반·중간 뷰(`<=160`도트)는 `-46~-30` 띠로 내리고, 확대 뷰(`>=200`도트)는 `천장 - 104` 상한을 두어 커튼 전체가 창 안에 들게 선형 보간으로 연결했다.
+- **에지 판정 기준**: 크로스페이드 중 상승 에지가 두 번 잡히지 않도록 `ActiveKind` 대신 `TunedKindForSave`를 `RareSightingDirector`에 전달하고, `NarrativeKind` 동결 계약(1.4절)대로 관찰 기록은 `ObservedSightingScriptIds` + `NarrativeKind.Ambient`로 처리했다.
+- **하단 바 휘도 실측 (`report.md` 7절, 기준 `×1.05` 이하)**: `weather-frost` 평균 `33.2`(×1.013, 밝은 화소 `0.15%`), `weather-mist` `54.8`(×1.032, `0.61%`), `weather-sunshower` `53.2`(×1.002, `0.99%`), `sighting-aurora-normal` `34.4`(×1.043, `0.33%`) — 모두 눈부심 허용치 이내.
+
+### 17.3 Claude 대사 교차 검토 19회차 (`claude_review.md`) 및 정식 확정
+- Gemini가 작성한 `docs/ai-log/assets/companion-v2-unit4-dialogue/sighting_draft.json`(신규 엽서 5종 메타 + 관찰 대화 9종 36줄)을 Claude Opus 5.5 high 읽기 전용 워커(`ctx_b9cc87787ae3`)가 검토해 **13건(높음 0 · 중간 5 · 낮음 8)**을 보고했고, 전건 반영해 `sighting_final.json` → `game/data/sighting_scripts.json` 및 `PostcardCatalog.cs`로 확정했다(`[초안]` 0건, 최대 줄 길이 53자).
+- 주요 반영: ① **(중간 5건)** `obs_express_pass_midnight`에서 가랑비 가능 조건인데 "밤안개" 단정 수정 및 남보라 차체를 "은빛 도장"으로 오기한 표현 정정, 심야 특급 `GirlNote`와 도감 관찰 대화 간 중복 해소, `clocktower_fireworks_ether` `GirlNote` 마무리 틀 중복 제거, 기존 `obs_clocktower_fireworks` 3줄째 `GirlComment` 비유 반복 및 "어두운 하늘" 단정 해소; ② **(낮음 8건)** 정차 중 주행 전제·에테르 불꽃 잔광·금빛 비행선 중복 수사·서리 백조 창문 전제·`unlockHint` 3종 동사 호응·기존 급행 `Summary` "황동빛"→"남색 차체에 황동 띠를 두른"(`#13`) 정정까지 모두 반영.
+
+### 17.4 Gemini 구현·캡처 교차 검토 13회차 (3건 전부 반영, `3c00b72`)
+- **#1 (중간) — 다른 조율 기상으로 전환 시 쿨다운 단축 누락**: 기존 조율 기상이 끝난 뒤(혹은 도중에) 다른 조율 기상을 걸어도 `_tunedEdgeConsumed`가 같아 `OnPlayerWeatherTuned`가 무시되던 문제를 `_consumedTunedKind` 추적으로 해결해, 동일 기상 유지는 무시하되 다른 기상 전환 시 1회 300~720초 단축이 작동하도록 고치고 테스트(`TunedEdge_DifferentWeatherShortensAgainButSameWeatherDoesNot`)를 추가했다.
+- **#2 (중간) — 50% 자동 수집 관찰 대화가 열린 우측 팝업 강제 닫음**: `TryPlaySightingObservationScript(postcard, bool fromUserClick)`로 구분해 클릭 수집은 즉시 열되 자동 수집은 `_soundPanel`/`_todoPanel`/`_questPanel`이 열려 있으면 말풍선을 띄우지 않고 기록만 남기도록 보완했다(미사용 `now` 매개변수도 제거).
+- **#3 (낮음) — 기상 조율기 6모듈 이름 중복 접미사·720p 잘림**: `EmotionTunerCard.Weather.cs`에서 ` · {m.WeatherName}` 중복을 빼고 `m.DisplayName`만 표기하면서 `Name`·`Btn`에 `TooltipText`(`"{DisplayName} — 기상: {WeatherName}"`)를 붙여 5장 재캡처(`weather-tuner-6` 720p/1080p, `codex-postcards/detail`, `sighting-obs`)로 해소를 확인했다.
+
+### 17.5 검증 결과 및 남은 오너 실기·열린 의문
+- `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-230110.log` — ① 데이터 **20/20** + ② 시뮬레이션 **558/558** = **578**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
+- `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-230122.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
+- **남은 오너 실기(`owner-check`) 및 열린 의문**: ① 신규 pixelfx 4종 실시간 루프 이음매·재생 중 눈부심 확인, ② 여우비 빗소리·6종 조율기 스크롤·기상 전환 시 풍경 단축 체감·도감 9종 관찰 대화 톤, ③ *(열린 의문 1)* 일반 뷰(`NormalBar`)에서 오로라가 `SkyLayerFor`(`SkyFront`)라 시안 빛살 끝이 지붕선 위에 겹치는 현재 방식을 유지할지 여부, ④ *(열린 의문 2)* 심야·기본 급행열차가 플레이어 열차와 같은 레일 높이로 지나가 겹치는 기존 동작을 유지할지 여부.
