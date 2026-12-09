@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "newPostcards": [
+    {
+      "id": "postcard_airship_fleet_gold",
+      "title": "황금 축전 비행선 편대",
+      "summary": "황혼의 금빛 대기 속을 화려한 황금 도금 축전 비행선 세 척이 왈츠 선율과 함께 가로질렀습니다.",
+      "unlockHint": "황혼에 여우비나 황금 증기 안개가 감돌고 「황혼의 왈츠」가 흐를 때 나타납니다.",
+      "girlComment": "황금빛 축전 비행선이 「황혼의 왈츠」에 맞춰 지나가요! 정말 눈부신 저녁이에요.",
+      "girlNote": "평소 보던 황동 비행선보다 훨씬 찬란한 금빛 편대였어요. 오르골 선율과 황혼빛이 한데 어우러져 차창 너머가 작은 무도회 같았답니다.",
+      "conditions": {
+        "phases": ["Twilight"],
+        "weathers": ["SunshowerSparkle", "GoldenSteamMist"],
+        "requiredTrackId": "musicbox_twilight_waltz"
+      }
+    },
+    {
+      "id": "postcard_sunset_birds_frost",
+      "title": "서리날개 백조 무리",
+      "summary": "은빛 서리눈이 흩날리는 하늘 사이로 서리빛 깃털을 지닌 백조 무리가 V자 대열로 날아갔습니다.",
+      "unlockHint": "아침이나 황혼에 은빛 서리눈이 내릴 때 차창 밖을 건너갑니다.",
+      "girlComment": "서리눈 사이로 은빛 백조들이 지나가요! 깃털 끝이 얼음 결정처럼 반짝여요.",
+      "girlNote": "차가운 눈발을 가르고 날아가는 백조 무리는 평소 철새보다 한결 고요하고 우아했어요. 창문에 성에가 맺힐 뻔했지만 끝까지 눈을 떼지 못했답니다.",
+      "conditions": {
+        "phases": ["Morning", "Twilight"],
+        "weathers": ["FrostSnow"],
+        "requiredTrackId": null
+      }
+    },
+    {
+      "id": "postcard_clocktower_fireworks_ether",
+      "title": "에테르 성운 불꽃놀이",
+      "summary": "별똥별이 스치는 깊은 밤, 시계탑 너머로 보랏빛과 청록빛 에테르 성운 불꽃이 피어올랐습니다.",
+      "unlockHint": "별똥별이 흐르는 밤에 「별밤의 선로」가 울릴 때 시계탑 너머로 피어납니다.",
+      "girlComment": "별똥별 아래로 보랏빛 에테르 불꽃이 터졌어요! 밤하늘에 성운이 피어난 것 같아요.",
+      "girlNote": "「별밤의 선로」가 잔잔히 흐르는 밤에 별똥별과 에테르 불꽃이 함께 빛났어요. 선생님도 도면을 덮어 두고 한참 창밖을 바라보셨답니다.",
+      "conditions": {
+        "phases": ["Night"],
+        "weathers": ["MeteorShower"],
+        "requiredTrackId": "musicbox_night_rail"
+      }
+    },
+    {
+      "id": "postcard_express_pass_midnight",
+      "title": "심야 유령 특급 교차",
+      "summary": "깊은 밤 촉촉한 대기 너머로 창백한 푸른 전조등을 켠 심야 특급열차가 조용히 스쳐 지나갔습니다.",
+      "unlockHint": "깊은 밤, 가랑비나 황금 증기 안개가 낀 맞은편 선로를 스쳐 지나갑니다.",
+      "girlComment": "어머, 푸른 등불을 켠 심야 특급이 스쳐 갔어요! 창문 불빛이 신비로웠어요.",
+      "girlNote": "시간표에도 없는 심야 특급이라니, 어쩐지 전설 속 열차를 만난 기분이었어요. 밤공기 속에 남았던 은은한 푸른 증기가 오래 기억에 남을 것 같아요.",
+      "conditions": {
+        "phases": ["Night"],
+        "weathers": ["GoldenSteamMist", "LightRain"],
+        "requiredTrackId": null
+      }
+    },
+    {
+      "id": "postcard_ether_aurora",
+      "title": "에테르 오로라 커튼",
+      "summary": "차가운 밤하늘에 초록빛과 보랏빛 에테르 입자가 커다란 장막처럼 물결치며 펼쳐졌습니다.",
+      "unlockHint": "은빛 서리눈이나 별똥별이 흐르는 깊은 밤하늘에 펼쳐집니다.",
+      "girlComment": "밤하늘에 초록빛이랑 보랏빛 오로라 커튼이 열렸어요! 하늘이 숨 쉬는 것 같아요.",
+      "girlNote": "태엽이 돌아가는 소리마저 조용히 묻힐 만큼 장엄한 빛의 장막이었어요. 이런 밤하늘을 선생님과 함께 올려다볼 수 있어서 정말 다행이에요.",
+      "conditions": {
+        "phases": ["Night"],
+        "weathers": ["FrostSnow", "MeteorShower"],
+        "requiredTrackId": null
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "id": "obs_airship_fleet",
+      "postcardId": "postcard_airship_fleet",
+      "title": "황동 비행선 3척 편대",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "선생님, 잠깐 고개 들어 보세요! 붉은 깃발을 단 황동 비행선 세 척이 V자로 지나가요." },
+        { "speaker": "scientist", "mood": "warm", "text": "프로펠러 회전수도 맞춰 뒀군. 세 척이 바람을 가르며 간격을 유지하는 솜씨가 꽤 정교해." },
+        { "speaker": "girl", "mood": "smile", "text": "혼자 떠다니는 배만 보다가 저렇게 나란히 가는 모습을 보니 꼭 하늘 위 행진 같아요!" },
+        { "speaker": "scientist", "mood": "cynical", "text": "……찻잔은 다 식었군. 그래도 저런 비행 편대라면 잠깐 손 놓고 볼 만해." }
+      ]
+    },
+    {
+      "id": "obs_sunset_birds",
+      "postcardId": "postcard_sunset_birds",
+      "title": "노을빛 철새 떼",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "창밖을 보세요! 철새 무리가 V자 대열을 지어 차창 너머를 스쳐 지나가고 있어요." },
+        { "speaker": "girl", "mood": "smile", "text": "날개 끝에 하늘빛이 얇게 걸려서 반짝여요. 바람을 타는 모습이 참 가볍네요." },
+        { "speaker": "scientist", "mood": "warm", "text": "선두 한 마리가 바람을 가르면 뒤쪽 무리가 힘을 아끼는 구조지. 자연의 공기역학이군." },
+        { "speaker": "girl", "mood": "smile", "text": "우리도 저 새들처럼 긴 선로 위를 서로 기대며 나아가는 기분이에요." }
+      ]
+    },
+    {
+      "id": "obs_clocktower_fireworks",
+      "postcardId": "postcard_clocktower_fireworks",
+      "title": "시계탑 너머 불꽃놀이",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "어머, 저 멀리 시계탑 위로 불꽃이 피어올랐어요! 창유리에 금빛이랑 파란빛이 번져요." },
+        { "speaker": "scientist", "mood": "warm", "text": "거리가 꽤 돼서 폭음은 안 들리는군. 조용한 객실에서 불빛만 보는 것도 나쁘지 않아." },
+        { "speaker": "girl", "mood": "smile", "text": "소리 대신 어두운 하늘에 별이 한꺼번에 피어났다 지는 것 같아서 더 신기해요." },
+        { "speaker": "scientist", "mood": "cynical", "text": "저렇게 화약을 아낌없이 쏘아 올리다니, 도시 쪽도 제법 한가한가 보군." }
+      ]
+    },
+    {
+      "id": "obs_express_pass",
+      "postcardId": "postcard_express_pass",
+      "title": "반대편 급행열차 교차",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "와, 맞은편 선로로 남색 특급열차가 스쳐 지나갔어요! 증기 꼬리가 길게 남았네요." },
+        { "speaker": "scientist", "mood": "warm", "text": "유선형 덮개에 황동 띠를 둘렀더군. 꽤 고속으로 달리는 원거리 급행 편성이야." },
+        { "speaker": "girl", "mood": "smile", "text": "짧은 순간이었는데도 창문 불빛 사이로 승객들이 앉아 있는 모습이 얼핏 보였어요." },
+        { "speaker": "scientist", "mood": "warm", "text": "이 넓은 선로 위에 우리만 달리는 건 아니라는 증거지. 자, 우리도 페이스를 유지하자고." }
+      ]
+    },
+    {
+      "id": "obs_airship_fleet_gold",
+      "postcardId": "postcard_airship_fleet_gold",
+      "title": "황금 축전 비행선 편대",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "선생님! 금빛으로 물든 황혼 하늘 너머로 온몸이 황금빛인 축전 비행선 편대가 떠올랐어요!" },
+        { "speaker": "girl", "mood": "smile", "text": "마침 오르골에서 흐르는 「황혼의 왈츠」 박자에 맞춰 등불들이 일렁이는 것 같아요." },
+        { "speaker": "scientist", "mood": "warm", "text": "의장용 황동 도금에 축전 깃발까지 달았군. 저런 귀한 편대를 이런 황혼에 마주치다니." },
+        { "speaker": "scientist", "mood": "warm", "text": "오르골 선율까지 딱 맞아떨어졌어. 오늘 엽서첩에서 가장 화려한 한 장이 되겠군." }
+      ]
+    },
+    {
+      "id": "obs_sunset_birds_frost",
+      "postcardId": "postcard_sunset_birds_frost",
+      "title": "서리날개 백조 무리",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "은빛 서리눈 사이로 하얀 날개를 펼친 백조 무리가 지나가요! 깃털 끝이 얼음처럼 빛나요." },
+        { "speaker": "scientist", "mood": "warm", "text": "평소 보던 철새와는 깃털 빛깔부터 다르군. 서리눈이 내리는 찬 기류를 타고 이동하는 종인가." },
+        { "speaker": "girl", "mood": "smile", "text": "눈송이 사이를 미끄러지듯 날아가는 모습이 꼭 유리 세공품이 살아 움직이는 것 같아요." },
+        { "speaker": "scientist", "mood": "cynical", "text": "창문 틈으로 찬 바람 들어오겠다. ……다 지나갈 때까지만 조금 더 보고 닫지." }
+      ]
+    },
+    {
+      "id": "obs_clocktower_fireworks_ether",
+      "postcardId": "postcard_clocktower_fireworks_ether",
+      "title": "에테르 성운 불꽃놀이",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "별똥별이 떨어지는 밤하늘에 보랏빛이랑 청록빛 성운 같은 불꽃이 터졌어요!" },
+        { "speaker": "scientist", "mood": "warm", "text": "보통 화약이 아니야. 에테르 결정을 섞어 태웠군. 빛깔이 성운처럼 오래 남는 게 특징이지." },
+        { "speaker": "girl", "mood": "smile", "text": "「별밤의 선로」 오르골 소리에 맞춰 별똥별이랑 불꽃이 같이 춤추는 밤이에요." },
+        { "speaker": "scientist", "mood": "warm", "text": "별밤 오르골에 에테르 불꽃까지 겹치다니, 평생 한 번 볼까 말까 한 밤이군." }
+      ]
+    },
+    {
+      "id": "obs_express_pass_midnight",
+      "postcardId": "postcard_express_pass_midnight",
+      "title": "심야 유령 특급 교차",
+      "lines": [
+        { "speaker": "girl", "mood": "neutral", "text": "선생님…… 방금 맞은편 선로로 푸른 전조등을 켠 열차가 소리 없이 스쳐 지나갔어요." },
+        { "speaker": "scientist", "mood": "cynical", "text": "심야 시간표에 없는 편성인데. 차체도 은빛 도장에 창문 불빛까지 창백한 청록색이었어." },
+        { "speaker": "girl", "mood": "smile", "text": "촉촉한 밤공기 속에 푸른 증기만 살짝 남기고 사라졌어요. 꼭 전설 속 심야 특급 같았어요." },
+        { "speaker": "scientist", "mood": "warm", "text": "밤안개 속에서 헛것을 본 건 아닐 테지. 기록으로 남겨 두면 나중에 좋은 이야깃거리가 되겠군." }
+      ]
+    },
+    {
+      "id": "obs_ether_aurora",
+      "postcardId": "postcard_ether_aurora",
+      "title": "에테르 오로라 커튼",
+      "lines": [
+        { "speaker": "girl", "mood": "smile", "text": "선생님, 밤하늘 전체를 덮는 초록빛이랑 보랏빛 장막이 물결치고 있어요!" },
+        { "speaker": "scientist", "mood": "warm", "text": "상층 대기의 에테르 입자가 차가운 밤하늘에서 빛을 내는 현상이야. 오로라 커튼이로군." },
+        { "speaker": "girl", "mood": "smile", "text": "커튼 자락이 천천히 흔들릴 때마다 객실 천장까지 은은하게 물드는 것 같아요." },
+        { "speaker": "scientist", "mood": "warm", "text": "이런 하늘 아래를 달릴 수 있다면 밤샘 작업도 나쁘지 않겠어. 눈으로 잘 담아 두라고." }
+      ]
+    }
+  ]
+}
