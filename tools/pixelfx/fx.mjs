@@ -7,6 +7,7 @@
 //
 // pixelfx 체크아웃은 .agents/skills/pixelfx(저장소에 넣지 않음, .gitignore)에 둔다. 없으면
 // https://github.com/patch-gg/pixelfx 를 그 경로에 받는다(docs/COMPANION_CONTENT_TECH.md 참고).
+// 기대 상류 버전은 EXPECTED_PIXELFX_VERSION이다. 다르면 경고만 하고 진행한다(굽은 시트가 달라질 수 있으니 결과를 다시 본다).
 import { cpSync, existsSync, mkdirSync, readdirSync, copyFileSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,9 @@ const ROOT = join(HERE, "..", "..");
 const PFX = join(ROOT, ".agents", "skills", "pixelfx");
 const SRC = join(HERE, "fx", "rail");
 const OUT = join(ROOT, "game", "assets", "fx");
+
+// 시트를 구운 pixelfx(patch-gg/pixelfx) 버전. 올리면 시트를 다시 굽고 게임 캡처로 확인한 뒤 이 값과 BRIEF.md·COMPANION_CONTENT_TECH.md 2.6절을 같이 고친다.
+const EXPECTED_PIXELFX_VERSION = "0.3.1";
 
 // 게임에 들어가는 시트: 파일 이름, 효과, 굽는 fps, 효과 옵션. 메모리 = 프레임 수 x 프레임 크기 x 4바이트(효과가 켜진 동안만 올린다).
 const SHEETS = [
@@ -44,10 +48,23 @@ function sync() {
     console.error(`pixelfx 체크아웃이 없습니다: ${PFX}`);
     process.exit(1);
   }
+  checkVersion();
   const dst = join(PFX, "src", "fx", "rail");
   mkdirSync(dst, { recursive: true });
   mkdirSync(SRC, { recursive: true });
   cpSync(SRC, dst, { recursive: true });
+}
+
+function checkVersion() {
+  let version = "(읽지 못함)";
+  try {
+    version = JSON.parse(readFileSync(join(PFX, "package.json"), "utf8")).version ?? version;
+  } catch {
+    // package.json이 없거나 깨졌으면 아래 경고로 알린다.
+  }
+  if (version !== EXPECTED_PIXELFX_VERSION) {
+    console.warn(`경고: pixelfx 체크아웃 버전 ${version} ≠ 기대 ${EXPECTED_PIXELFX_VERSION}. 굽은 시트가 기존과 달라질 수 있으니 게임 캡처로 다시 확인할 것.`);
+  }
 }
 
 function run(tool, args) {

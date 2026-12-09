@@ -82,23 +82,32 @@
 ### 2.6 희귀 날씨·풍경 그림: pixelfx 스프라이트 시트 (2026-12-08)
 
 - **바꾼 이유**: 오너 요청("pixelfx 스킬을 사용하여 아름답게 다시 꾸며보기, 지속시간은 지금과 동일하게"). 이전 그리기는 pixelfx 기법을 흉내 낸 코드 도형(`DrawCircle` 반투명 원·`DrawLine`)이라 pixelfx가 꼽는 "부드러운 그라데이션, 벡터 느낌" 약점이 그대로였다. 또 불꽃이 레일 위 100dp 남짓에서 작게 터져 확대 뷰(하늘 약 650px)에서는 지붕·구름과 섞여 보였다.
-- **방식**: pixelfx(`patch-gg/pixelfx`, `.agents/skills/pixelfx/`, 저장소 밖)로 효과를 만들고 투명 시트(`game/assets/fx/*.png` + `*.json`의 `meta.pixelfx`)로 굽는다. Godot는 `PixelFxSheet`로 프레임만 그린다. pixelfx가 Godot 같은 엔진에 권하는 방식이고, 색 단계·디더·빛 버퍼가 원본 그대로 나온다.
+- **방식**: pixelfx(`patch-gg/pixelfx` **0.3.1**, `.agents/skills/pixelfx/`, 저장소 밖)로 효과를 만들고 투명 시트(`game/assets/fx/*.png` + `*.json`의 `meta.pixelfx`)로 굽는다. Godot는 `PixelFxSheet`로 프레임만 그린다. pixelfx가 Godot 같은 엔진에 권하는 방식이고, 색 단계·디더·빛 버퍼가 원본 그대로 나온다.
   - 이 게임 전용 효과 원본: `tools/pixelfx/fx/rail/*.js`(가로·세로가 이어지는 비 타일, 레일 물보라 띠, 반딧불이 한 마리, 유성, 철새, 비행선, 급행 기관차·객차). 불꽃은 pixelfx 기본 `explosions/firework-burst`(색 3종)·`firework-rocket`.
   - 굽기: `node tools/pixelfx/fx.mjs sheets`(표 `SHEETS`에 파일 이름·fps·옵션). 미리보기·검사: `fx.mjs render|check <이름>`. 공통 작업 조건은 `tools/pixelfx/BRIEF.md`.
+  - 상류 버전 고정: 기대 버전은 `fx.mjs`의 `EXPECTED_PIXELFX_VERSION = "0.3.1"`이고, 체크아웃의 `package.json` `version`이 다르면(또는 읽지 못하면) 경고한다. 이유: 상류가 바뀌면 같은 원본으로 구워도 시트가 달라질 수 있다. 버전을 올리면 다시 굽고 캡처로 확인한 뒤 이 값과 `BRIEF.md`를 같이 고친다.
   - 도트 1칸 = 화면 `round(2*scale)`px(장면 도트와 같은 정수 배율, 최근접 필터). 위치는 계속 `railY`·`worldOriginX`·`refW` 기준이라 뷰 전환 때 튀지 않는다.
-- **배치**(`ExteriorView.Weather.cs`·`ExteriorView.Sightings.cs`):
+- **배치**(Core `WeatherFxLayout`·`SightingFxLayout`, 아래 "구조" 참고):
   - 가랑비: 256x160 비 타일을 레일 위 하늘 전체에 가로·세로로 깔고, 레일 윗면에 물보라 띠를 깐다.
   - 반딧불이: 처음엔 타일로 깔았으나 512px마다 같은 무늬가 되풀이되어 버렸다. 한 마리 시트(깊이 3종 + 두 번 깜빡임) 110개체가 각자 경로·위상·잔상으로 뜬다(55%는 레일~지붕 높이).
   - 유성우·불꽃놀이: 확대 뷰에서는 **도시 실루엣 뒤**(`SkyLayerRenderer`의 `afterFarRidge` 시점)에 그리고, 낮은 무리(82~150도트)와 높은 무리(190~300도트)가 하늘을 채운다. 불꽃은 20초 13발 일정표를 반복하며 회차마다 색·위치·좌우가 바뀐다.
-  - 일반·중간 뷰(창 천장이 레일 위 160도트 미만, `SkyFxFrontCeilingArt`)에서는 **실루엣 앞**에 그리고, `FitSkyAlt`로 고도를 창 천장 바로 아래 띠에 모은다(유성 출발 천장-8~+40도트, 불꽃 중심 천장-26~-6도트). 1920 폭 일반 뷰는 천장이 약 78도트라 지붕이 창 위 끝까지 차서, 실루엣 뒤에 그리면 집 사이 틈으로 불티 몇 개만 보였다(2026-12-09 실기 피드백 "일반 뷰에서 확인이 잘 안 됨").
+  - 일반·중간 뷰(창 천장이 레일 위 160도트 미만, `RareFxMath.SkyFxFrontCeilingArt`)에서는 **실루엣 앞**에 그리고, `FitSkyAlt`로 고도를 창 천장 바로 아래 띠에 모은다(유성 출발 천장-8~+40도트, 불꽃 중심 천장-26~-6도트). 1920 폭 일반 뷰는 천장이 약 78도트라 지붕이 창 위 끝까지 차서, 실루엣 뒤에 그리면 집 사이 틈으로 불티 몇 개만 보였다(2026-12-09 실기 피드백 "일반 뷰에서 확인이 잘 안 됨").
   - 비행선 3척(선두 + 작은 호위 2척)·철새 15마리 V자·급행열차(기관차 + 객차 5량)는 실루엣 앞에 그린다.
-- **지속 시간**: `WeatherDirector`(25~35분)·`PostcardCatalog.DurationSeconds`(70~150초)는 바꾸지 않았다. 그리기는 진행률에 각 엽서의 `DurationSeconds`를 곱한 실제 경과 초를 쓴다.
+- **지속 시간**: `WeatherDirector`(25~35분)·`PostcardCatalog.DurationSeconds`(70~150초)는 바꾸지 않았다. 풍경 그리기는 진행률에 각 엽서의 `DurationSeconds`를 곱한 경과 초(`elapsed`) **하나만** 쓴다(2026-12-09 구조 개편 전에는 비행선 출렁임·철새 날갯짓이 앱 누적 시간 `_animTime`을 따로 써서 시간 기준이 섞여 있었다).
 - **진행 시간**: 중간 뷰도 바깥을 그리므로, 이미 시작한 풍경·날씨의 시계는 중간 뷰에서도 흐른다. 새 풍경·날씨 시작만 막는다(접힘에서는 전처럼 멈춘다). 전에는 중간 뷰로 바꾸면 철새·불꽃이 그 자리에 얼어붙었다(2026-12-09 실기 피드백).
 - **메모리**: 시트는 효과가 켜진 동안만 올리고 8초간 안 쓰면 내린다(`PixelFxSheet.Sweep`, `Main._Process`에서 매 프레임 불러 접힘 중에도 내린다. 종료 때 `ReleaseAll`). 없거나 깨진 시트는 null로 남겨 다시 읽지 않는다.
 - **로드 끊김**: 시트 한 장 첫 디코드가 약 25~40ms다. 불꽃은 셸 시트를 첫 발에서 처음 읽어 터지는 순간 끊겼으므로, 풍경 시작 직후 프레임마다 한 장씩 미리 올린다(`PixelFxSheet.Prewarm`). 4장을 한 프레임에 몰아 읽으면 약 120ms 끊김이 되어 나눠 읽는다.
 - **성능(2026-12-09, `--dev-perf` 25초, 30fps 상한)**: 비·불꽃놀이 모두 평상시 `_Draw` CPU 중앙값 약 0.55ms로 맑음과 같고, GPU 중앙값 차이는 측정 잡음(±0.3ms) 안이다. 프레임 저하는 없고 위 로드 끊김만 있었다.
 - **내보내기**: 내보낸 빌드에는 PNG가 임포트 리소스로만 들어가므로 `PixelFxSheet`는 원본 PNG가 없으면 `ResourceLoader`로 읽는다. JSON은 리소스가 아니라 `export_presets.cfg`의 `include_filter`에 `assets/fx/*.json`을 넣었다. 켜진 동안 VRAM은 불꽃놀이 약 63MB(시트 4장), 가랑비 약 15MB, 유성우 약 11MB, 나머지 1MB 이하다. 저장소에 들어가는 PNG는 모두 합쳐 약 3MB다.
 - **확인 도구**: `--dev-capture=<초,초,...>`와 `--dev-shot-out=<접두>`를 주면 그 시각마다 화면을 저장하고 끝낸다. 캡처 중에는 강제 컷신이 뜨지 않는다.
+- **구조(2026-12-09 개편, AI 로그 58번 구조 검토의 보류 7건 + 클로저 할당)**: 배치 계산을 Godot 비의존 순수 함수로 빼고 게임 쪽은 그리기만 한다. 이유: 새 효과를 넣을 때 고칠 곳을 줄이고, 배치·시간·클릭 영역을 단위 테스트로 지키기 위해서다. 그림·지속 시간·클릭 영역·노출 규칙은 그대로다(전·후 캡처 비교, `docs/ai-log/assets/rare-fx-refactor/`).
+  - Core(`src/DesktopRail.Core/Companion/`): `RareFxTypes.cs`(시트 이름 `RareFxSheets` 17종·`FxViewport`·`FxSheetMetrics`(`FrameAt(double)`)·`FxSpriteDraw`·`FxTiledDraw`·`FxBounds`·`FxLayer`·해시 `FxHash.Unit01`·`RareFxMath.FitSkyAlt`/`FxPx`/`SkyFxFrontCeilingArt`), `WeatherFxLayout.Collect`(가랑비·반딧불이·유성우), `SightingFxLayout.Collect`(풍경 4종, 클릭 영역·층·미리 올릴 시트). 매직 넘버는 명명 상수와 일정표 배열로 모았다.
+  - 게임(`ExteriorView.Weather.cs`·`ExteriorView.Sightings.cs`): 재사용 버퍼 2개(`_fxTiledScratch`, `_fxSpritesScratch`)를 매 프레임 `Clear()`해 채우고(스프라이트 버퍼 앞쪽은 날씨, 뒤쪽은 풍경), `FxLayer`대로 그린다. `SkyBackdrop` = `afterFarRidge` 시점, `SkyFront` = 하늘 바로 뒤, `Foreground` = 날씨는 열차 위·풍경은 정류장 앞. `afterFarRidge` 콜백은 한 번 만든 대리자를 써서 매 프레임 클로저를 만들지 않는다. 반딧불이 경로 로컬 함수도 정적 함수로 바꿨다.
+  - 화면 밖 컬링: 스프라이트 사각형이 `[Left, Right] x [VisibleTopY, Bottom]` 밖이면 목록에 넣지 않는다(일반 뷰의 높은 반딧불이·창 밖 유성). 클릭 영역은 컬링 전 편대 전체로 잡는다. 비 타일 위 끝도 보이는 위 끝(`VisibleTopY`)까지만 깐다(격자는 레일 기준이라 무늬는 같다).
+  - 해시: `WeatherHash01`·`SightHash01` 두 벌을 시드만 다른 `FxHash.Unit01` 하나로 합쳤다. 시드가 예전 상수와 같아 배치가 비트 단위로 같다(테스트로 확인).
+  - 시간 정밀도: `ExteriorView._animTime`을 `double`로 바꿨다(`SkyLayerRenderer` 별 반짝임, `ExteriorView.Effects.cs` 사인·주기 계산도 `Math.Sin(double)` 후 `(float)`). 이유: `float` 누적은 약 11.6일(10⁶초)이면 한 칸이 0.0625초라 15fps 프레임이 뭉개진다. 위상이 튀는 임의 모듈로는 쓰지 않았다(톱니 각도만 `2π` 주기로 감는다).
+  - 좌우 반전: `PixelFxSheet.Draw`가 `DrawSetTransform`으로 캔버스 변환을 덮어쓰고 단위 변환으로 되돌리던 것을 음수 너비 목적 사각형 `Rect2(x - (W - pivotX)*px, y, -W*px, H*px)`로 바꿨다. Godot 4.7.2 Compatibility 실측(`--dev-capture`, 비대칭 기준점 `express_loco`): 음수 너비는 위치를 왼쪽 끝으로 그대로 두고 좌우만 뒤집으며 예전 방식과 픽셀 차이 0, src 음수 너비도 차이 0, 위치를 `x + pivotX*px`로 두면 W만큼 밀린다.
+  - 테스트: `RareFxLayoutTests`(시뮬레이션 26건: `FitSkyAlt` 경계·단조·연속, 해시 결정성·예전 해시와 일치, `FrameAt` 10⁶초·음수·단발 경계, 날씨 3종, 풍경 4종 단일 시간 기준·방향·2회 통과·클릭 영역·미리 올리기·알 수 없는 ID), `RareFxAssetDataTests`(데이터 2건: 17종 PNG·JSON·`meta.pixelfx`, `fx.mjs` `SHEETS` 표와 1:1).
 
 ## 3. 세이브 스냅샷 확장안 (`SchemaVersion = 2`)
 

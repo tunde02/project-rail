@@ -36,7 +36,7 @@ public sealed partial class ExteriorView
     private double _scroll;
     private float _wheelPhase;
     private float _puffTimer;
-    private float _animTime;
+    private double _animTime; // 장시간 실행에도 위상이 뭉개지지 않게 double(float 가수 24비트면 수 일 뒤 프레임이 튄다)
 
     private bool _initialized;
     private int _lastTotalStops;
@@ -53,8 +53,6 @@ public sealed partial class ExteriorView
     /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
     private float _railY;
 
-    /// <summary>창 천장(레일 위 도트)이 이보다 낮으면 유성·불꽃을 도시 실루엣 앞에 그린다(일반·중간 뷰).</summary>
-    private const float SkyFxFrontCeilingArt = 160f;
     private float _referenceWidth;
     private Vector2 _chimneyPos; // x는 창 로컬, y는 레일 기준선 상대 좌표
     private bool _hasChimneyPos;
@@ -229,34 +227,26 @@ public sealed partial class ExteriorView
 
         // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
         //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
-        // 3.5. 하늘 효과(유성우, 시계탑 너머 불꽃놀이) — railY·worldOriginX·refW 기준 독립 좌표.
-        //      확대 뷰는 도시 실루엣 뒤에 그린다. 일반·중간 뷰는 지붕이 창 위 끝까지 차서 트인 하늘이 거의 없으므로
-        //      (1920 폭 일반 뷰의 천장 약 78도트, 2026-12-09 캡처) 비행선·철새처럼 실루엣 앞에 그린다.
+        // 3.5. 하늘 효과(유성우, 시계탑 너머 불꽃놀이) — railY·worldOriginX·refW 기준 독립 좌표(배치는 Core *FxLayout).
+        //      확대 뷰는 도시 실루엣 뒤(SkyBackdrop)에 그린다. 일반·중간 뷰는 지붕이 창 위 끝까지 차서 트인 하늘이 거의 없으므로
+        //      (1920 폭 일반 뷰의 천장 약 78도트, 2026-12-09 캡처) 하늘 바로 뒤·실루엣 앞(SkyFront)에 그린다.
         float worldOriginX = viewport.Position.X + cameraShiftX;
-        _skyCeilingArt = (railY - (visibleTopY ?? skyTop)) / FxPx(scale);
-        bool skyFxInFront = _skyCeilingArt < SkyFxFrontCeilingArt;
-        void DrawSkyFx(CanvasItem c)
-        {
-            if (weather == WeatherKind.MeteorShower && weatherIntensity > 0.01f)
-                DrawMeteorShower(c, viewport, worldOriginX, refW, railY, scale, weatherIntensity);
-            DrawSkyBackdropSighting(c, worldOriginX, refW, railY, scale, rareSighting, rareSightingProgress);
-        }
+        var fxViewport = new FxViewport(viewport.Position.X, skyTop, viewport.End.X, viewport.End.Y, worldOriginX, refW,
+            railY, visibleTopY ?? skyTop, scale, RareFxMath.FxPx(scale));
+        CollectRareFx(fxViewport, weather, weatherIntensity, rareSighting, rareSightingProgress);
+        _ridgeCtx = (viewport, cameraShiftX, railY, sim, scale);
         BackgroundCommandCount += _sky.Draw(canvas, viewport.Position.X, skyTop, railY, w, _scroll, scale,
             cameraShiftX: cameraShiftX,
-            afterFarRidge: c =>
-            {
-                if (!skyFxInFront) DrawSkyFx(c);
-                DrawStationSilhouette(c, viewport, cameraShiftX, railY, sim, scale);
-            },
+            afterFarRidge: _afterFarRidge ??= DrawAfterFarRidge,
             theme: _theme,
             atmosphere: atmo,
             animTime: _animTime);
-        if (skyFxInFront) DrawSkyFx(canvas);
+        DrawSkyRareFx(canvas, FxLayer.SkyFront);
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
         // 3.6. 도시 실루엣 앞 희귀 풍경(C-6: 비행선·철새·급행열차)
-        DrawRareSighting(canvas, viewport, worldOriginX, refW, railY, scale, rareSighting, rareSightingProgress);
+        DrawForegroundSighting(canvas);
 
         // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
         DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
@@ -274,8 +264,7 @@ public sealed partial class ExteriorView
         DrawDynamicParticles(canvas, railY);
 
         // 9. 전경 희귀 기상(가랑비 / 반딧불이) — railY·worldOriginX·refW 기준 독립 좌표
-        if (weatherIntensity > 0.01f && weather is WeatherKind.LightRain or WeatherKind.Fireflies)
-            DrawForegroundWeather(canvas, viewport, worldOriginX, refW, railY, scale, weather, weatherIntensity);
+        DrawForegroundWeather(canvas);
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)
@@ -823,7 +812,7 @@ public sealed partial class ExteriorView
         canvas.DrawRect(new Rect2(bx + bw, y + h - 10f * scale, 8f * scale, 10f * scale), brass);
 
         float beamAlpha = motion == TrainMotionState.StalledOutOfFuel
-            ? 0.08f + 0.08f * Mathf.Sin(_animTime * 4f)
+            ? 0.08f + 0.08f * (float)Math.Sin(_animTime * 4f)
             : 0.24f + buffLevel * 0.10f;
         var lampOrigin = new Vector2(bx + bw + 1f * scale, y + 11f * scale);
         canvas.DrawPolygon(

@@ -67,7 +67,7 @@ public sealed class SkyLayerRenderer
     /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
     public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
         float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null, BiomeTheme? theme = null,
-        AtmosphereTint? atmosphere = null, float animTime = 0f)
+        AtmosphereTint? atmosphere = null, double animTime = 0.0)
     {
         var t = theme ?? BiomeTheme.TwilightDefault;
         var atmo = atmosphere ?? AtmosphereTint.NeutralTwilight;
@@ -217,7 +217,7 @@ public sealed class SkyLayerRenderer
         return bands;
     }
 
-    private int DrawNightStars(CanvasItem canvas, float x, float windowTop, float railY, float w, float scale, float starOpacity, float animTime)
+    private int DrawNightStars(CanvasItem canvas, float x, float windowTop, float railY, float w, float scale, float starOpacity, double animTime)
     {
         float skySpan = MathF.Max(24f, (railY - 40f * scale) - windowTop);
         float dotPx = MathF.Max(1f, _p);
@@ -229,7 +229,7 @@ public sealed class SkyLayerRenderer
             float sx = x + ((h & 0xFFFF) / 65535f) * w;
             float sy = windowTop + 6f * scale + (((h >> 16) & 0xFF) / 255f) * MathF.Min(skySpan, 240f * scale);
             if (sy > railY - 46f * scale) continue;
-            float twinkle = 0.55f + 0.45f * MathF.Sin(animTime * (1.4f + (h % 5) * 0.35f) + i * 1.7f);
+            float twinkle = 0.55f + 0.45f * (float)Math.Sin(animTime * (1.4f + (h % 5) * 0.35f) + i * 1.7f);
             float a = MathF.Min(0.92f, (starOpacity - 0.2f) * 1.15f * twinkle);
             if (a <= 0.05f) continue;
             Color col = (h % 4 == 0)
