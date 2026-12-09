@@ -55,8 +55,8 @@ public class MilestoneTests
             Assert.False(string.IsNullOrWhiteSpace(m.Title));
             Assert.InRange(m.Episode.Count, 1, MilestoneCatalog.MaxEpisodeLines);
         }
-        // 단위 ② 기상 조율기 개방으로 core 9종 + weather_1 = 10종
-        Assert.Equal(10, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
+        // 단위 ③ 승객 퀘스트 개방으로 core 9종 + weather_1 + quest_1·quest_5 = 12종
+        Assert.Equal(12, catalog.Entries.Count(m => MilestoneCatalog.IsGateOpen(m)));
     }
 
     [Fact]
