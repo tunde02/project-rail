@@ -150,4 +150,32 @@ public sealed partial class TrainSimulation
         StateMutated?.Invoke();
         return added;
     }
+
+    /// <summary>
+    /// 승객 퀘스트 보상 톱니(단위 ③). 창고(3시간분)를 넘는 양은 생산과 같이 SurplusGears로 보내 다음 역에서 자동 판매한다.
+    /// </summary>
+    public void AddGears(double amount)
+    {
+        if (amount <= 0.0 || double.IsNaN(amount) || double.IsInfinity(amount)) return;
+        double room = Math.Max(0.0, GearStorageCapacity - Gears);
+        double stored = Math.Min(room, amount);
+        Gears += stored;
+        SurplusGears += amount - stored;
+        StateMutated?.Invoke();
+    }
+
+    /// <summary>납품 퀘스트용 톱니 차감. 모자라면 아무것도 바꾸지 않고 false.</summary>
+    public bool TrySpendGears(double amount) => SpendGears(amount).Succeeded;
+
+    /// <summary>
+    /// 납품 퀘스트용 연료 차감(탱크 비율이 아닌 실수량). 모자라면 아무것도 바꾸지 않고 false. 탱크는 음수가 되지 않는다.
+    /// </summary>
+    public bool TrySpendFuel(double amount)
+    {
+        if (amount <= 0.0 || double.IsNaN(amount) || double.IsInfinity(amount)) return false;
+        if (FuelTank + 1e-9 < amount) return false;
+        FuelTank = Math.Max(0.0, FuelTank - amount);
+        StateMutated?.Invoke();
+        return true;
+    }
 }
