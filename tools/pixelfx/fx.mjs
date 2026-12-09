@@ -41,6 +41,45 @@ const SHEETS = [
   { file: "airship_small", id: "rail/airship", fps: 15, opts: { small: 1 } },
   { file: "express_loco", id: "rail/express-loco", fps: 15 },
   { file: "express_coach", id: "rail/express-coach", fps: 15 },
+  // 동반자 v2 단위 ④: 조율 기상 신규 3종 + 에테르 오로라(COMPANION_V2_TECH 3.1절)
+  { file: "frost_snow_tile", id: "rail/frost-snow-tile", fps: 15 },
+  { file: "steam_mist_band", id: "rail/steam-mist-band", fps: 12 },
+  { file: "sunshower_tile", id: "rail/sunshower-tile", fps: 15 },
+  { file: "ether_aurora", id: "rail/ether-aurora", fps: 12 },
+  // 단위 ④ 복합 조건부 풍경 변종: 기존 효과에 팔레트만 바꿔 굽는다(3.2절)
+  { file: "airship_gold", id: "rail/airship", fps: 15, opts: {
+    palette: ["#2a1a08", "#4e3008", "#7a5008", "#a87810", "#d4a418", "#f0c830", "#fce070", "#fffad0"],
+    band: ["#1c0a24", "#341040", "#521a5e", "#74307a", "#a0589a", "#e0b450"],
+    wood: ["#1a0a0a", "#2e1210", "#481c16", "#64281c"],
+    glow: ["#9a4a10", "#e08a20", "#ffbe40", "#ffe080", "#fff8d8"] } },
+  { file: "airship_small_gold", id: "rail/airship", fps: 15, opts: {
+    small: 1,
+    palette: ["#2a1a08", "#4e3008", "#7a5008", "#a87810", "#d4a418", "#f0c830", "#fce070", "#fffad0"],
+    band: ["#1c0a24", "#341040", "#521a5e", "#74307a", "#a0589a", "#e0b450"],
+    wood: ["#1a0a0a", "#2e1210", "#481c16", "#64281c"],
+    glow: ["#9a4a10", "#e08a20", "#ffbe40", "#ffe080", "#fff8d8"] } },
+  { file: "sunset_bird_frost", id: "rail/sunset-bird", fps: 15, opts: {
+    palette: ["#0c1222", "#16203a", "#22304e", "#304264", "#42587e"],
+    rim: ["#3a6a8a", "#6aa6c8", "#a8dcf0", "#eaf8ff"] } },
+  { file: "firework_ether_a", id: "explosions/firework-burst", fps: 15, opts: { seed: 17,
+    palette: ["#1a0a33", "#34145e", "#56228e", "#8040c4", "#ac7aec", "#dcc4ff", "#ffffff"],
+    core: ["#0a2a33", "#145a6a", "#2490a8", "#4ccce0", "#96f0fa", "#dcfcff", "#ffffff"] } },
+  { file: "firework_ether_b", id: "explosions/firework-burst", fps: 15, opts: { seed: 23,
+    palette: ["#062420", "#0c4a3e", "#147a62", "#24b08a", "#5ce0b4", "#b4f8dc", "#ffffff"],
+    core: ["#1e1434", "#3a2a62", "#5e4a96", "#8a76c4", "#b8a8e8", "#e4dcff", "#ffffff"] } },
+  { file: "express_loco_midnight", id: "rail/express-loco", fps: 15, opts: {
+    palette: ["#06060e", "#0a0c1e", "#121633", "#1c2248", "#283260", "#3a4880"],
+    brass: ["#2a2e3a", "#4a5262", "#768090", "#a8b4c4", "#e0e8f4"],
+    wheel: ["#1a2232", "#2e3c56", "#4a6080", "#7090b4"],
+    steel: ["#10121c", "#222836", "#3a4458", "#5e6c84", "#98a8c0"],
+    warm: ["#103a3a", "#1e6a6a", "#3aa8a4", "#7ad8d0", "#d4fff8"],
+    smoke: ["#161a2c", "#20283e", "#2e3852", "#404c68", "#56647e", "#727e98", "#9aa4bc"] } },
+  { file: "express_coach_midnight", id: "rail/express-coach", fps: 15, opts: {
+    palette: ["#06060e", "#0a0c1e", "#121633", "#1c2248", "#283260", "#3a4880"],
+    brass: ["#2a2e3a", "#4a5262", "#768090", "#a8b4c4", "#e0e8f4"],
+    wheel: ["#1a2232", "#2e3c56", "#4a6080", "#7090b4"],
+    steel: ["#10121c", "#222836", "#3a4458", "#5e6c84", "#98a8c0"],
+    warm: ["#103a3a", "#1e6a6a", "#3aa8a4", "#7ad8d0", "#d4fff8"] } },
 ];
 
 function sync() {

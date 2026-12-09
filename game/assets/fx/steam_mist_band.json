@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "steam_mist_band.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1280,
+   "h": 960
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "steam-mist-band",
+    "from": 0,
+    "to": 47,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "rail/steam-mist-band",
+   "name": "Golden steam mist band",
+   "fps": 12,
+   "loop": true,
+   "frames": 48,
+   "frameSize": [
+    256,
+    96
+   ],
+   "pivot": [
+    0,
+    88
+   ],
+   "columns": 5
+  }
+ }
+}

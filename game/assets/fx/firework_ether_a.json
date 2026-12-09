@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "firework_ether_a.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1920,
+   "h": 1736
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "firework-burst",
+    "from": 0,
+    "to": 54,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "explosions/firework-burst",
+   "name": "Firework burst",
+   "fps": 15,
+   "loop": false,
+   "frames": 55,
+   "frameSize": [
+    240,
+    248
+   ],
+   "pivot": [
+    120,
+    100
+   ],
+   "columns": 8
+  }
+ }
+}
