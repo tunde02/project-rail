@@ -142,6 +142,7 @@
 | 58 | 12-09 | [희귀 효과 실기 피드백 수정·성능 측정·구조 검토](2026-12-09_희귀-효과-실기-피드백-성능-구조-검토.md) | Claude(Opus 5.5 메인) + Opus 서브에이전트 1개(구조 채점) | 중간 뷰 풍경·날씨 정지 수정, 일반·중간 뷰는 유성·불꽃을 실루엣 앞 창 위쪽 띠에, 비·불꽃 프레임 저하 없음을 측정으로 확인하고 불꽃 첫 디코드 끊김만 제거, 구조 5.6/10·지적 15건 중 7건 반영, 328/328·Godot 스모크 4/4·경고 0, 오너 실기 재확인 대기 |
 | 59 | 12-09 | [희귀 효과 순수 레이아웃 개편 · 중간 뷰 자동 실행 · 지속 콘텐츠 리서치](2026-12-09_희귀-효과-구조-개편-중간뷰-자동실행-리서치.md) | Gemini(Neon Orchestrator 메인) + Claude(Opus 5.5 워커) + `flash_lite` 2개(리서치) | Core 순수 배치 분리(`WeatherFxLayout`·`SightingFxLayout`) 및 58번 보류 7건·클로저 해소, Godot 4.7 음수 너비 반전 실측, `--dev-start-view=medium`·`medium-start` 스모크·`FlipX` 컬링 보강, 방치형·데스크탑 프렌드 리서치 병렬 종합, 358/358·Godot 스모크 5/5·경고 0 |
 | 60 | 12-09 | [동반자 v2 설계 및 Claude Opus 5.5 high 16회차 교차 검토](2026-12-09_동반자-v2-설계-및-claude-opus-high-교차-검토.md) | Gemini(Neon Orchestrator 메인) + Claude(Opus 5.5 high 검토) | 기상 조율기·5채널 ASMR·90분 하루 주기·포모도로 5분 점진 보상·간이 메모/선택지 대화·단편 승객 퀘스트·14종 스탬프·신규 pixelfx 설계(`COMPANION_V2_TECH.md` v0.2), Claude 16회차 검토 28건(높음 5·중간 13·낮음 10) 전수 처리(반영 25·오너 결정 3) 및 대본 검토·`Opus 5.5 high` 규칙 반영 |
+| 61 | 12-09 | [동반자 v2 단위 ① 구현 · Gemini 대사 · Claude 17회차 대사 검토](2026-12-09_동반자-v2-단위1-메모-선택지-대화-스탬프.md) | Claude(Opus 5.5 메인 + Opus 5.5 high 구현 워커 + Opus 검토 서브 에이전트) + Gemini(Neon Medium 대사 워커) | 세이브 v3 선행 정의·간이 메모·포그라운드/IME·선택지 대화·평생 통계·스탬프 14종(개방 9), 대사 12+14종 Gemini 작성, Claude 17회차 29건(높음 4·중간 13·낮음 12) 전부 반영(코드 1건 포함), 데이터 17·시뮬레이션 444·Godot 6 PASS |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

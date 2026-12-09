@@ -19,7 +19,9 @@ public partial class Main
     private void UpdateChatPrompt(float dt)
     {
         if (dt <= 0f || _session is null) return;
-        bool paused = _cutscene.IsActive || _bubble.IsOpen || _bubble.IsCasualOpen || _girlChat.Entries.Count == 0;
+        // 집중·휴식 중에는 말을 걸지 않는다(집중 방해 방지, start_focus 선택지가 헛도는 것도 막는다).
+        bool paused = _cutscene.IsActive || _bubble.IsOpen || _bubble.IsCasualOpen || _girlChat.Entries.Count == 0
+            || _session.FocusTimer.State != FocusTimerState.Idle;
         _chatPrompt.Update(dt, paused, _girlChat, BuildGirlChatContext, _session.TodoItems);
     }
 
@@ -61,6 +63,11 @@ public partial class Main
                     int rest = _session.CompanionSettings.FocusBreakMinutes;
                     _session.FocusTimer.StartFocus(DateTimeOffset.UtcNow, work, rest);
                     ShowStatusToast($"집중 주행 시작 ({work}분 집중 / {rest}분 휴식)", now, 3.0);
+                }
+                else
+                {
+                    // 알림이 집중 시작 전에 대기했다가 집중 중에 열린 경우.
+                    ShowStatusToast("이미 집중 주행 중입니다.", now, 3.0);
                 }
                 break;
             case "complete_task":
