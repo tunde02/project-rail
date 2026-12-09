@@ -575,3 +575,30 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 - 수정 후 `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-202031.log` — ① 데이터 **17/17** + ② 시뮬레이션 **494/494** = **511**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
 - `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-202052.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
 - **남은 오너 실기 (`owner-check`)**: ① 임시 환경음 3종(`asmr_firebox_loop.wav`, `asmr_clocktower_loop.wav`, `asmr_night_wind_loop.wav`)·냉각 정차음(`sfx_weather_tuner_cool.wav`) 음질과 루프 이음새 청취, ② 720p·125% 기상 조율 탭 스크롤·사운드 믹서 조작감, ③ 60초 예열 → 냉각 정차·해제 체감, ④ 90분 하루 주기 색온도 흐름, ⑤ 0구간 재가동 주기(`1~1.5h` vs `~8h` 의도) 확인.
+
+## 16. 단위 ③ 구현 결과 · Claude 대사 교차 검토 18회차 · Gemini 구현 검토 12회차 (2026-12-09)
+
+### 16.1 구현 범위와 커밋
+- 워커 브랜치 `tunde02/companion-v2-unit3` 3커밋(`9fc5224` 코어, `e083470` UI, `7bcd6c5` 데이터·테스트·보고서)을 `main`에 `--no-ff` 병합(`ee40b64`)한 뒤, 정식 12종 대사 확정 및 Gemini 교차 검토 12회차 수정(`32c0497`)까지 마쳤다.
+- **코어·카탈로그·스탬프**: `QuestModels.cs`, `PassengerQuestCatalog.cs`, `PassengerQuestEngine.cs`, `GameSession.Quest.cs` 추가 및 `LifetimeStatsTracker.cs`·`TrainSimulation.WeatherTuner.cs`·`GameSession.WeatherTuner.cs` 연동. 5유형(`Keystrokes`·`FocusSession`·`DeliverResource`·`ListenStory`·`WitnessWeather`), `D-V2-1` A안(진행 목록 무제한·동종 선두 1건 누적), `DeliverResource` 연료 보상 금지(`CoinsMinutes == 0 && FuelRatio == 0`), `MilestoneCatalog.cs` `GateQuest`(`quest_1`·`quest_5` 개방 → 스탬프 총 **12/14** 개방).
+- **UI·4슬롯 도킹·3뷰 배지·이야기 완독**: `QuestPopupPanel.tscn`/`.cs`(카드 정렬 `완료 가능 → 제안 → 진행 중`, 좁은 높이 `< 220dp` 설명 툴팁 접힘, 4종 툴팁/안내), `Main.Quest.cs` + `Main.Todo.cs`(`ComputeRightDockLayout` 공용화·4슬롯 상호 배타 중재), 3뷰 배지(`ExpandedShell`·`MediumOverlay`·`MiniTabPanel`), `DialogueBubble` `CasualSourceId` 기반 `[승객 의뢰]` 태그·완독 판정(`Main.Narrative.cs`·`DialogueBubblePanel.cs`), `Main.DevCompanion.cs` `--dev-ui=quest-popup|quest-popup-expanded|quest-story|quest-medium|quest-mini` 추가.
+
+### 16.2 설계 대비 보완·스스로 정한 사항
+- **비납품 동종 선두 키 세분화**: `WitnessWeather`는 서로 다른 기상 의뢰(예: 여우비·반딧불·별똥별)가 서로를 막지 않도록 `(QuestKind, WeatherKind)`별로 선두를 판정한다.
+- **포커스 의뢰 판정**: 집중 의뢰(`FocusSession`)는 5분 이상 세션과 95% 실경과 검증을 통과해야 진행으로 인정한다.
+- **UI 통일 및 800줄 상한**: 여는 버튼 표기는 메모 버튼과 통일해 대괄호 없이(`의뢰 N ●`) 두었고, `Main.Menus.cs`는 3줄만 추가해 789줄(상한 800줄 이내)을 유지했다.
+
+### 16.3 Claude 대사 교차 검토 18회차 (`claude_review.md`) 및 정식 12종 확정
+- Gemini가 작성한 정식 초안 `docs/ai-log/assets/companion-v2-unit3-dialogue/quests_draft.json` 12종을 Claude Opus 5.5 high 읽기 전용 워커(`ctx_8859c67b458a`)가 `COMPANION_V2_TECH`·`GDD 5.3`·`story_ch0`·`milestones`·`girl_chat`·`EconomyRules`와 대조해 **14건(높음 1 · 중간 7 · 낮음 6)**을 보고했고, 14건 전부 반영해 `quests_final.json` → `game/data/passenger_quests.json`으로 확정했다(`[초안]` 0건).
+- **높음 1건**: `TankCapacity = 120 * LoadMultiplier`가 객차 하중에 비례해 선실 1칸만 늘어도(`L = 1.04`) 탱크 용량이 124.8이 되면서 `fuelRatio: 0.10`의 연료 가치가 32.45코인으로 올라 부등식(`maxRewardCoins < minDeliverCoins`)이 깨졌다. 이를 근거로 카탈로그(`PassengerQuestCatalog`)·워커 보충 지시(`ctx_7578c7513330`)·정식 데이터(`q_deliver_fuel_gears`/`q_deliver_fuel_coins` 고정 금화 교체)에서 납품 의뢰 연료 보상을 원천 금지했다.
+- **중간 7건·낮음 6건**: 식자공 연료 비율(15%→25%, GDD 6.3절 20~40%)·이중 보상 정리, 길버트/오토 말씨 통일, 3~6구간 모순 지명("고가선")·해금 후 종탑 광장 전제 수정, `ListenStory` 3인칭 설명→화자 대사 통일, 질문/답변 호응 맞춤, 길이/부등식 여유(0.2)·문장 59자 다듬기까지 모두 반영해 `total=12 errs=0`을 확인했다.
+
+### 16.4 Gemini 교차 검토 12회차 (3건 전부 반영, `32c0497`)
+- **#1 (중간) — 일반 바(`NormalBar`) 팝업 뒤 여는 버튼 비침**: `quest-popup_1080p_100.png`·`quest-popup_720p_125.png`에서 팝업(`y=6dp`)이 여는 버튼(`y=10dp`)을 덮어 반투명 헤더 뒤로 버튼 글자가 비쳤다. `Main.Todo.cs` `ComputeRightDockLayout`에서 `_state == DockState.Docked`일 때 우측 도킹 팝업(`_todoPanel`·`_questPanel`·`_soundPanel`) 중 하나라도 열리면 `showOpenButton`을 끄도록 고치고 6장을 재캡처해 해소를 확인했다.
+- **#2 (중간) — 완료 토스트 소액 금화 `금화 +0` · 만충 시 연료 보상 생략**: `Main.Quest.cs` `OnQuestCompleted`에서 `Coins > 0`가 소수점에서 `금화 +0`으로 출력되고 `FuelRatio > 0`인데 탱크가 가득 차면 연료 문구가 빠지던 점을 `Coins >= 0.5` (`:N0`), `FuelAdded >= 0.05` else `FuelRatio > 0` → `"연료 탱크 가득"`, `Gears >= 0.05` 분기로 보완했다.
+- **#3 (낮음) — `MediumOverlay._ExitTree` 스타일 해제 누락**: `_questBadgeStyle`·`_questBadgeHoverStyle` `Dispose()`와 `null` 초기화를 추가했다.
+
+### 16.5 검증 결과 및 남은 오너 실기·열린 의문
+- 수정 후 `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-211155.log` — ① 데이터 **19/19** + ② 시뮬레이션 **518/518** (`PassengerQuestTests` 26건 포함, `MilestoneTests` 스탬프 12종) = **537**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
+- `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-211210.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
+- **남은 오너 실기(`owner-check`) 및 열린 의문**: ① 실제 마우스 조작(수락·거절·완료, 3뷰 배지 클릭, 접힌 카드 툴팁)과 이야기 4줄 완독 → 완료 토스트 흐름, ② 실제 720p 모니터 가독성, ③ *(열린 의문)* 같은 유형 대기 의뢰(`Active` 2번째 이후)의 기한도 흐르게 둘지 일시정지할지, ④ *(열린 의문)* 확장 5탭(차량 내부 등)에서는 기상 감상 시간(`WitnessWeather`) 누적을 멈추는 현재 방식이 맞는지.
