@@ -25,7 +25,7 @@ public partial class Main
         {
             _weatherDirector.RestoreTunedWeather(kind, _session.TunedWeatherRemainingSec);
             // 저장에서 이어 연 조율 기상은 새 조율이 아니므로 풍경 대기를 다시 줄이지 않는다.
-            _rareSightingDirector.MarkTunedWeatherRestored();
+            _rareSightingDirector.MarkTunedWeatherRestored(kind);
         }
         _session.AttachSightingScripts(LoadSightingScripts());
     }
@@ -53,12 +53,14 @@ public partial class Main
     /// 풍경을 처음 수집했을 때 관찰 대화를 한 번 기록하고, 말풍선을 열 수 있으면 [관찰] 대화로 연다.
     /// 열지 못했어도 본 것으로 기록해 도감 상세에서 읽게 한다. 대화를 열었으면 true.
     /// </summary>
-    private bool TryPlaySightingObservationScript(PostcardDefinition postcard, double now)
+    private bool TryPlaySightingObservationScript(PostcardDefinition postcard, bool fromUserClick)
     {
         var script = _session.SightingScripts.FindByPostcardId(postcard.Id);
         if (script is null || _session.HasObservedSightingScript(script.Id)) return false;
         _session.MarkSightingScriptObserved(script.Id);
-        if (_isTextInputFocused || _bubble.IsOpen || _bubble.IsCasualOpen || _cutscene.IsActive
+        bool rightPopupOpen = (_soundPanel?.IsOpen ?? false) || (_todoPanel?.IsOpen ?? false) || (_questPanel?.IsOpen ?? false);
+        if (_isTextInputFocused || (!fromUserClick && rightPopupOpen)
+            || _bubble.IsOpen || _bubble.IsCasualOpen || _cutscene.IsActive
             || _state is DockState.Collapsed or DockState.Medium)
             return false;
 
@@ -88,7 +90,7 @@ public partial class Main
     private void OnWeatherTunerTriggered(WeatherKind kind)
     {
         _weatherDirector.ForceWeather(kind, WeatherTunerCatalog.DurationSeconds, isTunedByPlayer: true);
-        _rareSightingDirector.OnPlayerWeatherTuned(_rng);
+        _rareSightingDirector.OnPlayerWeatherTuned(kind, _rng);
         // 냉각 정차로 열린 경우는 OnWeatherTunerStalled가 안내한다(역 도착·종료 확정만 여기서 안내).
         if (Sim.CurrentStallReason == StallReason.WeatherTuner) return;
         string name = WeatherNameOf(kind);

@@ -4,238 +4,243 @@
     {
       "id": "obs_airship_fleet",
       "postcardId": "postcard_airship_fleet",
-      "title": "관찰: 황동 비행선 편대",
+      "title": "황동 비행선 3척 편대",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 선생님, 비행선이 세 척이나 나란히 가요!"
-        },
-        {
-          "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 편대 비행이군. 기낭 압력을 맞추느라 조종사들 진땀 꽤나 빼겠어."
-        },
-        {
-          "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 맨 앞 배만 깃발이 달랐어요. 대장 배일까요?"
+          "text": "선생님, 잠깐 고개 들어 보세요! 깃발 단 비행선 세 척이 나란히 떠 가요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 눈이 좋군. 저런 건 그냥 기억해 둬. 오늘 하늘의 기록이니까."
+          "text": "프로펠러 회전수도 맞춰 뒀군. 세 척이 바람을 가르며 간격을 유지하는 솜씨가 꽤 정교해."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "혼자 떠다니는 배만 보다가 저렇게 나란히 가는 모습을 보니 꼭 하늘 위 행진 같아요!"
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "……찻잔은 다 식었군. 그래도 저런 비행 편대라면 잠깐 손 놓고 볼 만해."
         }
       ]
     },
     {
       "id": "obs_sunset_birds",
       "postcardId": "postcard_sunset_birds",
-      "title": "관찰: 노을빛 철새 떼",
+      "title": "노을빛 철새 떼",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 철새들이 V자로 날아요! 맨 앞 새가 길잡이예요?"
+          "text": "창밖을 보세요! 철새 무리가 V자 대열을 지어 차창 너머를 스쳐 지나가고 있어요."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "날개 끝에 하늘빛이 얇게 걸려서 반짝여요. 바람을 타는 모습이 참 가볍네요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 앞자리는 돌아가며 맡지. 바람을 제일 많이 받는 자리니까."
+          "text": "선두 한 마리가 바람을 가르면 뒤쪽 무리가 힘을 아끼는 구조지. 자연의 공기역학이군."
         },
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 우리 열차도 바람을 가르며 달리니까, 같은 처지네요."
+          "mood": "smile",
+          "text": "우리도 저 새들처럼 긴 선로 위를 서로 기대며 나아가는 기분이에요."
         }
       ]
     },
     {
       "id": "obs_clocktower_fireworks",
       "postcardId": "postcard_clocktower_fireworks",
-      "title": "관찰: 시계탑 너머 불꽃",
+      "title": "시계탑 너머 불꽃놀이",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 시계탑 위로 불꽃이 피었어요! 소리가 한 박자 늦게 와요."
-        },
-        {
-          "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 빛이 소리보다 빠르니까. ……박자 세는 건 그만둬, 계산만 틀린다."
-        },
-        {
-          "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 그래도 하나, 둘, 셋 하고 기다리는 게 재미있는걸요."
+          "text": "어머, 저 멀리 시계탑 위로 불꽃이 피어올랐어요! 창유리에 금빛이랑 파란빛이 번져요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] ……뭐, 그런 재미라면 말리지 않지."
+          "text": "거리가 꽤 돼서 폭음은 안 들리는군. 조용한 객실에서 불빛만 보는 것도 나쁘지 않아."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "소리 없이 빛만 번졌다 사라지니까, 창밖에 커다란 그림책이 한 장씩 넘어가는 것 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "cynical",
+          "text": "저렇게 화약을 아낌없이 쏘아 올리다니, 도시 쪽도 제법 한가한가 보군."
         }
       ]
     },
     {
       "id": "obs_express_pass",
       "postcardId": "postcard_express_pass",
-      "title": "관찰: 반대편 급행열차",
+      "title": "반대편 급행열차 교차",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 방금 반대편으로 특급열차가 휙 지나갔어요!"
+          "text": "와, 맞은편 선로로 남색 특급열차가 스쳐 지나갔어요! 증기 꼬리가 길게 남았네요."
         },
         {
           "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 저 속도면 보일러를 꽤 몰아붙였군. 정비공 고생깨나 하겠어."
+          "mood": "warm",
+          "text": "유선형 덮개에 황동 띠를 둘렀더군. 꽤 고속으로 달리는 원거리 급행 편성이야."
         },
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 창가에 누가 손을 흔들었어요. 저도 흔들어 줄걸 그랬나 봐요."
+          "mood": "smile",
+          "text": "짧은 순간이었는데도 창문 불빛 사이로 승객들이 앉아 있는 모습이 얼핏 보였어요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "이 넓은 선로 위에 우리만 있는 건 아니라는 증거지. 자, 우리도 우리 길을 가자고."
         }
       ]
     },
     {
       "id": "obs_airship_fleet_gold",
       "postcardId": "postcard_airship_fleet_gold",
-      "title": "관찰: 황금 축전 비행선",
+      "title": "황금 축전 비행선 편대",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 선생님, 비행선이 전부 금빛이에요! 왈츠랑 박자가 맞아요."
-        },
-        {
-          "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 축전 도장이군. 저 금박은 저녁 볕을 받아야만 저렇게 번쩍여."
+          "text": "선생님! 황혼 하늘을 가로질러 온몸이 금빛인 축전 비행선 편대가 지나가요!"
         },
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 그럼 이 시간, 이 노래일 때만 볼 수 있는 거예요?"
+          "mood": "smile",
+          "text": "마침 오르골에서 흐르는 「황혼의 왈츠」 박자에 맞춰 등불들이 일렁이는 것 같아요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 운이 좋았던 거지. 오르골을 튼 네 덕도 조금은 있고."
+          "text": "기낭을 통째로 금박으로 입히고 축전 깃발까지 달았군. 이런 황혼에 마주치다니 운이 좋아."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "오르골 선율까지 딱 맞아떨어졌어. 엽서첩에서 제일 화려한 한 장이 되겠군."
         }
       ]
     },
     {
       "id": "obs_sunset_birds_frost",
       "postcardId": "postcard_sunset_birds_frost",
-      "title": "관찰: 서리날개 백조",
+      "title": "서리날개 백조 무리",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 새들 날개 끝에 서리가 앉았어요. 은빛으로 반짝여요!"
+          "text": "은빛 서리눈 사이로 하얀 날개를 펼친 백조 무리가 지나가요! 꼭 눈보라를 타고 온 손님 같아요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 서리눈 속을 뚫고 온 거다. 깃털이 얼지 않게 계속 날갯짓하지."
+          "text": "평소 보던 철새와는 깃털 빛깔부터 다르군. 서리눈이 내리는 찬 기류를 타고 이동하는 종인가."
         },
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 추운데도 대열이 하나도 안 흐트러졌어요."
+          "mood": "smile",
+          "text": "눈송이 사이를 미끄러지듯 날아가는 모습이 꼭 유리 세공품이 살아 움직이는 것 같아요."
         },
         {
           "speaker": "scientist",
           "mood": "cynical",
-          "text": "[초안] 흐트러지면 다 같이 고생이니까. ……우리 객실도 좀 본받았으면."
+          "text": "찬 기운이 차창까지 스며드는군. ……다 지나갈 때까지만 보고 객실 온기 좀 올려 두지."
         }
       ]
     },
     {
       "id": "obs_clocktower_fireworks_ether",
       "postcardId": "postcard_clocktower_fireworks_ether",
-      "title": "관찰: 에테르 성운 불꽃",
+      "title": "에테르 성운 불꽃놀이",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 불꽃 색이 처음 보는 보라랑 청록이에요!"
-        },
-        {
-          "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 별똥별이 에테르를 흩뿌린 밤이라 화약이 다르게 타는 거다."
-        },
-        {
-          "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 오르골 자장가가 흐를 때만 이런 색이 나오는 걸까요?"
+          "text": "별똥별이 떨어지는 밤하늘에 보랏빛이랑 청록빛 성운 같은 불꽃이 터졌어요!"
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 글쎄. 그건 네가 다음 밤에 직접 확인해 봐."
+          "text": "보통 화약이 아니야. 에테르 결정을 섞었군. 그래서 빛깔이 성운처럼 번지는 거지."
+        },
+        {
+          "speaker": "girl",
+          "mood": "smile",
+          "text": "「별밤의 선로」 오르골 소리에 맞춰 별똥별이랑 불꽃이 같이 춤추는 밤이에요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "별밤 오르골에 에테르 불꽃까지 겹치다니, 평생 한 번 볼까 말까 한 밤이군."
         }
       ]
     },
     {
       "id": "obs_express_pass_midnight",
       "postcardId": "postcard_express_pass_midnight",
-      "title": "관찰: 심야 유령 특급",
+      "title": "심야 유령 특급 교차",
       "lines": [
         {
           "speaker": "girl",
           "mood": "neutral",
-          "text": "[초안] 방금 그 열차, 창문 불빛이 청록색이었어요."
+          "text": "선생님…… 방금 맞은편 선로로 푸른 전조등을 켠 열차가 소리 없이 스쳐 지나갔어요."
         },
         {
           "speaker": "scientist",
           "mood": "cynical",
-          "text": "[초안] 시간표에 없는 편성이군. 안개 낀 밤엔 별게 다 달리지."
+          "text": "그 편성, 시간표엔 없을 텐데. 남보라 차체에 은빛 띠, 창문 불빛까지 창백한 청록색이었어."
         },
         {
           "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 무섭진 않았어요. 기적 소리가 꼭 인사 같았거든요."
+          "mood": "smile",
+          "text": "촉촉한 밤공기 속에 푸른 증기만 살짝 남기고 사라졌어요. 꼭 전설 속 심야 특급 같았어요."
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] ……그래. 밤 선로에도 동료는 있는 법이지."
+          "text": "궂은 밤공기 탓에 헛것을 본 건 아닐 테지. 기록해 두면 나중에 좋은 이야깃거리가 되겠군."
         }
       ]
     },
     {
       "id": "obs_ether_aurora",
       "postcardId": "postcard_ether_aurora",
-      "title": "관찰: 에테르 오로라",
+      "title": "에테르 오로라 커튼",
       "lines": [
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 하늘에 빛 커튼이 걸렸어요! 초록에서 보라로 물결쳐요."
+          "text": "선생님, 밤하늘 전체를 덮는 초록빛이랑 보랏빛 장막이 물결치고 있어요!"
         },
         {
           "speaker": "scientist",
           "mood": "warm",
-          "text": "[초안] 에테르가 짙게 가라앉은 밤에만 보이는 빛이다."
-        },
-        {
-          "speaker": "girl",
-          "mood": "neutral",
-          "text": "[초안] 커튼 너머에 다른 하늘이 있을 것만 같아요."
-        },
-        {
-          "speaker": "scientist",
-          "mood": "cynical",
-          "text": "[초안] 있을지도 모르지. ……그러니까 차 식기 전에 실컷 봐 둬."
+          "text": "상층 대기의 에테르 입자가 차가운 밤하늘에서 빛을 내는 현상이야. 오로라 커튼이로군."
         },
         {
           "speaker": "girl",
           "mood": "smile",
-          "text": "[초안] 네! 오늘 밤은 창가 자리 양보 안 할 거예요."
+          "text": "커튼 자락이 천천히 흔들릴 때마다 객실 천장까지 은은하게 물드는 것 같아요."
+        },
+        {
+          "speaker": "scientist",
+          "mood": "warm",
+          "text": "이런 하늘이라면 밤샘 작업도 나쁘지 않군. 눈에 잘 담아 둬."
         }
       ]
     }

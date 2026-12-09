@@ -41,6 +41,7 @@ public sealed class RareSightingDirector
 
     private double _cooldownSec;
     private bool _tunedEdgeConsumed;
+    private WeatherKind? _consumedTunedKind;
     private double _elapsedSec;
     private double _visibleExposedSec;
     private bool _collectedThisPass;
@@ -74,16 +75,31 @@ public sealed class RareSightingDirector
         return true;
     }
 
+    /// <summary>플레이어가 기상을 새로 조율하거나 다른 조율 기상으로 바꾼 순간 한 번만 남은 대기를 5~12분 이하로 줄인다.</summary>
+    public void OnPlayerWeatherTuned(WeatherKind kind, Random? rng = null)
+    {
+        if (kind == WeatherKind.Clear) return;
+        if (_tunedEdgeConsumed && (_consumedTunedKind is null || _consumedTunedKind == kind)) return;
+        _cooldownSec = Math.Min(_cooldownSec, RollRange(rng ?? Random.Shared, TunedCooldownMinSec, TunedCooldownMaxSec));
+        _tunedEdgeConsumed = true;
+        _consumedTunedKind = kind;
+    }
+
     /// <summary>플레이어가 기상을 새로 조율한 순간 한 번만 남은 대기를 5~12분 이하로 줄인다.</summary>
     public void OnPlayerWeatherTuned(Random? rng = null)
     {
         if (_tunedEdgeConsumed) return;
         _cooldownSec = Math.Min(_cooldownSec, RollRange(rng ?? Random.Shared, TunedCooldownMinSec, TunedCooldownMaxSec));
         _tunedEdgeConsumed = true;
+        _consumedTunedKind = null;
     }
 
     /// <summary>세이브에서 복원한 조율 기상은 새 조율 에지로 치지 않는다.</summary>
-    public void MarkTunedWeatherRestored() => _tunedEdgeConsumed = true;
+    public void MarkTunedWeatherRestored(WeatherKind kind = WeatherKind.Clear)
+    {
+        _tunedEdgeConsumed = true;
+        _consumedTunedKind = kind == WeatherKind.Clear ? null : kind;
+    }
 
     /// <summary>
     /// 매 프레임 희귀 풍경 진행을 갱신한다.
@@ -106,15 +122,20 @@ public sealed class RareSightingDirector
 
         var random = rng ?? Random.Shared;
 
-        // 조율 에지: 조율 기상이 켜진 첫 프레임에만 쿨다운을 줄이고, 꺼지면 다음 조율을 다시 받는다.
+        // 조율 에지: 조율 기상이 켜진 첫 프레임이나 다른 조율 기상으로 바뀐 순간 한 번만 쿨다운을 줄이고, 꺼지면 다시 장전한다.
         if (ctx.IsWeatherTunedByPlayer && ctx.ActiveWeather != WeatherKind.Clear)
         {
             if (!_tunedEdgeConsumed)
-                OnPlayerWeatherTuned(random);
+                OnPlayerWeatherTuned(ctx.ActiveWeather, random);
+            else if (_consumedTunedKind is null)
+                _consumedTunedKind = ctx.ActiveWeather;
+            else if (_consumedTunedKind != ctx.ActiveWeather)
+                OnPlayerWeatherTuned(ctx.ActiveWeather, random);
         }
         else
         {
             _tunedEdgeConsumed = false;
+            _consumedTunedKind = null;
         }
 
         if (ctx.IsAway || ctx.IsInGarage || ctx.IsCompactOrMinimized)

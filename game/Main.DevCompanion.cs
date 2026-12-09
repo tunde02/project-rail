@@ -193,7 +193,7 @@ public partial class Main
                 _preCutsceneState = null;
                 DrainAllPendingNarrative();
                 if (PostcardCatalog.FindById(PostcardCatalog.EtherAuroraId) is { } aurora && _session.DiscoverPostcard(aurora.Id)
-                    && !TryPlaySightingObservationScript(aurora, _clock.Elapsed.TotalSeconds))
+                    && !TryPlaySightingObservationScript(aurora, fromUserClick: true))
                     GD.PushWarning("dev-ui sighting-obs: 관찰 대화를 열지 못함");
                 break;
             default:

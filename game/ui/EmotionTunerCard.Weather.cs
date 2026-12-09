@@ -81,7 +81,7 @@ public partial class EmotionTunerCard
             {
                 Text = module.DisplayName,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                MouseFilter = MouseFilterEnum.Ignore,
+                MouseFilter = MouseFilterEnum.Pass,
                 ClipText = true,
             };
             var btn = new Button { FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Stop };
@@ -190,8 +190,11 @@ public partial class EmotionTunerCard
             if (view is null) { r.Row.Visible = false; continue; }
             r.Row.Visible = true;
             var m = view.Module;
-            r.Name.Text = view.Unlocked ? $"{m.DisplayName} · {m.WeatherName}" : m.DisplayName;
+            string tip = $"{m.DisplayName} — 기상: {m.WeatherName}";
+            r.Name.Text = m.DisplayName;
+            r.Name.TooltipText = tip;
             r.Name.AddThemeColorOverride("font_color", view.Unlocked ? UiStyle.TextPrimary : UiStyle.TextSecondary);
+            r.Btn.TooltipText = tip;
 
             string label;
             bool enabled;

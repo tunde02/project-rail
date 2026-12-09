@@ -173,6 +173,35 @@ public class RareSightingVariantTests
     }
 
     [Fact]
+    public void TunedEdge_DifferentWeatherShortensAgainButSameWeatherDoesNot()
+    {
+        var d = new RareSightingDirector(new Random(10));
+        double last = -1000.0;
+
+        // 첫 조율(LightRain) 후 풍경이 한 번 지나가며 쿨다운이 35~70분으로 돌아간 상황을 만든다.
+        d.OnPlayerWeatherTuned(WeatherKind.LightRain, new Random(1));
+        Assert.True(d.Update(Ctx(750.0, 1000.0, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(2)));
+        double dur = d.Active!.DurationSeconds;
+        d.Update(Ctx(dur + 1.0, 1000.0 + dur + 1.0, WeatherKind.LightRain, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(3));
+        Assert.False(d.IsActive);
+        double resetCooldown = d.CooldownSeconds;
+        Assert.InRange(resetCooldown, RareSightingDirector.CooldownMinSec, RareSightingDirector.CooldownMaxSec);
+
+        // 같은 LightRain을 다시 걸어도(예: 연장/중복 호출) 쿨다운을 또 줄이지 않는다.
+        d.OnPlayerWeatherTuned(WeatherKind.LightRain, new Random(4));
+        Assert.Equal(resetCooldown, d.CooldownSeconds, 6);
+
+        // 다른 기상(FrostSnow)으로 바꾸면 새 에지로 인정해 300~720초로 한 번 줄인다.
+        d.Update(Ctx(1.0, 2000.0, WeatherKind.FrostSnow, tuned: true, phase: DayPhase.Night), ref last, out _, new Random(5));
+        double shortened = d.CooldownSeconds;
+        Assert.InRange(shortened, 299.0, 720.0);
+
+        // 같은 FrostSnow가 계속 유지되는 동안에는 다시 줄이지 않는다.
+        d.OnPlayerWeatherTuned(WeatherKind.FrostSnow, new Random(6));
+        Assert.Equal(shortened, d.CooldownSeconds, 6);
+    }
+
+    [Fact]
     public void Update_SpawnsVariantFromContextWhenCooldownEnds()
     {
         var d = new RareSightingDirector(new Random(5));

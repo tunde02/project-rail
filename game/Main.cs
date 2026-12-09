@@ -361,7 +361,7 @@ public partial class Main : Node2D
         {
             AudioController.TryPlaySfx("unlock", 0.28f);
             ShowStatusToast($"★ 희귀 풍경 엽서 수집: {autoPostcard.Title} (도감에서 확인)", now, 5.5);
-            TryPlaySightingObservationScript(autoPostcard, now);
+            TryPlaySightingObservationScript(autoPostcard, fromUserClick: false);
         }
 
         _ambientChatterScheduler.Update(

@@ -84,7 +84,7 @@ public partial class Main
                     ShowStatusToast($"★ 희귀 풍경 엽서 수집: {postcard.Title} (도감에서 확인)", now, 5.5);
 
                 // 첫 수집은 3~5줄 관찰 대화를 먼저 열고, 못 열었거나 다시 클릭했으면 1줄 코멘트를 쓴다.
-                bool observed = newlyCollected && TryPlaySightingObservationScript(postcard, now);
+                bool observed = newlyCollected && TryPlaySightingObservationScript(postcard, fromUserClick: true);
                 if (!observed && CanOpenGirlChat && !_bubble.IsCasualOpen)
                 {
                     var line = new DesktopRail.Core.Story.DialogueLine
