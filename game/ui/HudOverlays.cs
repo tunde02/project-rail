@@ -52,6 +52,8 @@ public partial class HudOverlays : Control
         _journalBtn = GetNodeOrNull<Button>("JournalBadgeButton");
         _exteriorReturnBtn = GetNodeOrNull<Button>("ExteriorReturnButton");
         _exteriorTalkBtn = GetNodeOrNull<Button>("ExteriorTalkButton");
+        if (_exteriorTalkBtn is not null)
+            _exteriorTalkBtn.Icon = ArtAssets.LoadIcon("ui_talk");
         _devBtn = GetNodeOrNull<Button>("DevButton");
         _statusBanner = GetNodeOrNull<PanelContainer>("StatusBanner");
         _statusLabel = GetNodeOrNull<Label>("StatusBanner/StatusLabel");
@@ -80,6 +82,7 @@ public partial class HudOverlays : Control
         UnwireButton(_journalBtn, OnJournalPressed);
         UnwireButton(_exteriorReturnBtn, OnExteriorReturnPressed);
         UnwireButton(_exteriorTalkBtn, OnExteriorTalkPressed);
+        if (_exteriorTalkBtn is not null) _exteriorTalkBtn.Icon = null;
         if (_devBtn is not null)
         {
             _devBtn.Pressed -= OnDevPressed;
@@ -153,6 +156,11 @@ public partial class HudOverlays : Control
         _returnHoverStyle = MakeBox(new Color(0.20f, 0.17f, 0.26f, 0.96f), UiStyle.BrassBright, b1);
         ApplyBtnTheme(_exteriorReturnBtn, _returnStyle, _returnHoverStyle, UiStyle.TextPrimary, fs);
         ApplyBtnTheme(_exteriorTalkBtn, _returnStyle, _returnHoverStyle, UiStyle.TextPrimary, fs);
+        if (_exteriorTalkBtn is not null)
+        {
+            _exteriorTalkBtn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(MathF.Max(12f, 14f * scale)));
+            _exteriorTalkBtn.AddThemeConstantOverride("h_separation", Math.Max(2, Mathf.RoundToInt(4f * scale)));
+        }
 
         _devStyle = MakeBox(new Color(0.24f, 0.14f, 0.08f, 0.94f), UiStyle.AlertAmber, b1);
         _devHoverStyle = MakeBox(new Color(0.34f, 0.20f, 0.10f, 0.98f), UiStyle.BrassBright, b1);
@@ -294,7 +302,7 @@ public partial class HudOverlays : Control
                 _exteriorTalkBtn.Size = exteriorTalkRect.Size;
                 _exteriorTalkBtn.Modulate = new Color(1f, 1f, 1f, exteriorReturnAlpha);
                 _exteriorTalkBtn.Disabled = !canTalk;
-                _exteriorTalkBtn.Text = _talkPromptPending ? "💬 대화 ●" : "💬 대화";
+                _exteriorTalkBtn.Text = _talkPromptPending ? "대화 ●" : "대화";
             }
         }
 

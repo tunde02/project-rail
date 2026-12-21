@@ -81,7 +81,7 @@ public partial class ExpandedShell : Control
         _talkBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TalkButton");
         _memoBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/MemoButton");
         _questBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/QuestButton");
-        _talkIcon = ArtAssets.LoadIcon("art_girl_clockwork");
+        _talkIcon = ArtAssets.LoadIcon("ui_talk");
         _stayBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/StayButton");
         _exteriorBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/ExteriorButton");
         _closeBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/CloseButton");

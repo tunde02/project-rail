@@ -117,8 +117,8 @@ public partial class TodoPopupPanel : Control
         ApplyScale(1f);
     }
 
-    /// <summary>메모 아이콘. 전용 도트 아이콘이 생기기 전까지 기존 편지 묶음 아이콘을 쓴다.</summary>
-    public const string MemoIconName = "mat_joy_letter";
+    /// <summary>메모 전용 도트 아이콘(ui_memo.png).</summary>
+    public const string MemoIconName = "ui_memo";
 
     public override void _ExitTree()
     {

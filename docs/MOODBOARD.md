@@ -54,8 +54,7 @@
 - **확정 전신 소녀 단독 원본**: [안경 있음 (`char_3_girl_v3j_glasses.jpg`)](./moodboard/char_3_girl_v3j_glasses.jpg) · [안경 없음 (`char_3_girl_v3j_noglasses.jpg`)](./moodboard/char_3_girl_v3j_noglasses.jpg)
 - **남은 과제**:
   - 실제 스프라이트를 만들 때 과학자(도트 약 `3px`)와 소녀(약 `2.5px`)를 같은 격자로 다시 찍어야 한다.
-  - 소녀 안경을 켜고 끄는 게임 옵션을 검토한다(오너 아이디어).
-  - 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 확정된 v3 인물과 칸별 차체 색으로 재생성한다.
+  - 5절의 열차 내부 시안들은 v1 인물로 그려져 있어 확정된 v3 인물과 칸별 차체 색으로 재생성한다([INTERIOR_ART_PROMPTS.md](INTERIOR_ART_PROMPTS.md)).
 - **이전 시안** (참고·비교용 보관):
   - `char_1_scientist_girl.jpg` (v1): 중년 과학자의 고글·가죽 코트가 조종사처럼 보임.
   - `char_2_scientist_girl.jpg` (v2): 과학자의 위로 솟구친 삐죽머리·청록 끝머리가 닥터스톤 센쿠와 너무 닮음.
