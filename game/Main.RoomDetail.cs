@@ -1,3 +1,4 @@
+using System;
 using DesktopRail.Core;
 using Godot;
 
@@ -86,6 +87,9 @@ public partial class Main
         Vector2 overlaySize = IsFixedCanvasActive
             ? new Vector2(_osWinSize.X, _osWinSize.Y)
             : new Vector2(_winSize.X, _winSize.Y);
-        _roomDetailOverlay.UpdateState(overlayPos, overlaySize, _scale, Sim);
+        float visibleWorldH = IsFixedCanvasActive
+            ? MathF.Max(1f, _revealAnim.CurrentHeight)
+            : overlaySize.Y;
+        _roomDetailOverlay.UpdateState(overlayPos, overlaySize, visibleWorldH, _scale, Sim);
     }
 }

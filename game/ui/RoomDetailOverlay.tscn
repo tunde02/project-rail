@@ -14,6 +14,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+color = Color(0, 0, 0, 0)
+
+[node name="DimRect" type="ColorRect" parent="."]
+mouse_filter = 2
 color = Color(0.03, 0.02, 0.05, 0.62)
 
 [node name="Card" type="PanelContainer" parent="."]

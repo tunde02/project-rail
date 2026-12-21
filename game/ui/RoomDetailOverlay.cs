@@ -25,6 +25,7 @@ public partial class RoomDetailOverlay : Control
     };
 
     private ColorRect? _backdrop;
+    private ColorRect? _dimRect;
     private PanelContainer? _card;
     private MarginContainer? _margin;
     private VBoxContainer? _vbox;
@@ -59,6 +60,7 @@ public partial class RoomDetailOverlay : Control
     public override void _Ready()
     {
         _backdrop = GetNodeOrNull<ColorRect>("Backdrop");
+        _dimRect = GetNodeOrNull<ColorRect>("DimRect");
         _card = GetNodeOrNull<PanelContainer>("Card");
         _margin = GetNodeOrNull<MarginContainer>("Card/Margin");
         _vbox = GetNodeOrNull<VBoxContainer>("Card/Margin/VBox");
@@ -190,7 +192,7 @@ public partial class RoomDetailOverlay : Control
         }
     }
 
-    public void UpdateState(Vector2 overlayPos, Vector2 overlaySize, float scale, TrainSimulation sim)
+    public void UpdateState(Vector2 overlayPos, Vector2 overlaySize, float visibleWorldHeight, float scale, TrainSimulation sim)
     {
         if (!_isOpen)
         {
@@ -201,6 +203,16 @@ public partial class RoomDetailOverlay : Control
         Visible = true;
         Position = overlayPos;
         Size = overlaySize;
+
+        // 실제 게임 화면(visibleWorldHeight)만 어둡게 덮어, 일반 뷰/낮은 확장 뷰에서
+        // 바깥 투명 바탕화면 영역에 어두운 사각형이 뜨지 않게 한다.
+        if (_dimRect is not null)
+        {
+            float clampedH = Mathf.Clamp(visibleWorldHeight, 0f, overlaySize.Y);
+            _dimRect.Position = new Vector2(0f, overlaySize.Y - clampedH);
+            _dimRect.Size = new Vector2(overlaySize.X, clampedH);
+            _dimRect.Visible = clampedH > 1f;
+        }
 
         if (Mathf.Abs(scale - _lastScale) > 0.01f)
         {

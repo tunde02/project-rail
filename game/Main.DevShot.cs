@@ -173,9 +173,12 @@ public partial class Main
                         _cutscene.DevJumpToLine(climax.Lines.Count - 1);
                     }
                 }
-                else if (_devShot is "room" or "room-workshop" or "room-inn" or "room-fuel" or "room-engine")
+                else if (_devShot is "room" or "room-normal" or "room-workshop" or "room-inn" or "room-fuel" or "room-engine")
                 {
-                    SwitchToInteriorView();
+                    if (_devShot == "room-normal")
+                        SwitchToNormalBar();
+                    else
+                        SwitchToInteriorView();
                     var z = _devShot switch
                     {
                         "room-inn" => DesktopRail.Core.ZoneType.Inn,
