@@ -8,9 +8,19 @@ focus_mode = 0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="FramePanel" type="PanelContainer" parent="."]
+[node name="Backdrop" type="ColorRect" parent="."]
+focus_mode = 0
+mouse_filter = 0
+color = Color(0, 0, 0, 0)
+
+[node name="DimRect" type="ColorRect" parent="."]
 focus_mode = 0
 mouse_filter = 2
+color = Color(0.03, 0.02, 0.05, 0.62)
+
+[node name="FramePanel" type="PanelContainer" parent="."]
+focus_mode = 0
+mouse_filter = 0
 
 [node name="HeaderBar" type="PanelContainer" parent="."]
 focus_mode = 0
@@ -20,17 +30,17 @@ mouse_filter = 0
 layout_mode = 2
 mouse_filter = 2
 
-[node name="TabInterior" type="Button" parent="HeaderBar/HeaderHBox"]
+[node name="TabTrain" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-text = "구역 상세"
+text = "열차"
 
-[node name="TabJournal" type="Button" parent="HeaderBar/HeaderHBox"]
+[node name="TabResource" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-text = "일지"
+text = "자원"
 
 [node name="TabCrew" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
@@ -38,23 +48,18 @@ focus_mode = 0
 mouse_filter = 0
 text = "승무원"
 
-[node name="TabResource" type="Button" parent="HeaderBar/HeaderHBox"]
+[node name="TabRecords" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-text = "자원 효율"
-
-[node name="TabCodex" type="Button" parent="HeaderBar/HeaderHBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "도감"
+text = "기록"
 
 [node name="SummaryLabel" type="Label" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 clip_text = true
+horizontal_alignment = 2
 text = ""
 
 [node name="DevSpacer" type="Control" parent="HeaderBar/HeaderHBox"]
@@ -62,42 +67,38 @@ visible = false
 layout_mode = 2
 mouse_filter = 2
 
-[node name="TalkButton" type="Button" parent="HeaderBar/HeaderHBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "대화"
-
-[node name="QuestButton" type="Button" parent="HeaderBar/HeaderHBox"]
-visible = false
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "의뢰"
-
-[node name="MemoButton" type="Button" parent="HeaderBar/HeaderHBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "메모"
-
-[node name="StayButton" type="Button" parent="HeaderBar/HeaderHBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "머무르기"
-
-[node name="ExteriorButton" type="Button" parent="HeaderBar/HeaderHBox"]
-layout_mode = 2
-focus_mode = 0
-mouse_filter = 0
-text = "외부 뷰"
-
 [node name="CloseButton" type="Button" parent="HeaderBar/HeaderHBox"]
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-text = "▼"
+text = "✕"
+
+[node name="SubTabBar" type="PanelContainer" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+
+[node name="SubTabHBox" type="HBoxContainer" parent="SubTabBar"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SubJournal" type="Button" parent="SubTabBar/SubTabHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "일지"
+
+[node name="SubCodex" type="Button" parent="SubTabBar/SubTabHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "도감"
+
+[node name="SubStamp" type="Button" parent="SubTabBar/SubTabHBox"]
+layout_mode = 2
+focus_mode = 0
+mouse_filter = 0
+text = "스탬프"
 
 [node name="ErrorStrip" type="PanelContainer" parent="."]
 visible = false

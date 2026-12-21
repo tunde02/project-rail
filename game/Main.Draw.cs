@@ -29,11 +29,38 @@ public partial class Main
     }
 
     private WorldCanvasControl? _worldCanvas;
+    private WorldCanvasControl? _interiorCanvasHost;
 
     private void SetupWorldCanvas()
     {
         _worldCanvas = new WorldCanvasControl(OnWorldCanvasDraw);
         AddChild(_worldCanvas);
+    }
+
+    private void SetupInteriorCanvasHost()
+    {
+        if (_controlLayer is null || _interiorCanvasHost is not null) return;
+        _interiorCanvasHost = new WorldCanvasControl(OnInteriorCanvasDraw)
+        {
+            Name = "InteriorCanvasHost",
+            ClipContents = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _controlLayer.AddChild(_interiorCanvasHost);
+    }
+
+    private void OnInteriorCanvasDraw(CanvasItem canvas)
+    {
+        if (_cutscene.IsActive || _state != DockState.Expanded || _view != ActiveView.InteriorView || _expandedRect.Size.X <= 1f)
+            return;
+        double now = _clock.Elapsed.TotalSeconds;
+        var bodyRect = new Rect2(
+            _expandedRect.Position.X + Px(2),
+            _expandedContentRect.Position.Y - Px(2),
+            Mathf.Max(0f, _expandedRect.Size.X - Px(4)),
+            Mathf.Max(0f, _expandedRect.End.Y - _expandedContentRect.Position.Y));
+        canvas.DrawRect(bodyRect, UiStyle.PanelBg);
+        _interior.Draw(canvas, _expandedContentRect, Sim, _buffs, now, _scale);
     }
 
     public override void _Draw()
@@ -44,6 +71,7 @@ public partial class Main
     private void QueueWorldRedraw()
     {
         _worldCanvas?.QueueRedraw();
+        _interiorCanvasHost?.QueueRedraw();
     }
 
     private void OnWorldCanvasDraw(CanvasItem canvas)
@@ -72,18 +100,20 @@ public partial class Main
             }
             _worldCanvas.QueueRedraw();
         }
+        _interiorCanvasHost?.QueueRedraw();
 
         // 교차 검토 #2: CanvasLayer는 Main 클립을 상속하지 않으므로 확장 전용 Control은 페이드/즉시 숨김 처리한다.
         float panelAlpha = IsFixedCanvasActive ? _revealAnim.ExpandedPanelAlpha : 1f;
         var mod = new Color(1f, 1f, 1f, panelAlpha);
         if (_expandedShell is not null) _expandedShell.Modulate = mod;
+        if (_interiorCanvasHost is not null) _interiorCanvasHost.Modulate = mod;
         if (_journalTab is not null) _journalTab.Modulate = mod;
         if (_crewTab is not null) _crewTab.Modulate = mod;
         if (_resourceTab is not null) _resourceTab.Modulate = mod;
         if (_codexTab is not null) _codexTab.Modulate = mod;
         if (_interiorPanel is not null) _interiorPanel.Modulate = mod;
         if (_tunerCard is not null) _tunerCard.Modulate = mod;
-        if (_cutscenePanel is not null) _cutscenePanel.Modulate = mod;
+        if (_cutscenePanel is not null) _cutscenePanel.Modulate = Colors.White;
     }
 
     private void DrawFrame(CanvasItem canvas)
@@ -117,22 +147,15 @@ public partial class Main
             rareSighting: _rareSightingDirector.Active,
             rareSightingProgress: _rareSightingDirector.Progress);
 
-        // 2. 컷신 해금 클라이맥스 2D 무대 또는 구역 상세 2D 차량 단면(UI-09 전환 전까지 2D 레이어 유지)
-        if (IsFixedCanvasActive)
-            canvas.DrawSetTransform(new Vector2(0, revealH - _winSize.Y));
-
+        // 2. 컷신 해금 클라이맥스 2D 무대(구역 상세 2D 차량 단면은 _interiorCanvasHost가 DimRect 위·탭 Control 아래에 그린다)
         if (_cutscene.IsActive)
         {
+            if (IsFixedCanvasActive)
+                canvas.DrawSetTransform(new Vector2(0, revealH - _winSize.Y));
             _cutscene.DrawStage(canvas, winVec, _hudRect, _scale, theme);
+            if (IsFixedCanvasActive)
+                canvas.DrawSetTransform(Vector2.Zero);
         }
-        else if (_state == DockState.Expanded && _view == ActiveView.InteriorView && _expandedRect.Size.X > 1f)
-        {
-            canvas.DrawRect(_expandedRect, UiStyle.PanelBg);
-            _interior.Draw(canvas, _expandedContentRect, Sim, _buffs, now, _scale);
-        }
-
-        if (IsFixedCanvasActive)
-            canvas.DrawSetTransform(Vector2.Zero);
     }
 
     private void DrawMediumView(CanvasItem canvas, Color brass, double now)

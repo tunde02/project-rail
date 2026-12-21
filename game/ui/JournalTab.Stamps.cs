@@ -35,10 +35,16 @@ public partial class JournalTab
     /// <summary>스탬프 뷰를 보고 있는지(개발 캡처·스모크 확인용).</summary>
     public bool IsStampViewOpen => Visible && _stampMode;
 
-    /// <summary>스탬프 뷰를 코드로 연다(개발 캡처용).</summary>
+    /// <summary>스탬프 뷰를 코드로 연다(개발 캡처·기록 하위 탭용).</summary>
     public void OpenStampView()
     {
         if (!_stampMode) ToggleStampMode();
+    }
+
+    /// <summary>스탬프 뷰를 닫고 일지 목록으로 돌아간다(기록 하위 탭용).</summary>
+    public void CloseStampView()
+    {
+        if (_stampMode) ToggleStampMode();
     }
 
     private void ReadyStamps()

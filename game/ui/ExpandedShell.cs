@@ -4,57 +4,49 @@ using Godot;
 namespace DesktopRail.Game;
 
 /// <summary>
-/// 확장 5탭 공통 크롬(헤더 5탭 + 중앙 자원/토스트 요약 + 우측 3버튼 + 지속 오류 스트립) Control 장면(UI-08).
-/// 본문 영역은 투명(MouseFilter=Ignore)으로 유지해 2D InteriorView와 각 탭 Control 장면이 자연스럽게 올라온다.
+/// 통합 중앙 팝업(개편 1안: 4탭 슬림 허브 [열차 | 자원 | 승무원 | 기록] + [✕]) 공통 크롬 Control 장면(UI-08).
+/// - 중복 글로벌 액션(대화·의뢰·메모·머무르기·외부 뷰)은 하단 메인 바 전용으로 분리.
+/// - [기록] 탭 활성 시 하위 칩 바([일지 | 도감 | 스탬프])를 표시한다.
+/// - 바깥 클릭 수신용 투명 Backdrop + 실제 보이는 게임 영역만 덮는 DimRect를 포함한다.
 /// </summary>
 public partial class ExpandedShell : Control
 {
-    public event Action<int>? TabSelected; // 0:Interior, 1:Journal, 2:Crew, 3:Resource, 4:Codex
-    public event Action? TalkPressed;
-    public event Action? MemoPressed;
-    public event Action? QuestPressed;
-    public event Action? StayPressed;
-    public event Action? ExteriorPressed;
+    public event Action<int>? TabSelected; // 0:열차(Interior), 1:자원(Resource), 2:승무원(Crew), 3:기록(Journal/Codex/Stamp)
+    public event Action<int>? RecordSubTabSelected; // 0:일지, 1:도감, 2:스탬프
     public event Action? CloseLeftPressed;
     public event Action? CloseRightPressed;
+    public event Action? BackdropClicked;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
 
+    private ColorRect? _backdrop;
+    private ColorRect? _dimRect;
     private PanelContainer? _framePanel;
     private PanelContainer? _headerBar;
     private HBoxContainer? _headerHBox;
-    private readonly Button?[] _tabBtns = new Button?[5];
+    private readonly Button?[] _tabBtns = new Button?[4];
+    private readonly Action[] _tabHandlers = new Action[4];
     private Label? _summaryLabel;
     private Control? _devSpacer;
-    private Button? _talkBtn;
-    private Button? _memoBtn;
-    private Button? _questBtn;
-    private bool _talkPromptPending;
-    private Texture2D? _talkIcon;
-    private Button? _stayBtn;
-    private Button? _exteriorBtn;
     private Button? _closeBtn;
+    private PanelContainer? _subTabBar;
+    private HBoxContainer? _subTabHBox;
+    private readonly Button?[] _subBtns = new Button?[3];
+    private readonly Action[] _subHandlers = new Action[3];
     private PanelContainer? _errorStrip;
     private Label? _errorLabel;
 
     private StyleBoxFlat? _frameStyle;
     private StyleBoxFlat? _headerStyle;
+    private StyleBoxFlat? _subBarStyle;
     private StyleBoxFlat? _tabNormalStyle;
     private StyleBoxFlat? _tabActiveStyle;
     private StyleBoxFlat? _tabHoverStyle;
-    private StyleBoxFlat? _btnNormalStyle;
-    private StyleBoxFlat? _btnHighlightStyle;
-    private StyleBoxFlat? _btnHoverStyle;
     private StyleBoxFlat? _closeStyle;
     private StyleBoxFlat? _closeHoverStyle;
     private StyleBoxFlat? _errorStyle;
 
     private float _appliedScale = -1f;
-
-    public Rect2 StayButtonRect =>
-        Visible && _stayBtn is { Visible: true }
-            ? _stayBtn.GetGlobalRect()
-            : new Rect2();
 
     public Rect2 DevSpacerRect =>
         Visible && _devSpacer is { Visible: true }
@@ -68,73 +60,62 @@ public partial class ExpandedShell : Control
         FocusMode = FocusModeEnum.None;
         MouseFilter = MouseFilterEnum.Ignore;
 
+        _backdrop = GetNodeOrNull<ColorRect>("Backdrop");
+        _dimRect = GetNodeOrNull<ColorRect>("DimRect");
         _framePanel = GetNodeOrNull<PanelContainer>("FramePanel");
         _headerBar = GetNodeOrNull<PanelContainer>("HeaderBar");
         _headerHBox = GetNodeOrNull<HBoxContainer>("HeaderBar/HeaderHBox");
-        _tabBtns[0] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabInterior");
-        _tabBtns[1] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabJournal");
+        _tabBtns[0] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabTrain");
+        _tabBtns[1] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabResource");
         _tabBtns[2] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabCrew");
-        _tabBtns[3] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabResource");
-        _tabBtns[4] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabCodex");
+        _tabBtns[3] = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TabRecords");
         _summaryLabel = GetNodeOrNull<Label>("HeaderBar/HeaderHBox/SummaryLabel");
         _devSpacer = GetNodeOrNull<Control>("HeaderBar/HeaderHBox/DevSpacer");
-        _talkBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/TalkButton");
-        _memoBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/MemoButton");
-        _questBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/QuestButton");
-        _talkIcon = ArtAssets.LoadIcon("ui_talk");
-        _stayBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/StayButton");
-        _exteriorBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/ExteriorButton");
         _closeBtn = GetNodeOrNull<Button>("HeaderBar/HeaderHBox/CloseButton");
+        _subTabBar = GetNodeOrNull<PanelContainer>("SubTabBar");
+        _subTabHBox = GetNodeOrNull<HBoxContainer>("SubTabBar/SubTabHBox");
+        _subBtns[0] = GetNodeOrNull<Button>("SubTabBar/SubTabHBox/SubJournal");
+        _subBtns[1] = GetNodeOrNull<Button>("SubTabBar/SubTabHBox/SubCodex");
+        _subBtns[2] = GetNodeOrNull<Button>("SubTabBar/SubTabHBox/SubStamp");
         _errorStrip = GetNodeOrNull<PanelContainer>("ErrorStrip");
         _errorLabel = GetNodeOrNull<Label>("ErrorStrip/ErrorLabel");
 
-        if (_headerBar is not null)
-            _headerBar.GuiInput += OnPassthroughGuiInput;
+        if (_backdrop is not null) _backdrop.GuiInput += OnBackdropGuiInput;
+        if (_headerBar is not null) _headerBar.GuiInput += OnPassthroughGuiInput;
+        if (_subTabBar is not null) _subTabBar.GuiInput += OnPassthroughGuiInput;
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 4; i++)
         {
             int idx = i;
             if (_tabBtns[i] is { } btn)
             {
                 btn.FocusMode = FocusModeEnum.None;
-                btn.Pressed += () => TabSelected?.Invoke(idx);
+                btn.MouseDefaultCursorShape = CursorShape.PointingHand;
+                Action h = () => TabSelected?.Invoke(idx);
+                _tabHandlers[i] = h;
+                btn.Pressed += h;
                 btn.GuiInput += OnPassthroughGuiInput;
             }
         }
 
-        if (_talkBtn is not null)
+        for (int i = 0; i < 3; i++)
         {
-            _talkBtn.FocusMode = FocusModeEnum.None;
-            _talkBtn.Pressed += OnTalkPressed;
-            _talkBtn.GuiInput += OnPassthroughGuiInput;
+            int idx = i;
+            if (_subBtns[i] is { } btn)
+            {
+                btn.FocusMode = FocusModeEnum.None;
+                btn.MouseDefaultCursorShape = CursorShape.PointingHand;
+                Action h = () => RecordSubTabSelected?.Invoke(idx);
+                _subHandlers[i] = h;
+                btn.Pressed += h;
+                btn.GuiInput += OnPassthroughGuiInput;
+            }
         }
-        if (_memoBtn is not null)
-        {
-            _memoBtn.FocusMode = FocusModeEnum.None;
-            _memoBtn.Pressed += OnMemoPressed;
-            _memoBtn.GuiInput += OnPassthroughGuiInput;
-        }
-        if (_questBtn is not null)
-        {
-            _questBtn.FocusMode = FocusModeEnum.None;
-            _questBtn.Pressed += OnQuestPressed;
-            _questBtn.GuiInput += OnPassthroughGuiInput;
-        }
-        if (_stayBtn is not null)
-        {
-            _stayBtn.FocusMode = FocusModeEnum.None;
-            _stayBtn.Pressed += OnStayPressed;
-            _stayBtn.GuiInput += OnPassthroughGuiInput;
-        }
-        if (_exteriorBtn is not null)
-        {
-            _exteriorBtn.FocusMode = FocusModeEnum.None;
-            _exteriorBtn.Pressed += OnExteriorPressed;
-            _exteriorBtn.GuiInput += OnPassthroughGuiInput;
-        }
+
         if (_closeBtn is not null)
         {
             _closeBtn.FocusMode = FocusModeEnum.None;
+            _closeBtn.MouseDefaultCursorShape = CursorShape.PointingHand;
             _closeBtn.Pressed += OnClosePressed;
             _closeBtn.GuiInput += OnCloseGuiInput;
         }
@@ -145,22 +126,33 @@ public partial class ExpandedShell : Control
 
     public override void _ExitTree()
     {
+        if (_backdrop is not null) _backdrop.GuiInput -= OnBackdropGuiInput;
         if (_headerBar is not null) _headerBar.GuiInput -= OnPassthroughGuiInput;
-        if (_talkBtn is not null) { _talkBtn.Pressed -= OnTalkPressed; _talkBtn.GuiInput -= OnPassthroughGuiInput; _talkBtn.Icon = null; }
-        if (_memoBtn is not null) { _memoBtn.Pressed -= OnMemoPressed; _memoBtn.GuiInput -= OnPassthroughGuiInput; }
-        if (_questBtn is not null) { _questBtn.Pressed -= OnQuestPressed; _questBtn.GuiInput -= OnPassthroughGuiInput; }
-        if (_stayBtn is not null) { _stayBtn.Pressed -= OnStayPressed; _stayBtn.GuiInput -= OnPassthroughGuiInput; }
-        if (_exteriorBtn is not null) { _exteriorBtn.Pressed -= OnExteriorPressed; _exteriorBtn.GuiInput -= OnPassthroughGuiInput; }
+        if (_subTabBar is not null) _subTabBar.GuiInput -= OnPassthroughGuiInput;
+        for (int i = 0; i < 4; i++)
+        {
+            if (_tabBtns[i] is { } btn)
+            {
+                if (_tabHandlers[i] is not null) btn.Pressed -= _tabHandlers[i];
+                btn.GuiInput -= OnPassthroughGuiInput;
+            }
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            if (_subBtns[i] is { } btn)
+            {
+                if (_subHandlers[i] is not null) btn.Pressed -= _subHandlers[i];
+                btn.GuiInput -= OnPassthroughGuiInput;
+            }
+        }
         if (_closeBtn is not null) { _closeBtn.Pressed -= OnClosePressed; _closeBtn.GuiInput -= OnCloseGuiInput; }
 
         _frameStyle?.Dispose(); _frameStyle = null;
         _headerStyle?.Dispose(); _headerStyle = null;
+        _subBarStyle?.Dispose(); _subBarStyle = null;
         _tabNormalStyle?.Dispose(); _tabNormalStyle = null;
         _tabActiveStyle?.Dispose(); _tabActiveStyle = null;
         _tabHoverStyle?.Dispose(); _tabHoverStyle = null;
-        _btnNormalStyle?.Dispose(); _btnNormalStyle = null;
-        _btnHighlightStyle?.Dispose(); _btnHighlightStyle = null;
-        _btnHoverStyle?.Dispose(); _btnHoverStyle = null;
         _closeStyle?.Dispose(); _closeStyle = null;
         _closeHoverStyle?.Dispose(); _closeHoverStyle = null;
         _errorStyle?.Dispose(); _errorStyle = null;
@@ -172,15 +164,16 @@ public partial class ExpandedShell : Control
         _appliedScale = scale;
 
         int b2 = Math.Max(1, Mathf.RoundToInt(2f * scale));
-        int b1 = Math.Max(1, Mathf.RoundToInt(1.3f * scale));
+        int b1 = Math.Max(1, Mathf.RoundToInt(1.2f * scale));
         int tabFs = UiStyle.FontPx(10.5f, scale, 8);
+        int subFs = UiStyle.FontPx(9.5f, scale, 8);
         int btnFs = UiStyle.FontPx(10f, scale, 8);
 
         _frameStyle?.Dispose();
         _frameStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0f, 0f, 0f, 0f), // 본문 2D InteriorView가 비치도록 투명(외곽 황동 테두리만)
-            BorderColor = UiStyle.Brass,
+            BgColor = new Color(0f, 0f, 0f, 0f), // 본문 2D InteriorView가 비치도록 투명(배경은 Main.Draw/각 탭 BgPanel이 담당)
+            BorderColor = UiStyle.BrassBright,
             BorderWidthLeft = b2,
             BorderWidthRight = b2,
             BorderWidthTop = b2,
@@ -191,7 +184,7 @@ public partial class ExpandedShell : Control
         _headerStyle?.Dispose();
         _headerStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0.11f, 0.10f, 0.16f, 0.96f),
+            BgColor = new Color(0.11f, 0.10f, 0.16f, 0.98f),
             BorderColor = UiStyle.BrassDim,
             BorderWidthBottom = b1,
             ContentMarginLeft = 10f * scale,
@@ -200,9 +193,23 @@ public partial class ExpandedShell : Control
             ContentMarginBottom = 6f * scale,
         };
         _headerBar?.AddThemeStyleboxOverride("panel", _headerStyle);
-        _headerHBox?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
+        _headerHBox?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(6f * scale)));
 
-        StyleBoxFlat MakeBox(Color bg, Color border, int bw) => new()
+        _subBarStyle?.Dispose();
+        _subBarStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.09f, 0.08f, 0.14f, 0.98f),
+            BorderColor = UiStyle.BrassDim,
+            BorderWidthBottom = b1,
+            ContentMarginLeft = 10f * scale,
+            ContentMarginRight = 10f * scale,
+            ContentMarginTop = 4f * scale,
+            ContentMarginBottom = 4f * scale,
+        };
+        _subTabBar?.AddThemeStyleboxOverride("panel", _subBarStyle);
+        _subTabHBox?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(6f * scale)));
+
+        StyleBoxFlat MakeBox(Color bg, Color border, int bw, float px = 8f, float py = 2f) => new()
         {
             BgColor = bg,
             BorderColor = border,
@@ -210,38 +217,43 @@ public partial class ExpandedShell : Control
             BorderWidthRight = bw,
             BorderWidthTop = bw,
             BorderWidthBottom = bw,
-            ContentMarginLeft = 6f * scale,
-            ContentMarginRight = 6f * scale,
-            ContentMarginTop = 2f * scale,
-            ContentMarginBottom = 2f * scale,
+            ContentMarginLeft = px * scale,
+            ContentMarginRight = px * scale,
+            ContentMarginTop = py * scale,
+            ContentMarginBottom = py * scale,
         };
 
         _tabNormalStyle?.Dispose();
         _tabNormalStyle = MakeBox(new Color(0.14f, 0.13f, 0.19f, 0.88f), new Color(UiStyle.Brass.R, UiStyle.Brass.G, UiStyle.Brass.B, 0.45f), b1);
         _tabActiveStyle?.Dispose();
-        _tabActiveStyle = MakeBox(new Color(0.32f, 0.24f, 0.14f, 0.96f), UiStyle.Brass, b1);
+        _tabActiveStyle = MakeBox(new Color(0.32f, 0.24f, 0.14f, 0.96f), UiStyle.BrassBright, b1);
         _tabHoverStyle?.Dispose();
         _tabHoverStyle = MakeBox(new Color(0.24f, 0.20f, 0.28f, 0.94f), UiStyle.BrassBright, b1);
 
-        _btnNormalStyle?.Dispose();
-        _btnNormalStyle = MakeBox(new Color(0.16f, 0.15f, 0.22f, 0.92f), new Color(UiStyle.Brass.R, UiStyle.Brass.G, UiStyle.Brass.B, 0.55f), b1);
-        _btnHighlightStyle?.Dispose();
-        _btnHighlightStyle = MakeBox(new Color(0.36f, 0.27f, 0.14f, 0.96f), UiStyle.Brass, b1);
-        _btnHoverStyle?.Dispose();
-        _btnHoverStyle = MakeBox(new Color(0.26f, 0.22f, 0.30f, 0.96f), UiStyle.BrassBright, b1);
-
         _closeStyle?.Dispose();
-        _closeStyle = MakeBox(UiStyle.Brass, UiStyle.Brass, 0);
+        _closeStyle = MakeBox(new Color(0.20f, 0.16f, 0.24f, 0.96f), UiStyle.Brass, b1, 7f, 2f);
         _closeHoverStyle?.Dispose();
-        _closeHoverStyle = MakeBox(UiStyle.BrassBright, UiStyle.BrassBright, 0);
+        _closeHoverStyle = MakeBox(UiStyle.Brass, UiStyle.BrassBright, b1, 7f, 2f);
 
         float hdrH = Mathf.Round(26f * scale);
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 4; i++)
         {
             if (_tabBtns[i] is { } btn)
             {
-                btn.CustomMinimumSize = new Vector2(Mathf.Round(54f * scale), hdrH);
+                btn.CustomMinimumSize = new Vector2(Mathf.Round(60f * scale), hdrH);
                 btn.AddThemeFontSizeOverride("font_size", tabFs);
+                btn.AddThemeStyleboxOverride("hover", _tabHoverStyle);
+                btn.AddThemeStyleboxOverride("pressed", _tabActiveStyle);
+            }
+        }
+
+        float subH = Mathf.Round(22f * scale);
+        for (int i = 0; i < 3; i++)
+        {
+            if (_subBtns[i] is { } btn)
+            {
+                btn.CustomMinimumSize = new Vector2(Mathf.Round(56f * scale), subH);
+                btn.AddThemeFontSizeOverride("font_size", subFs);
                 btn.AddThemeStyleboxOverride("hover", _tabHoverStyle);
                 btn.AddThemeStyleboxOverride("pressed", _tabActiveStyle);
             }
@@ -252,61 +264,15 @@ public partial class ExpandedShell : Control
             _summaryLabel.AddThemeFontSizeOverride("font_size", btnFs);
             _summaryLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.86f, 0.75f));
         }
-
         if (_devSpacer is not null)
             _devSpacer.CustomMinimumSize = new Vector2(Mathf.Round(70f * scale), 1f);
 
-        if (_talkBtn is not null)
-        {
-            _talkBtn.CustomMinimumSize = new Vector2(Mathf.Round(52f * scale), hdrH);
-            _talkBtn.AddThemeFontSizeOverride("font_size", btnFs);
-            _talkBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-            _talkBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
-            _talkBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
-            _talkBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
-        }
-        if (_memoBtn is not null)
-        {
-            _memoBtn.CustomMinimumSize = new Vector2(Mathf.Round(44f * scale), hdrH);
-            _memoBtn.AddThemeFontSizeOverride("font_size", btnFs);
-            _memoBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-            _memoBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
-            _memoBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
-            _memoBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
-        }
-        if (_questBtn is not null)
-        {
-            _questBtn.CustomMinimumSize = new Vector2(Mathf.Round(44f * scale), hdrH);
-            _questBtn.AddThemeFontSizeOverride("font_size", btnFs);
-            _questBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
-            _questBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
-            _questBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
-        }
-        if (_talkBtn is not null)
-            _talkBtn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(MathF.Max(12f, 16f * scale)));
-        if (_stayBtn is not null)
-        {
-            _stayBtn.CustomMinimumSize = new Vector2(Mathf.Round(80f * scale), hdrH);
-            _stayBtn.AddThemeFontSizeOverride("font_size", btnFs);
-            _stayBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
-            _stayBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
-        }
-        if (_exteriorBtn is not null)
-        {
-            _exteriorBtn.CustomMinimumSize = new Vector2(Mathf.Round(68f * scale), hdrH);
-            _exteriorBtn.AddThemeFontSizeOverride("font_size", btnFs);
-            _exteriorBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-            _exteriorBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
-            _exteriorBtn.AddThemeStyleboxOverride("hover", _btnHoverStyle);
-            _exteriorBtn.AddThemeStyleboxOverride("pressed", _btnHighlightStyle);
-        }
         if (_closeBtn is not null)
         {
-            float cw = Mathf.Round(24f * scale);
-            _closeBtn.CustomMinimumSize = new Vector2(cw, hdrH);
-            _closeBtn.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, scale, 8));
-            _closeBtn.AddThemeColorOverride("font_color", new Color(0.10f, 0.09f, 0.14f));
-            _closeBtn.AddThemeColorOverride("font_hover_color", new Color(0.06f, 0.05f, 0.09f));
+            _closeBtn.CustomMinimumSize = new Vector2(Mathf.Round(26f * scale), hdrH);
+            _closeBtn.AddThemeFontSizeOverride("font_size", tabFs);
+            _closeBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
+            _closeBtn.AddThemeColorOverride("font_hover_color", new Color(0.08f, 0.07f, 0.12f));
             _closeBtn.AddThemeStyleboxOverride("normal", _closeStyle);
             _closeBtn.AddThemeStyleboxOverride("hover", _closeHoverStyle);
             _closeBtn.AddThemeStyleboxOverride("pressed", _closeHoverStyle);
@@ -332,15 +298,18 @@ public partial class ExpandedShell : Control
 
     public void UpdateState(
         Rect2 expandedRect,
+        Vector2 overlayPos,
+        Vector2 overlaySize,
+        float visibleWorldHeight,
         float scale,
         int activeTabIndex,
+        int activeRecordSubIndex,
         string[] tabLabels,
         bool[] tabDots,
+        string[] subLabels,
+        bool[] subDots,
         string summaryText,
         string? activeToastText,
-        string stayLabel,
-        bool stayHighlighted,
-        bool canTalk,
         bool devButtonInHeader,
         string? persistentErrorText,
         Color persistentErrorColor)
@@ -355,27 +324,65 @@ public partial class ExpandedShell : Control
         ApplyScale(scale);
         Visible = true;
         Position = Vector2.Zero;
-        Size = expandedRect.End + new Vector2(20f * scale, 20f * scale);
+        Size = overlaySize;
+
+        if (_backdrop is not null)
+        {
+            _backdrop.Position = overlayPos;
+            _backdrop.Size = overlaySize;
+        }
+        if (_dimRect is not null)
+        {
+            float clampedH = Mathf.Clamp(visibleWorldHeight, 0f, overlaySize.Y);
+            _dimRect.Position = new Vector2(overlayPos.X, overlayPos.Y + (overlaySize.Y - clampedH));
+            _dimRect.Size = new Vector2(overlaySize.X, clampedH);
+            _dimRect.Visible = clampedH > 1f;
+        }
 
         if (_framePanel is not null)
         {
             _framePanel.Position = expandedRect.Position;
             _framePanel.Size = expandedRect.Size;
         }
+        float hdrBarH = Mathf.Round(38f * scale);
         if (_headerBar is not null)
         {
             _headerBar.Position = new Vector2(expandedRect.Position.X + 2f * scale, expandedRect.Position.Y + 2f * scale);
-            _headerBar.Size = new Vector2(expandedRect.Size.X - 4f * scale, Mathf.Round(38f * scale));
+            _headerBar.Size = new Vector2(expandedRect.Size.X - 4f * scale, hdrBarH);
         }
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 4; i++)
         {
-            if (_tabBtns[i] is not { } btn) continue;
-            bool active = i == activeTabIndex;
-            string dot = (!active && i < tabDots.Length && tabDots[i]) ? " ●" : "";
-            btn.Text = (i < tabLabels.Length ? tabLabels[i] : "") + dot;
-            btn.AddThemeStyleboxOverride("normal", active ? _tabActiveStyle : _tabNormalStyle);
-            btn.AddThemeColorOverride("font_color", active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
+            if (_tabBtns[i] is { } btn)
+            {
+                bool active = i == activeTabIndex;
+                string dot = (!active && i < tabDots.Length && tabDots[i]) ? " ●" : "";
+                btn.Text = (i < tabLabels.Length ? tabLabels[i] : "") + dot;
+                btn.AddThemeStyleboxOverride("normal", active ? _tabActiveStyle : _tabNormalStyle);
+                btn.AddThemeColorOverride("font_color", active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
+            }
+        }
+
+        bool showSubBar = activeTabIndex == 3;
+        if (_subTabBar is not null)
+        {
+            _subTabBar.Visible = showSubBar;
+            if (showSubBar)
+            {
+                _subTabBar.Position = new Vector2(expandedRect.Position.X + 2f * scale, expandedRect.Position.Y + 2f * scale + hdrBarH);
+                _subTabBar.Size = new Vector2(expandedRect.Size.X - 4f * scale, Mathf.Round(30f * scale));
+                for (int i = 0; i < 3; i++)
+                {
+                    if (_subBtns[i] is { } btn)
+                    {
+                        bool active = i == activeRecordSubIndex;
+                        string dot = (!active && i < subDots.Length && subDots[i]) ? " ●" : "";
+                        btn.Text = (i < subLabels.Length ? subLabels[i] : "") + dot;
+                        btn.AddThemeStyleboxOverride("normal", active ? _tabActiveStyle : _tabNormalStyle);
+                        btn.AddThemeColorOverride("font_color", active ? new Color(1f, 0.95f, 0.82f) : new Color(0.75f, 0.74f, 0.80f));
+                    }
+                }
+            }
         }
 
         if (_devSpacer is not null)
@@ -384,7 +391,7 @@ public partial class ExpandedShell : Control
         HeaderToastDrawn = false;
         if (_summaryLabel is not null)
         {
-            bool showSummary = expandedRect.Size.X >= 680f * scale;
+            bool showSummary = expandedRect.Size.X >= 560f * scale;
             _summaryLabel.Visible = showSummary;
             if (showSummary)
             {
@@ -402,34 +409,14 @@ public partial class ExpandedShell : Control
             }
         }
 
-        if (_talkBtn is not null)
-        {
-            bool narrow = expandedRect.Size.X < 640f * scale;
-            // 5.4절: 좁은 헤더에서도 컬러 이모지 대신 도트 아이콘, 선택지 대화 대기 시 알림 점(●)
-            _talkBtn.Icon = narrow ? _talkIcon : null;
-            _talkBtn.Text = narrow ? (_talkPromptPending ? "●" : "") : (_talkPromptPending ? "대화 ●" : "대화");
-            if (_talkPromptPending)
-                _talkBtn.AddThemeColorOverride("font_color", UiStyle.BrassBright);
-            else
-                _talkBtn.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-            _talkBtn.CustomMinimumSize = new Vector2(Mathf.Round((narrow ? 28f : 52f) * scale), Mathf.Round(26f * scale));
-            _talkBtn.Disabled = !canTalk;
-        }
-
-        if (_stayBtn is not null)
-        {
-            _stayBtn.Text = stayLabel;
-            _stayBtn.AddThemeStyleboxOverride("normal", stayHighlighted ? _btnHighlightStyle : _btnNormalStyle);
-            _stayBtn.AddThemeColorOverride("font_color", stayHighlighted ? new Color(1f, 0.95f, 0.80f) : UiStyle.TextPrimary);
-        }
-
         if (_errorStrip is not null && _errorLabel is not null)
         {
             bool hasErr = !string.IsNullOrEmpty(persistentErrorText);
             _errorStrip.Visible = hasErr;
             if (hasErr)
             {
-                _errorStrip.Position = new Vector2(expandedRect.Position.X + 6f * scale, expandedRect.Position.Y + 42f * scale);
+                float errY = expandedRect.Position.Y + 42f * scale + (showSubBar ? 30f * scale : 0f);
+                _errorStrip.Position = new Vector2(expandedRect.Position.X + 6f * scale, errY);
                 _errorStrip.Size = new Vector2(expandedRect.Size.X - 12f * scale, 21f * scale);
                 _errorLabel.Text = persistentErrorText!;
                 _errorLabel.AddThemeColorOverride("font_color", persistentErrorColor);
@@ -439,26 +426,16 @@ public partial class ExpandedShell : Control
         }
     }
 
-    private void OnTalkPressed() => TalkPressed?.Invoke();
-    private void OnMemoPressed() => MemoPressed?.Invoke();
-    private void OnQuestPressed() => QuestPressed?.Invoke();
-
-    /// <summary>[의뢰] 헤더 버튼(메모 왼쪽). 해금 전에는 숨긴다. 알림이 있으면 "의뢰 (N)"을 밝게 표시한다.</summary>
-    public void SetQuestState(bool available, int alertCount)
-    {
-        if (_questBtn is null) return;
-        _questBtn.Visible = available;
-        if (!available) return;
-        string text = alertCount > 0 ? $"의뢰 ({alertCount})" : "의뢰";
-        if (_questBtn.Text != text) _questBtn.Text = text;
-        _questBtn.AddThemeColorOverride("font_color", alertCount > 0 ? UiStyle.BrassBright : UiStyle.TextPrimary);
-    }
-
-    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 다음 UpdateState에서 [대화] 버튼에 반영한다.</summary>
-    public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;
-    private void OnStayPressed() => StayPressed?.Invoke();
-    private void OnExteriorPressed() => ExteriorPressed?.Invoke();
     private void OnClosePressed() => CloseLeftPressed?.Invoke();
+
+    private void OnBackdropGuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            AcceptEvent();
+            BackdropClicked?.Invoke();
+        }
+    }
 
     private void OnCloseGuiInput(InputEvent e)
     {

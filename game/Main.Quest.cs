@@ -76,7 +76,6 @@ public partial class Main
             if (_soundPanel is not null)
                 _controlLayer.MoveChild(_questPanel, _soundPanel.GetIndex());
         }
-        if (_expandedShell is not null) _expandedShell.QuestPressed += ToggleQuestPanel;
     }
 
     private void TeardownQuestUi()
@@ -98,7 +97,6 @@ public partial class Main
             _questPanel.ContextMenuRequested -= ShowViewContextMenu;
             _questPanel.MiddleClickRequested -= CycleViewByMiddleClick;
         }
-        if (_expandedShell is not null) _expandedShell.QuestPressed -= ToggleQuestPanel;
     }
 
     /// <summary>_Process에서 SyncTunedWeather 뒤에 부른다. 비배속 실경과(AppliedWallDeltaSeconds)만 넘긴다.</summary>
@@ -109,7 +107,6 @@ public partial class Main
 
     private void LayoutQuestPanel(Vector2 winVec)
     {
-        _expandedShell?.SetQuestState(IsQuestFeatureAvailable, QuestAlertCount);
         if (_questPanel is null) return;
         if (!IsQuestFeatureAvailable)
         {

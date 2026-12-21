@@ -12,13 +12,9 @@ public partial class Main
 {
     public override void _Input(InputEvent e)
     {
-        // 객실 내부 확대 UI가 열려 있을 때 Esc로 닫는다.
-        if (IsRoomDetailOpen && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-        {
-            CloseRoomDetail();
-            GetViewport().SetInputAsHandled();
+        // 통일 별도 팝업(객실 내부 UI · 비강제 컷신 · 자원/열차 4탭 허브) Esc 닫기
+        if (HandleModalEscapeKey(e))
             return;
-        }
         // 메모 입력 중에는 키 입력을 단축키·디버그 키 처리로 넘기지 않는다(COMPANION_V2_TECH 5.2절, #9).
         if (HandleTextInputKey(e)) return;
         // Stop Control 위 클릭에서도 툴팁 숨김과 사운드 패널 바깥 클릭 닫기가 일관되게 동작하도록 _Input에서 먼저 처리한다(교차 검토 1-8).

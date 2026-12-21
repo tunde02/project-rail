@@ -71,7 +71,7 @@ public sealed class CutsceneOverlay
     }
 
     /// <summary>컷신 카드 및 양옆 2D 무대 배치 기준 사각형(PanelRect)을 계산한다.</summary>
-    public void UpdateLayout(Vector2 winSize, Rect2 hudRect, float scale)
+    public void UpdateLayout(Vector2 winSize, Rect2 hudRect, float scale, float offsetY = 0f)
     {
         if (_current is null)
         {
@@ -83,12 +83,12 @@ public sealed class CutsceneOverlay
         float marginX = 24f * scale;
         float panelW = Mathf.Min(winSize.X - marginX * 2f, 680f * scale);
         float topPad = 14f * scale;
-        float bottomLimit = hudRect.Size.X > 1f ? (hudRect.Position.Y - 12f * scale) : (winSize.Y - 14f * scale);
+        float bottomLimit = hudRect.Size.X > 1f && offsetY == 0f ? (hudRect.Position.Y - 12f * scale) : (winSize.Y - 14f * scale);
         float availableH = Mathf.Max(140f * scale, bottomLimit - topPad);
         float panelH = Mathf.Min(270f * scale, availableH);
 
         float panelX = (winSize.X - panelW) * 0.5f;
-        float panelY = topPad + (availableH - panelH) * 0.5f;
+        float panelY = offsetY + topPad + (availableH - panelH) * 0.5f;
         _panelRect = new Rect2(panelX, panelY, panelW, panelH);
     }
 
@@ -151,8 +151,7 @@ public sealed class CutsceneOverlay
     /// <summary>해금 클라이맥스 양옆 2D 무대(CelebrationStage)만 그린다. 카드 UI는 CutscenePanel(Control)이 그린다.</summary>
     public void DrawStage(CanvasItem canvas, Vector2 winSize, Rect2 hudRect, float scale, BiomeTheme? theme = null)
     {
-        if (_current is null) return;
-        UpdateLayout(winSize, hudRect, scale);
+        if (_current is null || _panelRect.Size.X <= 1f) return;
         if (_stage.Applies(_current))
             _stage.Draw(canvas, winSize, _panelRect, _current, _lineIndex, scale, theme);
     }

@@ -165,14 +165,21 @@ public partial class Main
 
             if (isPanelExpanded)
             {
-                float panelW = Mathf.Min(_winSize.X - Px(MarginDp) * 2, Px(920));
-                float topPad = Px(10);
-                float bottomPad = Px(8);
-                float panelH = Mathf.Max(Px(120), _winSize.Y - topPad - bottomPad);
-                _expandedRect = new Rect2(Px(MarginDp), topPad, panelW, panelH);
+                // 통일 중앙 별도 팝업: OS 캔버스(_osWinSize) 중앙에 배치한다(Main 로컬 좌표로 _canvasOffsetY 보정).
+                float osW = IsFixedCanvasActive ? _osWinSize.X : _winSize.X;
+                float osH = IsFixedCanvasActive ? _osWinSize.Y : _winSize.Y;
+                float marginX = Px(24);
+                float marginY = Px(18);
+                float panelW = Mathf.Min(osW - marginX * 2f, Px(920));
+                float panelH = Mathf.Clamp(osH - marginY * 2f, Px(260), Px(540));
+                float popupX = Mathf.Round((osW - panelW) * 0.5f);
+                float popupOsY = Mathf.Round((osH - panelH) * 0.5f);
+                float popupLocalY = IsFixedCanvasActive ? (popupOsY - _canvasOffsetY) : popupOsY;
+                _expandedRect = new Rect2(popupX, popupLocalY, Mathf.Round(panelW), Mathf.Round(panelH));
 
-                // M-2: 지속 오류(_storyLoadError/_listenerError)가 있으면 탭 바 아래 20dp 전용 스트립을 할당해 본문 가림 0px 보장
-                float contentTopOffset = HasPersistentError ? Px(66) : Px(42);
+                // [기록] 탭은 하위 칩 바([일지 | 도감 | 스탬프]) 높이(30dp)를 추가로 확보한다.
+                bool hasSubBar = _view is ActiveView.JournalView or ActiveView.CodexView;
+                float contentTopOffset = Px(42) + (hasSubBar ? Px(30) : 0f) + (HasPersistentError ? Px(24) : 0f);
                 _expandedContentRect = new Rect2(
                     _expandedRect.Position.X + Px(2),
                     _expandedRect.Position.Y + contentTopOffset,
@@ -209,7 +216,9 @@ public partial class Main
             }
         }
 
-        _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
+        Vector2 cutWinSize = IsFixedCanvasActive ? new Vector2(_osWinSize.X, _osWinSize.Y) : new Vector2(_winSize.X, _winSize.Y);
+        float cutOffsetY = IsFixedCanvasActive ? -_canvasOffsetY : 0f;
+        _cutscene.UpdateLayout(cutWinSize, _hudRect, _scale, cutOffsetY);
         UpdateBadgeLayout();
         UpdateControlUiLayout(0f);
         ApplyOverlayStyle();
@@ -548,9 +557,9 @@ public partial class Main
         {
             clickThrough = !overHudRect && !_miniTabPressed;
         }
-        else if (IsRoomDetailOpen)
+        else if (HasAnyModalPopup)
         {
-            // 별개의 객실 내부 확대 UI가 열린 동안에는 모달·배경(전체 OS 캔버스) 클릭을 수신한다.
+            // 통일 별도 팝업(객실 내부 UI · 컷신 · 자원/열차 4탭 허브)이 열린 동안에는 바깥 클릭 닫기 수신을 위해 전체 OS 캔버스를 활성화한다.
             clickThrough = false;
         }
         else if (IsFixedCanvasActive)
@@ -576,6 +585,7 @@ public partial class Main
         if (_devDiag && (force || clickThrough != _clickThrough))
             GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} osMouse={osLocal} mouseLocal={local}");
         _clickThrough = clickThrough;
+        UpdateModalPopupGuard();
 
         // 외부 열차 칸 호버 테두리 UI 강조 갱신
         bool canHoverTrain = cursorInWindow
@@ -612,11 +622,9 @@ public partial class Main
             return;
         }
 
-        // 헤더/컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
+        // 컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
         Rect2 compactStayRect = _compactHud?.StayButtonRect ?? new Rect2();
-        Rect2 shellStayRect = _expandedShell?.StayButtonRect ?? new Rect2();
-        bool overStayBtn = (shellStayRect.Size.X > 1f && shellStayRect.HasPoint(localMouse))
-            || (compactStayRect.Size.X > 1f && compactStayRect.HasPoint(localMouse));
+        bool overStayBtn = compactStayRect.Size.X > 1f && compactStayRect.HasPoint(localMouse);
         if (overStayBtn)
         {
             string live = Sim.MotionState == TrainMotionState.StayingAtStation

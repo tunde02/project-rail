@@ -8,6 +8,16 @@ focus_mode = 0
 mouse_filter = 2
 script = ExtResource("1")
 
+[node name="Backdrop" type="ColorRect" parent="."]
+focus_mode = 0
+mouse_filter = 0
+color = Color(0, 0, 0, 0)
+
+[node name="DimRect" type="ColorRect" parent="."]
+focus_mode = 0
+mouse_filter = 2
+color = Color(0.03, 0.02, 0.05, 0.62)
+
 [node name="StageLeftBlocker" type="Control" parent="."]
 visible = false
 focus_mode = 0

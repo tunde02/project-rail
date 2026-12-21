@@ -15,8 +15,11 @@ public partial class CutscenePanel : Control
     public event Action? AdvanceRequested;
     public event Action? SkipRequested;
     public event Action? LaterRequested;
+    public event Action? BackdropClicked;
     public event Action? MiddleClickRequested;
 
+    private ColorRect? _backdrop;
+    private ColorRect? _dimRect;
     private Control? _stageLeftBlocker;
     private Control? _stageRightBlocker;
     private PanelContainer? _cardPanel;
@@ -50,6 +53,8 @@ public partial class CutscenePanel : Control
         FocusMode = FocusModeEnum.None;
         MouseFilter = MouseFilterEnum.Ignore;
 
+        _backdrop = GetNodeOrNull<ColorRect>("Backdrop");
+        _dimRect = GetNodeOrNull<ColorRect>("DimRect");
         _stageLeftBlocker = GetNodeOrNull<Control>("StageLeftBlocker");
         _stageRightBlocker = GetNodeOrNull<Control>("StageRightBlocker");
         _cardPanel = GetNodeOrNull<PanelContainer>("CardPanel");
@@ -74,6 +79,7 @@ public partial class CutscenePanel : Control
         _skipBtn = GetNodeOrNull<Button>("CardPanel/RootVBox/FooterBar/FooterRow/SkipButton");
         _nextBtn = GetNodeOrNull<Button>("CardPanel/RootVBox/FooterBar/FooterRow/NextButton");
 
+        if (_backdrop is not null) _backdrop.GuiInput += OnBackdropGuiInput;
         if (_stageLeftBlocker is not null) _stageLeftBlocker.GuiInput += OnMiddlePassthrough;
         if (_stageRightBlocker is not null) _stageRightBlocker.GuiInput += OnMiddlePassthrough;
         if (_cardPanel is not null) _cardPanel.GuiInput += OnMiddlePassthrough;
@@ -105,6 +111,7 @@ public partial class CutscenePanel : Control
     public override void _ExitTree()
     {
         if (_portraitRect is not null) _portraitRect.Texture = null;
+        if (_backdrop is not null) _backdrop.GuiInput -= OnBackdropGuiInput;
         if (_stageLeftBlocker is not null) _stageLeftBlocker.GuiInput -= OnMiddlePassthrough;
         if (_stageRightBlocker is not null) _stageRightBlocker.GuiInput -= OnMiddlePassthrough;
         if (_cardPanel is not null) _cardPanel.GuiInput -= OnMiddlePassthrough;
@@ -284,7 +291,7 @@ public partial class CutscenePanel : Control
         StyleBtn(_nextBtn, nextBox, nextHoverBox, new Color(1f, 0.95f, 0.80f), 94f);
     }
 
-    public void UpdateState(CutsceneOverlay cutscene, Vector2 winSize, float scale)
+    public void UpdateState(CutsceneOverlay cutscene, Vector2 overlayPos, Vector2 overlaySize, float visibleWorldHeight, float scale)
     {
         if (!cutscene.IsActive || cutscene.Current is null || cutscene.PanelRect.Size.X <= 1f)
         {
@@ -295,7 +302,20 @@ public partial class CutscenePanel : Control
         ApplyScale(scale);
         Visible = true;
         Position = Vector2.Zero;
-        Size = winSize;
+        Size = overlaySize;
+
+        if (_backdrop is not null)
+        {
+            _backdrop.Position = overlayPos;
+            _backdrop.Size = overlaySize;
+        }
+        if (_dimRect is not null)
+        {
+            float clampedH = Mathf.Clamp(visibleWorldHeight, 0f, overlaySize.Y);
+            _dimRect.Position = new Vector2(overlayPos.X, overlayPos.Y + (overlaySize.Y - clampedH));
+            _dimRect.Size = new Vector2(overlaySize.X, clampedH);
+            _dimRect.Visible = clampedH > 1f;
+        }
 
         var cur = cutscene.Current;
         Rect2 panelRect = cutscene.PanelRect;
@@ -400,6 +420,23 @@ public partial class CutscenePanel : Control
         {
             AcceptEvent();
             MiddleClickRequested?.Invoke();
+        }
+    }
+
+    private void OnBackdropGuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true } mb)
+        {
+            if (mb.ButtonIndex == MouseButton.Left)
+            {
+                AcceptEvent();
+                BackdropClicked?.Invoke();
+            }
+            else if (mb.ButtonIndex == MouseButton.Middle)
+            {
+                AcceptEvent();
+                MiddleClickRequested?.Invoke();
+            }
         }
     }
 

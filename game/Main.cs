@@ -419,7 +419,9 @@ public partial class Main : Node2D
         _cutscene.Update(visualDt);
         // 효과가 꺼진 뒤 한동안 쓰지 않은 pixelfx 시트 텍스처를 내린다. 접힘 상태(그리기 없음)에서도 내리도록 _Process에서 부른다.
         PixelFxSheet.Sweep();
-        _cutscene.UpdateLayout(new Vector2(_winSize.X, _winSize.Y), _hudRect, _scale);
+        Vector2 cutWinSize = IsFixedCanvasActive ? new Vector2(_osWinSize.X, _osWinSize.Y) : new Vector2(_winSize.X, _winSize.Y);
+        float cutOffsetY = IsFixedCanvasActive ? -_canvasOffsetY : 0f;
+        _cutscene.UpdateLayout(cutWinSize, _hudRect, _scale, cutOffsetY);
 
         // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·중간 뷰·컷신 중에는 숨기되 열림 상태는 유지한다(검토 #3).
         bool canShowBubble = _state is not (DockState.Collapsed or DockState.Medium) && !_cutscene.IsActive;

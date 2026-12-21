@@ -94,42 +94,54 @@ public partial class Main
             }
         }
 
-        // UI-08: 확장 5탭 공통 크롬 + UI-10~13 각 탭 Control 장면
+        // UI-08: 통합 중앙 팝업(4탭 슬림 허브 [열차 | 자원 | 승무원 | 기록]) + [기록] 하위 칩 바
+        Vector2 popupOverlayPos = IsFixedCanvasActive ? new Vector2(0, -_canvasOffsetY) : Vector2.Zero;
+        Vector2 popupOverlaySize = IsFixedCanvasActive
+            ? new Vector2(_osWinSize.X, _osWinSize.Y)
+            : winVec;
+        float visibleWorldH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : winVec.Y;
         bool showExpandedShell = canShowStandardLayer && _state == DockState.Expanded && IsPanelExpandedView && _expandedRect.Size.X > 1f;
         if (_expandedShell is not null)
         {
             if (showExpandedShell)
             {
-                bool compactTabs = _expandedRect.Size.X < Px(640);
-                // 미확인 승차권 스탬프는 일지 탭 배지에 합산한다(COMPANION_V2_TECH 7.2절).
-                int unreadDialogue = UnreadDialogueBadgeCount() + _session.UnseenMilestoneCount;
+                // 미확인 승차권 스탬프는 일지/기록 배지에 합산한다(COMPANION_V2_TECH 7.2절).
+                int unreadDialogue = UnreadDialogueBadgeCount();
+                int unseenStamps = _session.UnseenMilestoneCount;
+                int unreadCodex = _session.Codex.CountUnread(Story);
                 int unassignedCrew = 0;
                 for (int i = 0; i < Sim.Crew.Count; i++)
                     if (!Sim.Crew[i].IsAssigned) unassignedCrew++;
                 bool fuelStalled = Sim.MotionState == TrainMotionState.StalledOutOfFuel;
-                int unreadCodex = _session.Codex.CountUnread(Story);
 
                 string[] tabLabels =
                 {
-                    compactTabs ? "구역" : "구역 상세",
-                    unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지",
-                    compactTabs ? (unassignedCrew > 0 ? "승무원!" : "승무원") : (unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : $"승무원 ({Sim.Crew.Count})"),
-                    compactTabs ? "자원" : "자원 효율",
-                    "도감",
+                    "열차",
+                    "자원",
+                    unassignedCrew > 0 ? $"승무원 (!{unassignedCrew})" : "승무원",
+                    "기록",
                 };
-                bool[] tabDots = { IsTunerReady(), unreadDialogue > 0, unassignedCrew > 0, fuelStalled, unreadCodex > 0 };
+                bool[] tabDots = { IsTunerReady(), fuelStalled, unassignedCrew > 0, (unreadDialogue + unseenStamps + unreadCodex) > 0 };
+                string[] subLabels =
+                {
+                    unreadDialogue > 0 ? $"일지 ({unreadDialogue})" : "일지",
+                    unreadCodex > 0 ? $"도감 ({unreadCodex})" : "도감",
+                    unseenStamps > 0 ? $"스탬프 ({unseenStamps})" : "스탬프",
+                };
+                bool[] subDots = { unreadDialogue > 0, unreadCodex > 0, unseenStamps > 0 };
                 int activeTabIdx = _view switch
                 {
                     ActiveView.InteriorView => 0,
-                    ActiveView.JournalView => 1,
+                    ActiveView.ResourceView => 1,
                     ActiveView.CrewView => 2,
-                    ActiveView.ResourceView => 3,
-                    ActiveView.CodexView => 4,
+                    ActiveView.JournalView or ActiveView.CodexView => 3,
                     _ => 0,
                 };
-                string summary = $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}% | {FormatMotionShort()}";
+                int activeSubIdx = _view == ActiveView.CodexView
+                    ? 1
+                    : (_journalTab?.IsStampViewOpen == true ? 2 : 0);
+                string summary = $"{Sim.Coins:N0}G | 톱니 {Sim.Gears:0} | 연료 {Sim.TankRatio * 100:0}%";
                 string? activeToast = (_statusToastText != null && now <= _statusToastUntil) ? _statusToastText : null;
-                var (stayLbl, stayHi) = GetStayButtonVisual(compact: false);
 
                 string? errText = _storyLoadError is not null
                     ? $"⚠ 대본 로드 실패(서사 비활성): {_storyLoadError}"
@@ -143,8 +155,9 @@ public partial class Main
                     : _saveReadOnlyReason is not null ? UiStyle.AlertAmber : new Color(1f, 0.45f, 0.42f);
 
                 _expandedShell.UpdateState(
-                    _expandedRect, _scale, activeTabIdx, tabLabels, tabDots,
-                    summary, activeToast, stayLbl, stayHi, CanOpenGirlChat, _devStoryMode, errText, errCol);
+                    _expandedRect, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale,
+                    activeTabIdx, activeSubIdx, tabLabels, tabDots, subLabels, subDots,
+                    summary, activeToast, _devStoryMode, errText, errCol);
             }
             else
             {
@@ -281,11 +294,11 @@ public partial class Main
             }
         }
 
-        // UI-06: 컷신 오버레이 카드 + 2D 무대 클릭 차단기
+        // UI-06: 컷신 오버레이 카드 + 2D 무대 클릭 차단기 (중앙 별도 팝업)
         if (_cutscenePanel is not null)
         {
             if (_cutscene.IsActive && isStandardOrCutscene)
-                _cutscenePanel.UpdateState(_cutscene, winVec, _scale);
+                _cutscenePanel.UpdateState(_cutscene, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale);
             else
                 _cutscenePanel.Visible = false;
         }

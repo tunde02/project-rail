@@ -76,6 +76,5 @@ public partial class Main
         bool pending = _chatPrompt.HasPending && CanOpenGirlChat;
         _compactHud?.SetTalkPrompt(pending);
         _hudOverlays?.SetTalkPrompt(pending);
-        _expandedShell?.SetTalkPrompt(pending);
     }
 }

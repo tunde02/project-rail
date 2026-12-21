@@ -108,6 +108,7 @@ public partial class Main
             _cutscenePanel.AdvanceRequested += OnCutsceneAdvance;
             _cutscenePanel.SkipRequested += OnCutsceneSkip;
             _cutscenePanel.LaterRequested += OnCutsceneLater;
+            _cutscenePanel.BackdropClicked += OnCutsceneBackdropClicked;
             _cutscenePanel.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_cutscenePanel);
         }
@@ -172,15 +173,15 @@ public partial class Main
         {
             _expandedShell = shellPacked.Instantiate<ExpandedShell>();
             _expandedShell.TabSelected += OnExpandedTabSelected;
-            _expandedShell.TalkPressed += OpenGirlCasualChat;
-            _expandedShell.StayPressed += OnCompactStayPressed;
-            _expandedShell.ExteriorPressed += OnExpandedExteriorPressed;
+            _expandedShell.RecordSubTabSelected += OnRecordSubTabSelected;
             _expandedShell.CloseLeftPressed += OnExpandedPanelCloseLeft;
             _expandedShell.CloseRightPressed += () => ApplyState(DockState.Collapsed);
+            _expandedShell.BackdropClicked += OnExpandedPanelCloseLeft;
             _expandedShell.ContextMenuRequested += ShowViewContextMenu;
             _expandedShell.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_expandedShell);
         }
+        SetupInteriorCanvasHost();
 
         var journalPacked = ResourceLoader.Load<PackedScene>(JournalTabScenePath);
         if (journalPacked is not null)
@@ -296,11 +297,38 @@ public partial class Main
         switch (tabIndex)
         {
             case 0: SwitchToInteriorView(); break;
-            case 1: SwitchToJournalView(); break;
+            case 1: SwitchToResourceView(); break;
             case 2: SwitchToCrewView(); break;
-            case 3: SwitchToResourceView(); break;
-            case 4: SwitchToCodexView(); break;
+            case 3:
+                if (_view == ActiveView.CodexView) SwitchToCodexView();
+                else SwitchToJournalView();
+                break;
         }
+    }
+
+    private void OnRecordSubTabSelected(int subIndex)
+    {
+        AudioController.TryPlaySfx("ui_click");
+        switch (subIndex)
+        {
+            case 0:
+                SwitchToJournalView();
+                _journalTab?.CloseStampView();
+                break;
+            case 1:
+                SwitchToCodexView();
+                break;
+            case 2:
+                SwitchToJournalView();
+                _journalTab?.OpenStampView();
+                break;
+        }
+    }
+
+    private void OnCutsceneBackdropClicked()
+    {
+        if (!_cutscene.IsActive || _cutscene.IsForcedActive) return;
+        OnCutsceneLater();
     }
 
     private void OnExpandedExteriorPressed()
@@ -418,14 +446,14 @@ public partial class Main
             _cutscenePanel.AdvanceRequested -= OnCutsceneAdvance;
             _cutscenePanel.SkipRequested -= OnCutsceneSkip;
             _cutscenePanel.LaterRequested -= OnCutsceneLater;
+            _cutscenePanel.BackdropClicked -= OnCutsceneBackdropClicked;
         }
         if (_expandedShell is not null)
         {
             _expandedShell.TabSelected -= OnExpandedTabSelected;
-            _expandedShell.TalkPressed -= OpenGirlCasualChat;
-            _expandedShell.StayPressed -= OnCompactStayPressed;
-            _expandedShell.ExteriorPressed -= OnExpandedExteriorPressed;
+            _expandedShell.RecordSubTabSelected -= OnRecordSubTabSelected;
             _expandedShell.CloseLeftPressed -= OnExpandedPanelCloseLeft;
+            _expandedShell.BackdropClicked -= OnExpandedPanelCloseLeft;
             _expandedShell.ContextMenuRequested -= ShowViewContextMenu;
             _expandedShell.MiddleClickRequested -= CycleViewByMiddleClick;
         }

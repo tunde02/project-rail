@@ -87,7 +87,6 @@ public partial class Main
         }
 
         if (_bubblePanel is not null) _bubblePanel.ChoiceSelected += OnDialogueChoiceSelected;
-        if (_expandedShell is not null) _expandedShell.MemoPressed += ToggleTodoPanel;
         SetupQuestUi();
     }
 
@@ -108,7 +107,6 @@ public partial class Main
             _todoPanel.MiddleClickRequested -= CycleViewByMiddleClick;
         }
         if (_bubblePanel is not null) _bubblePanel.ChoiceSelected -= OnDialogueChoiceSelected;
-        if (_expandedShell is not null) _expandedShell.MemoPressed -= ToggleTodoPanel;
         TeardownQuestUi();
     }
 
