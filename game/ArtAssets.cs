@@ -116,6 +116,20 @@ public static class ArtAssets
     {
         string name = zone switch
         {
+            ZoneType.Engine => "interior_engine",
+            ZoneType.Fuel => "interior_fuel",
+            ZoneType.Inn => "interior_inn",
+            ZoneType.Workshop => "interior_workshop",
+            _ => "interior_inn",
+        };
+        return LoadPath($"res://assets/art/interior/{name}.png");
+    }
+
+    /// <summary>객실 클릭 시 열리는 별개의 확대 내부 UI 전용 16:9 풀컷 아트(v2)를 로드한다.</summary>
+    public static Texture2D? LoadInteriorDetail(ZoneType zone)
+    {
+        string name = zone switch
+        {
             ZoneType.Engine => "interior_engine_v2",
             ZoneType.Fuel => "interior_fuel_v2",
             ZoneType.Inn => "interior_inn_v2",

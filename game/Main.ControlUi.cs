@@ -267,6 +267,9 @@ public partial class Main
             _controlLayer.AddChild(_miniChatter);
         }
 
+        SetupRoomDetailOverlay();
+        _interior.ZoneClicked += OpenRoomDetail;
+
         // HudOverlays(배지·DEV)·DialogueBubblePanel·CutscenePanel·HoverTooltipPanel이 확장 탭보다 위에 표시되도록 Z-order 정렬
         if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
         if (_focusChip is not null) _controlLayer.MoveChild(_focusChip, _controlLayer.GetChildCount() - 1);
@@ -275,6 +278,7 @@ public partial class Main
         if (_cutscenePanel is not null) _controlLayer.MoveChild(_cutscenePanel, _controlLayer.GetChildCount() - 1);
         if (_offlineBadge is not null) _controlLayer.MoveChild(_offlineBadge, _controlLayer.GetChildCount() - 1);
         if (_soundPanel is not null) _controlLayer.MoveChild(_soundPanel, _controlLayer.GetChildCount() - 1);
+        if (_roomDetailOverlay is not null) _controlLayer.MoveChild(_roomDetailOverlay, _controlLayer.GetChildCount() - 1);
         if (_tooltipPanel is not null) _controlLayer.MoveChild(_tooltipPanel, _controlLayer.GetChildCount() - 1);
 
         // 전체 Control UI 장면에 Galmuri11 도트 한글 공용 테마 일괄 적용
@@ -465,5 +469,7 @@ public partial class Main
             _focusChip.ContextMenuRequested -= ShowViewContextMenu;
             _focusChip.MiddleClickRequested -= CycleViewByMiddleClick;
         }
+        _interior.ZoneClicked -= OpenRoomDetail;
+        TeardownRoomDetailOverlay();
     }
 }

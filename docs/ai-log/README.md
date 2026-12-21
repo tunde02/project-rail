@@ -148,6 +148,7 @@
 | 64 | 12-09 | [동반자 v2 단위 ④ 구현 · 관찰 대사 9종(Claude 19회차) · Gemini 교차 검토 13회차](2026-12-09_동반자-v2-단위4-신규-pixelfx-변종-조율기-관찰대화.md) | Gemini(Neon Orchestrator 메인) + Claude(Opus 5.5 high 구현·검토 워커) | 신규 `pixelfx` 4종+변종 7시트(총 28시트)·조율기 6종·3조건 복합 유인·도감 단서·관찰 대화 9종·스탬프 14/14 개방(동반자 v2 전체 완료), Claude 19회차 13건 반영(`[초안]` 0건), Gemini 13회차 3건(타 기상 전환 에지 등) 반영, 데이터 20·시뮬레이션 558 = 578·Godot 6 PASS |
 | 65 | 12-21 | [동반자 v2 오너 실기 피드백 반영 및 우클릭 메뉴 심플화](2026-12-21_동반자-v2-실기-피드백-반영.md) | Gemini(Neon Medium 메인) | `OWNER_CHECK_COMPANION_V2` 7영역 전량 반영(A1 메모 6건·B4 하루 주기 배속·C1 문구 제거·D1 하늘 안개 `steam_mist_sky` 추가 및 비 30fps 재설계·D3 오로라/풍경 고정 고도·D4 도감 `HintBar`/중복 툴팁 제거·우클릭 메뉴 4그룹 라디오 통일) + 열린 항목 5건 유지 확정, 데이터 20·시뮬레이션 558·Godot 6/6 PASS·경고 0 |
 | 66 | 12-22 | [객실 내부 아트 v2 적용 및 승무원 배지 폭 보정](2026-12-22_객실-내부-아트-v2-적용.md) | Gemini(Neon 메인) | 오너 Nano Banana 3 생성 4구역 무인 단면(`2000×1125`) 원본 보관·`960×540` `_v2` PNG 전환·`ArtAssets.LoadInteriorCar` 연결·`InteriorView` 승무원 배지 동적 폭 보정, `--dev-shot=tuner` 실기 검수, 데이터 20·시뮬레이션 558·경고 0 |
+| 67 | 12-22 | [객실 내부 확대 UI(`RoomDetailOverlay`) MVP 및 외부 열차 호버 테두리](2026-12-22_객실-내부-확대-ui-mvp-구현.md) | Gemini(Neon 메인) | 오너 의도 정정 반영: `[구역 상세]` v1 투명 크롭 복구 + `RoomDetailOverlay.tscn` 신규 Control 모달(v2 16:9 풀컷·구역 전환·`Esc`/바깥 클릭) + 외부 열차 칸 호버 브래킷/클릭 연동, 데이터 20·시뮬레이션 558·경고 0 |
 
 ## 원자료 위치(복원에 쓴 것)
 - git: `git log --all` (브랜치 `main`, `tunde02/phase-3a`, `tunde02/phase-3b`, `tunde02/analyze-rail`, `design/economy-and-biomes`)

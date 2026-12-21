@@ -29,7 +29,22 @@ public sealed partial class ExteriorView
     private readonly List<SteamPuff> _puffs = new(40);
     private readonly SkyLayerRenderer _sky = new();
     private readonly List<(ZoneType Zone, int VisualIndex, ZoneState State)> _orderedCarsScratch = new();
+    private readonly List<(Rect2 Rect, ZoneType Zone, int VisualIndex)> _carHitboxes = new();
     private readonly Random _rng = new(42);
+
+    /// <summary>외부 열차 칸 호버 시 테두리 UI 강조 대상(구역·칸 인덱스). null이면 숨김.</summary>
+    public (ZoneType Zone, int VisualIndex)? HoveredCar { get; set; }
+
+    public (ZoneType Zone, int VisualIndex, Rect2 Rect)? HitTestCar(Vector2 canvasPos)
+    {
+        for (int i = _carHitboxes.Count - 1; i >= 0; i--)
+        {
+            var h = _carHitboxes[i];
+            if (h.Rect.HasPoint(canvasPos))
+                return (h.Zone, h.VisualIndex, h.Rect);
+        }
+        return null;
+    }
 
     private double _completedWorldScrollDp;
     private double _lastLegLengthDp;
@@ -258,7 +273,7 @@ public sealed partial class ExteriorView
         DrawSteamPuffs(canvas, railY);
 
         // 7. 편성 열차 (일반 뷰 세계 좌표 + 단일 cameraShiftX)
-        DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale);
+        DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale, visibleTopY ?? skyTop);
 
         // 8. 전경 동적 파티클(하부 실린더 증기, 제동 스파크, 굴뚝 불티)
         DrawDynamicParticles(canvas, railY);
@@ -656,7 +671,7 @@ public sealed partial class ExteriorView
         return list;
     }
 
-    private void DrawTrain(CanvasItem canvas, float startX, float totalW, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale)
+    private void DrawTrain(CanvasItem canvas, float startX, float totalW, float railY, TrainSimulation sim, BuffSet buffs, double now, float scale, float visibleTopY)
     {
         bool hasSprites = ArtAssets.LoadTrainCar(ZoneType.Engine) is not null;
         float carH = (hasSprites ? 68f : 34f) * scale;
@@ -667,6 +682,7 @@ public sealed partial class ExteriorView
         _orderedCarsScratch.Clear();
         foreach (var entry in sim.OrderedCars())
             _orderedCarsScratch.Add(entry);
+        _carHitboxes.Clear();
 
         // 스프라이트 적용 시 고속 수직 떨림(bob)을 제거해 레일 위를 묵직하고 안정적으로 주행하게 한다(2026-11-28 오너 실기 피드백).
         float bob = hasSprites ? 0f : (LastSpeedPx > 1f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f);
@@ -676,10 +692,12 @@ public sealed partial class ExteriorView
         var brass = new Color(0.80f, 0.62f, 0.32f);
         var darkIron = new Color(0.14f, 0.13f, 0.18f);
         float prevEndX = 0f;
+        Rect2? hoveredRect = null;
+        ZoneType hoveredZone = default;
 
         for (int i = 0; i < _orderedCarsScratch.Count; i++)
         {
-            var (zone, _, car) = _orderedCarsScratch[i];
+            var (zone, visIdx, car) = _orderedCarsScratch[i];
             int idxFromFront = (_orderedCarsScratch.Count - 1) - i;
             float carDip = hasSprites ? ComputeCarJointDip(idxFromFront, scale) : 0f;
             float w = GetCarRenderWidth(zone, hasSprites, scale);
@@ -717,11 +735,13 @@ public sealed partial class ExteriorView
                 }
             }
 
+            Rect2 carHitRect;
             if (sprite is not null)
             {
                 float targetH = zone == ZoneType.Engine ? engineH : carH;
                 float drawY = railY - targetH + 1f * scale + bob + carDip;
                 var destRect = new Rect2(Mathf.Round(cursorX), Mathf.Round(drawY), Mathf.Round(w), Mathf.Round(targetH));
+                carHitRect = destRect;
 
                 // 버프 활성 시 은은한 온기 하이라이트
                 var look = TrainSkin.Active[zone];
@@ -746,20 +766,70 @@ public sealed partial class ExteriorView
             else if (zone == ZoneType.Engine)
             {
                 DrawLocomotive(canvas, cursorX, baseY, w, carH, wheelR, buffLevel, sim.MotionState, scale, brass, darkIron);
+                carHitRect = new Rect2(cursorX, baseY - 12f * scale, w, carH + wheelR * 2f + 12f * scale);
                 prevEndX = cursorX + w;
             }
             else
             {
                 DrawCarriage(canvas, cursorX, baseY, w, carH, wheelR, zone, car.Level, buffLevel, scale, brass, darkIron);
+                carHitRect = new Rect2(cursorX, baseY - 4f * scale, w, carH + wheelR * 2f + 4f * scale);
                 prevEndX = cursorX + w;
+            }
+
+            _carHitboxes.Add((carHitRect, zone, visIdx));
+            if (HoveredCar is { } hc && hc.Zone == zone && hc.VisualIndex == visIdx)
+            {
+                hoveredRect = carHitRect;
+                hoveredZone = zone;
             }
 
             cursorX += w + gap;
         }
 
+        if (hoveredRect is { } hr)
+            DrawHoveredCarOutline(canvas, hr, hoveredZone, scale, visibleTopY);
+
         float topBound = hasSprites ? (railY - engineH + bob) : (baseY - 16f * scale);
         float boundH = hasSprites ? (engineH + 4f * scale) : (carH + wheelR * 2.2f + 16f * scale);
         TrainBounds = new Rect2(startX - 4f * scale, topBound, totalW + 8f * scale, boundH);
+    }
+
+    private static void DrawHoveredCarOutline(CanvasItem canvas, Rect2 rect, ZoneType zone, float scale, float visibleTopY)
+    {
+        var r = rect.Grow(Mathf.Round(2f * scale));
+        var bright = UiStyle.BrassBright;
+        // 은은한 안쪽 하이라이트 + 외곽 글로우 + 메인 황동 테두리
+        canvas.DrawRect(r, new Color(bright.R, bright.G, bright.B, 0.12f));
+        canvas.DrawRect(r.Grow(Mathf.Max(1f, 2f * scale)), new Color(bright.R, bright.G, bright.B, 0.30f), filled: false, width: Mathf.Max(2f, 2.5f * scale));
+        canvas.DrawRect(r, new Color(bright.R, bright.G, bright.B, 0.96f), filled: false, width: Mathf.Max(1.5f, 2f * scale));
+
+        // 4모서리 스팀펑크 ㄱ자 강조 브래킷
+        float tick = Mathf.Round(8f * scale);
+        float tw = Mathf.Max(2f, 2.5f * scale);
+        var tickCol = new Color(1f, 0.95f, 0.78f, 1f);
+        canvas.DrawLine(r.Position, r.Position + new Vector2(tick, 0), tickCol, tw);
+        canvas.DrawLine(r.Position, r.Position + new Vector2(0, tick), tickCol, tw);
+        canvas.DrawLine(new Vector2(r.End.X, r.Position.Y), new Vector2(r.End.X - tick, r.Position.Y), tickCol, tw);
+        canvas.DrawLine(new Vector2(r.End.X, r.Position.Y), new Vector2(r.End.X, r.Position.Y + tick), tickCol, tw);
+        canvas.DrawLine(new Vector2(r.Position.X, r.End.Y), new Vector2(r.Position.X + tick, r.End.Y), tickCol, tw);
+        canvas.DrawLine(new Vector2(r.Position.X, r.End.Y), new Vector2(r.Position.X, r.End.Y - tick), tickCol, tw);
+        canvas.DrawLine(r.End, r.End - new Vector2(tick, 0), tickCol, tw);
+        canvas.DrawLine(r.End, r.End - new Vector2(0, tick), tickCol, tw);
+
+        // 차체 상단 중앙 작은 이름 배지(창 위쪽 밖으로 잘리지 않게 클램프)
+        var font = ArtAssets.LoadUiFont();
+        string label = TrainSkin.Active[zone].Name;
+        int fs = UiStyle.FontPx(9f, scale);
+        float twText = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs).X;
+        float pw = Mathf.Round(twText + 12f * scale);
+        float ph = Mathf.Round(19f * scale);
+        float px = Mathf.Round(r.GetCenter().X - pw * 0.5f);
+        float py = Mathf.Max(visibleTopY + 2f * scale, Mathf.Round(r.Position.Y - ph - 3f * scale));
+        var pill = new Rect2(px, py, pw, ph);
+        canvas.DrawRect(pill, new Color(0.08f, 0.07f, 0.13f, 0.94f));
+        canvas.DrawRect(pill, bright, filled: false, width: Mathf.Max(1f, scale));
+        canvas.DrawString(font, pill.Position + new Vector2(6f * scale, 14f * scale), label,
+            HorizontalAlignment.Left, pw - 8f * scale, fs, bright);
     }
 
     private void DrawCarriage(CanvasItem canvas, float x, float y, float w, float h, float wheelR,

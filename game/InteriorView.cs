@@ -28,8 +28,11 @@ public sealed partial class InteriorView
     public float Zoom => _zoom;
     public ZoneType SelectedZone => _selectedZone;
     public Rect2 ViewportRect => _viewportRect;
+    public event Action<ZoneType>? ZoneClicked;
 
     private ZoneType _selectedZone = ZoneType.Workshop;
+
+    public void SelectZone(ZoneType zone) => _selectedZone = zone;
 
     private readonly record struct UpgradePreviewCacheKey(
         ZoneType Zone, int Level, int Cabins, int TotalCabins, int MaxUnlockedSection,
@@ -86,6 +89,7 @@ public sealed partial class InteriorView
                             if (hit.Rect.HasPoint(mb.Position))
                             {
                                 _selectedZone = hit.Zone;
+                                ZoneClicked?.Invoke(hit.Zone);
                                 break;
                             }
                         }

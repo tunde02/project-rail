@@ -147,7 +147,7 @@
    - `docs/AUDIO_SFX_CHECKLIST.md`(`AUD-01~20`) 기준 임시 합성 WAV → 최종 음원 교체 및 구간별 BGM 추가.
 3. ~~**남은 선택 `owner-check` 항목**:~~ **완료(2026-12-22)**: 10분 장기 방치 RAM GC 확인 PASS (`00:50:25~01:00:16`, 60회, 초반 워밍업·`#09` +27.4MB 1회 캐시 적재 후 `Private 477.5MB` → `#27` GC `-5.4MB` 회수 → 마지막 5분 31초간 `WS 386.7~387.2MB`·`Private 472.0~472.3MB` 완전 수렴, 누수 없음) *(로그오프·다중 모니터 확인은 2026-12-21 삭제)*.
 4. **보류·후속 항목**:
-   - **객실 클릭 → 인터랙티브 내부 뷰(후순위)**: 4구역 무인 단면 v2 아트([interior_v2_workshop.jpg](moodboard/interior_v2_workshop.jpg)·[inn](moodboard/interior_v2_inn.jpg)·[fuel](moodboard/interior_v2_fuel.jpg)·[engine](moodboard/interior_v2_engine.jpg))를 `game/assets/art/interior/interior_*_v2.png`로 `InteriorView`에 적용 완료(`4d439d4`, 16:9 풀컷 그대로 유지해 실기 확인 진행). 추후 클릭 시 인터랙티브 내부 뷰로 들어가 인물·소품에 커서를 올렸을 때 테두리 하이라이트로 직접 상호작용(현재 버튼 기반 태엽 소녀 대화를 자연스럽게 대체) — 배경과 자연스럽게 녹아드는 인물 스프라이트, 미세 아이들 애니메이션/효과 확보 시점에 착수.
+   - **객실 클릭 → 인터랙티브 내부 뷰(1차 MVP 완료)**: `[구역 상세]` 작은 칸은 기존 v1 투명 크롭(`LoadInteriorCar`)으로 복구하고, 4구역 무인 단면 v2 16:9 풀컷([interior_v2_workshop.jpg](moodboard/interior_v2_workshop.jpg)·[inn](moodboard/interior_v2_inn.jpg)·[fuel](moodboard/interior_v2_fuel.jpg)·[engine](moodboard/interior_v2_engine.jpg))을 **별개의 Control 모달 `game/ui/RoomDetailOverlay.tscn`**(`LoadInteriorDetail`)으로 분리 연결. 진입 경로 2곳(구역 상세 칸 클릭 + 외부 열차 칸 호버 브래킷/클릭), 구역 전환(`공방/여관/연료/기관`·`◀/▶`), 요약 1줄, `Esc`/바깥 클릭 닫기 구현 완료. **2차(후속)**: 인물·소품 스프라이트 및 호버 테두리 하이라이트 상호작용.
    - 신규 승객(테오 등) 초상화 추가 여부 *(안경 on/off 옵션은 2026-12-21 기획에서 삭제)*.
    - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시). *(희귀 효과 순수 레이아웃·컬링·시간 기준·반전·상류 버전 고정 7건은 12-09 해소 완료)*
 

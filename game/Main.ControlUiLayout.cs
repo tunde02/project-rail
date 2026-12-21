@@ -67,6 +67,7 @@ public partial class Main
         }
 
         // UI-03: 컴팩트 HUD (일반 뷰·컷신 중 표시, 최소화/중간/확장 5탭/순수 외부 뷰에서 숨김)
+        UpdateRoomDetailLayout();
         bool showCompactHud = isStandardOrCutscene && _hudRect.Size.X > 1f;
         if (_compactHud is not null)
         {

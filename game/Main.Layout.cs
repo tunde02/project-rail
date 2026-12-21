@@ -548,6 +548,11 @@ public partial class Main
         {
             clickThrough = !overHudRect && !_miniTabPressed;
         }
+        else if (IsRoomDetailOpen)
+        {
+            // 별개의 객실 내부 확대 UI가 열린 동안에는 모달·배경(전체 OS 캔버스) 클릭을 수신한다.
+            clickThrough = false;
+        }
         else if (IsFixedCanvasActive)
         {
             bool isDragging = _interior.IsDragging || (_soundPanel?.IsDragging ?? false);
@@ -571,6 +576,30 @@ public partial class Main
         if (_devDiag && (force || clickThrough != _clickThrough))
             GD.Print($"clickThrough -> {clickThrough} view={_view} cut={_cutscene.IsActive} osMouse={osLocal} mouseLocal={local}");
         _clickThrough = clickThrough;
+
+        // 외부 열차 칸 호버 테두리 UI 강조 갱신
+        bool canHoverTrain = cursorInWindow
+            && !_clickThrough
+            && !IsRoomDetailOpen
+            && !_cutscene.IsActive
+            && _state is not (DockState.Collapsed or DockState.Medium)
+            && !_interior.IsDragging
+            && !(_soundPanel?.IsDragging ?? false)
+            && !overHudRect
+            && !(_state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(local));
+        if (canHoverTrain)
+        {
+            float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
+            Vector2 worldMouse = local - new Vector2(0, _winSize.Y - revealH);
+            if (_exterior.HitTestCar(worldMouse) is { } hit)
+                _exterior.HoveredCar = (hit.Zone, hit.VisualIndex);
+            else
+                _exterior.HoveredCar = null;
+        }
+        else
+        {
+            _exterior.HoveredCar = null;
+        }
 
         UpdateHoverTooltip(dt, local, cursorInWindow, _clock.Elapsed.TotalSeconds);
     }

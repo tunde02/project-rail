@@ -1,3 +1,4 @@
+using System;
 using DesktopRail.Windows;
 using Godot;
 
@@ -11,6 +12,13 @@ public partial class Main
 {
     public override void _Input(InputEvent e)
     {
+        // 객실 내부 확대 UI가 열려 있을 때 Esc로 닫는다.
+        if (IsRoomDetailOpen && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        {
+            CloseRoomDetail();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // 메모 입력 중에는 키 입력을 단축키·디버그 키 처리로 넘기지 않는다(COMPANION_V2_TECH 5.2절, #9).
         if (HandleTextInputKey(e)) return;
         // Stop Control 위 클릭에서도 툴팁 숨김과 사운드 패널 바깥 클릭 닫기가 일관되게 동작하도록 _Input에서 먼저 처리한다(교차 검토 1-8).
@@ -110,6 +118,23 @@ public partial class Main
                 UpdateControlUiLayout(0f);
                 QueueRedraw();
                 return;
+            }
+        }
+
+        // 3-1. 외부 열차 칸 좌클릭 시 해당 객실 내부 확대 UI 열기
+        if (mb.ButtonIndex == MouseButton.Left && !IsRoomDetailOpen)
+        {
+            bool overPanel = _state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(mb.Position);
+            bool overHud = _hudRect.Size.X > 1f && _hudRect.HasPoint(mb.Position);
+            if (!overPanel && !overHud)
+            {
+                float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
+                Vector2 worldMouse = mb.Position - new Vector2(0, _winSize.Y - revealH);
+                if (_exterior.HitTestCar(worldMouse) is { } carHit)
+                {
+                    OpenRoomDetail(carHit.Zone);
+                    return;
+                }
             }
         }
 
