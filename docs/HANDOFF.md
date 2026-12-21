@@ -1,4 +1,4 @@
-# 인수인계 (2026-12-21 갱신, 처음 작성 2026-11-24)
+# 인수인계 (2026-12-22 갱신, 처음 작성 2026-11-24)
 
 > 실행 환경을 옮기기 전에 남긴 기록이다. 새 환경의 세션은 `AGENTS.md` → 이 문서 → 해당 기준 문서 순서로 읽는다.
 > 이 문서는 "지금 어디까지 왔고 다음에 무엇을 하는가"만 다룬다. 설계 결정과 근거는 각 기준 문서에 있다.
@@ -145,11 +145,10 @@
    - `game/data/story_ch1.json` · `codex_ch1.json` 작성 및 0→1구간 다장 전환 실기 검증.
    - `docs/BIOME_PROPOSALS.md` v2 기반 1구간 바이옴 아트 제작 후 `game/BiomeTheme.cs` 등록.
    - `docs/AUDIO_SFX_CHECKLIST.md`(`AUD-01~20`) 기준 임시 합성 WAV → 최종 음원 교체 및 구간별 BGM 추가.
-3. **남은 선택 `owner-check` 항목 (기회 될 때)**:
-   - 5~10분 장기 방치 시 RAM(Working Set) GC 회수 확인 *(로그오프·다중 모니터 확인은 2026-12-21 삭제)*.
+3. ~~**남은 선택 `owner-check` 항목**:~~ **완료(2026-12-22)**: 10분 장기 방치 RAM GC 확인 PASS (`00:50:25~01:00:16`, 60회, 초반 워밍업·`#09` +27.4MB 1회 캐시 적재 후 `Private 477.5MB` → `#27` GC `-5.4MB` 회수 → 마지막 5분 31초간 `WS 386.7~387.2MB`·`Private 472.0~472.3MB` 완전 수렴, 누수 없음) *(로그오프·다중 모니터 확인은 2026-12-21 삭제)*.
 4. **보류·후속 항목**:
-   - **객실 클릭 → 인터랙티브 내부 뷰(후순위)**: [interior_2_workshop.jpg](moodboard/interior_2_workshop.jpg) · [interior_3_inn.jpg](moodboard/interior_3_inn.jpg) 시안처럼 기차 객실을 클릭하면 내부 공간 뷰로 들어가 인물·소품에 커서를 올렸을 때 테두리 하이라이트로 직접 상호작용(현재 버튼 기반 태엽 소녀 대화를 자연스럽게 대체). Nano Banana 3 생성 프롬프트는 [INTERIOR_ART_PROMPTS.md](INTERIOR_ART_PROMPTS.md)에 정리됨. 전용 내부 아트, 배경과 자연스럽게 녹아드는 인물 배치, 멈춰 보이지 않게 하는 미세 아이들 애니메이션/효과 확보 시점에 착수.
-   - 열차 내부 시안(`interior_1~3`) v3 인물·칸별 차체 색 재생성, 신규 승객(테오 등) 초상화 추가 여부 *(안경 on/off 옵션은 2026-12-21 기획에서 삭제)*.
+   - **객실 클릭 → 인터랙티브 내부 뷰(후순위)**: 4구역 무인 단면 v2 아트([interior_v2_workshop.jpg](moodboard/interior_v2_workshop.jpg)·[inn](moodboard/interior_v2_inn.jpg)·[fuel](moodboard/interior_v2_fuel.jpg)·[engine](moodboard/interior_v2_engine.jpg))를 `game/assets/art/interior/interior_*_v2.png`로 `InteriorView`에 적용 완료(`4d439d4`, 16:9 풀컷 그대로 유지해 실기 확인 진행). 추후 클릭 시 인터랙티브 내부 뷰로 들어가 인물·소품에 커서를 올렸을 때 테두리 하이라이트로 직접 상호작용(현재 버튼 기반 태엽 소녀 대화를 자연스럽게 대체) — 배경과 자연스럽게 녹아드는 인물 스프라이트, 미세 아이들 애니메이션/효과 확보 시점에 착수.
+   - 신규 승객(테오 등) 초상화 추가 여부 *(안경 on/off 옵션은 2026-12-21 기획에서 삭제)*.
    - 기능 확장 시점 기술 부채: `IPanelTab`(새 탭 추가 시), `StoryEffects` 레지스트리(효과 6종+ 시), `NarrativeInbox` 분리, GDD 4.4.10 열린 질문 2건(플레이테스트), 증기 v1 에셋 정리(v2 확정 시). *(희귀 효과 순수 레이아웃·컬링·시간 기준·반전·상류 버전 고정 7건은 12-09 해소 완료)*
 
 ## 6. 참고: 이번 세션에서 배운 것
