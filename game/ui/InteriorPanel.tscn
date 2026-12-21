@@ -12,7 +12,8 @@ script = ExtResource("1")
 focus_mode = 0
 mouse_filter = 2
 clip_text = true
-text = "드래그: 이동  |  휠: 확대/축소 (1.00×)  |  칸 클릭: 선택  |  제목 [?] 호버: 구역 설명"
+horizontal_alignment = 2
+text = "1.00×"
 
 [node name="ResetViewButton" type="Button" parent="."]
 focus_mode = 0

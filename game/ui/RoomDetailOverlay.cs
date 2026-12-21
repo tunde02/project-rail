@@ -37,7 +37,6 @@ public partial class RoomDetailOverlay : Control
     private PanelContainer? _artFrame;
     private TextureRect? _artRect;
     private Label? _infoLabel;
-    private Label? _hintLabel;
 
     private readonly Dictionary<ZoneType, Button> _zoneButtons = new();
     private readonly Dictionary<ZoneType, Action> _zoneHandlers = new();
@@ -72,7 +71,6 @@ public partial class RoomDetailOverlay : Control
         _artFrame = GetNodeOrNull<PanelContainer>("Card/Margin/VBox/ArtFrame");
         _artRect = GetNodeOrNull<TextureRect>("Card/Margin/VBox/ArtFrame/ArtRect");
         _infoLabel = GetNodeOrNull<Label>("Card/Margin/VBox/FooterRow/InfoLabel");
-        _hintLabel = GetNodeOrNull<Label>("Card/Margin/VBox/FooterRow/HintLabel");
 
         if (!_wired)
         {
@@ -343,7 +341,6 @@ public partial class RoomDetailOverlay : Control
         int titleFs = UiStyle.FontPx(13f, scale);
         int bodyFs = UiStyle.FontPx(10f, scale);
         int btnFs = UiStyle.FontPx(9.5f, scale);
-        int hintFs = UiStyle.FontPx(9f, scale);
 
         if (_titleLabel is not null)
         {
@@ -354,11 +351,6 @@ public partial class RoomDetailOverlay : Control
         {
             _infoLabel.AddThemeFontSizeOverride("font_size", bodyFs);
             _infoLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-        }
-        if (_hintLabel is not null)
-        {
-            _hintLabel.AddThemeFontSizeOverride("font_size", hintFs);
-            _hintLabel.AddThemeColorOverride("font_color", UiStyle.TextMuted);
         }
 
         foreach (var btn in _zoneButtons.Values)

@@ -79,7 +79,3 @@ theme_override_constants/separation = 12
 layout_mode = 2
 size_flags_horizontal = 3
 text = ""
-
-[node name="HintLabel" type="Label" parent="Card/Margin/VBox/FooterRow"]
-layout_mode = 2
-text = "Esc · 바깥 클릭 닫기"

@@ -60,4 +60,4 @@ visible = false
 focus_mode = 0
 mouse_filter = 2
 horizontal_alignment = 2
-text = "우클릭: 뷰 메뉴  |  좌상단 [◀ 패널]: 복귀"
+text = ""

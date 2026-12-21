@@ -112,7 +112,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
 clip_text = true
-text = "대사 영역 클릭으로 다음 진행"
+text = ""
 
 [node name="LaterButton" type="Button" parent="CardPanel/RootVBox/FooterBar/FooterRow"]
 visible = false

@@ -306,18 +306,9 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 5. 순수 외부 뷰 우측 하단 힌트
+        // 5. 순수 외부 뷰 우측 하단 조작 힌트 제거(UI 정보 절제 규칙)
         if (_exteriorHintLabel is not null)
-        {
-            _exteriorHintLabel.Visible = showExteriorHint;
-            if (showExteriorHint)
-            {
-                float w = 260f * scale;
-                float h = 20f * scale;
-                _exteriorHintLabel.Position = new Vector2(winSize.X - w - 12f * scale, winSize.Y - h - 4f * scale);
-                _exteriorHintLabel.Size = new Vector2(w, h);
-            }
-        }
+            _exteriorHintLabel.Visible = false;
 
         // 6. --dev-story 전용 [DEV] 버튼
         if (_devBtn is not null)

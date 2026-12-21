@@ -210,13 +210,14 @@ public partial class CrewTab : Control
         {
             if (_feedbackText is not null && now <= _feedbackUntil)
             {
+                _feedbackLabel.Visible = true;
                 _feedbackLabel.Text = _feedbackText;
                 _feedbackLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
             }
             else
             {
-                _feedbackLabel.Text = "기관실(속도)·여관(좌석)·공방(톱니)·연료실(연료) 칸에 배치할 수 있습니다.";
-                _feedbackLabel.AddThemeColorOverride("font_color", UiStyle.TextMuted);
+                _feedbackLabel.Text = "";
+                _feedbackLabel.Visible = false;
             }
         }
 

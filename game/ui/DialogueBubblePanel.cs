@@ -205,7 +205,7 @@ public partial class DialogueBubblePanel : Control
         if (_bodyLabel is not null)
             _bodyLabel.Text = line.Text;
         if (_hintLabel is not null)
-            _hintLabel.Text = isLastLine ? "클릭: 닫기 ✕" : "클릭: 다음 ▶";
+            _hintLabel.Text = isLastLine ? "닫기 ✕" : "다음 ▶";
 
         // 5.4절: 선택지 대화의 마지막 줄은 힌트 대신 선택지 버튼을 보여 주고 본문 클릭 진행을 막는다.
         var choices = bubble.PendingChoices;

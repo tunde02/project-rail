@@ -27,7 +27,7 @@ mouse_filter = 2
 [node name="BuffHeader" type="Label" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 mouse_filter = 2
-text = "키보드 리듬 버프 (무작위 1/4 분배 · 게이지당 40타 · 최대 +50% — 카드에 마우스를 올리면 상세 안내)"
+text = "키보드 리듬 버프"
 
 [node name="BuffRow" type="HBoxContainer" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
@@ -38,7 +38,7 @@ mouse_filter = 2
 [node name="ResHeader" type="Label" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2
 mouse_filter = 2
-text = "자원 현황 및 운행 효율 (카드 호버 시 획득·사용처 설명 표시)"
+text = "자원 현황"
 
 [node name="ResGrid" type="GridContainer" parent="BgPanel/BodyScroll/RootVBox"]
 layout_mode = 2

@@ -167,4 +167,4 @@ text = "다음 항목 ▶"
 [node name="DetailCloseBtn" type="Button" parent="BgPanel/DetailView/DetailVBox/DetailFooter"]
 layout_mode = 2
 focus_mode = 0
-text = "목록으로 (ESC)"
+text = "목록으로"

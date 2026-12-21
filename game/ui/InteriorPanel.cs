@@ -176,9 +176,9 @@ public partial class InteriorPanel : Control
 
         if (_hintLabel is not null && vp.Size.X > 1f)
         {
-            _hintLabel.Position = vp.Position + new Vector2(8f * scale, 3f * scale);
-            _hintLabel.Size = new Vector2(MathF.Max(60f, vp.Size.X - 84f * scale), 18f * scale);
-            _hintLabel.Text = $"드래그: 이동  |  휠: 확대/축소 ({interior.Zoom:0.00}×)  |  칸 클릭: 선택  |  제목 [?] 호버: 구역 설명";
+            _hintLabel.Position = new Vector2(vp.End.X - 134f * scale, vp.Position.Y + 4f * scale);
+            _hintLabel.Size = new Vector2(58f * scale, 20f * scale);
+            _hintLabel.Text = $"{interior.Zoom:0.00}×";
         }
         if (_resetBtn is not null && vp.Size.X > 1f)
         {

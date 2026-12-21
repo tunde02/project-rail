@@ -12,6 +12,7 @@
 - `docs/*_STUDY.md`: 코드를 바꾸지 않은 설계 검토 문서(예: `VIEW_RENDER_STUDY.md`).
 - `docs/MOODBOARD.md`, `docs/BIOME_PROPOSALS.md`, `docs/moodboard/`: 바이옴·캐릭터·열차 시안과 생성 프롬프트.
 - `docs/ART_AND_CONTROL_UI_PLAN.md`: 수직 슬라이스·본편 도트 아트 명세·예상 비용 및 즉시 그리기(`_Draw`) UI의 Control 장면(`game/ui/*.tscn`) 전환 전수 체크리스트(UI-01~UI-13). 앞으로 추가되는 신규 UI는 처음부터 Control 장면으로 작성한다.
+  - **UI 정보 절제 규칙(2026-12-22 오너 지시)**: 모든 신규·기존 UI에는 `Esc · 바깥 클릭 닫기`, `Enter 추가`, `드래그: 이동`, `휠: 확대/축소`, `우클릭: 뷰 메뉴`, `카드 호버 시 설명 표시`, `불이익 없음` 같은 **하단·우측의 조작법/단축키/중복 안내 문구를 절대 넣지 않는다.** 제목·현재 수치·액션 버튼·일시적 피드백 등 플레이에 꼭 필요한 정보만 간결하게 표시한다(상세 설명은 호버 툴팁이나 상세 화면으로 돌린다).
 - `docs/ai-log/`: AI 활용 로그. 형식은 `README.md`, 취합은 `SUMMARY.md`.
 - `docs/procedures/`: 반복 업무 절차. 언제 쓰는지는 아래 "시점별 절차".
 - `tools/economy_sim.py`: 경제 시뮬레이터. `tools/run_checks.ps1`: 검증 일괄 실행. `tools/make_review_packet.ps1`: 교차 검토 묶음. `tools/token_stats/`: 토큰 사용 측정(`docs/TOKEN_EFFICIENCY_PLAN.md`).
