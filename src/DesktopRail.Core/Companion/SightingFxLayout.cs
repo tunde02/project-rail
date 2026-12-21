@@ -198,14 +198,13 @@ public static class SightingFxLayout
 
     // -------------------------------------------------------------------------
     // 3. 시계탑 너머 불꽃놀이: 20초 13발 일정표를 엽서 표시 시간 동안 반복(회차마다 색·위치·좌우가 바뀜).
-    //    확대 뷰에서는 낮은 무리(레일 위 82~92도트)와 높은 무리(190~250도트)로 하늘을 채우고,
-    //    하늘이 좁은 일반 뷰에서는 FitSkyAlt로 모두 지붕선 위 띠(창 위 끝 6~26도트 아래)에 모아 터뜨린다.
+    //    레일 기준 고정 고도(낮은 무리 62~74도트 + 높은 무리 155~215도트)를 써서 일반 뷰에서도 지붕선 위 띠에
+    //    잘 보이고, 일반 ↔ 확대 뷰 전환 시 이미 터진 불꽃이 창을 따라 올라가지 않는다.
     // -------------------------------------------------------------------------
     private const double FireworkCycleSec = 20.0;
     private const float FireworkCycleShiftFrac = 0.05f;  // 회차마다 가로로 -5%/0/+5% 옮긴다
     private const float FireworkMinXFrac = 0.06f, FireworkMaxXFrac = 0.94f;
-    private const float FireworkDesignLowArt = 82f, FireworkDesignHighArt = 250f;
-    private const float FireworkBandLowArt = -26f, FireworkBandHighArt = -6f;
+    private const float FireworkDesignLowArt = 62f, FireworkDesignHighArt = 215f;
     private const float PalmBurstArt = 192f; // pixelfx explosions/firework-rocket.js의 HIGH
     // 클릭 영역: 가장 낮게 터지는 꽃 중심 아래 10도트 ~ 가장 높은 꽃 위 80도트, 가로는 하늘 폭의 4~96%.
     private const float FireworkBoundsBelowArt = 10f, FireworkBoundsAboveArt = 80f;
@@ -217,29 +216,25 @@ public static class SightingFxLayout
     /// <summary>(시작 초, 가로 위치 비율, 터지는 고도[도트], 셸 색 번호 또는 -1=황금 야자수)</summary>
     private static readonly (float T0, float XFrac, float AltArt, int Shell)[] FireworkSchedule =
     {
-        (0.2f,  0.18f,  86f, 0),
-        (1.6f,  0.74f, 236f, 1),
-        (2.9f,  0.46f,  84f, -1),
-        (4.4f,  0.88f,  90f, 2),
-        (5.6f,  0.30f, 218f, 1),
-        (7.0f,  0.62f,  82f, 0),
-        (8.5f,  0.08f,  92f, 1),
-        (9.6f,  0.12f, 200f, -1),
-        (11.0f, 0.36f,  88f, 2),
-        (12.6f, 0.80f, 190f, 2),
-        (14.0f, 0.70f,  84f, -1),
-        (15.2f, 0.52f, 250f, 0),
-        (15.7f, 0.24f,  90f, 1),
+        (0.2f,  0.18f,  68f, 0),
+        (1.6f,  0.74f, 198f, 1),
+        (2.9f,  0.46f,  66f, -1),
+        (4.4f,  0.88f,  72f, 2),
+        (5.6f,  0.30f, 182f, 1),
+        (7.0f,  0.62f,  64f, 0),
+        (8.5f,  0.08f,  74f, 1),
+        (9.6f,  0.12f, 168f, -1),
+        (11.0f, 0.36f,  70f, 2),
+        (12.6f, 0.80f, 155f, 2),
+        (14.0f, 0.70f,  62f, -1),
+        (15.2f, 0.52f, 215f, 0),
+        (15.7f, 0.24f,  72f, 1),
     };
-
-    private static float FitFireworkAlt(float altArt, float ceiling) => RareFxMath.FitSkyAlt(
-        altArt, ceiling, FireworkDesignLowArt, FireworkDesignHighArt, FireworkBandLowArt, FireworkBandHighArt);
 
     private static FxBounds CollectClocktowerFireworks(double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut, bool ether)
     {
         float px = vp.Px;
         float w = vp.SkyWidth;
-        float ceiling = vp.SkyCeilingArt;
         int cycleIdx = (int)(elapsed / FireworkCycleSec);
         double curSec = elapsed % FireworkCycleSec;
         float cycleShift = ((cycleIdx % 3) - 1) * FireworkCycleShiftFrac;
@@ -251,7 +246,7 @@ public static class SightingFxLayout
             if (age < 0.0) continue;   // 아직 안 쏜 발은 시트를 찾지도 않는다(미리 올리기 순서를 지킨다)
             float x = vp.WorldOriginX + w * Math.Clamp(s.XFrac + cycleShift, FireworkMinXFrac, FireworkMaxXFrac);
             bool flip = ((cycleIdx + i) & 1) == 1;
-            float alt = FitFireworkAlt(s.AltArt, ceiling);
+            float alt = s.AltArt;
             if (ether)
             {
                 // 에테르 성운: 야자수 로켓 없이 자수정·청록 셸만 번갈아 쏜다(야자수 자리는 청록 셸을 같은 고도에서).
@@ -276,9 +271,9 @@ public static class SightingFxLayout
                 x, vp.RailY - alt * px, 1f, false, flip));
         }
 
-        // 클릭 영역(FitSkyAlt로 창 높이에 맞춘 고도 기준). 시트가 없어도 하늘 영역으로 잡는다.
-        float lowAlt = FitFireworkAlt(FireworkDesignLowArt, ceiling) - FireworkBoundsBelowArt;
-        float highAlt = FitFireworkAlt(FireworkDesignHighArt, ceiling) + FireworkBoundsAboveArt;
+        // 클릭 영역(레일 기준 고정 고도). 시트가 없어도 하늘 영역으로 잡는다.
+        float lowAlt = FireworkDesignLowArt - FireworkBoundsBelowArt;
+        float highAlt = FireworkDesignHighArt + FireworkBoundsAboveArt;
         return new FxBounds(vp.WorldOriginX + w * FireworkBoundsXFrac, vp.RailY - highAlt * px,
             w * FireworkBoundsWidthFrac, (highAlt - lowAlt) * px);
     }
@@ -324,35 +319,22 @@ public static class SightingFxLayout
     // -------------------------------------------------------------------------
     // 5. 에테르 오로라 커튼(단위 ④): 커튼 시트 3장을 하늘 폭에 나눠 걸고 위상·좌우를 달리한다.
     //    시트 기준점은 커튼 밑단(그 위로 커튼 약 96도트, 아래로 옅은 자락 16도트)이다.
-    //    - 하늘이 넉넉하면(천장 200도트 이상) 커튼 전체가 창 안에 들도록 기준점을 '천장 - 104도트' 아래에 두되
-    //      설계 고도(205~235도트)를 넘지 않는다. 1080p 확대 뷰(천장 약 224)에서는 지붕선 위 110도트 안팎이 된다.
-    //    - 하늘이 좁으면(천장 160도트 이하, 일반·중간 뷰) 창 위 끝 30~46도트 아래에 모아 밑단과 빛살 아랫부분만 보인다.
-    //    - 그 사이 천장에서는 두 고도를 선형으로 잇는다(창 크기를 바꿔도 튀지 않게).
+    //    레일 기준 고정 고도(58~70도트)를 써서 일반 뷰에서는 지붕선 위 하늘에 밑단·빛살이 보이고(열린-4 유지),
+    //    일반 ↔ 확대 뷰 전환 시 오로라가 창과 함께 올라가지 않고 제자리에 고정된 채 상단 커튼이 자연스럽게 드러난다.
     //    처음 10%에 나타나고 마지막 10%에 사라진다.
     // -------------------------------------------------------------------------
-    private const float AuroraDesignLowArt = 128f, AuroraDesignHighArt = 290f;
-    private const float AuroraBandLowArt = -46f, AuroraBandHighArt = -30f;
-    private const float AuroraTopRoomArt = 104f;     // 커튼 높이 96 + 위 여백 8
-    private const float AuroraSqueezeCeilingArt = 160f, AuroraFullCeilingArt = 200f;
     private const float AuroraFadeFrac = 0.10f;
 
-    /// <summary>(가로 위치 비율, 고도[도트], 위상 오프셋[초], 좌우 반전)</summary>
+    /// <summary>(가로 위치 비율, 레일 위 고정 고도[도트], 위상 오프셋[초], 좌우 반전)</summary>
     private static readonly (float XFrac, float AltArt, float PhaseSec, bool Flip)[] AuroraCurtains =
     {
-        (0.24f, 215f, 0.0f, false),
-        (0.56f, 235f, 1.7f, true),
-        (0.84f, 205f, 3.1f, false),
+        (0.24f, 56f, 0.0f, false),
+        (0.56f, 64f, 1.7f, true),
+        (0.84f, 52f, 3.1f, false),
     };
 
-    /// <summary>커튼 기준점 고도(레일 위 도트). 천장에 따라 '창 위 띠에 모음' ↔ '커튼 전체를 창 안에'를 잇는다.</summary>
-    public static float AuroraAltArt(float designAltArt, float ceilingArt)
-    {
-        float squeezed = RareFxMath.FitSkyAlt(designAltArt, ceilingArt, AuroraDesignLowArt, AuroraDesignHighArt, AuroraBandLowArt, AuroraBandHighArt);
-        // 높은 커튼일수록 조금 더 위에(0~15도트 차이) 걸어 세 장이 한 줄로 늘어서지 않게 한다.
-        float full = MathF.Min(designAltArt, ceilingArt - AuroraTopRoomArt - (AuroraCurtains[1].AltArt - designAltArt) * 0.5f);
-        float k = Math.Clamp((ceilingArt - AuroraSqueezeCeilingArt) / (AuroraFullCeilingArt - AuroraSqueezeCeilingArt), 0f, 1f);
-        return squeezed + (full - squeezed) * k;
-    }
+    /// <summary>커튼 기준점 고도(레일 위 도트). 창 천장 높이와 무관하게 세계 좌표에 고정한다.</summary>
+    public static float AuroraAltArt(float designAltArt, float ceilingArt) => designAltArt;
 
     private static FxBounds CollectEtherAurora(float t, double elapsed, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
     {

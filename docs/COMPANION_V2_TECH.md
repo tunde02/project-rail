@@ -629,3 +629,46 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 - `.\tools\run_checks.ps1` 5줄 PASS(`.checks/checks-20261209-230110.log` — ① 데이터 **20/20** + ② 시뮬레이션 **558/558** = **578**, 게임 빌드 경고 0, KeyProbe `--selftest` PASS, 경제 시뮬레이터 = `tools/economy_sim.expected.txt`).
 - `.\tools\run_checks.ps1 -Tier godot` PASS(`.checks/checks-20261209-230122.log` — 게임 빌드 경고 0, Godot 스모크 **6/6** PASS).
 - **남은 오너 실기(`owner-check`) 및 열린 의문**: ① 신규 pixelfx 4종 실시간 루프 이음매·재생 중 눈부심 확인, ② 여우비 빗소리·6종 조율기 스크롤·기상 전환 시 풍경 단축 체감·도감 9종 관찰 대화 톤, ③ *(열린 의문 1)* 일반 뷰(`NormalBar`)에서 오로라가 `SkyLayerFor`(`SkyFront`)라 시안 빛살 끝이 지붕선 위에 겹치는 현재 방식을 유지할지 여부, ④ *(열린 의문 2)* 심야·기본 급행열차가 플레이어 열차와 같은 레일 높이로 지나가 겹치는 기존 동작을 유지할지 여부.
+
+
+---
+
+## 18. 오너 실기 확인 결과 및 피드백 반영 (2026-12-21)
+
+`docs/OWNER_CHECK_COMPANION_V2.md` 기준 오너 실기 확인 결과를 반영했다.
+
+### 18.1 열린 항목 5건 오너 확정
+- **열린-1** (기상 조율 0구간 1~1.5h 재가동 주기): **유지**
+- **열린-2** (동종 대기 의뢰의 제한시간 그대로 흘림): **유지**
+- **열린-3** (확장 5탭에서 기상 감상 누적 중지): **유지**
+- **열린-4** (일반 바 오로라 `SkyFront` 지붕선 겹침): **유지**
+- **열린-5** (심야·기본 급행열차 플레이어 열차 겹침): **유지**
+
+### 18.2 항목별 실기 피드백 반영
+1. **A1 — 간이 메모(To-Do) 6건 개선**:
+   - 최대 개수 `TodoMemoStore.MaxItems` 5 → **10**개 상향 (`TodoPopupPanel.tscn`/`cs` 동적 표기, 테스트 갱신).
+   - 경고문 표시/소멸 시 패널 높이 변동 제거(`StatusLabel` 노드 제거, `FooterRow/HintLabel` 자리 공유·컴팩트 모드 시 플레이스홀더 표시).
+   - `Enter`/`[추가]` 후 직전 앱으로 포커스 복귀하지 않고 입력칸 커서 유지(`KeepEditingOnTextSubmit = true`, `KeepEditingAfterSubmit()`; `Esc`·`[닫기]`·바깥 클릭·앱 전환·뷰 전환 시 포그라운드 복귀 유지, `todo-input` Godot 스모크 갱신).
+   - 확대 외부 뷰 메모 패널을 창 우측 상단(`10dp`, 우측 `6dp`)에 밀착 배치, 팝업 열림 시 여는 버튼 겹침 숨김.
+   - 종합 패널(확장 5탭) 열림 시 오른쪽 바깥 공간이 240dp 이상이면 종합 패널 오른쪽에 따로 나란히 배치(좁은 720p 화면만 안쪽 폴백).
+   - `Scroll/ListMargin` 우측 여백(`14dp`)을 추가해 세로 스크롤바와 `[×]` 삭제 버튼 겹침 해소.
+2. **B4 — 90분 하루 주기 색온도(`--dev-fast` 배속 반영)**:
+   - `AtmosphereDirector.AdvanceGameHours(currentHours, wallDeltaSeconds, speedScale)` 및 `GameSession.AdvanceGameTime(wallDeltaSeconds, speedScale = 1.0)` 추가, `Main.cs`에서 `_simSpeedScale` 전달(1배속 실플레이 하루 90분 불변, 20배속 시 4.5분 주기로 색온도 변화 관찰 가능).
+3. **C1 — 승객 의뢰 팝업 하단 불이익 문구 제거**:
+   - `QuestPopupPanel.tscn`의 `HintLabel`("거절·포기·기한 만료에 불이익은 없어요.") 제거.
+4. **D1 — 황금 증기 안개 하늘 확장 & 비 이펙트 30fps 매끄러운 낙하**:
+   - **황금 증기 안개**: 레일 위 띠(`steam_mist_band`)에 더해 하늘 전체 반투명 황금 연무 타일 `steam_mist_sky` (`tools/pixelfx/fx/rail/steam-mist-sky.js`, 알파 절제)를 추가해 총 29시트로 확장.
+   - **비 이펙트 끊김 근본 해결**: `sunshower-tile.js`(기존 15fps·`v=220` → 프레임당 14.7도트 점프)와 `rain-tile.js`(기존 20fps·`v=210`), `rain-ground.js`를 **`duration: 2`초 · `fps: 30`**(60프레임)으로 재설계하고 모든 레이어에서 `v/30 <= len` 조건을 맞춰 끊김을 제거, `fx.mjs sheets`로 시트 재생성.
+5. **D3 — 희귀 풍경(`sighting`) 뷰 전환 시 레일 기준 고정 고도**:
+   - `SightingFxLayout`의 에테르 오로라(`AuroraCurtains` 52~64도트 고정)·불꽃놀이(62~74 / 155~215도트 고정) 및 `WeatherFxLayout`의 유성우(66~80 / 140~230도트 고정)를 창 천장(`SkyCeilingArt`) 연동에서 레일 기준 고정 고도로 변경 → 일반↔확대 뷰 전환 시 창을 따라 올라가는 현상 제거.
+6. **D4 — 도감(CodexTab) UI 단순화**:
+   - 하단 `HintBar` 완전 제거(클릭 시 `CardGrid` 높이 변동 제거).
+   - 미수집 카드의 중복 `TooltipText` 및 클릭 토스트 제거(카드 본문 단서만 간결하게 표시), 수집 완료 엽서 카드의 중복 부제 제거.
+7. **기준 밖 피드백 — 우클릭·트레이 메뉴 전면 심플화 및 일관화**:
+   - `_viewMenu`, `_miniMenu`, `_trayMenu`의 뷰 전환 4종(`일반 뷰`/`확대 뷰`/`중간 뷰`/`최소화`)을 모두 **라디오 체크**로 통일.
+   - 화면 버튼/탭과 중복되는 항목(대화·메모·의뢰·확장 5탭 개별 6종·정류장 머무르기/즉시 출발)을 걷어내고 최상위를 `[뷰 4종 라디오] / [집중 주행 › · 소리 · 설정 ›] / [[DEV] · 종료]` 4그룹으로 단순화.
+
+### 18.3 검증 결과
+- `.\tools\run_checks.ps1`: **5줄 PASS** (① 데이터 **20/20** + ② 시뮬레이션 **558/558** = **578**, 게임 빌드 경고 0, KeyProbe PASS, 경제 시뮬레이터 = 기준 출력)
+- `.\tools\run_checks.ps1 -Tier godot`: **PASS** (Godot 실기 스모크 **6/6 PASS**, `todo-input` 새 규칙 검증 포함)
+- 남은 확인: A4(선택지 대화·스탬프 톤 및 720p 배치 — 구체적 확인 안내와 함께 재확인), 이번 수정 7개 영역 실기 체감 확인.

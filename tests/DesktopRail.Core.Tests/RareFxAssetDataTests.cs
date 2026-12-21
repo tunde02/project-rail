@@ -26,9 +26,9 @@ public class RareFxAssetDataTests
 
     [Trait("Category", "Data")]
     [Fact]
-    public void RareFxSheets_AllTwentyEightExistWithValidPixelfxMeta()
+    public void RareFxSheets_AllTwentyNineExistWithValidPixelfxMeta()
     {
-        Assert.Equal(28, RareFxSheets.All.Length);
+        Assert.Equal(29, RareFxSheets.All.Length);
         Assert.Equal(RareFxSheets.All.Length, RareFxSheets.All.Distinct(StringComparer.Ordinal).Count());
 
         foreach (string name in RareFxSheets.All)

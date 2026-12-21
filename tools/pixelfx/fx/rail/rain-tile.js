@@ -11,7 +11,7 @@ export const meta = {
   tags: ["weather", "rain", "drizzle", "tile", "loop"],
   size: [256, 160],
   origin: [0, 0],
-  duration: 4,
+  duration: 2,
   loop: true,
   fps: 30,
   bg: "sky",
@@ -22,12 +22,12 @@ export const meta = {
   },
 };
 
-const W = 256, H = 160, D = 4, SLANT = -0.2;
-// 깊이별: 칸 수, 한 루프에 떨어지는 횟수, 속도(px/s), 줄 길이, 색(꼬리, 몸통, 머리 = 팔레트 칸)
+const W = 256, H = 160, D = 2, SLANT = -0.2;
+// 깊이별: 칸 수, 한 루프에 떨어지는 횟수, 속도(px/s), 줄 길이(프레임당 이동 v/30 <= len으로 끊김 방지), 색
 const LAYERS = [
-  { n: 36, m: [3, 5], v: 80, len: 1, col: [0, 1, 3] },
-  { n: 25, m: [3, 4], v: 140, len: 6, col: [1, 3, 4] },
-  { n: 10, m: [2, 3], v: 210, len: 12, col: [2, 4, 6], near: true },
+  { n: 36, m: [1, 2], v: 64, len: 3, col: [0, 1, 3] },
+  { n: 25, m: [1, 2], v: 112, len: 7, col: [1, 3, 4] },
+  { n: 10, m: [1, 2], v: 165, len: 12, col: [2, 4, 6], near: true },
 ];
 
 // 타일 안에서 감싸 찍는다

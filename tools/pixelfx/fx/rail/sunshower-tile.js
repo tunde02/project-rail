@@ -12,9 +12,9 @@ export const meta = {
   tags: ["weather", "rain", "sunshower", "sparkle", "tile", "loop"],
   size: [256, 160],
   origin: [0, 0],
-  duration: 4,
+  duration: 2,
   loop: true,
-  fps: 15,
+  fps: 30,
   bg: "sky",
   options: {
     palette: ["#5a4a3a", "#7a6448", "#9c8256", "#c0a468", "#dcc282", "#f0dca0", "#fff4c4"],
@@ -24,12 +24,12 @@ export const meta = {
   },
 };
 
-const W = 256, H = 160, D = 4, SLANT = -0.18;
-// 깊이별: 칸 수, 한 루프에 떨어지는 횟수, 속도(px/s), 줄 길이, 색(꼬리, 몸통, 머리 = 팔레트 칸), 세기
+const W = 256, H = 160, D = 2, SLANT = -0.18;
+// 깊이별: 칸 수, 한 루프에 떨어지는 횟수, 속도(px/s), 줄 길이(프레임당 이동 v/30 <= len으로 끊김 방지), 색, 세기
 const LAYERS = [
-  { n: 26, m: [3, 5], v: 90, len: 3, col: [3, 4, 5], k: 0.5 },
-  { n: 16, m: [3, 4], v: 150, len: 6, col: [4, 5, 5], k: 0.55 },
-  { n: 9, m: [2, 3], v: 220, len: 4, col: [4, 5, 6], k: 0.85, sun: true },
+  { n: 26, m: [1, 2], v: 64, len: 4, col: [3, 4, 5], k: 0.48 },
+  { n: 16, m: [1, 2], v: 108, len: 7, col: [4, 5, 5], k: 0.55 },
+  { n: 10, m: [1, 2], v: 150, len: 7, col: [4, 5, 6], k: 0.85, sun: true },
 ];
 
 const put = (p, x, y, c, a) => a >= 0.98 ? p.px(wrap(Math.floor(x), W), wrap(Math.floor(y), H), c) : a > 0.02 && p.blend(wrap(Math.floor(x), W), wrap(Math.floor(y), H), c, a);
@@ -80,7 +80,7 @@ function motes(p, t, S, C, PR) {
   for (let i = 0; i < n; i++) {
     const s = wrap(t / D + rand(S, i, 41), 1), x0 = ((i + 0.8 * rand(S, i, 42)) / n) * W, y0 = rand(S, i, 43) * H;
     const y = y0 + s * 30, x = x0 - s * 6 + 2 * Math.sin(TAU * (s + rand(S, i, 44)));
-    const c = 2 + Math.floor(rand(S, i, 45) * 2), tw = Math.sin(TAU * (c * (t / D) + rand(S, i, 46)));
+    const c = 1 + Math.floor(rand(S, i, 45) * 2), tw = Math.sin(TAU * (c * (t / D) + rand(S, i, 46)));
     const a = Math.min(1, s * 6, (1 - s) * 6);
     if (a <= 0.02) continue;
     if (tw < 0.2) {

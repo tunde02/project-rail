@@ -10,7 +10,7 @@ export const meta = {
   tags: ["weather", "rain", "drizzle", "splash", "tile", "loop"],
   size: [256, 24],
   origin: [0, 18],
-  duration: 4,
+  duration: 2,
   loop: true,
   fps: 30,
   bg: "dark",
@@ -21,7 +21,7 @@ export const meta = {
   },
 };
 
-const W = 256, D = 4, SLANT = -0.2, FALL = 0.07; // 마지막 FALL 초 동안 띠 위쪽에서 떨어져 들어온다
+const W = 256, D = 2, SLANT = -0.2, FALL = 0.07; // 마지막 FALL 초 동안 띠 위쪽에서 떨어져 들어온다
 
 // x를 타일 폭으로 감싸는 painter(crown이 쓰는 px만 바꾼다)
 function wrapped(p) {
@@ -45,7 +45,7 @@ export function draw(p, t, o) {
   mist(p, t, S, typeof o.mist === "string" ? hex(o.mist) : o.mist);
   const n = 18;
   for (let i = 0; i < n; i++) {
-    const m = 2 + Math.floor(rand(S, i, 1) * 3), dur = D / m, s = (t / D) * m + rand(S, i, 2), k = Math.floor(s), u = s - k;
+    const m = 1 + Math.floor(rand(S, i, 1) * 2), dur = D / m, s = (t / D) * m + rand(S, i, 2), k = Math.floor(s), u = s - k;
     const at = (kk) => { const j = wrap(kk, m); return { j, x: ((i + 0.8 * rand(S, i, j, 3)) / n + j * 0.382) * W, size: 0.15 + 0.6 * rand(S, i, j, 4) }; };
     // 이번 낙하: 착지한 지 age초
     const A = at(k), age = u * dur;

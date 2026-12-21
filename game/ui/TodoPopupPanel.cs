@@ -36,14 +36,15 @@ public partial class TodoPopupPanel : Control
     private HBoxContainer? _inputRow;
     private LineEdit? _input;
     private Button? _addBtn;
-    private Label? _statusLabel;
     private ScrollContainer? _scroll;
+    private MarginContainer? _listMargin;
     private VBoxContainer? _listVBox;
     private Label? _emptyLabel;
     private Label? _hintLabel;
     private Button? _clearBtn;
     private HBoxContainer? _footerRow;
     private bool _compactLayout;
+    private string? _statusText;
 
     private readonly List<Control> _rows = new();
     private string _rowsKey = "";
@@ -81,10 +82,10 @@ public partial class TodoPopupPanel : Control
         _inputRow = GetNodeOrNull<HBoxContainer>("Panel/VBox/InputRow");
         _input = GetNodeOrNull<LineEdit>("Panel/VBox/InputRow/InputEdit");
         _addBtn = GetNodeOrNull<Button>("Panel/VBox/InputRow/AddButton");
-        _statusLabel = GetNodeOrNull<Label>("Panel/VBox/StatusLabel");
         _scroll = GetNodeOrNull<ScrollContainer>("Panel/VBox/Scroll");
-        _listVBox = GetNodeOrNull<VBoxContainer>("Panel/VBox/Scroll/ListVBox");
-        _emptyLabel = GetNodeOrNull<Label>("Panel/VBox/Scroll/ListVBox/EmptyLabel");
+        _listMargin = GetNodeOrNull<MarginContainer>("Panel/VBox/Scroll/ListMargin");
+        _listVBox = GetNodeOrNull<VBoxContainer>("Panel/VBox/Scroll/ListMargin/ListVBox");
+        _emptyLabel = GetNodeOrNull<Label>("Panel/VBox/Scroll/ListMargin/ListVBox/EmptyLabel");
         _hintLabel = GetNodeOrNull<Label>("Panel/VBox/FooterRow/HintLabel");
         _clearBtn = GetNodeOrNull<Button>("Panel/VBox/FooterRow/ClearButton");
         _footerRow = GetNodeOrNull<HBoxContainer>("Panel/VBox/FooterRow");
@@ -101,11 +102,11 @@ public partial class TodoPopupPanel : Control
 
         if (_input is not null)
         {
-            // 5.2절: 우클릭 팝업 창으로 포커스가 새지 않게 끄고, Enter 확정 후에는 편집 모드를 끝내 포그라운드를 돌려준다.
+            // 5.2절: 우클릭 팝업 창으로 포커스가 새지 않게 끄고, Enter 확정 후에도 입력칸에 커서를 유지해 연속 입력 실수를 막는다.
             _input.ContextMenuEnabled = false;
             _input.EmojiMenuEnabled = false;
             _input.VirtualKeyboardEnabled = false;
-            _input.KeepEditingOnTextSubmit = false;
+            _input.KeepEditingOnTextSubmit = true;
             _input.MaxLength = TodoMemoStore.MaxTextLength;
             _input.FocusMode = FocusModeEnum.Click;
             _input.TextSubmitted += OnTextSubmitted;
@@ -199,10 +200,17 @@ public partial class TodoPopupPanel : Control
 
     public void ShowStatus(string text, double now, double seconds = 3.0)
     {
-        if (_statusLabel is null) return;
-        _statusLabel.Text = text;
-        _statusLabel.Visible = true;
+        _statusText = text;
         _statusUntil = now + seconds;
+    }
+
+    /// <summary>메모 추가 직후 입력칸에 커서를 유지한다.</summary>
+    public void KeepEditingAfterSubmit()
+    {
+        if (_input is null || !IsOpen) return;
+        _input.GrabFocus();
+        if (!_input.IsEditing()) _input.Edit();
+        _input.CaretColumn = _input.Text.Length;
     }
 
     public void ApplyScale(float scale)
@@ -251,6 +259,8 @@ public partial class TodoPopupPanel : Control
         _headerRow?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         _inputRow?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         _listVBox?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(3f * scale)));
+        // 스크롤바가 나타날 때 우측 [×] 삭제 버튼과 겹치지 않도록 우측 여백을 확보한다.
+        _listMargin?.AddThemeConstantOverride("margin_right", Math.Max(10, Mathf.RoundToInt(14f * scale)));
 
         if (_iconRect is not null)
             _iconRect.CustomMinimumSize = new Vector2(MathF.Max(12f, 14f * scale), MathF.Max(12f, 14f * scale));
@@ -268,11 +278,11 @@ public partial class TodoPopupPanel : Control
             _input.AddThemeStyleboxOverride("focus", _inputFocusStyle);
             _input.CustomMinimumSize = new Vector2(Mathf.Round(120f * scale), Mathf.Round(22f * scale));
         }
-        foreach (var label in new[] { _statusLabel, _emptyLabel, _hintLabel })
+        foreach (var label in new[] { _emptyLabel, _hintLabel })
         {
             if (label is null) continue;
             label.AddThemeFontSizeOverride("font_size", smallFs);
-            label.AddThemeColorOverride("font_color", label == _statusLabel ? UiStyle.AlertAmber : UiStyle.TextSecondary);
+            label.AddThemeColorOverride("font_color", UiStyle.TextSecondary);
         }
         foreach (var btn in new[] { _closeBtn, _addBtn, _clearBtn })
             StyleButton(btn, UiStyle.FontPx(9.5f, scale, 8));
@@ -335,19 +345,30 @@ public partial class TodoPopupPanel : Control
         _panel.Visible = IsOpen && dockArea.Size.X > 1f;
         if (!_panel.Visible) return;
 
+        bool statusActive = _statusText is not null && now <= _statusUntil;
+        if (!statusActive) _statusText = null;
         if (_titleLabel is not null)
             _titleLabel.Text = $"메모 ({items.Count}/{TodoMemoStore.MaxItems})";
         if (_addBtn is not null)
             _addBtn.Disabled = items.Count >= TodoMemoStore.MaxItems;
         if (_input is not null)
-            _input.PlaceholderText = items.Count >= TodoMemoStore.MaxItems ? "메모는 5개까지 적을 수 있어요" : "할 일을 적어 주세요";
+        {
+            _input.PlaceholderText = statusActive && _compactLayout
+                ? _statusText!
+                : items.Count >= TodoMemoStore.MaxItems
+                    ? $"메모는 {TodoMemoStore.MaxItems}개까지 적을 수 있어요"
+                    : "할 일을 적어 주세요";
+        }
+        if (_hintLabel is not null)
+        {
+            _hintLabel.Text = statusActive ? _statusText! : "Enter 추가 · Esc 입력 마침";
+            _hintLabel.AddThemeColorOverride("font_color", statusActive ? UiStyle.AlertAmber : UiStyle.TextSecondary);
+        }
         bool anyCompleted = false;
         foreach (var item in items)
             if (item.IsCompleted) { anyCompleted = true; break; }
         if (_clearBtn is not null)
             _clearBtn.Disabled = !anyCompleted;
-        if (_statusLabel is not null && _statusLabel.Visible && now > _statusUntil)
-            _statusLabel.Visible = false;
 
         SyncRows(items, scale);
         // 720p·125% 일반 바처럼 낮은 팝업에서는 [완료 비우기]를 머리줄로 올리고 안내 줄을 접어 목록 높이를 확보한다.

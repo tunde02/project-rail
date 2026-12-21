@@ -20,7 +20,7 @@
   "pixelfx": {
    "id": "rail/sunshower-tile",
    "name": "Sunshower tile",
-   "fps": 15,
+   "fps": 30,
    "loop": true,
    "frames": 60,
    "frameSize": [

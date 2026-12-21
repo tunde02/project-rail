@@ -36,23 +36,29 @@ public partial class Main
         _audioMenuGroups.Clear();
 
         var uiTheme = ArtAssets.LoadUiTheme();
+
+        // 1) 시스템 트레이 메뉴
         _trayMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_trayMenu);
-        _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
-        _trayMenu.AddChild(_trayHeightMenu);
         var trayAudio = BuildAudioSubmenu("TrayAudio");
         _trayMenu.AddChild(trayAudio.Root);
+        _traySettingsMenu = new PopupMenu { Name = "TraySettings", Theme = uiTheme };
+        _trayHeightMenu = BuildHeightSubmenu("TrayExpandedHeight");
+        _traySettingsMenu.AddChild(_trayHeightMenu);
+        _traySettingsMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
+        _traySettingsMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
+        _traySettingsMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
+        _traySettingsMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
+        _traySettingsMenu.IdPressed += OnTrayMenu;
+        _trayMenu.AddChild(_traySettingsMenu);
 
-        _trayMenu.AddItem("열기/접기", (int)TrayMenuId.ToggleOpen);
-        _trayMenu.AddCheckItem("외부 주행 뷰", (int)TrayMenuId.ExteriorMode);
+        _trayMenu.AddRadioCheckItem("일반 뷰", (int)TrayMenuId.ViewNormal);
+        _trayMenu.AddRadioCheckItem("확대 뷰", (int)TrayMenuId.ViewExpanded);
+        _trayMenu.AddRadioCheckItem("중간 뷰", (int)TrayMenuId.ViewMedium);
+        _trayMenu.AddRadioCheckItem("최소화", (int)TrayMenuId.ViewCollapsed);
         _trayMenu.AddSeparator();
-        // 피드백 1차 #1: AddSubmenuNodeItem에 id=-1(기본값)을 쓰면 항목 인덱스(0..N)가 ID로 자동 부여되어
-        // 다른 항목 ID와 충돌하므로 101+ 대역의 명시적 ID를 항상 지정한다.
-        _trayMenu.AddSubmenuNodeItem("확장 창 높이", _trayHeightMenu, (int)TrayMenuId.HeightSubmenu);
         _trayMenu.AddSubmenuNodeItem("소리", trayAudio.Root, (int)TrayMenuId.AudioSubmenu);
-        _trayMenu.AddCheckItem("항상 위", (int)TrayMenuId.AlwaysOnTop);
-        _trayMenu.AddCheckItem("Windows 시작 시 자동 실행", (int)TrayMenuId.Autostart);
-        _trayMenu.AddCheckItem("입력 기록 (개발용)", (int)TrayMenuId.InputLog);
+        _trayMenu.AddSubmenuNodeItem("설정", _traySettingsMenu, (int)TrayMenuId.SettingsSubmenu);
         _trayMenu.AddSeparator();
         _trayMenu.AddItem("종료", (int)TrayMenuId.Quit);
         _trayMenu.IdPressed += OnTrayMenu;
@@ -61,81 +67,78 @@ public partial class Main
         AddChild(_tray);
         _tray.Menu = _tray.GetPathTo(_trayMenu);
 
-        // Phase 3D-2 & V1: 최소화·중간 뷰 공용 우클릭 메뉴(D3, docs/PHASE3D_TECH.md 6.4절, docs/V1_V2_TECH.md 3.4절)
+        // 2) 최소화·중간 뷰 우클릭 메뉴 (일반/확대 뷰와 동일한 4그룹 구조)
         _miniMenu = new PopupMenu { Name = "MiniTabMenu", Theme = uiTheme };
         AddChild(_miniMenu);
+        _miniFocusMenu = BuildFocusSubmenu("MiniFocusMenu");
+        _miniMenu.AddChild(_miniFocusMenu);
         var miniAudio = BuildAudioSubmenu("MiniAudio");
         _miniMenu.AddChild(miniAudio.Root);
+        _miniHeightMenu = BuildHeightSubmenu("MiniExpandedHeight");
+        _miniSettingsMenu = BuildSettingsSubmenu("MiniSettings", _miniHeightMenu,
+            (int)MiniMenuId.HeightSubmenu, (int)MiniMenuId.AlwaysOnTop, (int)MiniMenuId.ToggleHud,
+            (int)MiniMenuId.ToggleRealTimeSky, (int)MiniMenuId.ToggleAutonomousChatter, OnMiniMenu);
+        _miniMenu.AddChild(_miniSettingsMenu);
 
-        _miniMenu.AddItem("일반 뷰로", (int)MiniMenuId.ExpandNormal);
-        _miniMenu.AddItem("확대 뷰로 (외부 주행)", (int)MiniMenuId.ExpandExterior);
-        _miniMenu.AddItem("중간 뷰로", (int)MiniMenuId.SwitchCompactPeer);
+        _miniMenu.AddRadioCheckItem("일반 뷰", (int)MiniMenuId.ViewNormal);
+        _miniMenu.AddRadioCheckItem("확대 뷰", (int)MiniMenuId.ViewExpanded);
+        _miniMenu.AddRadioCheckItem("중간 뷰", (int)MiniMenuId.ViewMedium);
+        _miniMenu.AddRadioCheckItem("최소화", (int)MiniMenuId.ViewCollapsed);
         _miniMenu.AddSeparator();
+        _miniMenu.AddSubmenuNodeItem("집중 주행", _miniFocusMenu, (int)MiniMenuId.FocusSubmenu);
         _miniMenu.AddSubmenuNodeItem("소리", miniAudio.Root, (int)MiniMenuId.AudioSubmenu);
-        _miniMenu.AddCheckItem("항상 위", (int)MiniMenuId.AlwaysOnTop);
+        _miniMenu.AddSubmenuNodeItem("설정", _miniSettingsMenu, (int)MiniMenuId.SettingsSubmenu);
         _miniMenu.AddSeparator();
+        if (_devStoryMode)
+        {
+            _miniDevMenu = BuildDevMenu("MiniDevMenu");
+            _miniMenu.AddChild(_miniDevMenu);
+            _miniMenu.AddSubmenuNodeItem("[DEV] 테스트 단축", _miniDevMenu, (int)MiniMenuId.DevSubmenu);
+        }
         _miniMenu.AddItem("종료", (int)MiniMenuId.Quit);
         _miniMenu.IdPressed += OnMiniMenu;
         _miniMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
+        // 3) 일반·확대 뷰 우클릭 메뉴 (초심플 4그룹 구조, 뷰 전환 라디오 통일)
         _viewMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_viewMenu);
-        _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
-        _viewMenu.AddChild(_viewHeightMenu);
         _focusMenu = BuildFocusSubmenu("ViewFocusMenu");
         _viewMenu.AddChild(_focusMenu);
+        _viewHeightMenu = BuildHeightSubmenu("ViewExpandedHeight");
+        _viewSettingsMenu = BuildSettingsSubmenu("ViewSettings", _viewHeightMenu,
+            (int)ViewMenuId.HeightSubmenu, (int)ViewMenuId.AlwaysOnTop, (int)ViewMenuId.ToggleHud,
+            (int)ViewMenuId.ToggleRealTimeSky, (int)ViewMenuId.ToggleAutonomousChatter, OnViewMenu);
+        _viewMenu.AddChild(_viewSettingsMenu);
 
-        // 0) 상호작용
-        _viewMenu.AddItem("태엽 소녀와 대화하기", (int)ViewMenuId.TalkToGirl);
-        _viewMenu.AddItem("메모 열기/닫기", ViewMenuTodoMemoId);
-        AddQuestMenuItem();
-        _viewMenu.AddSubmenuNodeItem("집중 주행 (포모도로)", _focusMenu, (int)ViewMenuId.FocusSubmenu);
+        _viewMenu.AddRadioCheckItem("일반 뷰", (int)ViewMenuId.ViewNormal);
+        _viewMenu.AddRadioCheckItem("확대 뷰", (int)ViewMenuId.ViewExpanded);
+        _viewMenu.AddRadioCheckItem("중간 뷰", (int)ViewMenuId.ViewMedium);
+        _viewMenu.AddRadioCheckItem("최소화", (int)ViewMenuId.ViewCollapsed);
         _viewMenu.AddSeparator();
-        // 1) 뷰 모드 전환
-        _viewMenu.AddItem("일반 뷰로 전환", (int)ViewMenuId.ToNormal);
-        _viewMenu.AddCheckItem("창 크게 보기 (확장)", (int)ViewMenuId.ToggleSize);
-        _viewMenu.AddItem("중간 뷰", (int)ViewMenuId.ToMedium);
-        _viewMenu.AddItem("최소화", (int)ViewMenuId.Collapse);
-        _viewMenu.AddSeparator();
-        // 2) 확장 패널 탭
-        _viewMenu.AddItem("이전 확장 탭으로 돌아가기", (int)ViewMenuId.ToLastPanel);
-        _viewMenu.AddItem("구역 상세 뷰 열기", (int)ViewMenuId.ToInterior);
-        _viewMenu.AddItem("일지 열기", (int)ViewMenuId.ToJournal);
-        _viewMenu.AddItem("승무원 관리 열기", (int)ViewMenuId.ToCrew);
-        _viewMenu.AddItem("자원 효율 열기", (int)ViewMenuId.ToResource);
-        _viewMenu.AddItem("도감 열기", (int)ViewMenuId.ToCodex);
-        _viewMenu.AddSeparator();
-        // 3) 운행 제어
-        _viewMenu.AddCheckItem("정류장 머무르기", (int)ViewMenuId.ToggleStay);
-        _viewMenu.AddItem("즉시 출발", (int)ViewMenuId.DepartNow);
-        _viewMenu.AddSeparator();
-        // 4) 표시 · 환경 설정
-        _viewMenu.AddSubmenuNodeItem("확장 창 높이", _viewHeightMenu, (int)ViewMenuId.HeightSubmenu);
-        _viewMenu.AddCheckItem("HUD 숨기기 (순수 풍경)", (int)ViewMenuId.ToggleHud);
-        _viewMenu.AddCheckItem("게임 내 시간 흐름 (하루 90분)", (int)ViewMenuId.ToggleRealTimeSky);
-        _viewMenu.AddCheckItem("자율 미니 잡담", (int)ViewMenuId.ToggleAutonomousChatter);
+        _viewMenu.AddSubmenuNodeItem("집중 주행", _focusMenu, (int)ViewMenuId.FocusSubmenu);
         _viewMenu.AddItem("소리 설정…", (int)ViewMenuId.SoundSettings);
+        _viewMenu.AddSubmenuNodeItem("설정", _viewSettingsMenu, (int)ViewMenuId.SettingsSubmenu);
         _viewMenu.AddSeparator();
-        // 5) 종료
-        _viewMenu.AddItem("게임 종료", (int)ViewMenuId.Quit);
         if (_devStoryMode)
         {
             _viewDevMenu = BuildDevMenu("ViewDevMenu");
             _viewMenu.AddChild(_viewDevMenu);
-            _viewMenu.AddSeparator();
             _viewMenu.AddSubmenuNodeItem("[DEV] 테스트 단축", _viewDevMenu, (int)ViewMenuId.DevSubmenu);
 
             _devMenu = BuildDevMenu("DevMenu");
             AddChild(_devMenu);
             _devMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
         }
+        _viewMenu.AddItem("종료", (int)ViewMenuId.Quit);
         _viewMenu.IdPressed += OnViewMenu;
         _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
         // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
         var allMenus = new List<PopupMenu?>
         {
-            _trayMenu, _trayHeightMenu, _miniMenu, _viewMenu, _viewHeightMenu, _focusMenu, _viewDevMenu, _devMenu,
+            _trayMenu, _traySettingsMenu, _trayHeightMenu,
+            _miniMenu, _miniSettingsMenu, _miniHeightMenu, _miniFocusMenu, _miniDevMenu,
+            _viewMenu, _viewSettingsMenu, _viewHeightMenu, _focusMenu, _viewDevMenu, _devMenu,
         };
         foreach (var ag in _audioMenuGroups)
         {
@@ -290,34 +293,63 @@ public partial class Main
         return false;
     }
 
+    private PopupMenu BuildSettingsSubmenu(
+        string name,
+        PopupMenu heightMenu,
+        int heightId,
+        int alwaysOnTopId,
+        int toggleHudId,
+        int toggleSkyId,
+        int toggleChatterId,
+        PopupMenu.IdPressedEventHandler handler)
+    {
+        var menu = new PopupMenu { Name = name };
+        menu.AddChild(heightMenu);
+        menu.AddSubmenuNodeItem("확장 창 높이", heightMenu, heightId);
+        menu.AddCheckItem("항상 위", alwaysOnTopId);
+        menu.AddCheckItem("HUD 숨기기", toggleHudId);
+        menu.AddCheckItem("하루 시간 흐름", toggleSkyId);
+        menu.AddCheckItem("자율 미니 잡담", toggleChatterId);
+        menu.IdPressed += handler;
+        return menu;
+    }
+
     private void OnMiniMenu(long id)
     {
         switch ((MiniMenuId)id)
         {
-            case MiniMenuId.ExpandNormal:
+            case MiniMenuId.ViewNormal:
                 SwitchToNormalBar();
                 SyncForcedCutscene();
                 break;
-            case MiniMenuId.ExpandExterior:
-                SwitchToExteriorView(expanded: true, hideHud: true);
+            case MiniMenuId.ViewExpanded:
+                if (!_cutscene.IsForcedActive)
+                    SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
                 break;
-            case MiniMenuId.SwitchCompactPeer:
-                if (_state == DockState.Medium)
-                    CollapseToMiniTab();
-                else
-                    SwitchToMediumView();
+            case MiniMenuId.ViewMedium:
+                SwitchToMediumView();
+                break;
+            case MiniMenuId.ViewCollapsed:
+                CollapseToMiniTab();
                 break;
             case MiniMenuId.AlwaysOnTop:
-                _alwaysOnTop = !_alwaysOnTop;
-                _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
-                DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
-                ApplyOverlayStyle();
+                ToggleAlwaysOnTopSetting();
+                break;
+            case MiniMenuId.ToggleHud:
+                ToggleHudSetting();
+                break;
+            case MiniMenuId.ToggleRealTimeSky:
+                ToggleSkyCycleSetting();
+                break;
+            case MiniMenuId.ToggleAutonomousChatter:
+                ToggleAutonomousChatterSetting();
                 break;
             case MiniMenuId.Quit:
                 Quit();
                 return;
         }
         UpdateMenus();
+        QueueRedraw();
     }
 
     private PopupMenu BuildDevMenu(string name)
@@ -445,60 +477,57 @@ public partial class Main
 
     private void UpdateMenus()
     {
+        bool isNormal = _state == DockState.Docked;
+        bool isExpanded = _state == DockState.Expanded;
+        bool isMedium = _state == DockState.Medium;
+        bool isCollapsed = _state == DockState.Collapsed;
+
         if (_trayMenu != null)
         {
-            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ExteriorMode), _view == ActiveView.ExteriorView);
-            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.AlwaysOnTop), _alwaysOnTop);
-            int autoIdx = _trayMenu.GetItemIndex((int)TrayMenuId.Autostart);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ViewNormal), isNormal);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ViewExpanded), isExpanded);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ViewMedium), isMedium);
+            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.ViewCollapsed), isCollapsed);
+        }
+        if (_traySettingsMenu != null)
+        {
+            _traySettingsMenu.SetItemChecked(_traySettingsMenu.GetItemIndex((int)TrayMenuId.AlwaysOnTop), _alwaysOnTop);
+            int autoIdx = _traySettingsMenu.GetItemIndex((int)TrayMenuId.Autostart);
             bool exported = !OS.HasFeature("editor");
-            _trayMenu.SetItemDisabled(autoIdx, !exported);
-            _trayMenu.SetItemChecked(autoIdx, exported && Autostart.IsEnabled());
-            _trayMenu.SetItemChecked(_trayMenu.GetItemIndex((int)TrayMenuId.InputLog), _log != null);
+            _traySettingsMenu.SetItemDisabled(autoIdx, !exported);
+            _traySettingsMenu.SetItemChecked(autoIdx, exported && Autostart.IsEnabled());
+            _traySettingsMenu.SetItemChecked(_traySettingsMenu.GetItemIndex((int)TrayMenuId.InputLog), _log != null);
         }
         if (_viewMenu != null)
         {
-            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.TalkToGirl), !CanOpenGirlChat);
-            UpdateQuestMenuItem();
-            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleSize), _state == DockState.Expanded);
-            bool staying = Sim.MotionState == TrainMotionState.StayingAtStation || Sim.StayOnNextStation;
-            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleStay), staying);
-            bool canDepartNow = Sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
-            _viewMenu.SetItemDisabled(_viewMenu.GetItemIndex((int)ViewMenuId.DepartNow), !canDepartNow);
-            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ToggleHud), _hideHudInExterior);
-            int skyIdx = _viewMenu.GetItemIndex((int)ViewMenuId.ToggleRealTimeSky);
-            if (skyIdx >= 0 && _session != null)
-            {
-                bool unlocked = _session.IsCompanionUnlocked;
-                bool isReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
-                _viewMenu.SetItemDisabled(skyIdx, !unlocked);
-                _viewMenu.SetItemChecked(skyIdx, unlocked && isReal);
-            }
-            int chatterIdx = _viewMenu.GetItemIndex((int)ViewMenuId.ToggleAutonomousChatter);
-            if (chatterIdx >= 0 && _session != null)
-            {
-                bool unlocked = _session.IsCompanionUnlocked;
-                _viewMenu.SetItemDisabled(chatterIdx, !unlocked);
-                _viewMenu.SetItemChecked(chatterIdx, unlocked && _session.CompanionSettings.AutonomousChatterEnabled);
-            }
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ViewNormal), isNormal);
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ViewExpanded), isExpanded);
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ViewMedium), isMedium);
+            _viewMenu.SetItemChecked(_viewMenu.GetItemIndex((int)ViewMenuId.ViewCollapsed), isCollapsed);
         }
         if (_miniMenu != null)
         {
-            int peerIdx = _miniMenu.GetItemIndex((int)MiniMenuId.SwitchCompactPeer);
-            if (peerIdx >= 0)
-                _miniMenu.SetItemText(peerIdx, _state == DockState.Medium ? "최소화 뷰로" : "중간 뷰로");
-            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.AlwaysOnTop), _alwaysOnTop);
+            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.ViewNormal), isNormal);
+            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.ViewExpanded), isExpanded);
+            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.ViewMedium), isMedium);
+            _miniMenu.SetItemChecked(_miniMenu.GetItemIndex((int)MiniMenuId.ViewCollapsed), isCollapsed);
         }
-        if (_focusMenu != null && _session != null)
+        SyncSettingsSubmenu(_viewSettingsMenu, (int)ViewMenuId.AlwaysOnTop, (int)ViewMenuId.ToggleHud,
+            (int)ViewMenuId.ToggleRealTimeSky, (int)ViewMenuId.ToggleAutonomousChatter);
+        SyncSettingsSubmenu(_miniSettingsMenu, (int)MiniMenuId.AlwaysOnTop, (int)MiniMenuId.ToggleHud,
+            (int)MiniMenuId.ToggleRealTimeSky, (int)MiniMenuId.ToggleAutonomousChatter);
+        foreach (var fm in new[] { _focusMenu, _miniFocusMenu })
         {
+            if (fm == null || _session == null) continue;
             var st = _session.FocusTimer.State;
             bool active = st != DesktopRail.Core.Companion.FocusTimerState.Idle;
-            int pauseIdx = _focusMenu.GetItemIndex((int)FocusMenuId.TogglePause);
+            int pauseIdx = fm.GetItemIndex((int)FocusMenuId.TogglePause);
             if (pauseIdx >= 0)
             {
-                _focusMenu.SetItemText(pauseIdx, st == DesktopRail.Core.Companion.FocusTimerState.Paused ? "이어서 진행" : "일시정지");
-                _focusMenu.SetItemDisabled(pauseIdx, !active);
+                fm.SetItemText(pauseIdx, st == DesktopRail.Core.Companion.FocusTimerState.Paused ? "이어서 진행" : "일시정지");
+                fm.SetItemDisabled(pauseIdx, !active);
             }
-            _focusMenu.SetItemDisabled(_focusMenu.GetItemIndex((int)FocusMenuId.Stop), !active);
+            fm.SetItemDisabled(fm.GetItemIndex((int)FocusMenuId.Stop), !active);
         }
         if (_session != null)
         {
@@ -514,13 +543,13 @@ public partial class Main
                 SyncAudioChannelMenu(ag.Sfx, audio.SfxVolume, audio.SfxMuted);
             }
         }
-        foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu })
+        foreach (var hm in new[] { _trayHeightMenu, _viewHeightMenu, _miniHeightMenu })
         {
             if (hm == null) continue;
             foreach (int pct in ExteriorHeightOptions)
                 hm.SetItemChecked(hm.GetItemIndex(pct), pct == _exteriorHeightPercent);
         }
-        foreach (var dm in new[] { _devMenu, _viewDevMenu })
+        foreach (var dm in new[] { _devMenu, _viewDevMenu, _miniDevMenu })
         {
             if (dm == null) continue;
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed1), Math.Abs(_simSpeedScale - 1.0) < 0.01);
@@ -528,6 +557,28 @@ public partial class Main
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed20), Math.Abs(_simSpeedScale - 20.0) < 0.01);
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed40), Math.Abs(_simSpeedScale - 40.0) < 0.01);
             dm.SetItemChecked(dm.GetItemIndex((int)DevMenuId.Speed100), Math.Abs(_simSpeedScale - 100.0) < 0.01);
+        }
+    }
+
+    private void SyncSettingsSubmenu(PopupMenu? menu, int alwaysOnTopId, int toggleHudId, int toggleSkyId, int toggleChatterId)
+    {
+        if (menu is null) return;
+        menu.SetItemChecked(menu.GetItemIndex(alwaysOnTopId), _alwaysOnTop);
+        menu.SetItemChecked(menu.GetItemIndex(toggleHudId), _hideHudInExterior);
+        if (_session is null) return;
+        bool unlocked = _session.IsCompanionUnlocked;
+        int skyIdx = menu.GetItemIndex(toggleSkyId);
+        if (skyIdx >= 0)
+        {
+            bool isCycling = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
+            menu.SetItemDisabled(skyIdx, !unlocked);
+            menu.SetItemChecked(skyIdx, unlocked && isCycling);
+        }
+        int chatterIdx = menu.GetItemIndex(toggleChatterId);
+        if (chatterIdx >= 0)
+        {
+            menu.SetItemDisabled(chatterIdx, !unlocked);
+            menu.SetItemChecked(chatterIdx, unlocked && _session.CompanionSettings.AutonomousChatterEnabled);
         }
     }
 
@@ -555,27 +606,22 @@ public partial class Main
     {
         switch ((TrayMenuId)id)
         {
-            case TrayMenuId.ToggleOpen:
-                if (_state is DockState.Collapsed or DockState.Medium)
-                {
-                    SwitchToNormalBar();
-                    SyncForcedCutscene();
-                }
-                else
-                {
-                    CollapseToMiniTab();
-                }
+            case TrayMenuId.ViewNormal:
+                SwitchToNormalBar();
+                SyncForcedCutscene();
                 break;
-            case TrayMenuId.ExteriorMode:
-                if (_cutscene.IsForcedActive) break;
-                if (_view == ActiveView.ExteriorView) SwitchToNormalBar();
-                else SwitchToExteriorView(expanded: true, hideHud: true);
+            case TrayMenuId.ViewExpanded:
+                if (!_cutscene.IsForcedActive)
+                    SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
+                break;
+            case TrayMenuId.ViewMedium:
+                SwitchToMediumView();
+                break;
+            case TrayMenuId.ViewCollapsed:
+                CollapseToMiniTab();
                 break;
             case TrayMenuId.AlwaysOnTop:
-                _alwaysOnTop = !_alwaysOnTop;
-                _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
-                DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
-                ApplyOverlayStyle();
+                ToggleAlwaysOnTopSetting();
                 break;
             case TrayMenuId.Autostart:
                 if (Autostart.IsEnabled()) Autostart.Disable();
@@ -593,87 +639,35 @@ public partial class Main
 
     private void OnViewMenu(long id)
     {
-        if (id == ViewMenuTodoMemoId) { ToggleTodoPanel(); return; }
-        if (HandleQuestMenuId(id)) return;
         switch ((ViewMenuId)id)
         {
-            case ViewMenuId.TalkToGirl:
-                OpenGirlCasualChat();
-                break;
-            case ViewMenuId.ToNormal:
+            case ViewMenuId.ViewNormal:
                 SwitchToNormalBar();
                 break;
-            case ViewMenuId.ToLastPanel:
-                SwitchToLastPanelView();
+            case ViewMenuId.ViewExpanded:
+                if (!_cutscene.IsForcedActive)
+                    SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
                 break;
-            case ViewMenuId.ToInterior:
-                SwitchToInteriorView();
-                break;
-            case ViewMenuId.ToJournal:
-                SwitchToJournalView();
-                break;
-            case ViewMenuId.ToCrew:
-                SwitchToCrewView();
-                break;
-            case ViewMenuId.ToResource:
-                SwitchToResourceView();
-                break;
-            case ViewMenuId.ToCodex:
-                SwitchToCodexView();
-                break;
-            case ViewMenuId.ToggleSize:
-                // L-2: 패널·확장 외부 뷰에서 해제하면 기본 바로 복귀, 기본 바에서 켜면 다른 외부 뷰 진입 경로와 동일하게 HUD 숨김 외부 뷰로 진입
-                if (IsPanelExpandedView || _state == DockState.Expanded)
-                    SwitchToNormalBar();
-                else if (_view == ActiveView.NormalBar)
-                    SwitchToExteriorView(expanded: true, hideHud: true);
-                else
-                    SwitchToExteriorView(expanded: true, hideHud: _hideHudInExterior);
-                break;
-            case ViewMenuId.ToggleStay:
-                Sim.ToggleStay();
-                break;
-            case ViewMenuId.DepartNow:
-                // M4: 비상 출발은 GameSession.DepartNow()로 스토리 홀드 추적과 시뮬레이션을 원자적으로 정리
-                _session.DepartNow();
-                break;
-            case ViewMenuId.ToggleHud:
-                // M1: HUD 표시 토글 후 ApplyState를 반드시 재실행해 HUD/배지/클릭 영역을 즉시 재계산
-                _hideHudInExterior = !_hideHudInExterior;
-                if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
-                    _lastExteriorHideHud = _hideHudInExterior;
-                ApplyState(_state);
-                break;
-            case ViewMenuId.ToggleRealTimeSky:
-                if (_session.IsCompanionUnlocked)
-                {
-                    bool curReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
-                    string nextMode = curReal
-                        ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
-                        : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle;
-                    _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
-                    ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "게임 내 시간 흐름을 켰습니다 (하루 90분).", _clock.Elapsed.TotalSeconds, 3.0);
-                    QueueRedraw();
-                }
-                break;
-            case ViewMenuId.ToggleAutonomousChatter:
-                if (_session.IsCompanionUnlocked)
-                {
-                    bool next = !_session.CompanionSettings.AutonomousChatterEnabled;
-                    _session.UpdateCompanionSettings(_session.CompanionSettings with { AutonomousChatterEnabled = next });
-                    if (!next)
-                        _ambientChatterScheduler.Dismiss();
-                    ShowStatusToast(next ? "자율 미니 잡담을 켰습니다." : "자율 미니 잡담을 껐습니다.", _clock.Elapsed.TotalSeconds, 2.5);
-                }
-                break;
-            case ViewMenuId.ToMedium:
+            case ViewMenuId.ViewMedium:
                 SwitchToMediumView();
+                break;
+            case ViewMenuId.ViewCollapsed:
+                CollapseToMiniTab();
                 break;
             case ViewMenuId.SoundSettings:
                 ToggleSoundPanel();
                 break;
-            case ViewMenuId.Collapse:
-                CollapseToMiniTab();
+            case ViewMenuId.AlwaysOnTop:
+                ToggleAlwaysOnTopSetting();
+                break;
+            case ViewMenuId.ToggleHud:
+                ToggleHudSetting();
+                break;
+            case ViewMenuId.ToggleRealTimeSky:
+                ToggleSkyCycleSetting();
+                break;
+            case ViewMenuId.ToggleAutonomousChatter:
+                ToggleAutonomousChatterSetting();
                 break;
             case ViewMenuId.Quit:
                 Quit();
@@ -681,6 +675,44 @@ public partial class Main
         }
         UpdateMenus();
         QueueRedraw();
+    }
+
+    private void ToggleAlwaysOnTopSetting()
+    {
+        _alwaysOnTop = !_alwaysOnTop;
+        _session.UpdateUiSettings(_session.UiSettings with { AlwaysOnTop = _alwaysOnTop });
+        DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, _alwaysOnTop);
+        ApplyOverlayStyle();
+    }
+
+    private void ToggleHudSetting()
+    {
+        _hideHudInExterior = !_hideHudInExterior;
+        if (_view == ActiveView.ExteriorView && _state == DockState.Expanded)
+            _lastExteriorHideHud = _hideHudInExterior;
+        ApplyState(_state);
+    }
+
+    private void ToggleSkyCycleSetting()
+    {
+        if (!_session.IsCompanionUnlocked) return;
+        bool curReal = DesktopRail.Core.Companion.CompanionStateSnapshot.IsCyclingSkyMode(_session.CompanionSettings.SkyTimeMode);
+        string nextMode = curReal
+            ? DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeFixedTwilight
+            : DesktopRail.Core.Companion.CompanionStateSnapshot.SkyModeGameCycle;
+        _session.UpdateCompanionSettings(_session.CompanionSettings with { SkyTimeMode = nextMode });
+        ShowStatusToast(curReal ? "하늘을 황혼 고정 모드로 전환했습니다." : "하루 시간 흐름을 켰습니다 (하루 90분).", _clock.Elapsed.TotalSeconds, 3.0);
+        QueueRedraw();
+    }
+
+    private void ToggleAutonomousChatterSetting()
+    {
+        if (!_session.IsCompanionUnlocked) return;
+        bool next = !_session.CompanionSettings.AutonomousChatterEnabled;
+        _session.UpdateCompanionSettings(_session.CompanionSettings with { AutonomousChatterEnabled = next });
+        if (!next)
+            _ambientChatterScheduler.Dismiss();
+        ShowStatusToast(next ? "자율 미니 잡담을 켰습니다." : "자율 미니 잡담을 껐습니다.", _clock.Elapsed.TotalSeconds, 2.5);
     }
 
     private void OnDevMenu(long id)

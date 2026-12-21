@@ -353,22 +353,20 @@ public partial class Main
                     return SmokeStepResult.Continue;
 
                 case 4:
-                    if (host._isTextInputFocused || host._lastTextInputExitReason != "submit")
+                    if (_granted && (!host._isTextInputFocused || !host._todoPanel!.IsEditing))
                     {
-                        message = $"submit did not exit text input (focused={host._isTextInputFocused}, reason={host._lastTextInputExitReason})";
+                        message = $"submit did not keep text input focused (focused={host._isTextInputFocused}, editing={host._todoPanel!.IsEditing})";
                         return SmokeStepResult.Failed;
                     }
-                    _exits += "submit";
+                    _exits += "submit-kept";
                     if (host._session.TodoItems.Count != 1 || host._session.TodoItems[0].Text != "스모크 메모 PPT")
                     {
                         message = $"todo not added (count={host._session.TodoItems.Count})";
                         return SmokeStepResult.Failed;
                     }
-                    if (!CheckRestored(host, "submit", out message))
-                        return SmokeStepResult.Failed;
                     if (!CheckStyles(hwnd, "after-submit", out message))
                         return SmokeStepResult.Failed;
-                    host._todoPanel!.BeginEditing();
+                    if (!host._isTextInputFocused) host._todoPanel!.BeginEditing();
                     host.CollapseToMiniTab();
                     return SmokeStepResult.Continue;
 

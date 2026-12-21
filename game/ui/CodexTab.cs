@@ -31,8 +31,6 @@ public partial class CodexTab : Control
     private Label? _pageLabel;
     private Button? _nextPageBtn;
     private GridContainer? _cardGrid;
-    private PanelContainer? _hintBar;
-    private Label? _hintLabel;
 
     private PanelContainer? _detailView;
     private VBoxContainer? _detailVBox;
@@ -65,11 +63,8 @@ public partial class CodexTab : Control
     private string? _detailEntryId;
     private string? _detailPostcardId;
     private string? _detailFallbackIconKey;
-    private string? _hintToastText;
-    private double _hintToastUntil;
 
     private GameSession? _lastSession;
-    private double _lastNow;
     private float _appliedScale = -1f;
     private float _scale = 1f;
     private string _lastGridSignature = "";
@@ -102,8 +97,6 @@ public partial class CodexTab : Control
         _pageLabel = GetNodeOrNull<Label>("BgPanel/ListView/TopBar/TopHBox/PageLabel");
         _nextPageBtn = GetNodeOrNull<Button>("BgPanel/ListView/TopBar/TopHBox/NextPageBtn");
         _cardGrid = GetNodeOrNull<GridContainer>("BgPanel/ListView/CardGrid");
-        _hintBar = GetNodeOrNull<PanelContainer>("BgPanel/ListView/HintBar");
-        _hintLabel = GetNodeOrNull<Label>("BgPanel/ListView/HintBar/HintLabel");
 
         _detailView = GetNodeOrNull<PanelContainer>("BgPanel/DetailView");
         _detailVBox = GetNodeOrNull<VBoxContainer>("BgPanel/DetailView/DetailVBox");
@@ -212,7 +205,6 @@ public partial class CodexTab : Control
         _btnHoverStyle?.Dispose(); _btnHoverStyle = Box(new Color(0.24f, 0.21f, 0.30f, 0.98f), UiStyle.BrassBright, b1, 8f, 3f);
 
         _topBar?.AddThemeStyleboxOverride("panel", _subStyle);
-        _hintBar?.AddThemeStyleboxOverride("panel", _btnActiveStyle);
         _detailView?.AddThemeStyleboxOverride("panel", _detailStyle);
 
         _listView?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(7f * scale)));
@@ -225,7 +217,6 @@ public partial class CodexTab : Control
         int ctrlFs = UiStyle.FontPx(9.5f, scale, 8);
         if (_countLabel is not null) { _countLabel.AddThemeFontSizeOverride("font_size", ctrlFs); _countLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright); }
         if (_pageLabel is not null) { _pageLabel.AddThemeFontSizeOverride("font_size", ctrlFs); _pageLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary); }
-        if (_hintLabel is not null) { _hintLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, scale, 8)); _hintLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright); }
 
         foreach (var b in new[] { _filterBtns[0], _filterBtns[1], _filterBtns[2], _filterBtns[3], _prevPageBtn, _nextPageBtn, _detailPrevBtn, _detailNextBtn, _detailCloseBtn })
         {
@@ -258,7 +249,6 @@ public partial class CodexTab : Control
 
         ApplyScale(scale);
         _lastSession = session;
-        _lastNow = now;
         Visible = true;
         Position = contentRect.Position;
         Size = contentRect.Size;
@@ -348,13 +338,6 @@ public partial class CodexTab : Control
         if (_nextPageBtn is not null) { _nextPageBtn.Disabled = _page + 1 >= _totalPages; _nextPageBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
         if (_pageLabel is not null) _pageLabel.Text = $"{_page + 1} / {_totalPages}";
 
-        if (_hintBar is not null && _hintLabel is not null)
-        {
-            bool showHint = _hintToastText is not null && now <= _hintToastUntil;
-            _hintBar.Visible = showHint;
-            if (showHint) _hintLabel.Text = _hintToastText!;
-        }
-
         string sig = $"{_filter}|{_page}|{cols}|{unlockedCount}|{codex.CountUnread(story)}|{_scale:0.00}";
         if (sig == _lastGridSignature || _cardGrid is null) return;
         _lastGridSignature = sig;
@@ -388,11 +371,6 @@ public partial class CodexTab : Control
                         _lastSession.Story.MarkCodexViewed(captured.Id);
                         if (_noteScroll is not null) _noteScroll.ScrollVertical = 0;
                         _lastGridSignature = "";
-                    }
-                    else
-                    {
-                        _hintToastText = $"잠금 힌트: {captured.UnlockHint}";
-                        _hintToastUntil = _lastNow + 4.0;
                     }
                 }
                 else
@@ -476,13 +454,6 @@ public partial class CodexTab : Control
         if (_nextPageBtn is not null) { _nextPageBtn.Disabled = _page + 1 >= _totalPages; _nextPageBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle); }
         if (_pageLabel is not null) _pageLabel.Text = $"{_page + 1} / {_totalPages}";
 
-        if (_hintBar is not null && _hintLabel is not null)
-        {
-            bool showHint = _hintToastText is not null && now <= _hintToastUntil;
-            _hintBar.Visible = showHint;
-            if (showHint) _hintLabel.Text = _hintToastText!;
-        }
-
         var discovered = session.CompanionSettings.DiscoveredPostcardIds;
         string sig = $"postcards|{_page}|{cols}|{string.Join(",", discovered)}|{_scale:0.00}";
         if (sig == _lastGridSignature || _cardGrid is null) return;
@@ -504,7 +475,6 @@ public partial class CodexTab : Control
                 MouseFilter = MouseFilterEnum.Stop,
             };
             card.AddThemeStyleboxOverride("panel", unlocked ? _cardStyle : _lockedCardStyle);
-            if (!unlocked) card.TooltipText = $"목격 단서: {pc.UnlockHint}";
             var captured = pc;
             bool capturedUnlocked = unlocked;
             card.GuiInput += e =>
@@ -516,11 +486,6 @@ public partial class CodexTab : Control
                         _detailPostcardId = captured.Id;
                         if (_noteScroll is not null) _noteScroll.ScrollVertical = 0;
                         _lastGridSignature = "";
-                    }
-                    else
-                    {
-                        _hintToastText = $"목격 힌트: {captured.UnlockHint}";
-                        _hintToastUntil = _lastNow + 4.0;
                     }
                 }
                 else
@@ -559,22 +524,28 @@ public partial class CodexTab : Control
             nameLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.8f, _scale, 8));
             nameLbl.AddThemeColorOverride("font_color", unlocked ? UiStyle.TextPrimary : UiStyle.TextMuted);
 
-            // 미수집 단서(시간대·기상·오르골)는 잘리지 않게 두 줄까지 감는다.
-            var subLbl = new Label
+            // 미수집 단서(시간대·기상·오르골)만 카드 본문에 간결하게 표시한다(툴팁·하단 중복 없음).
+            if (!unlocked)
             {
-                Text = unlocked ? "희귀 풍경 엽서" : pc.UnlockHint,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                ClipText = false,
-                MaxLinesVisible = 2,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            subLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.2f, _scale, 7));
-            subLbl.AddThemeColorOverride("font_color", unlocked ? UiStyle.TextSecondary : new Color(0.50f, 0.49f, 0.58f));
-
-            vbox.AddChild(nameLbl);
-            vbox.AddChild(subLbl);
+                var subLbl = new Label
+                {
+                    Text = pc.UnlockHint,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                    ClipText = false,
+                    MaxLinesVisible = 2,
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                subLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.2f, _scale, 7));
+                subLbl.AddThemeColorOverride("font_color", new Color(0.50f, 0.49f, 0.58f));
+                vbox.AddChild(nameLbl);
+                vbox.AddChild(subLbl);
+            }
+            else
+            {
+                vbox.AddChild(nameLbl);
+            }
             card.AddChild(vbox);
             _cardGrid.AddChild(card);
         }

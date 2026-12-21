@@ -74,16 +74,6 @@ size_flags_vertical = 3
 columns = 4
 mouse_filter = 2
 
-[node name="HintBar" type="PanelContainer" parent="BgPanel/ListView"]
-visible = false
-layout_mode = 2
-mouse_filter = 2
-
-[node name="HintLabel" type="Label" parent="BgPanel/ListView/HintBar"]
-layout_mode = 2
-clip_text = true
-text = ""
-
 [node name="DetailView" type="PanelContainer" parent="BgPanel"]
 visible = false
 layout_mode = 2

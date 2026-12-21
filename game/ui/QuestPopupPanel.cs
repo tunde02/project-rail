@@ -42,7 +42,6 @@ public partial class QuestPopupPanel : Control
     private ScrollContainer? _scroll;
     private VBoxContainer? _listVBox;
     private Label? _emptyLabel;
-    private Label? _hintLabel;
 
     private sealed class CardRefs
     {
@@ -92,7 +91,6 @@ public partial class QuestPopupPanel : Control
         _scroll = GetNodeOrNull<ScrollContainer>("Panel/VBox/Scroll");
         _listVBox = GetNodeOrNull<VBoxContainer>("Panel/VBox/Scroll/ListVBox");
         _emptyLabel = GetNodeOrNull<Label>("Panel/VBox/Scroll/ListVBox/EmptyLabel");
-        _hintLabel = GetNodeOrNull<Label>("Panel/VBox/HintLabel");
 
         var icon = ArtAssets.LoadIcon(QuestIconName);
         if (_iconRect is not null) _iconRect.Texture = icon;
@@ -213,7 +211,7 @@ public partial class QuestPopupPanel : Control
             _titleLabel.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(10.5f, scale, 9));
             _titleLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
         }
-        foreach (var label in new[] { _statusLabel, _emptyLabel, _hintLabel })
+        foreach (var label in new[] { _statusLabel, _emptyLabel })
         {
             if (label is null) continue;
             label.AddThemeFontSizeOverride("font_size", smallFs);
@@ -281,10 +279,9 @@ public partial class QuestPopupPanel : Control
         if (_statusLabel is not null && _statusLabel.Visible && now > _statusUntil)
             _statusLabel.Visible = false;
 
-        // 720p·125%·1080p 일반 바처럼 낮은 팝업에서는 안내 줄과 카드 설명을 접어 버튼까지 한눈에 보이게 한다.
+        // 720p·125%·1080p 일반 바처럼 낮은 팝업에서는 카드 설명을 접어 버튼까지 한눈에 보이게 한다.
         bool compact = maxHeight < 220f * scale;
         if (compact != _compactCards) { _compactCards = compact; _rowsKey = ""; }
-        if (_hintLabel is not null) _hintLabel.Visible = !compact;
         SyncCards(offered, active, scale);
         RefreshCardValues(offered);
         RefreshCardValues(active);

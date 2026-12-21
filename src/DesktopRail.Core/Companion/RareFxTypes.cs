@@ -29,6 +29,7 @@ public static class RareFxSheets
     // 동반자 v2 단위 ④: 조율 기상 신규 3종 · 에테르 오로라 · 복합 조건부 풍경 팔레트 변종(COMPANION_V2_TECH 3.1·3.2절)
     public const string FrostSnowTile = "frost_snow_tile";
     public const string SteamMistBand = "steam_mist_band";
+    public const string SteamMistSky = "steam_mist_sky";
     public const string SunshowerTile = "sunshower_tile";
     public const string EtherAurora = "ether_aurora";
     public const string AirshipGold = "airship_gold";
@@ -44,7 +45,7 @@ public static class RareFxSheets
         FireflyFar, FireflyMid, FireflyNear, FireflyNear2,
         FireworkCyan, FireworkMagenta, FireworkPalm, FireworkRose,
         MeteorA, MeteorB, RainGround, RainTile, SunsetBird,
-        FrostSnowTile, SteamMistBand, SunshowerTile, EtherAurora,
+        FrostSnowTile, SteamMistBand, SteamMistSky, SunshowerTile, EtherAurora,
         AirshipGold, AirshipSmallGold, SunsetBirdFrost, FireworkEtherA, FireworkEtherB,
         ExpressLocoMidnight, ExpressCoachMidnight);
 }

@@ -66,7 +66,7 @@ public sealed class GodotSmokeTests
         var result = RunGodotSmoke("--dev-smoke=todo-input", "--no-save");
         AssertCleanSmokePass(result, "todo-input");
         Assert.Contains("styles=ok clickThrough=unchanged exclusivity=ok", result.StdOut, StringComparison.Ordinal);
-        Assert.Contains("exits=submit,view-change,escape", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("exits=submit-kept,view-change,escape", result.StdOut, StringComparison.Ordinal);
     }
 
     [Fact]

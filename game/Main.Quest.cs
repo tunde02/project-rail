@@ -16,7 +16,6 @@ namespace DesktopRail.Game;
 public partial class Main
 {
     private const string QuestPopupScenePath = "res://ui/QuestPopupPanel.tscn";
-    private const int ViewMenuQuestId = 291;
 
     private QuestPopupPanel? _questPanel;
 
@@ -293,26 +292,5 @@ public partial class Main
         string reward = parts.Count > 0 ? $" ({string.Join(" · ", parts)})" : "";
         string note = string.IsNullOrWhiteSpace(r.Def.CompletionNote) ? "" : $" {r.Def.CompletionNote}";
         ShowStatusToast($"의뢰 「{r.Def.Title}」 완료{reward}.{note}", _clock.Elapsed.TotalSeconds, 6.0);
-    }
-
-    // ── 보기 메뉴(Main.Menus.cs는 호출 3줄만 둔다) ──
-
-    private void AddQuestMenuItem() => _viewMenu?.AddItem("승객 의뢰 열기/닫기", ViewMenuQuestId);
-
-    private void UpdateQuestMenuItem()
-    {
-        if (_viewMenu is null) return;
-        int idx = _viewMenu.GetItemIndex(ViewMenuQuestId);
-        if (idx < 0) return;
-        _viewMenu.SetItemDisabled(idx, !IsQuestFeatureAvailable);
-        _viewMenu.SetItemText(idx, QuestAlertCount > 0 ? $"승객 의뢰 열기/닫기 ({QuestAlertCount})" : "승객 의뢰 열기/닫기");
-    }
-
-    private bool HandleQuestMenuId(long id)
-    {
-        if (id != ViewMenuQuestId) return false;
-        if (_state is DockState.Collapsed or DockState.Medium) SwitchToNormalBar();
-        ToggleQuestPanel();
-        return true;
     }
 }

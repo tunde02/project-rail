@@ -17,7 +17,7 @@ public enum TodoAddResult
 /// </summary>
 public static class TodoMemoStore
 {
-    public const int MaxItems = 5;
+    public const int MaxItems = 10;
     public const int MaxTextLength = 28;
 
     /// <summary>개행·제어문자를 지우고 앞뒤 공백을 자른 뒤 28자(문자 요소 기준)로 자른다.</summary>

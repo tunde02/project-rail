@@ -298,27 +298,21 @@ public class RareSightingVariantTests
         Assert.Equal(3, normal.Count);
         Assert.All(normal, s => Assert.InRange(s.PivotY, vp.VisibleTopY + 20f, vp.RailY - 20f));
 
-        // 1080p 확대 뷰(천장 약 224도트): 커튼 위 끝(기준점 위 96도트)까지 창 안에 들고, 밑단은 지붕선(약 80도트) 위다.
+        // 일반 뷰(천장 낮음)와 확대 뷰(천장 224도트)에서 오로라 커튼은 레일 기준 동일한 고정 고도에 머문다(뷰 전환 시 창을 따라 올라가지 않음).
         var mid224 = RareFxLayoutTests.ExpandedView with { VisibleTopY = 700f - 224f * 2f };
         var (midSky, _, _, _) = Sighting(PostcardCatalog.EtherAuroraId, 0.5, mid224);
         Assert.Equal(3, midSky.Count);
-        Assert.All(midSky, s => Assert.True(s.PivotY - 96f * mid224.Px >= mid224.VisibleTopY, $"커튼 위가 잘린다: {s.PivotY}"));
-        Assert.All(midSky, s => Assert.True(mid224.RailY - s.PivotY >= 90f * mid224.Px, $"밑단이 지붕에 묻힌다: {s.PivotY}"));
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(vp.RailY - normal[i].PivotY, mid224.RailY - midSky[i].PivotY, 1);
 
-        // 천장을 1도트씩 올려도 고도가 튀지 않는다(160~200 사이 선형 연결).
-        float prev = SightingFxLayout.AuroraAltArt(215f, 60f);
-        for (float ceiling = 61f; ceiling <= 400f; ceiling += 1f)
-        {
-            float alt = SightingFxLayout.AuroraAltArt(215f, ceiling);
-            Assert.True(MathF.Abs(alt - prev) <= 4f, $"천장 {ceiling}에서 고도가 {prev}→{alt}로 튄다");
-            prev = alt;
-        }
+        // 창 천장 높이가 바뀌어도 AuroraAltArt는 고정 고도를 유지한다.
+        for (float ceiling = 60f; ceiling <= 400f; ceiling += 20f)
+            Assert.Equal(62f, SightingFxLayout.AuroraAltArt(62f, ceiling), 3);
     }
 
     [Theory]
     [InlineData(WeatherKind.FrostSnow, RareFxSheets.FrostSnowTile)]
     [InlineData(WeatherKind.SunshowerSparkle, RareFxSheets.SunshowerTile)]
-    [InlineData(WeatherKind.GoldenSteamMist, RareFxSheets.SteamMistBand)]
     public void Unit4Weather_EmitsOneForegroundTile(WeatherKind kind, string sheet)
     {
         var tiled = new List<FxTiledDraw>();
@@ -331,14 +325,32 @@ public class RareSightingVariantTests
         Assert.Equal(sheet, t.SheetId);
         Assert.Equal(1f, t.Alpha);
         Assert.True(t.Right > t.Left && t.Bottom > t.Top);
-        if (kind == WeatherKind.GoldenSteamMist)
-            Assert.True(t.Bottom - t.Top < vp.RailY - vp.VisibleTopY, "증기 안개는 레일 위 띠다");
-        else
-            Assert.True(t.Top <= vp.VisibleTopY, "눈·여우비 타일은 하늘 전체를 덮는다");
+        Assert.True(t.Top <= vp.VisibleTopY, "눈·여우비 타일은 하늘 전체를 덮는다");
 
         // 세기 0이면 아무것도 그리지 않는다.
         tiled.Clear();
         WeatherFxLayout.Collect(kind, 0f, 3.3, vp, RareFxLayoutTests.Lookup, tiled, sprites, out _);
+        Assert.Empty(tiled);
+    }
+
+    [Fact]
+    public void GoldenSteamMist_EmitsWholeSkyTileAndRailBand()
+    {
+        var tiled = new List<FxTiledDraw>();
+        var sprites = new List<FxSpriteDraw>();
+        var vp = RareFxLayoutTests.ExpandedView;
+        WeatherFxLayout.Collect(WeatherKind.GoldenSteamMist, 1f, 3.3, vp, RareFxLayoutTests.Lookup, tiled, sprites, out var layer);
+        Assert.Equal(FxLayer.Foreground, layer);
+        Assert.Empty(sprites);
+        Assert.Equal(2, tiled.Count);
+        Assert.Equal(RareFxSheets.SteamMistSky, tiled[0].SheetId);
+        Assert.Equal(vp.VisibleTopY, tiled[0].Top);
+        Assert.Equal(vp.RailY, tiled[0].Bottom);
+        Assert.Equal(RareFxSheets.SteamMistBand, tiled[1].SheetId);
+        Assert.True(tiled[1].Bottom - tiled[1].Top < vp.RailY - vp.VisibleTopY, "하단 증기 띠는 레일 위 띠다");
+
+        tiled.Clear();
+        WeatherFxLayout.Collect(WeatherKind.GoldenSteamMist, 0f, 3.3, vp, RareFxLayoutTests.Lookup, tiled, sprites, out _);
         Assert.Empty(tiled);
     }
 

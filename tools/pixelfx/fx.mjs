@@ -24,8 +24,8 @@ const EXPECTED_PIXELFX_VERSION = "0.3.1";
 
 // 게임에 들어가는 시트: 파일 이름, 효과, 굽는 fps, 효과 옵션. 메모리 = 프레임 수 x 프레임 크기 x 4바이트(효과가 켜진 동안만 올린다).
 const SHEETS = [
-  { file: "rain_tile", id: "rail/rain-tile", fps: 20 },
-  { file: "rain_ground", id: "rail/rain-ground", fps: 20 },
+  { file: "rain_tile", id: "rail/rain-tile", fps: 30 },
+  { file: "rain_ground", id: "rail/rain-ground", fps: 30 },
   { file: "firefly_far", id: "rail/firefly", fps: 15, opts: { depth: 0 } },
   { file: "firefly_mid", id: "rail/firefly", fps: 15, opts: { depth: 1 } },
   { file: "firefly_near", id: "rail/firefly", fps: 15, opts: { depth: 2 } },
@@ -44,7 +44,8 @@ const SHEETS = [
   // 동반자 v2 단위 ④: 조율 기상 신규 3종 + 에테르 오로라(COMPANION_V2_TECH 3.1절)
   { file: "frost_snow_tile", id: "rail/frost-snow-tile", fps: 15 },
   { file: "steam_mist_band", id: "rail/steam-mist-band", fps: 12 },
-  { file: "sunshower_tile", id: "rail/sunshower-tile", fps: 15 },
+  { file: "steam_mist_sky", id: "rail/steam-mist-sky", fps: 12 },
+  { file: "sunshower_tile", id: "rail/sunshower-tile", fps: 30 },
   { file: "ether_aurora", id: "rail/ether-aurora", fps: 12 },
   // 단위 ④ 복합 조건부 풍경 변종: 기존 효과에 팔레트만 바꿔 굽는다(3.2절)
   { file: "airship_gold", id: "rail/airship", fps: 15, opts: {

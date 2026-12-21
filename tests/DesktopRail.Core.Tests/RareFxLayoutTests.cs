@@ -12,8 +12,8 @@ public class RareFxLayoutTests
 {
     internal static readonly Dictionary<string, FxSheetMetrics> Sheets = new(StringComparer.Ordinal)
     {
-        [RareFxSheets.RainTile] = new(256, 160, 8, 80, 20f, true, 0f, 0f),
-        [RareFxSheets.RainGround] = new(256, 24, 3, 80, 20f, true, 0f, 18f),
+        [RareFxSheets.RainTile] = new(256, 160, 7, 60, 30f, true, 0f, 0f),
+        [RareFxSheets.RainGround] = new(256, 24, 3, 60, 30f, true, 0f, 18f),
         [RareFxSheets.FireflyFar] = new(32, 32, 8, 60, 15f, true, 16f, 16f),
         [RareFxSheets.FireflyMid] = new(32, 32, 8, 60, 15f, true, 16f, 16f),
         [RareFxSheets.FireflyNear] = new(32, 32, 8, 60, 15f, true, 16f, 16f),
@@ -32,7 +32,8 @@ public class RareFxLayoutTests
         // 단위 ④ 신규 4종 + 팔레트 변종 7종
         [RareFxSheets.FrostSnowTile] = new(256, 160, 7, 60, 15f, true, 0f, 0f),
         [RareFxSheets.SteamMistBand] = new(256, 96, 5, 48, 12f, true, 0f, 88f),
-        [RareFxSheets.SunshowerTile] = new(256, 160, 7, 60, 15f, true, 0f, 0f),
+        [RareFxSheets.SteamMistSky] = new(256, 160, 6, 48, 12f, true, 0f, 0f),
+        [RareFxSheets.SunshowerTile] = new(256, 160, 7, 60, 30f, true, 0f, 0f),
         [RareFxSheets.EtherAurora] = new(320, 112, 5, 48, 12f, true, 160f, 96f),
         [RareFxSheets.AirshipGold] = new(150, 90, 5, 30, 15f, true, 84f, 40f),
         [RareFxSheets.AirshipSmallGold] = new(150, 90, 5, 30, 15f, true, 84f, 40f),

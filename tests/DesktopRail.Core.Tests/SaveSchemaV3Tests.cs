@@ -376,6 +376,11 @@ public class SaveSchemaV3Tests
                 new TodoItemSnapshot("e", "다섯", false, false, now),
                 new TodoItemSnapshot("f", "여섯", false, false, now),
                 new TodoItemSnapshot("g", "일곱", false, false, now),
+                new TodoItemSnapshot("h", "여덟", false, false, now),
+                new TodoItemSnapshot("i", "아홉", false, false, now),
+                new TodoItemSnapshot("j", "열", false, false, now),
+                new TodoItemSnapshot("k", "열하나", false, false, now),
+                new TodoItemSnapshot("l", "열둘", false, false, now),
             },
             OfferedQuests = Enumerable.Range(0, 5)
                 .Select(i => new QuestInstanceSnapshot($"o{i}", "q", "keystrokes", "offered", 0, 10, 0, 9999)).ToList(),
@@ -398,7 +403,7 @@ public class SaveSchemaV3Tests
         Assert.Equal(0, c.LifetimeStats.TotalTodosCompleted);
 
         Assert.Equal(TodoMemoStore.MaxItems, c.TodoItems.Count);
-        Assert.Equal(new[] { "a", "b", "d", "e", "f" }, c.TodoItems.Select(t => t.Id));
+        Assert.Equal(new[] { "a", "b", "d", "e", "f", "g", "h", "i", "j", "k" }, c.TodoItems.Select(t => t.Id));
         Assert.Equal("첫 메모", c.TodoItems[0].Text);
         Assert.Equal(TodoMemoStore.MaxTextLength, c.TodoItems[1].Text.Length);
         Assert.True(c.TodoItems[1].WasEverCompleted); // 완료 상태면 WasEverCompleted도 참

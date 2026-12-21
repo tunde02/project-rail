@@ -48,6 +48,7 @@ public static class WeatherFxLayout
                 CollectSkyTile(RareFxSheets.SunshowerTile, intensity, animTime, vp, metrics, tiledOut);
                 break;
             case WeatherKind.GoldenSteamMist:
+                CollectSkyTile(RareFxSheets.SteamMistSky, intensity, animTime, vp, metrics, tiledOut);
                 CollectRailBand(RareFxSheets.SteamMistBand, intensity, animTime, vp, metrics, tiledOut);
                 break;
         }
@@ -186,35 +187,32 @@ public static class WeatherFxLayout
     }
 
     // -------------------------------------------------------------------------
-    // 유성우: 10초에 10개 일정표. 확대 뷰에서는 낮은 무리(128~150도트)와 높은 무리로 하늘을 채우고,
-    // 일반 뷰는 FitSkyAlt로 모두 창 위 끝 바로 아래~위에서 출발해 지붕선 위 띠를 비스듬히 가로지른다.
+    // 유성우: 10초에 10개 일정표. 레일 기준 고정 고도(낮은 무리 66~84도트 + 높은 무리 140~235도트)로
+    // 일반 뷰에서도 지붕선 위 하늘에 떨어지고, 확대 뷰로 전환해도 기존 유성이 창을 따라 올라가지 않는다.
     // -------------------------------------------------------------------------
     private const double MeteorCycleSec = 10.0;
     private const float MeteorJitterXFrac = 0.10f;   // 회차마다 가로 위치 흔들림(하늘 폭 비율)
-    private const float MeteorJitterYArt = 30f;      // 회차마다 고도 흔들림(도트)
+    private const float MeteorJitterYArt = 14f;      // 회차마다 고도 흔들림(도트)
     private const float MeteorMinXFrac = 0.04f, MeteorMaxXFrac = 1.02f;
-    private const float MeteorDesignLowArt = 128f, MeteorDesignHighArt = 300f;
-    private const float MeteorBandLowArt = -8f, MeteorBandHighArt = 40f;
 
     /// <summary>(시작 초, 가로 위치 비율, 레일 위 출발 고도[도트], 큰 유성 여부)</summary>
     private static readonly (float T0, float XFrac, float AltArt, bool Big)[] MeteorSchedule =
     {
-        (0.3f, 0.22f, 140f, false),
-        (1.2f, 0.58f, 260f, false),
-        (2.1f, 0.84f, 132f, false),
-        (3.1f, 0.40f, 300f, true),
-        (4.0f, 0.96f, 210f, false),
-        (5.0f, 0.70f, 148f, true),
-        (6.0f, 0.16f, 240f, false),
-        (6.9f, 0.48f, 128f, false),
-        (7.9f, 0.90f, 285f, true),
-        (8.9f, 0.32f, 190f, false),
+        (0.3f, 0.22f,  74f, false),
+        (1.2f, 0.58f, 195f, false),
+        (2.1f, 0.84f,  68f, false),
+        (3.1f, 0.40f, 230f, true),
+        (4.0f, 0.96f, 155f, false),
+        (5.0f, 0.70f,  80f, true),
+        (6.0f, 0.16f, 180f, false),
+        (6.9f, 0.48f,  66f, false),
+        (7.9f, 0.90f, 215f, true),
+        (8.9f, 0.32f, 140f, false),
     };
 
     private static void CollectMeteorShower(float intensity, double animTime, in FxViewport vp, Func<string, FxSheetMetrics?> metrics, List<FxSpriteDraw> spritesOut)
     {
         float w = vp.SkyWidth;
-        float ceiling = vp.SkyCeilingArt;
         int cycleIdx = (int)Math.Floor(animTime / MeteorCycleSec);
         var small = metrics(RareFxSheets.MeteorA);
         var big = metrics(RareFxSheets.MeteorB);
@@ -235,7 +233,7 @@ public static class WeatherFxLayout
                 float jx = (FxHash.Unit01(FxHash.WeatherSeed, (uint)ci, (uint)i, 3u) - 0.5f) * MeteorJitterXFrac;
                 float jy = (FxHash.Unit01(FxHash.WeatherSeed, (uint)ci, (uint)i, 4u) - 0.5f) * MeteorJitterYArt;
                 float x = vp.WorldOriginX + w * Math.Clamp(m.XFrac + jx, MeteorMinXFrac, MeteorMaxXFrac);
-                float alt = RareFxMath.FitSkyAlt(m.AltArt + jy, ceiling, MeteorDesignLowArt, MeteorDesignHighArt, MeteorBandLowArt, MeteorBandHighArt);
+                float alt = m.AltArt + jy;
                 float y = vp.RailY - alt * vp.Px;
                 RareFxMath.AddIfVisible(spritesOut, vp, sheet,
                     new FxSpriteDraw(m.Big ? RareFxSheets.MeteorB : RareFxSheets.MeteorA, frame, x, y, alpha, false, false));

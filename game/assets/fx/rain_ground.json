@@ -6,23 +6,23 @@
   "format": "RGBA8888",
   "size": {
    "w": 768,
-   "h": 648
+   "h": 480
   },
   "scale": "1",
   "frameTags": [
    {
     "name": "rain-ground",
     "from": 0,
-    "to": 79,
+    "to": 59,
     "direction": "forward"
    }
   ],
   "pixelfx": {
    "id": "rail/rain-ground",
    "name": "Rain ground strip (drizzle)",
-   "fps": 20,
+   "fps": 30,
    "loop": true,
-   "frames": 80,
+   "frames": 60,
    "frameSize": [
     256,
     24

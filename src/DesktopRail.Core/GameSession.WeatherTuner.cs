@@ -66,14 +66,14 @@ public sealed partial class GameSession
     }
 
     /// <summary>
-    /// 게임 내 시각을 배속 미적용 실경과만큼 흘린다(하루 = 실시간 90분). 해금 전·고정 황혼 모드·부재·차고 중에는 멈춘다.
-    /// dirty를 세우지 않는다. 흘렀으면 true.
+    /// 게임 내 시각을 실경과(개발 배속 시 speedScale 반영)만큼 흘린다(1배속 하루 = 실시간 90분).
+    /// 해금 전·고정 황혼 모드·부재·차고 중에는 멈춘다. dirty를 세우지 않는다. 흘렀으면 true.
     /// </summary>
-    public bool AdvanceGameTime(double wallDeltaSeconds)
+    public bool AdvanceGameTime(double wallDeltaSeconds, double speedScale = 1.0)
     {
         if (IsInGarage || IsAway || !IsCompanionUnlocked) return false;
         if (!CompanionStateSnapshot.IsCyclingSkyMode(CompanionSettings.SkyTimeMode)) return false;
-        double next = AtmosphereDirector.AdvanceGameHours(_gameTimeHours, wallDeltaSeconds);
+        double next = AtmosphereDirector.AdvanceGameHours(_gameTimeHours, wallDeltaSeconds, speedScale);
         if (next == _gameTimeHours) return false;
         _gameTimeHours = next;
         return true;

@@ -32,10 +32,13 @@ public partial class Main : Node2D
     // 메뉴 ID를 100/200/300번대 고유 대역으로 분리한다(오너 실기 피드백 1차 #1).
     private enum TrayMenuId
     {
-        ToggleOpen = 101,
-        ExteriorMode,
-        HeightSubmenu,
+        ViewNormal = 101,
+        ViewExpanded,
+        ViewMedium,
+        ViewCollapsed,
         AudioSubmenu,
+        SettingsSubmenu,
+        HeightSubmenu,
         AlwaysOnTop,
         Autostart,
         InputLog,
@@ -43,27 +46,20 @@ public partial class Main : Node2D
     }
     private enum ViewMenuId
     {
-        TalkToGirl = 200,
-        FocusSubmenu = 201,
-        ToNormal = 202,
-        ToInterior,
-        ToJournal,
-        ToCrew,
-        ToResource,
-        ToCodex,
-        ToLastPanel,
-        ToggleSize,
+        ViewNormal = 201,
+        ViewExpanded,
+        ViewMedium,
+        ViewCollapsed,
+        FocusSubmenu,
+        SoundSettings,
+        SettingsSubmenu,
         HeightSubmenu,
-        ToggleStay,
-        DepartNow,
+        AlwaysOnTop,
         ToggleHud,
         ToggleRealTimeSky,
         ToggleAutonomousChatter,
-        SoundSettings,
-        ToMedium,
-        Collapse,
-        Quit,
         DevSubmenu,
+        Quit,
     }
     private enum DevMenuId
     {
@@ -82,11 +78,19 @@ public partial class Main : Node2D
     }
     private enum MiniMenuId
     {
-        ExpandNormal = 401,
-        ExpandExterior,
-        SwitchCompactPeer,
+        ViewNormal = 401,
+        ViewExpanded,
+        ViewMedium,
+        ViewCollapsed,
+        FocusSubmenu,
         AudioSubmenu,
+        SettingsSubmenu,
+        HeightSubmenu,
         AlwaysOnTop,
+        ToggleHud,
+        ToggleRealTimeSky,
+        ToggleAutonomousChatter,
+        DevSubmenu,
         Quit,
     }
     private enum AudioMenuId
@@ -208,9 +212,15 @@ public partial class Main : Node2D
     private AudioController? _audio;
     private StatusIndicator? _tray;
     private PopupMenu? _trayMenu;
+    private PopupMenu? _traySettingsMenu;
     private PopupMenu? _trayHeightMenu;
     private PopupMenu? _miniMenu;
+    private PopupMenu? _miniSettingsMenu;
+    private PopupMenu? _miniHeightMenu;
+    private PopupMenu? _miniFocusMenu;
+    private PopupMenu? _miniDevMenu;
     private PopupMenu? _viewMenu;
+    private PopupMenu? _viewSettingsMenu;
     private PopupMenu? _viewHeightMenu;
     private PopupMenu? _focusMenu;
     private PopupMenu? _devMenu;
@@ -301,7 +311,7 @@ public partial class Main : Node2D
             OnFocusTimerCompleted();
         else if (focusEvent == DesktopRail.Core.Companion.FocusTimerEvent.BreakCompleted)
             OnFocusBreakCompleted();
-        _session.AdvanceGameTime(wallDt);
+        _session.AdvanceGameTime(wallDt, _simSpeedScale);
 
         bool isCompactOrPanel = _state is DockState.Collapsed or DockState.Medium || IsPanelExpandedView;
         bool allowTwoLines = _state == DockState.Expanded && _view == ActiveView.ExteriorView;

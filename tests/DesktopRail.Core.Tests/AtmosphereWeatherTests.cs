@@ -188,6 +188,8 @@ public class AtmosphereWeatherTests
         // 한 프레임 실경과는 5초로 자른다(긴 정지 뒤 하늘이 튀지 않게)
         Assert.Equal(AtmosphereDirector.AdvanceGameHours(0.0, 5.0), AtmosphereDirector.AdvanceGameHours(0.0, 600.0), 9);
         Assert.Equal(7.0, AtmosphereDirector.AdvanceGameHours(7.0, -3.0), 9);
+        // 개발 배속(20×)은 클램프된 실경과에 배속을 곱해 흐른다
+        Assert.Equal(20.0 / 5400.0 * 24.0, AtmosphereDirector.AdvanceGameHours(0.0, 1.0, 20.0), 9);
     }
 
     [Fact]

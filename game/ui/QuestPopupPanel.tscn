@@ -72,9 +72,3 @@ layout_mode = 2
 mouse_filter = 2
 autowrap_mode = 3
 text = "지금은 의뢰가 없습니다. 역에 정차하면 승객이 부탁을 건넬 때가 있어요."
-
-[node name="HintLabel" type="Label" parent="Panel/VBox"]
-layout_mode = 2
-mouse_filter = 2
-autowrap_mode = 3
-text = "거절·포기·기한 만료에 불이익은 없어요."

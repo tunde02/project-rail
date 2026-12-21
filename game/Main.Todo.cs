@@ -14,7 +14,6 @@ namespace DesktopRail.Game;
 public partial class Main
 {
     private const string TodoPopupScenePath = "res://ui/TodoPopupPanel.tscn";
-    private const int ViewMenuTodoMemoId = 290;
     private const string DockIdSound = "sound";
     private const string DockIdTodo = "todo";
     private const string DockIdQuest = "quest";
@@ -182,8 +181,8 @@ public partial class Main
                 _todoPanel.ShowStatus("적을 내용을 입력해 주세요.", now, 2.5);
                 break;
         }
-        // 이탈 조건 ①: Enter/[추가]
-        ExitTextInputMode("submit", restoreForeground: true);
+        // Enter/[추가] 후에도 입력칸에 커서를 유지한다(Esc·닫기·바깥 클릭으로 종료).
+        _todoPanel.KeepEditingAfterSubmit();
         UpdateControlUiLayout(0f);
     }
 
@@ -367,7 +366,7 @@ public partial class Main
     {
         bool panelExpanded = _state == DockState.Expanded && IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
         bool bubbleShown = _bubblePanel is { Visible: true };
-        bool anyDockedPopupOpen = _state == DockState.Docked &&
+        bool anyDockedPopupOpen = _state is DockState.Docked or DockState.Expanded &&
             ((_todoPanel?.IsOpen ?? false) || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));
         bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown && !anyDockedPopupOpen;
 
@@ -376,18 +375,29 @@ public partial class Main
         float maxH;
         if (panelExpanded)
         {
-            // 확대 5탭 뷰: 헤더(탭·머무르기·닫기)를 덮지 않도록 본문 영역 안쪽 우측 상단(#17)
-            var c = _expandedContentRect;
-            dock = new Rect2(c.Position.X + Px(8), c.Position.Y + Px(8), c.Size.X - Px(16), c.Size.Y - Px(16));
-            width = Px(300);
-            maxH = MathF.Min(Px(360), c.Size.Y - Px(16));
+            // 확대 5탭 뷰: 종합 패널 오른쪽 바깥에 공간이 충분하면 겹치지 않게 따로 배치하고, 좁은 화면(720p 등)만 안쪽 폴백
+            float rightSpace = winVec.X - _expandedRect.End.X - Px(16);
+            if (rightSpace >= Px(240))
+            {
+                float x = _expandedRect.End.X + Px(8);
+                width = MathF.Min(Px(300), rightSpace);
+                dock = new Rect2(x, _expandedRect.Position.Y, width, _expandedRect.Size.Y);
+                maxH = MathF.Min(Px(380), _expandedRect.Size.Y);
+            }
+            else
+            {
+                var c = _expandedContentRect;
+                dock = new Rect2(c.Position.X + Px(8), c.Position.Y + Px(8), c.Size.X - Px(16), c.Size.Y - Px(16));
+                width = Px(300);
+                maxH = MathF.Min(Px(360), c.Size.Y - Px(16));
+            }
         }
         else if (_state == DockState.Expanded)
         {
-            // 확대 외부 뷰: 창 우측 상단
-            dock = new Rect2(Px(8), Px(44), winVec.X - Px(18), winVec.Y - Px(56));
+            // 확대 외부 뷰: 창 우측 상단에 바짝 붙인다
+            dock = new Rect2(Px(8), Px(10), winVec.X - Px(14), winVec.Y - Px(20));
             width = Px(310);
-            maxH = MathF.Min(Px(360), winVec.Y - Px(56));
+            maxH = MathF.Min(Px(380), winVec.Y - Px(20));
         }
         else
         {

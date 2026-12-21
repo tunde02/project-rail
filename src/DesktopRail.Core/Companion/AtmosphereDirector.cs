@@ -96,7 +96,13 @@ public static class AtmosphereDirector
     /// 배속 미적용 실경과(wallDeltaSeconds, 0~5초 클램프)만큼 게임 시각을 흘리고 [0, 24)로 감는다.
     /// 부재·차고·해금 전 정지 여부는 호출 쪽(GameSession.AdvanceGameTime)이 판단한다.
     /// </summary>
-    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds)
+    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds) =>
+        AdvanceGameHours(currentHours, wallDeltaSeconds, 1.0);
+
+    /// <summary>
+    /// 개발 배속(speedScale, 1~100)을 반영해 게임 시각을 흘린다. 실경과를 먼저 0~5초로 클램프한 뒤 배속을 곱한다.
+    /// </summary>
+    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds, double speedScale)
     {
         double start = double.IsNaN(currentHours) || double.IsInfinity(currentHours)
             ? CompanionStateSnapshot.DefaultGameTimeHours
@@ -104,7 +110,10 @@ public static class AtmosphereDirector
         double dt = double.IsNaN(wallDeltaSeconds) || double.IsInfinity(wallDeltaSeconds)
             ? 0.0
             : Math.Clamp(wallDeltaSeconds, 0.0, SessionFrameGuard.MaxRealtimeDeltaSeconds);
-        double next = start + dt / GameDayRealSeconds * 24.0;
+        double mul = double.IsNaN(speedScale) || double.IsInfinity(speedScale)
+            ? 1.0
+            : Math.Clamp(speedScale, 1.0, 100.0);
+        double next = start + (dt * mul) / GameDayRealSeconds * 24.0;
         double wrapped = next % 24.0;
         if (wrapped < 0.0) wrapped += 24.0;
         return wrapped >= 24.0 ? 0.0 : wrapped;

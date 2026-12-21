@@ -39,7 +39,7 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-text = "메모 (0/5)"
+text = "메모 (0/10)"
 
 [node name="CloseButton" type="Button" parent="Panel/VBox/HeaderRow"]
 layout_mode = 2
@@ -69,12 +69,6 @@ focus_mode = 0
 mouse_filter = 0
 text = "추가"
 
-[node name="StatusLabel" type="Label" parent="Panel/VBox"]
-visible = false
-layout_mode = 2
-mouse_filter = 2
-text = ""
-
 [node name="Scroll" type="ScrollContainer" parent="Panel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -83,12 +77,17 @@ mouse_filter = 0
 horizontal_scroll_mode = 0
 follow_focus = false
 
-[node name="ListVBox" type="VBoxContainer" parent="Panel/VBox/Scroll"]
+[node name="ListMargin" type="MarginContainer" parent="Panel/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
-[node name="EmptyLabel" type="Label" parent="Panel/VBox/Scroll/ListVBox"]
+[node name="ListVBox" type="VBoxContainer" parent="Panel/VBox/Scroll/ListMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="EmptyLabel" type="Label" parent="Panel/VBox/Scroll/ListMargin/ListVBox"]
 layout_mode = 2
 mouse_filter = 2
 text = "아직 적어 둔 메모가 없습니다."
