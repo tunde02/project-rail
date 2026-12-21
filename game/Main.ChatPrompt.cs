@@ -57,18 +57,7 @@ public partial class Main
         switch (choice.SuggestedAction)
         {
             case "start_focus":
-                if (_session.FocusTimer.State == FocusTimerState.Idle)
-                {
-                    int work = _session.CompanionSettings.FocusWorkMinutes;
-                    int rest = _session.CompanionSettings.FocusBreakMinutes;
-                    _session.FocusTimer.StartFocus(DateTimeOffset.UtcNow, work, rest);
-                    ShowStatusToast($"집중 주행 시작 ({work}분 집중 / {rest}분 휴식)", now, 3.0);
-                }
-                else
-                {
-                    // 알림이 집중 시작 전에 대기했다가 집중 중에 열린 경우.
-                    ShowStatusToast("이미 집중 주행 중입니다.", now, 3.0);
-                }
+                // 오너 피드백(2026-12-21): 소녀와의 대화에서 집중한다고 답했을 때 포모도로 타이머를 멋대로 시작하지 않는다.
                 break;
             case "complete_task":
                 if (_activePromptTaskId is not null && _session.SetTodoCompleted(_activePromptTaskId, true, DateTimeOffset.UtcNow))

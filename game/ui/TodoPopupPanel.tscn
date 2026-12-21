@@ -101,7 +101,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 clip_text = true
-text = "Enter 추가 · Esc 입력 마침"
+text = ""
 
 [node name="ClearButton" type="Button" parent="Panel/VBox/FooterRow"]
 layout_mode = 2

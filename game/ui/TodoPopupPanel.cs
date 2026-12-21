@@ -361,7 +361,7 @@ public partial class TodoPopupPanel : Control
         }
         if (_hintLabel is not null)
         {
-            _hintLabel.Text = statusActive ? _statusText! : "Enter 추가 · Esc 입력 마침";
+            _hintLabel.Text = statusActive ? _statusText! : "";
             _hintLabel.AddThemeColorOverride("font_color", statusActive ? UiStyle.AlertAmber : UiStyle.TextSecondary);
         }
         bool anyCompleted = false;

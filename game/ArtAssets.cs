@@ -17,10 +17,10 @@ public static class ArtAssets
     private static bool _uiFontLoaded;
     private static Theme? _uiTheme;
 
-    private const string UiFontPath = "res://assets/fonts/Galmuri11.ttf";
+    private const string UiFontPath = "res://assets/fonts/Galmuri14.ttf";
 
     /// <summary>
-    /// 상업용 무료 도트 한글 폰트(Galmuri11, OFL-1.1)를 사전 import 없이 로드한다.
+    /// 상업용 무료 도트 한글 폰트(Galmuri14, 16px 네이티브 격자, OFL-1.1)를 사전 import 없이 로드한다.
     /// 미지원 특수 기호(▲▼◀▶✓ 등) 깨짐 방지를 위해 ThemeDB.FallbackFont를 폴백 체인에 연결한다.
     /// </summary>
     public static Font LoadUiFont()

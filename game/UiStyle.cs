@@ -32,17 +32,17 @@ public static class UiStyle
     public const float FontBoostDp = 2f;
 
     /// <summary>
-    /// Galmuri11 도트 한글 폰트의 네이티브 픽셀 격자 크기(12px).
-    /// 비안티앨리어싱 렌더링에서 12의 배수(12, 24, 36…)가 아니면 획 굵기가 불균일하게 깨져 보이므로
+    /// Galmuri14 도트 한글 폰트의 네이티브 픽셀 격자 크기(16px).
+    /// 비안티앨리어싱 렌더링에서 16의 배수(16, 32, 48…)가 아니면 획 굵기가 불균일하게 깨져 보이므로
     /// 모든 UI 글자 크기를 이 격자의 정수 배수로 스냅한다.
     /// </summary>
-    public const int PixelFontNativePx = 12;
+    public const int PixelFontNativePx = 16;
 
-    /// <summary>임의의 픽셀 크기를 도트 폰트 네이티브 격자(12의 배수)로 스냅한다. 20px 미만은 12px, 이후 12px 단위.</summary>
+    /// <summary>임의의 픽셀 크기를 도트 폰트 네이티브 격자(16의 배수)로 스냅한다. 26px 미만은 16px, 이후 16px 단위.</summary>
     public static int SnapFontPx(int rawPx)
     {
-        if (rawPx < 20) return PixelFontNativePx;
-        int mult = Math.Max(2, (rawPx + 4) / PixelFontNativePx);
+        if (rawPx < 26) return PixelFontNativePx;
+        int mult = Math.Max(2, (rawPx + 6) / PixelFontNativePx);
         return mult * PixelFontNativePx;
     }
 

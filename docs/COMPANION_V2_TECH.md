@@ -676,6 +676,14 @@ public List<string> ObservedSightingScriptIds { get; init; } = new();
 - **도트 한글 폰트(`Galmuri11`) 12px 정수 배수 정렬**:
   - 비안티앨리어싱 도트 폰트가 `10·11·13·14·15·16·18px` 등 비배수 크기에서 획이 깨져 보이던 문제를 해결하기 위해 `UiStyle.FontPx`/`SnapFontPx`를 **`12px` 네이티브 격자 정수 배수(`12px`, `24px`, `36px`…)**로 스냅하도록 변경하고, `ArtAssets.LoadUiTheme().DefaultFontSize = 12` 및 `Main.Menus.cs` 팝업 메뉴 폰트 크기도 통일.
 
-### 18.4 검증 결과
+### 18.4 추가 실기 피드백 반영 (2026-12-21 3차)
+- **전체 UI 글자 크기 상향 (`Galmuri14`, 16px 네이티브 도트 폰트 도입)**:
+  - `Galmuri-v2.40.4` 공식 릴리즈(OFL-1.1)의 `Galmuri14.ttf`(16px 네이티브 격자)를 `game/assets/fonts/Galmuri14.ttf`로 도입하고 `ArtAssets.UiFontPath`·`UiStyle.PixelFontNativePx = 16`(16, 32, 48px… 정수 배수 스냅)으로 전환해, 도트 깨짐 없이 전체 UI 글자 크기를 12px → **16px**로 키움.
+- **소녀 대화 집중 선택지 시 포모도로 자동 시작 제거**:
+  - `Main.ChatPrompt.cs` `OnDialogueChoiceSelected`에서 `start_focus` 자동 타이머 시작을 제거해 대화 중 임의로 포모도로 타이머가 켜지지 않도록 수정.
+- **메모 `Enter`/`Esc` 안내 문구 제거**:
+  - `TodoPopupPanel.tscn`/`cs`의 하단 기본 텍스트 `"Enter 추가 · Esc 입력 마침"` 제거(평소 빈 공간, 경고 시에만 상태 문구 표시).
+
+### 18.5 검증 결과
 - `.\tools\run_checks.ps1`: **5줄 PASS** (① 데이터 **20/20** + ② 시뮬레이션 **558/558** = **578**, 게임 빌드 경고 0, KeyProbe PASS, 경제 시뮬레이터 = 기준 출력)
 - `.\tools\run_checks.ps1 -Tier godot`: **PASS** (Godot 실기 스모크 **6/6 PASS**)
