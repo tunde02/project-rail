@@ -116,11 +116,11 @@ public static class ArtAssets
     {
         string name = zone switch
         {
-            ZoneType.Engine => "interior_engine",
-            ZoneType.Fuel => "interior_fuel",
-            ZoneType.Inn => "interior_inn",
-            ZoneType.Workshop => "interior_workshop",
-            _ => "interior_inn",
+            ZoneType.Engine => "interior_engine_v2",
+            ZoneType.Fuel => "interior_fuel_v2",
+            ZoneType.Inn => "interior_inn_v2",
+            ZoneType.Workshop => "interior_workshop_v2",
+            _ => "interior_inn_v2",
         };
         return LoadPath($"res://assets/art/interior/{name}.png");
     }

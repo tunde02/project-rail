@@ -317,13 +317,15 @@ public sealed partial class InteriorView
                     int bonusPct = Mathf.RoundToInt((float)((zoneState.CrewMultiplier - 1.0) * 100.0));
                     string crewNames = crewCount == 1 ? firstCrewName! : $"{firstCrewName} 외 {crewCount - 1}";
                     string crewTag = $"★ {crewNames} (+{bonusPct}%)";
-                    float pillH = 18f * scale;
-                    float pillW = Mathf.Min(r.Size.X - 14f * scale, 132f * scale);
+                    int crewFontPx = UiStyle.FontPx(8.8f, scale);
+                    float measuredW = font.GetStringSize(crewTag, HorizontalAlignment.Left, -1, crewFontPx).X + 10f * scale;
+                    float pillH = 20f * scale;
+                    float pillW = Mathf.Min(r.Size.X - 14f * scale, Mathf.Max(92f * scale, measuredW));
                     var pillRect = new Rect2(r.Position.X + 7f * scale, r.Position.Y + 26f * scale, pillW, pillH);
                     canvas.DrawRect(pillRect, new Color(0.10f, 0.16f, 0.15f, 0.90f));
                     canvas.DrawRect(pillRect, new Color(0.56f, 0.88f, 0.68f, 0.85f), filled: false, width: Mathf.Max(1f, scale));
-                    canvas.DrawString(font, pillRect.Position + new Vector2(4f * scale, 13.5f * scale), crewTag,
-                        HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, UiStyle.FontPx(8.8f, scale), new Color(0.76f, 0.96f, 0.82f));
+                    canvas.DrawString(font, pillRect.Position + new Vector2(5f * scale, 15f * scale), crewTag,
+                        HorizontalAlignment.Left, pillRect.Size.X - 8f * scale, crewFontPx, new Color(0.76f, 0.96f, 0.82f));
                 }
             }
         }
