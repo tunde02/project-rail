@@ -66,6 +66,7 @@ public static class ArtAssets
         _uiTheme = new Theme
         {
             DefaultFont = LoadUiFont(),
+            DefaultFontSize = UiStyle.PixelFontNativePx,
         };
         return _uiTheme;
     }

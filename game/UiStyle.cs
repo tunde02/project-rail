@@ -31,9 +31,27 @@ public static class UiStyle
     /// </summary>
     public const float FontBoostDp = 2f;
 
-    /// <summary>기준 글자 크기(dp, 피드백 2차 이전 값)에 <see cref="FontBoostDp"/>를 더해 픽셀 크기로 바꾼다. 최소 픽셀도 같은 만큼 올린다.</summary>
-    public static int FontPx(float baseDp, float scale, int minPx = 7) =>
-        Mathf.Max(minPx + (int)FontBoostDp, Mathf.RoundToInt((baseDp + FontBoostDp) * scale));
+    /// <summary>
+    /// Galmuri11 도트 한글 폰트의 네이티브 픽셀 격자 크기(12px).
+    /// 비안티앨리어싱 렌더링에서 12의 배수(12, 24, 36…)가 아니면 획 굵기가 불균일하게 깨져 보이므로
+    /// 모든 UI 글자 크기를 이 격자의 정수 배수로 스냅한다.
+    /// </summary>
+    public const int PixelFontNativePx = 12;
+
+    /// <summary>임의의 픽셀 크기를 도트 폰트 네이티브 격자(12의 배수)로 스냅한다. 20px 미만은 12px, 이후 12px 단위.</summary>
+    public static int SnapFontPx(int rawPx)
+    {
+        if (rawPx < 20) return PixelFontNativePx;
+        int mult = Math.Max(2, (rawPx + 4) / PixelFontNativePx);
+        return mult * PixelFontNativePx;
+    }
+
+    /// <summary>기준 글자 크기(dp)에 <see cref="FontBoostDp"/>를 더한 뒤 도트 폰트 정수 배수(12, 24…)로 맞춘다.</summary>
+    public static int FontPx(float baseDp, float scale, int minPx = 7)
+    {
+        int raw = Mathf.Max(minPx + (int)FontBoostDp, Mathf.RoundToInt((baseDp + FontBoostDp) * scale));
+        return SnapFontPx(raw);
+    }
 
     public static readonly Color AlertAmber = new(0.98f, 0.72f, 0.30f);
     public static readonly Color UnreadDot = new(0.98f, 0.58f, 0.24f);

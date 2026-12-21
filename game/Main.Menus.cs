@@ -147,11 +147,11 @@ public partial class Main
             allMenus.Add(ag.Bgm);
             allMenus.Add(ag.Sfx);
         }
+        int menuFontPx = UiStyle.FontPx(10f, _scale);
         foreach (var menu in allMenus)
         {
             if (menu is null) continue;
-            int baseSize = menu.GetThemeFontSize("font_size");
-            menu.AddThemeFontSizeOverride("font_size", baseSize + (int)UiStyle.FontBoostDp); // PopupMenu 테마는 DPI 배율을 따로 받지 않으므로 픽셀 그대로 더한다
+            menu.AddThemeFontSizeOverride("font_size", menuFontPx);
             menu.SubmenuPopupDelay = 0.05f; // 하위 메뉴 호버 반응 속도 단축(기본 0.3초 -> 0.05초)
         }
     }
