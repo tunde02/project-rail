@@ -532,19 +532,23 @@ public sealed partial class ExteriorView
             var destRect = new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Floor(drawW), Mathf.Floor(drawH));
             canvas.DrawTextureRect(stationTex, destRect, tile: false, modulate: _nearTint);
 
-            // 상단 역명판은 스프라이트 프레임 위에 넉넉한 황동 테두리 박스를 얹어 한국어 역명이 가로·세로로 잘리지 않게 표시한다.
+            // 상단 역명판은 실제 렌더링 폰트 크기(textSz) 기준으로 넉넉히 감싸 글자가 표지판 밖으로 튀어나오지 않게 한다.
             var font = ArtAssets.LoadUiFont();
             int signFs = UiStyle.FontPx(9.5f, scale);
-            float textW = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs).X;
-            float signW = MathF.Max(destRect.Size.X * 0.34f, textW + 26f * scale);
-            float signH = Mathf.Round(24f * scale);
+            Vector2 textSz = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs);
+            float padX = 18f * scale;
+            float padY = 6f * scale;
+            float signW = MathF.Max(destRect.Size.X * 0.36f, textSz.X + padX * 2f);
+            float signH = MathF.Max(26f * scale, textSz.Y + padY * 2f);
             float signX = destRect.Position.X + (destRect.Size.X - signW) * 0.5f;
-            float signY = destRect.Position.Y - 1f * scale;
-            var signRect = new Rect2(Mathf.Floor(signX), Mathf.Floor(signY), Mathf.Floor(signW), Mathf.Floor(signH));
+            float signY = destRect.Position.Y - (signH - 22f * scale) * 0.5f - 1f * scale;
+            var signRect = new Rect2(Mathf.Floor(signX), Mathf.Floor(signY), Mathf.Ceil(signW), Mathf.Ceil(signH));
             canvas.DrawRect(signRect, new Color(0.11f, 0.09f, 0.16f, 0.98f));
             canvas.DrawRect(signRect, new Color(0.80f, 0.62f, 0.32f, 0.96f), filled: false, width: Mathf.Max(1f, 1.5f * scale));
-            canvas.DrawString(font, new Vector2(signRect.Position.X + 4f * scale, signRect.Position.Y + signRect.Size.Y * 0.5f + signFs * 0.34f), name,
-                HorizontalAlignment.Center, signRect.Size.X - 8f * scale, signFs, new Color(0.98f, 0.93f, 0.80f));
+            float textX = signRect.Position.X + (signRect.Size.X - textSz.X) * 0.5f;
+            float baselineY = signRect.Position.Y + (signRect.Size.Y + font.GetAscent(signFs) - font.GetDescent(signFs)) * 0.5f;
+            canvas.DrawString(font, new Vector2(Mathf.Round(textX), Mathf.Round(baselineY)), name,
+                HorizontalAlignment.Left, -1, signFs, new Color(0.98f, 0.93f, 0.80f));
             return;
         }
 
@@ -575,11 +579,18 @@ public sealed partial class ExteriorView
         }
 
         // 역명판
-        var sign = new Rect2(stationX + sw * 0.22f, topY - 22f * scale, sw * 0.56f, 22f * scale);
+        var fbFont = ArtAssets.LoadUiFont();
+        int fbFs = UiStyle.FontPx(10.5f, scale);
+        Vector2 fbTextSz = fbFont.GetStringSize(name, HorizontalAlignment.Left, -1, fbFs);
+        float fbW = MathF.Max(sw * 0.56f, fbTextSz.X + 32f * scale);
+        float fbH = MathF.Max(26f * scale, fbTextSz.Y + 12f * scale);
+        var sign = new Rect2(Mathf.Floor(stationX + (sw - fbW) * 0.5f), Mathf.Floor(topY - fbH), Mathf.Ceil(fbW), Mathf.Ceil(fbH));
         canvas.DrawRect(sign, new Color(0.14f, 0.12f, 0.18f, 0.98f));
         canvas.DrawRect(sign, brass, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        canvas.DrawString(ArtAssets.LoadUiFont(), sign.Position + new Vector2(6f * scale, 15.5f * scale), name,
-            HorizontalAlignment.Center, sign.Size.X - 12f * scale, UiStyle.FontPx(10.5f, scale), new Color(0.96f, 0.90f, 0.76f));
+        float fbTextX = sign.Position.X + (sign.Size.X - fbTextSz.X) * 0.5f;
+        float fbBaseY = sign.Position.Y + (sign.Size.Y + fbFont.GetAscent(fbFs) - fbFont.GetDescent(fbFs)) * 0.5f;
+        canvas.DrawString(fbFont, new Vector2(Mathf.Round(fbTextX), Mathf.Round(fbBaseY)), name,
+            HorizontalAlignment.Left, -1, fbFs, new Color(0.96f, 0.90f, 0.76f));
     }
 
     private void DrawViaduct(CanvasItem canvas, float x, float railY, float w, float h, double scroll, float scale, BiomeTheme theme)

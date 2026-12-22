@@ -140,10 +140,13 @@ public partial class HoverTooltipPanel : Control
             _tagLabel.Visible = !string.IsNullOrEmpty(c.Tag);
             _tagLabel.Text = c.Tag;
         }
+        bool hasBody = !string.IsNullOrWhiteSpace(c.Body);
         if (_bodyLabel is not null)
         {
-            _bodyLabel.Visible = false;
+            _bodyLabel.Visible = hasBody;
+            _bodyLabel.Text = c.Body ?? string.Empty;
         }
+        if (_sep1 is not null) _sep1.Visible = hasBody || !string.IsNullOrWhiteSpace(c.LiveLine);
         if (_metaLabel is not null)
         {
             _metaLabel.Visible = false;

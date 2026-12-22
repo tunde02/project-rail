@@ -211,22 +211,71 @@ public partial class JournalTab
         {
             MouseFilter = MouseFilterEnum.Stop,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(Mathf.Round(118f * _scale), Mathf.Round(46f * _scale)),
+            CustomMinimumSize = new Vector2(Mathf.Round(136f * _scale), Mathf.Round(96f * _scale)),
             TooltipText = def.Description,
         };
         var style = selected ? _stampSelectedStyle : got ? _stampUnlockedStyle : gateOpen ? _stampLockedStyle : _stampGateStyle;
         if (style is not null) cell.AddThemeStyleboxOverride("panel", style);
 
-        var vbox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", Math.Max(1, Mathf.RoundToInt(2f * _scale)));
+        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        vbox.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * _scale)));
         cell.AddChild(vbox);
 
-        string mark = got ? "✓" : gateOpen ? "○" : "-";
+        // 스탬프 도장 인장(Stamp Seal) 비주얼: 획득 시 황동 이중 원 + 잉크 도장, 미획득 시 빈 도장 틀
+        float sealPx = Mathf.Round(38f * _scale);
+        var seal = new Control
+        {
+            CustomMinimumSize = new Vector2(sealPx, sealPx),
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        bool capGot = got;
+        bool capGate = gateOpen;
+        float capScale = _scale;
+        seal.Draw += () =>
+        {
+            Vector2 c = seal.Size * 0.5f;
+            float r = MathF.Min(seal.Size.X, seal.Size.Y) * 0.44f;
+            float wOuter = MathF.Max(1.5f, 2f * capScale);
+            float wInner = MathF.Max(1f, 1.2f * capScale);
+            if (capGot)
+            {
+                seal.DrawCircle(c, r, new Color(0.58f, 0.24f, 0.16f, 0.92f));
+                seal.DrawArc(c, r, 0f, Mathf.Tau, 24, UiStyle.BrassBright, wOuter);
+                seal.DrawArc(c, r * 0.76f, 0f, Mathf.Tau, 20, new Color(UiStyle.BrassBright.R, UiStyle.BrassBright.G, UiStyle.BrassBright.B, 0.72f), wInner);
+                var font = ArtAssets.LoadUiFont();
+                int fs = UiStyle.FontPx(10f, capScale, 8);
+                Vector2 sz = font.GetStringSize("★", HorizontalAlignment.Left, -1, fs);
+                float bx = c.X - sz.X * 0.5f;
+                float by = c.Y + (font.GetAscent(fs) - font.GetDescent(fs)) * 0.5f;
+                seal.DrawString(font, new Vector2(Mathf.Round(bx), Mathf.Round(by)), "★", HorizontalAlignment.Left, -1, fs, new Color(1f, 0.95f, 0.78f));
+            }
+            else if (capGate)
+            {
+                seal.DrawCircle(c, r, new Color(0.08f, 0.07f, 0.12f, 0.75f));
+                // 점선 느낌의 8조각 아크로 빈 도장 자리를 표현한다.
+                Color rim = new(UiStyle.BrassDim.R, UiStyle.BrassDim.G, UiStyle.BrassDim.B, 0.65f);
+                for (int k = 0; k < 8; k++)
+                {
+                    float a0 = k * (Mathf.Tau / 8f) + 0.08f;
+                    float a1 = (k + 1) * (Mathf.Tau / 8f) - 0.18f;
+                    seal.DrawArc(c, r, a0, a1, 5, rim, wInner);
+                }
+            }
+            else
+            {
+                seal.DrawCircle(c, r, new Color(0.06f, 0.06f, 0.09f, 0.65f));
+                seal.DrawArc(c, r, 0f, Mathf.Tau, 18, new Color(0.32f, 0.31f, 0.38f, 0.50f), wInner);
+            }
+        };
+        vbox.AddChild(seal);
+
         var title = new Label
         {
-            // 제목이 10자까지라 좁은 칸에서 "NEW"가 잘려, 도감 탭과 같은 점 하나로 표시한다.
-            Text = isNew ? $"{mark} {def.Title} ●" : $"{mark} {def.Title}",
+            Text = isNew ? $"{def.Title} ●" : def.Title,
+            HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MaxLinesVisible = 2,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -238,7 +287,8 @@ public partial class JournalTab
         {
             var sub = new Label
             {
-                Text = got ? $"{date} 획득" : "이후 업데이트에서 열림",
+                Text = got ? $"{date}" : "추후 개방",
+                HorizontalAlignment = HorizontalAlignment.Center,
                 ClipText = true,
                 MouseFilter = MouseFilterEnum.Ignore,
             };

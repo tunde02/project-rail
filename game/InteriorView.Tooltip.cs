@@ -20,9 +20,10 @@ public sealed partial class InteriorView
         if (_dragging || !_lastContentRect.HasPoint(localMouse))
             return false;
 
-        for (int i = 0; i < _carHeaderHitboxes.Count; i++)
+        // 구역 경계 칸 전체(_carHitboxes)를 기준으로 호버 툴팁을 판정한다.
+        for (int i = 0; i < _carHitboxes.Count; i++)
         {
-            var hit = _carHeaderHitboxes[i];
+            var hit = _carHitboxes[i];
             if (hit.Rect.HasPoint(localMouse))
             {
                 content = BuildZoneGlossaryTooltip(hit.Zone, sim, buffs, glossary, now);

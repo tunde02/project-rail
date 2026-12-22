@@ -250,7 +250,7 @@ public partial class CrewTab : Control
         {
             var lbl = new Label
             {
-                Text = "합류한 승무원이 없습니다.\n\n• 정류장 만남과 승객 사연을 진행하면 차례로 합류합니다.\n• 합류한 승무원은 원하는 구역에 자유롭게 배치할 수 있습니다.",
+                Text = "합류한 승무원이 없습니다.\n\n정류장 사연을 진행하면 합류합니다.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
@@ -347,14 +347,10 @@ public partial class CrewTab : Control
     {
         if (selected is null)
         {
-            if (_portraitRect is not null) { _portraitRect.Visible = false; _portraitRect.Texture = null; }
-            if (_detailTitle is not null) _detailTitle.Text = "구역별 배치 현황";
-            if (_detailSub is not null) _detailSub.Visible = false;
-            if (_detailSummary is not null) _detailSummary.Visible = false;
-            if (_autoAssignBtn is not null) _autoAssignBtn.Visible = false;
-            if (_unassignBtn is not null) _unassignBtn.Visible = false;
+            if (_detailCard is not null) _detailCard.Visible = false;
             return;
         }
+        if (_detailCard is not null) _detailCard.Visible = true;
         if (_detailSub is not null) _detailSub.Visible = true;
         if (_detailSummary is not null) _detailSummary.Visible = true;
 
@@ -396,41 +392,69 @@ public partial class CrewTab : Control
         if (_zonesVBox is null) return;
         ClearChildren(_zonesVBox);
 
+        // 승무원은 어느 구역에 배치하든 효과가 동일하므로 복잡한 효과 미리보기 대신 2×2 단순 슬롯 보드로 표시한다.
+        var grid = new GridContainer
+        {
+            Columns = 2,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        grid.AddThemeConstantOverride("h_separation", Math.Max(6, Mathf.RoundToInt(8f * _scale)));
+        grid.AddThemeConstantOverride("v_separation", Math.Max(6, Mathf.RoundToInt(8f * _scale)));
+
         for (int z = 0; z < EconomyRules.DefaultCrewZoneOrder.Length; z++)
         {
             var zone = EconomyRules.DefaultCrewZoneOrder[z];
             var zs = sim.ZoneOf(zone);
 
-            var groupBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            groupBox.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(3f * _scale)));
-
-            var hdr = new Label
+            var card = new PanelContainer
             {
-                Text = $"{UiStyle.ZoneName(zone)}  —  {FormatZoneEffectSummary(sim, zone)}",
-                ClipText = true,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsVertical = SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0f, Mathf.Round(76f * _scale)),
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            hdr.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, _scale, 8));
-            hdr.AddThemeColorOverride("font_color", UiStyle.ZoneAccent(zone).Lightened(0.25f));
-            groupBox.AddChild(hdr);
+            card.AddThemeStyleboxOverride("panel", _cardStyle);
 
-            var rowPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            rowPanel.AddThemeStyleboxOverride("panel", _cardStyle);
-            var rowHBox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+            vbox.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * _scale)));
+
+            var topRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var zoneLbl = new Label
+            {
+                Text = UiStyle.ZoneName(zone),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            zoneLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(10.2f, _scale, 8));
+            zoneLbl.AddThemeColorOverride("font_color", UiStyle.ZoneAccent(zone).Lightened(0.25f));
+
+            string slotText = zs.CrewMultiplier > 1.001
+                ? $"{zs.StoryCrew}/{zs.StoryCrewCapacity} (×{zs.CrewMultiplier:0.00})"
+                : $"{zs.StoryCrew}/{zs.StoryCrewCapacity}";
+            var slotLbl = new Label
+            {
+                Text = slotText,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            slotLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, _scale, 8));
+            slotLbl.AddThemeColorOverride("font_color", zs.StoryCrew > 0 ? UiStyle.SuccessMint : UiStyle.TextSecondary);
+            topRow.AddChild(zoneLbl);
+            topRow.AddChild(slotLbl);
+            vbox.AddChild(topRow);
 
             string crewNames = FormatAssignedCrewNames(sim.Crew, zone) ?? "빈 자리";
-            string multTag = zs.CrewMultiplier > 1.001 ? $" · ×{zs.CrewMultiplier:0.00}" : "";
-            var infoLbl = new Label
+            var namesLbl = new Label
             {
-                Text = $"Lv.{zs.Level}  |  자리 {zs.StoryCrew}/{zs.StoryCrewCapacity}{multTag}  |  {crewNames}",
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                ClipText = true,
+                Text = crewNames,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            infoLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, _scale, 8));
-            infoLbl.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-            rowHBox.AddChild(infoLbl);
+            namesLbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, _scale, 8));
+            namesLbl.AddThemeColorOverride("font_color", zs.StoryCrew > 0 ? UiStyle.TextPrimary : UiStyle.TextMuted);
+            vbox.AddChild(namesLbl);
 
             if (selected is not null)
             {
@@ -445,11 +469,11 @@ public partial class CrewTab : Control
 
                 if (alreadyHere) { btnLabel = "배치됨 ✓"; enabled = false; highlighted = true; }
                 else if (full) { btnLabel = "만석"; enabled = false; }
-                else if (selected.IsPlacementSettled) { btnLabel = selected.IsAssigned ? "무료 이동" : "무료 배치"; enabled = true; }
+                else if (selected.IsPlacementSettled) { btnLabel = selected.IsAssigned ? "이동" : "배치"; enabled = true; }
                 else
                 {
                     double cost = sim.NextStoryCrewPlacementCost;
-                    btnLabel = cost <= 0.0 ? "무료 배치" : $"배치 ({cost:0}G)";
+                    btnLabel = cost <= 0.0 ? "배치 (무료)" : $"배치 ({cost:0}G)";
                     enabled = cost <= 0.0 || sim.Coins + 1e-9 >= cost;
                     highlighted = cost <= 0.0;
                 }
@@ -459,7 +483,8 @@ public partial class CrewTab : Control
                     FocusMode = FocusModeEnum.None,
                     Text = btnLabel,
                     Disabled = !enabled,
-                    CustomMinimumSize = new Vector2(Mathf.Round(90f * _scale), Mathf.Round(23f * _scale)),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    CustomMinimumSize = new Vector2(0f, Mathf.Round(24f * _scale)),
                 };
                 btn.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9f, _scale, 8));
                 btn.AddThemeStyleboxOverride("normal", highlighted ? _btnActiveStyle : _btnNormalStyle);
@@ -476,13 +501,14 @@ public partial class CrewTab : Control
                         _lastStateSignature = "";
                     }
                 };
-                rowHBox.AddChild(btn);
+                vbox.AddChild(btn);
             }
 
-            rowPanel.AddChild(rowHBox);
-            groupBox.AddChild(rowPanel);
-            _zonesVBox.AddChild(groupBox);
+            card.AddChild(vbox);
+            grid.AddChild(card);
         }
+
+        _zonesVBox.AddChild(grid);
     }
 
     private void OnAutoAssign()
@@ -572,19 +598,6 @@ public partial class CrewTab : Control
         for (int i = 0; i < crew.Count; i++)
             if (crew[i].AssignedZone == zone) names.Add(crew[i].Name);
         return names.Count > 0 ? string.Join(", ", names) : null;
-    }
-
-    private static string FormatZoneEffectSummary(TrainSimulation sim, ZoneType zone)
-    {
-        var zs = sim.ZoneOf(zone);
-        return zone switch
-        {
-            ZoneType.Inn => $"운임 좌석 총 {EconomyRules.BaseSeats * zs.OutputFactor:0.0}석 (승무원 ×{zs.CrewMultiplier:0.00})",
-            ZoneType.Engine => $"주행 속도 기본 ×{sim.SpeedMultiplier(1.0):0.00} (승무원 ×{zs.CrewMultiplier:0.00})",
-            ZoneType.Workshop => $"톱니 생산 기본 {sim.GearProductionPerMin(1.0):0.00}/분 (승무원 ×{zs.CrewMultiplier:0.00})",
-            ZoneType.Fuel => $"연료 생산 기본 {sim.FuelProductionPerMin(1.0):0.00}/분 (승무원 ×{zs.CrewMultiplier:0.00})",
-            _ => $"승무원 ×{zs.CrewMultiplier:0.00}",
-        };
     }
 
     private void ShowFeedback(string text, double now) { _feedbackText = text; _feedbackUntil = now + 3.2; }

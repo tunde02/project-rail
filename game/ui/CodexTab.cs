@@ -303,6 +303,10 @@ public partial class CodexTab : Control
             else artCount++;
         }
 
+        // 불필요한 재료/물건 분리를 제거하고 성격이 다른 [수집품]과 [풍경 엽서] 2개 카테고리만 유지한다.
+        if (_filter is FilterMaterial or FilterArtifact)
+            _filter = FilterAll;
+
         int postcardTotal = PostcardCatalog.All.Length;
         int postcardUnlocked = session.CompanionSettings.DiscoveredPostcardIds.Count;
         if (_countLabel is not null)
@@ -311,11 +315,14 @@ public partial class CodexTab : Control
                 ? $"{postcardUnlocked} / {postcardTotal}"
                 : $"{unlockedCount} / {totalCount}";
         }
-        string[] fltLabels = { "전체", "재료", "물건", "엽서" };
+        string[] fltLabels = { "수집품", "", "", "풍경 엽서" };
         for (int i = 0; i < _filterBtns.Length; i++)
         {
             if (_filterBtns[i] is { } btn)
             {
+                bool showBtn = i is FilterAll or FilterPostcard;
+                btn.Visible = showBtn;
+                if (!showBtn) continue;
                 btn.Text = fltLabels[i];
                 btn.AddThemeStyleboxOverride("normal", _filter == i ? _btnActiveStyle : _btnNormalStyle);
                 btn.AddThemeColorOverride("font_color", _filter == i ? new Color(1f, 0.95f, 0.80f) : UiStyle.TextPrimary);

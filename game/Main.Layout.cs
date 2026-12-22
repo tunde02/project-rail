@@ -619,6 +619,7 @@ public partial class Main
     {
         if (!cursorInWindow || _clickThrough || _state is DockState.Collapsed or DockState.Medium || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
         {
+            _resourceTab?.ClearHoverHighlight();
             _tooltip.Hide();
             return;
         }

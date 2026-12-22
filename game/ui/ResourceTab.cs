@@ -40,9 +40,19 @@ public partial class ResourceTab : Control
     private Label? _resHeader;
     private GridContainer? _resGrid;
     private PanelContainer? _dailyPanel;
+    private VBoxContainer? _dailyVBox;
     private Label? _dailyLabel;
     private Label? _lifetimeLabel;
+    private GridContainer? _statsGrid;
+    private readonly PanelContainer[] _statCells = new PanelContainer[10];
+    private readonly Label[] _statKeyLbls = new Label[10];
+    private readonly Label[] _statValLbls = new Label[10];
     private StyleBoxFlat? _dailyStyle;
+    private StyleBoxFlat? _statCellStyle;
+    private StyleBoxFlat? _statHeaderCellStyle;
+
+    private int _hoveredBuffIdx = -1;
+    private int _hoveredResIdx = -1;
 
     private readonly PanelContainer[] _buffCards = new PanelContainer[4];
     private readonly StyleBoxFlat[] _buffCardStyles = new StyleBoxFlat[4];
@@ -77,6 +87,7 @@ public partial class ResourceTab : Control
         _resHeader = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/ResHeader");
         _resGrid = GetNodeOrNull<GridContainer>("BgPanel/BodyScroll/RootVBox/ResGrid");
         _dailyPanel = GetNodeOrNull<PanelContainer>("BgPanel/BodyScroll/RootVBox/DailyReportPanel");
+        _dailyVBox = GetNodeOrNull<VBoxContainer>("BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox");
         _dailyLabel = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox/DailyReportLabel");
         _lifetimeLabel = GetNodeOrNull<Label>("BgPanel/BodyScroll/RootVBox/DailyReportPanel/DailyVBox/LifetimeLabel");
 
@@ -84,6 +95,7 @@ public partial class ResourceTab : Control
 
         BuildBuffCards();
         BuildResourceCards();
+        BuildStatsTable();
 
         Visible = false;
         ApplyScale(1f);
@@ -93,6 +105,9 @@ public partial class ResourceTab : Control
     {
         if (_bgPanel is not null) _bgPanel.GuiInput -= OnPassthroughGuiInput;
         _bgStyle?.Dispose(); _bgStyle = null;
+        _dailyStyle?.Dispose(); _dailyStyle = null;
+        _statCellStyle?.Dispose(); _statCellStyle = null;
+        _statHeaderCellStyle?.Dispose(); _statHeaderCellStyle = null;
         for (int i = 0; i < 4; i++) { _buffCardStyles[i]?.Dispose(); }
         for (int i = 0; i < 8; i++) { _resCardStyles[i]?.Dispose(); }
     }
@@ -145,8 +160,8 @@ public partial class ResourceTab : Control
             var vbox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
 
             var tLbl = new Label { Text = titles[i], ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
-            var vLbl = new Label { Text = "", ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
-            var sLbl = new Label { Text = "", ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
+            var vLbl = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+            var sLbl = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
 
             vbox.AddChild(tLbl); vbox.AddChild(vLbl); vbox.AddChild(sLbl);
             card.AddChild(vbox);
@@ -157,6 +172,40 @@ public partial class ResourceTab : Control
             _resValLbls[i] = vLbl;
             _resSubLbls[i] = sLbl;
         }
+    }
+
+    private void BuildStatsTable()
+    {
+        if (_dailyVBox is null) return;
+        if (_dailyLabel is not null) _dailyLabel.Visible = false;
+        if (_lifetimeLabel is not null) _lifetimeLabel.Visible = false;
+
+        _statsGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        string[] keys = { "오늘", "타자", "집중", "정차", "구간", "누적", "타자", "집중", "정차", "메모 완료" };
+        for (int i = 0; i < 10; i++)
+        {
+            bool isRowHeader = i == 0 || i == 5;
+            var cell = new PanelContainer
+            {
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = isRowHeader ? 0.72f : 1.0f,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            var vb = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+            vb.AddThemeConstantOverride("separation", 1);
+
+            var kLbl = new Label { Text = keys[i], MouseFilter = MouseFilterEnum.Ignore };
+            var vLbl = new Label { Text = "-", ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
+            vb.AddChild(kLbl);
+            vb.AddChild(vLbl);
+            cell.AddChild(vb);
+            _statsGrid.AddChild(cell);
+
+            _statCells[i] = cell;
+            _statKeyLbls[i] = kLbl;
+            _statValLbls[i] = vLbl;
+        }
+        _dailyVBox.AddChild(_statsGrid);
     }
 
     public void ApplyScale(float scale)
@@ -263,25 +312,56 @@ public partial class ResourceTab : Control
         {
             BgColor = UiStyle.SubPanelBg,
             BorderColor = UiStyle.BrassDim,
+            BorderWidthLeft = b1,
+            BorderWidthRight = b1,
+            BorderWidthTop = b1,
+            BorderWidthBottom = b1,
+            ContentMarginLeft = 6f * scale,
+            ContentMarginRight = 6f * scale,
+            ContentMarginTop = 5f * scale,
+            ContentMarginBottom = 5f * scale,
+        };
+        _dailyPanel?.AddThemeStyleboxOverride("panel", _dailyStyle);
+
+        _statCellStyle?.Dispose();
+        _statCellStyle = new StyleBoxFlat
+        {
+            BgColor = UiStyle.CardBg,
+            BorderColor = new Color(UiStyle.BrassDim.R, UiStyle.BrassDim.G, UiStyle.BrassDim.B, 0.55f),
+            BorderWidthLeft = b1,
+            BorderWidthRight = b1,
+            BorderWidthTop = b1,
+            BorderWidthBottom = b1,
+            ContentMarginLeft = 7f * scale,
+            ContentMarginRight = 7f * scale,
+            ContentMarginTop = 3f * scale,
+            ContentMarginBottom = 3f * scale,
+        };
+        _statHeaderCellStyle?.Dispose();
+        _statHeaderCellStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.18f, 0.15f, 0.24f, 0.96f),
+            BorderColor = UiStyle.Brass,
             BorderWidthLeft = bLeft,
             BorderWidthRight = b1,
             BorderWidthTop = b1,
             BorderWidthBottom = b1,
-            ContentMarginLeft = 9f * scale,
-            ContentMarginRight = 8f * scale,
-            ContentMarginTop = 4f * scale,
-            ContentMarginBottom = 4f * scale,
+            ContentMarginLeft = 7f * scale,
+            ContentMarginRight = 7f * scale,
+            ContentMarginTop = 3f * scale,
+            ContentMarginBottom = 3f * scale,
         };
-        _dailyPanel?.AddThemeStyleboxOverride("panel", _dailyStyle);
-        if (_dailyLabel is not null)
+        _statsGrid?.AddThemeConstantOverride("h_separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
+        _statsGrid?.AddThemeConstantOverride("v_separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
+        for (int i = 0; i < 10; i++)
         {
-            _dailyLabel.AddThemeFontSizeOverride("font_size", smallFs);
-            _dailyLabel.AddThemeColorOverride("font_color", UiStyle.TextPrimary);
-        }
-        if (_lifetimeLabel is not null)
-        {
-            _lifetimeLabel.AddThemeFontSizeOverride("font_size", smallFs);
-            _lifetimeLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+            if (_statCells[i] is null) continue;
+            bool isRowHeader = i == 0 || i == 5;
+            _statCells[i].AddThemeStyleboxOverride("panel", isRowHeader ? _statHeaderCellStyle : _statCellStyle);
+            _statKeyLbls[i].AddThemeFontSizeOverride("font_size", smallFs);
+            _statKeyLbls[i].AddThemeColorOverride("font_color", isRowHeader ? UiStyle.BrassBright : UiStyle.TextMuted);
+            _statValLbls[i].AddThemeFontSizeOverride("font_size", smallFs);
+            _statValLbls[i].AddThemeColorOverride("font_color", i >= 5 ? UiStyle.BrassBright : UiStyle.TextPrimary);
         }
     }
 
@@ -323,7 +403,11 @@ public partial class ResourceTab : Control
             double mult = buffs[group].Multiplier(now);
             Color accent = TrainSkin.Active[g].Accent;
 
-            _buffCardStyles[g].BorderColor = level > 0.05 ? new Color(accent.R, accent.G, accent.B, 0.85f) : UiStyle.BrassDim;
+            bool hovered = _hoveredBuffIdx == g;
+            _buffCardStyles[g].BgColor = hovered ? UiStyle.CardSelectedBg : UiStyle.CardBg;
+            _buffCardStyles[g].BorderColor = hovered
+                ? UiStyle.BrassBright
+                : (level > 0.05 ? new Color(accent.R, accent.G, accent.B, 0.85f) : UiStyle.BrassDim);
             _buffMultLbls[g].Text = $"×{mult:0.00}";
             _buffMultLbls[g].AddThemeColorOverride("font_color", level > 0.01 ? UiStyle.BrassBright : UiStyle.TextSecondary);
             _buffChargeLbls[g].Text = $"충전 {level * 100:0}%";
@@ -343,16 +427,21 @@ public partial class ResourceTab : Control
 
         double fuelProd = sim.FuelProductionPerMin(fuelBuff);
 
-        if (_dailyLabel is not null)
+        var daily = session.DailyStats;
+        var life = session.LifetimeSnapshot;
+        if (_statValLbls[0] is not null)
         {
-            var daily = session.DailyStats;
-            _dailyLabel.Text = $"오늘 ({daily.DateKey})   타자 {daily.KeystrokesToday:N0} · 집중 {daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분) · 정차 {daily.StopsToday}회";
-        }
-        if (_lifetimeLabel is not null)
-        {
-            // 정차 수·운행 거리는 TrainSimulation에서 직접 파생하고, 동반자 누적치만 LifetimeStats에서 읽는다(7.1절 단일 출처).
-            var life = session.LifetimeSnapshot;
-            _lifetimeLabel.Text = $"누적   타자 {life.TotalKeystrokes:N0} · 집중 {life.TotalFocusSessions:N0}회 ({life.TotalFocusMinutes:N0}분) · 메모 {life.TotalTodosCompleted:N0} · 정차 {sim.TotalStops:N0} · 거리 {sim.TotalDistanceUnits:N1}";
+            string shortDate = daily.DateKey.Length >= 5 ? daily.DateKey[^5..] : daily.DateKey;
+            _statValLbls[0].Text = shortDate;
+            _statValLbls[1].Text = $"{daily.KeystrokesToday:N0}";
+            _statValLbls[2].Text = $"{daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분)";
+            _statValLbls[3].Text = $"{daily.StopsToday}회";
+            _statValLbls[4].Text = $"{sim.Section}구간";
+            _statValLbls[5].Text = "전체";
+            _statValLbls[6].Text = $"{life.TotalKeystrokes:N0}";
+            _statValLbls[7].Text = $"{life.TotalFocusSessions:N0}회 ({life.TotalFocusMinutes:N0}분)";
+            _statValLbls[8].Text = $"{sim.TotalStops:N0}회";
+            _statValLbls[9].Text = $"{life.TotalTodosCompleted:N0}개";
         }
         double fuelBurn = sim.FuelBurnPerMin(engBuff);
         double fuelNet = fuelProd - fuelBurn;
@@ -368,7 +457,17 @@ public partial class ResourceTab : Control
         _resValLbls[1].Text = $"속도 ×{speed:0.00}";
         _resSubLbls[1].Text = $"하중 ×{sim.LoadMultiplier:0.0} · 소비 {fuelBurn:0.00}/분";
 
-        _resValLbls[2].Text = $"{sim.DistanceProgress:0.0}/{sim.CurrentLegDistance:0.0} ({sim.LegProgressRatio * 100:0}%)";
+        string remainText;
+        if (sim.IsDockedAtStation)
+            remainText = "정차 중";
+        else if (speed > 0.01)
+        {
+            double remainMin = Math.Max(0.0, sim.CurrentLegDistance - sim.DistanceProgress) * EconomyRules.BaseStopMinutes / speed;
+            remainText = remainMin >= 1.0 ? $"약 {remainMin:0.0}분" : $"약 {remainMin * 60.0:0}초";
+        }
+        else
+            remainText = "정지";
+        _resValLbls[2].Text = $"{sim.LegProgressRatio * 100:0}% ({remainText})";
         _resSubLbls[2].Text = $"다음 역: {sim.NextStationName}";
 
         _resValLbls[3].Text = $"{sim.Coins:N0} G";
@@ -383,13 +482,31 @@ public partial class ResourceTab : Control
         _resValLbls[6].Text = $"{collectedMatCount} / {reqMatCount}종";
         _resSubLbls[6].Visible = false;
 
-        double avgMinPerStop = speed > 0.01 ? sim.CurrentLegDistance / (speed * 60.0) : 0.0;
+        double avgMinPerStop = speed > 0.01 ? sim.CurrentLegDistance * EconomyRules.BaseStopMinutes / speed : 0.0;
         string balanceTag = fuelNet >= -0.005 ? "연료 흑자" : "연료 적자";
         Color effColor = fuelNet >= -0.005 ? UiStyle.SuccessMint : UiStyle.AlertAmber;
-        _resCardStyles[7].BorderColor = new Color(effColor.R, effColor.G, effColor.B, 0.72f);
         _resTitleLbls[7].AddThemeColorOverride("font_color", effColor.Lightened(0.25f));
         _resValLbls[7].Text = $"{balanceTag} ({(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분)";
-        _resSubLbls[7].Text = $"약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}";
+        _resSubLbls[7].Text = $"역 간격 약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}";
+
+        Color[] resAccents =
+        {
+            TrainSkin.Active[ZoneType.Fuel].Accent,
+            TrainSkin.Active[ZoneType.Engine].Accent,
+            new Color(0.62f, 0.80f, 0.92f),
+            UiStyle.BrassBright,
+            TrainSkin.Active[ZoneType.Workshop].Accent,
+            new Color(0.76f, 0.68f, 0.96f),
+            UiStyle.SuccessMint,
+            effColor,
+        };
+        for (int i = 0; i < 8; i++)
+        {
+            bool hov = _hoveredResIdx == i;
+            Color acc = resAccents[i];
+            _resCardStyles[i].BgColor = hov ? UiStyle.CardSelectedBg : UiStyle.CardBg;
+            _resCardStyles[i].BorderColor = hov ? UiStyle.BrassBright : new Color(acc.R, acc.G, acc.B, i == 7 ? 0.72f : 0.65f);
+        }
     }
 
     private void DrawSpectrum(Control canvas, int groupIndex)
@@ -430,6 +547,12 @@ public partial class ResourceTab : Control
         }
     }
 
+    public void ClearHoverHighlight()
+    {
+        _hoveredBuffIdx = -1;
+        _hoveredResIdx = -1;
+    }
+
     public bool TryGetHoverTooltip(
         Vector2 localMouse,
         GameSession session,
@@ -439,6 +562,8 @@ public partial class ResourceTab : Control
         out TooltipContent content)
     {
         content = default;
+        _hoveredBuffIdx = -1;
+        _hoveredResIdx = -1;
         if (!Visible) return false;
 
         var sim = session.Simulation;
@@ -447,6 +572,7 @@ public partial class ResourceTab : Control
         for (int g = 0; g < 4; g++)
         {
             if (!_buffCards[g].GetGlobalRect().HasPoint(localMouse)) continue;
+            _hoveredBuffIdx = g;
             var group = (KeyGroup)(g + 1);
             double lvl = buffs[group].Level(now);
             double mult = buffs[group].Multiplier(now);
@@ -470,6 +596,7 @@ public partial class ResourceTab : Control
         for (int i = 0; i < 7; i++)
         {
             if (!_resCards[i].GetGlobalRect().HasPoint(localMouse)) continue;
+            _hoveredResIdx = i;
             string live = i switch
             {
                 0 => $"생산 {fuelProd:0.00}/분 · 소비 {fuelBurn:0.00}/분 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0} (재출발 기준 {sim.RestartFuelThreshold:0})",
@@ -488,9 +615,10 @@ public partial class ResourceTab : Control
 
         if (_resCards[7].GetGlobalRect().HasPoint(localMouse))
         {
+            _hoveredResIdx = 7;
             double net = fuelProd - fuelBurn;
             double speed = sim.SpeedMultiplier(engBuff);
-            double avgMin = speed > 0.01 ? sim.CurrentLegDistance / (speed * 60.0) : 0.0;
+            double avgMin = speed > 0.01 ? sim.CurrentLegDistance * EconomyRules.BaseStopMinutes / speed : 0.0;
             string statusDesc = net >= -0.005
                 ? "현재 연료 생산이 소비를 감당해 장시간 방치해도 선로 위 정지 없이 달립니다."
                 : "현재 연료 소비가 생산보다 많습니다. 탱크가 바닥나기 전에 연료실 강화나 역 연료 구매를 권장합니다.";

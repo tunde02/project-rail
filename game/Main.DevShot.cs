@@ -188,6 +188,23 @@ public partial class Main
                     };
                     OpenRoomDetail(z);
                 }
+                else if (_devShot == "resource")
+                {
+                    SwitchToResourceView();
+                }
+                else if (_devShot == "crew")
+                {
+                    SwitchToCrewView();
+                }
+                else if (_devShot == "codex")
+                {
+                    SwitchToCodexView();
+                }
+                else if (_devShot == "stamps")
+                {
+                    SwitchToJournalView();
+                    _journalTab?.OpenStampView();
+                }
                 else
                 {
                     SwitchToInteriorView();
