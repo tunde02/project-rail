@@ -88,8 +88,11 @@ public sealed partial class InteriorView
                         {
                             if (hit.Rect.HasPoint(mb.Position))
                             {
-                                _selectedZone = hit.Zone;
-                                ZoneClicked?.Invoke(hit.Zone);
+                                // 첫 클릭은 구역 선택(하단 정보 전환), 이미 선택된 구역을 한 번 더 클릭하면 객실 내부 상세 UI 오픈
+                                if (_selectedZone == hit.Zone)
+                                    ZoneClicked?.Invoke(hit.Zone);
+                                else
+                                    _selectedZone = hit.Zone;
                                 break;
                             }
                         }

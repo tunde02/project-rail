@@ -149,7 +149,7 @@ public partial class Main
 
     private void ShowViewContextMenu()
     {
-        if (_cutscene.IsActive) return;
+        if (_cutscene.IsActive || HasAnyModalPopup) return;
         ShowContextPopup(_viewMenu);
     }
 }
