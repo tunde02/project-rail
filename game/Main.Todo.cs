@@ -341,28 +341,64 @@ public partial class Main
     {
         if (_todoPanel is null) return;
 
-        var (showOpenButton, openRight, dock, width, maxH) = ComputeRightDockLayout(winVec,
-            _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
-                ? _focusChip.ChipRect.Position.X - Px(6)
-                : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12)));
+        bool panelExpanded = IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
+        bool bubbleShown = _bubblePanel is { Visible: true };
+        bool anyDockedPopupOpen = _state is DockState.Docked or DockState.Expanded &&
+            (_todoPanel.IsOpen || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));
+        // 일반 뷰에서는 CompactHud 바로 오른쪽 상단에 [메모] 버튼 배치(좌측 시선 통일).
+        // 확대 외부 뷰에서는 좌측 상단 HudOverlays.ExteriorMemoButton을 사용하므로 자체 버튼은 숨긴다.
+        bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown && !anyDockedPopupOpen;
+        float openAnchorX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
+        float openY = _hudRect.Size.X > 1f ? _hudRect.Position.Y : Px(10);
+
+        Rect2 dock;
+        float width;
+        float maxH;
+        bool alignLeft;
+        if (panelExpanded)
+        {
+            var (_, _, rightDock, rightW, rightMaxH) = ComputeRightDockLayout(winVec, winVec.X - Px(12));
+            dock = rightDock;
+            width = rightW;
+            maxH = rightMaxH;
+            alignLeft = false;
+        }
+        else if (_state == DockState.Expanded)
+        {
+            // 확대 외부 뷰: 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 좌측 정렬
+            dock = new Rect2(Px(12), Px(40), MathF.Max(Px(200), winVec.X - Px(24)), MathF.Max(Px(80), winVec.Y - Px(48)));
+            width = Px(310);
+            maxH = MathF.Min(Px(380), winVec.Y - Px(48));
+            alignLeft = true;
+        }
+        else
+        {
+            // 일반 뷰(18% 높이): CompactHud 바로 오른쪽에 좌측 정렬
+            float leftX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
+            dock = new Rect2(leftX, Px(6), MathF.Max(Px(180), winVec.X - leftX - Px(10)), MathF.Max(Px(80), winVec.Y - Px(12)));
+            width = Px(300);
+            maxH = winVec.Y - Px(12);
+            alignLeft = true;
+        }
 
         _todoPanel.UpdateState(
             _session.TodoItems,
             winVec,
             _scale,
             showOpenButton,
-            openRight,
-            Px(10),
+            openAnchorX,
+            openY,
             dock,
             width,
             maxH,
-            _clock.Elapsed.TotalSeconds);
+            _clock.Elapsed.TotalSeconds,
+            alignLeft: alignLeft);
     }
 
-    /// <summary>우측 도킹 팝업(메모·의뢰) 공용 배치: 여는 버튼 표시 여부와 도킹 영역·폭·최대 높이.</summary>
+    /// <summary>우측 도킹 팝업(의뢰·패널 열린 상태 보조) 공용 배치: 여는 버튼 표시 여부와 도킹 영역·폭·최대 높이.</summary>
     private (bool ShowOpenButton, float OpenRight, Rect2 Dock, float Width, float MaxH) ComputeRightDockLayout(Vector2 winVec, float openRight)
     {
-        bool panelExpanded = _state == DockState.Expanded && IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
+        bool panelExpanded = IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
         bool bubbleShown = _bubblePanel is { Visible: true };
         bool anyDockedPopupOpen = _state is DockState.Docked or DockState.Expanded &&
             ((_todoPanel?.IsOpen ?? false) || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));

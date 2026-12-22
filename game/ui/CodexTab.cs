@@ -308,10 +308,10 @@ public partial class CodexTab : Control
         if (_countLabel is not null)
         {
             _countLabel.Text = _filter == FilterPostcard
-                ? $"풍경 엽서 {postcardUnlocked} / {postcardTotal}"
-                : $"도감 수집 {unlockedCount} / {totalCount}";
+                ? $"{postcardUnlocked} / {postcardTotal}"
+                : $"{unlockedCount} / {totalCount}";
         }
-        string[] fltLabels = { $"전체 ({totalCount})", $"재료 ({matCount})", $"물건 ({artCount})", $"풍경 엽서 ({postcardUnlocked}/{postcardTotal})" };
+        string[] fltLabels = { "전체", "재료", "물건", "엽서" };
         for (int i = 0; i < _filterBtns.Length; i++)
         {
             if (_filterBtns[i] is { } btn)

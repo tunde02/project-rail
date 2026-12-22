@@ -297,11 +297,17 @@ public partial class DialogueBubblePanel : Control
                 by = Mathf.Clamp(expandedRect.End.Y - bubbleH - 12f * scale, expandedRect.Position.Y + 44f * scale, winSize.Y - bubbleH - 8f * scale);
             }
         }
+        else if (hudRect.Size.X > 1f)
+        {
+            // 일반 뷰: 좌측 컴팩트 HUD([대화] 버튼) 바로 오른쪽에 배치해 시선 이동 최소화
+            bx = Mathf.Clamp(hudRect.End.X + 10f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
+            by = Mathf.Clamp(winSize.Y - bubbleH - 12f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
+        }
         else
         {
-            // 일반 뷰·순수 외부 뷰: 창 우측 하단에 안정적으로 도킹 (창 리사이즈 0, 초상화 100dp 선명 표시)
-            bx = Mathf.Clamp(winSize.X - bubbleW - 16f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
-            by = Mathf.Clamp(winSize.Y - bubbleH - 12f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
+            // 확대 외부 뷰: 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 좌측 정렬
+            bx = Mathf.Clamp(12f * scale, 8f * scale, winSize.X - bubbleW - 10f * scale);
+            by = Mathf.Clamp(42f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
         }
 
         _bubblePanel.Position = new Vector2(Mathf.Round(bx), Mathf.Round(by));

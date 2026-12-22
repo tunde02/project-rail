@@ -115,13 +115,10 @@ public partial class Main
             return;
         }
 
-        // [의뢰]는 [메모] 왼쪽. 메모 버튼이 없으면(말풍선 표시 중 등) 메모와 같은 기준점을 쓴다.
-        var memoRect = _todoPanel?.OpenButtonRect ?? new Rect2();
-        float openRight = memoRect.Size.X > 1f
-            ? memoRect.Position.X - Px(6)
-            : (_focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
-                ? _focusChip.ChipRect.Position.X - Px(6)
-                : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12)));
+        // [메모]는 좌측 CompactHud 옆으로 이동했으므로 [의뢰]는 집중 타이머 칩 왼쪽(우측 상단)을 기준으로 둔다.
+        float openRight = _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
+            ? _focusChip.ChipRect.Position.X - Px(6)
+            : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12));
         var (showOpenButton, right, dock, width, maxH) = ComputeRightDockLayout(winVec, openRight);
 
         _questPanel.UpdateState(

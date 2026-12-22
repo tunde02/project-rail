@@ -100,7 +100,7 @@ public partial class Main
             ? new Vector2(_osWinSize.X, _osWinSize.Y)
             : winVec;
         float visibleWorldH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : winVec.Y;
-        bool showExpandedShell = canShowStandardLayer && _state == DockState.Expanded && IsPanelExpandedView && _expandedRect.Size.X > 1f;
+        bool showExpandedShell = canShowStandardLayer && _state is DockState.Docked or DockState.Expanded && IsPanelExpandedView && _expandedRect.Size.X > 1f;
         if (_expandedShell is not null)
         {
             if (showExpandedShell)
@@ -245,6 +245,9 @@ public partial class Main
                             devH);
                     }
                 }
+                int incompleteTodos = 0;
+                for (int i = 0; i < _session.TodoItems.Count; i++)
+                    if (!_session.TodoItems[i].IsCompleted) incompleteTodos++;
                 _hudOverlays.UpdateState(
                     winVec,
                     _scale,
@@ -258,6 +261,8 @@ public partial class Main
                     isPureExterior ? 0 : UnreadDialogueBadgeCount(),
                     _exteriorReturnBtnRect,
                     _exteriorTalkBtnRect,
+                    _exteriorMemoBtnRect,
+                    incompleteTodos,
                     _exteriorReturnAlpha,
                     !_cutscene.IsActive && _view == ActiveView.ExteriorView,
                     isPureExterior,
@@ -278,7 +283,7 @@ public partial class Main
             if (canShowStandardLayer && _bubble.IsVisible)
             {
                 bool isPureExterior = _view == ActiveView.ExteriorView && _hideHudInExterior;
-                bool panelCoversCenter = !isPureExterior && _state == DockState.Expanded && IsPanelExpandedView;
+                bool panelCoversCenter = !isPureExterior && IsPanelExpandedView;
                 _bubblePanel.UpdateState(
                     _bubble,
                     winVec,

@@ -128,6 +128,7 @@ public partial class CompactHud : Control
         }
         if (_exteriorButton is not null)
         {
+            _exteriorButton.Visible = false;
             _exteriorButton.FocusMode = FocusModeEnum.None;
             _exteriorButton.Pressed += OnExteriorPressed;
             _exteriorButton.GuiInput += OnPassthroughGuiInput;
@@ -234,23 +235,24 @@ public partial class CompactHud : Control
         _handleStyle = new StyleBoxFlat
         {
             BgColor = UiStyle.Brass,
-            ContentMarginLeft = 2f * scale,
-            ContentMarginRight = 2f * scale,
+            ContentMarginLeft = 6f * scale,
+            ContentMarginRight = 6f * scale,
             ContentMarginTop = 0f,
             ContentMarginBottom = 0f,
         };
         _handleHoverStyle = new StyleBoxFlat
         {
             BgColor = UiStyle.BrassBright,
-            ContentMarginLeft = 2f * scale,
-            ContentMarginRight = 2f * scale,
+            ContentMarginLeft = 6f * scale,
+            ContentMarginRight = 6f * scale,
             ContentMarginTop = 0f,
             ContentMarginBottom = 0f,
         };
         if (_handleButton is not null)
         {
-            float handlePx = Mathf.Round(22f * scale);
-            _handleButton.CustomMinimumSize = new Vector2(handlePx, handlePx);
+            float handleH = Mathf.Round(22f * scale);
+            float handleW = Mathf.Round(42f * scale);
+            _handleButton.CustomMinimumSize = new Vector2(handleW, handleH);
             _handleButton.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, scale, 8));
             _handleButton.AddThemeColorOverride("font_color", new Color(0.10f, 0.09f, 0.14f));
             _handleButton.AddThemeColorOverride("font_hover_color", new Color(0.06f, 0.05f, 0.09f));
@@ -358,7 +360,7 @@ public partial class CompactHud : Control
             }
         }
         if (_motionLabel is not null) _motionLabel.Text = motionText;
-        if (_handleButton is not null) _handleButton.Text = isDocked ? "▲" : "▼";
+        if (_handleButton is not null) _handleButton.Text = "패널";
 
         for (int g = 0; g < 4; g++)
         {

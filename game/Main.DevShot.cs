@@ -364,7 +364,7 @@ public partial class Main
                     if (!AssertOverlayWindowState(host, "Docked", expectClickThrough: false, out _dockedSize, out message))
                         return SmokeStepResult.Failed;
                     _dockedReveal = host._revealAnim.CurrentHeight;
-                    host.SwitchToInteriorView();
+                    host.SwitchToExteriorView(expanded: true);
                     _step = 2;
                     _nextAt = elapsedSeconds + 0.4;
                     return SmokeStepResult.Continue;

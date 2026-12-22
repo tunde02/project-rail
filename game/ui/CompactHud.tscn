@@ -82,7 +82,7 @@ clip_text = true
 layout_mode = 2
 focus_mode = 0
 mouse_filter = 0
-text = "▲"
+text = "패널"
 
 [node name="BodyRow" type="HBoxContainer" parent="BgPanel/RootVBox"]
 layout_mode = 2

@@ -36,7 +36,13 @@ text = "◀ 패널"
 visible = false
 focus_mode = 0
 mouse_filter = 0
-text = "💬 대화"
+text = "대화"
+
+[node name="ExteriorMemoButton" type="Button" parent="."]
+visible = false
+focus_mode = 0
+mouse_filter = 0
+text = "메모"
 
 [node name="DevButton" type="Button" parent="."]
 visible = false

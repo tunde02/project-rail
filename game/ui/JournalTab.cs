@@ -296,19 +296,11 @@ public partial class JournalTab : Control
         }
         else gotMats = story.CollectedMaterials.Count;
 
-        if (_summaryLabel is not null)
-        {
-            _summaryLabel.Text = $"기억 조각 {story.MemoryFragments}  |  사연 {doneStories}/{reqStories}  |  재료 {gotMats}/{reqMats}  |  " +
-                                 $"정차 {sim.SectionStops}/{sim.RequiredStopsForCurrentSection}  |  소녀: {UiStyle.FormatGirlMoodState(story.GirlMoodState)}";
-        }
+        if (_summaryLabel is not null) _summaryLabel.Visible = false;
 
         int unreadCount = story.UnreadJournalCount;
         if (_markAllReadBtn is not null)
-        {
-            _markAllReadBtn.Disabled = unreadCount <= 0;
-            _markAllReadBtn.AddThemeStyleboxOverride("normal", _btnNormalStyle);
-            _markAllReadBtn.AddThemeColorOverride("font_color", unreadCount > 0 ? UiStyle.TextPrimary : UiStyle.TextMuted);
-        }
+            _markAllReadBtn.Visible = false;
 
         string[] fltLabels = { "전체", unreadCount > 0 ? $"미확인({unreadCount})" : "미확인", "사연", "장면" };
         for (int i = 0; i < 4; i++)
@@ -330,38 +322,9 @@ public partial class JournalTab : Control
 
     private void RefreshStoryCard(StoryChapterData? chapter, StoryEngine story)
     {
-        if (_storyCard is null || _storyVBox is null) return;
-        if (chapter is null || chapter.PassengerStories.Count == 0)
-        {
+        if (_storyCard is not null)
             _storyCard.Visible = false;
-            return;
-        }
-        _storyCard.Visible = true;
-
-        var active = story.GetActiveStory(chapter.Section);
-        string sig = $"{chapter.ChapterId}|{story.CompletedStoryIds.Count}|{active?.StoryId}|{active?.CurrentStep}|{_scale:0.00}";
-        if (sig == _lastStorySignature) return;
-        _lastStorySignature = sig;
-
-        ClearChildren(_storyVBox);
-        var hdr = new Label { Text = $"핵심 사연 진행 ({chapter.Title})", MouseFilter = MouseFilterEnum.Ignore };
-        hdr.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, _scale, 8));
-        hdr.AddThemeColorOverride("font_color", UiStyle.BrassBright);
-        _storyVBox.AddChild(hdr);
-
-        for (int i = 0; i < chapter.PassengerStories.Count; i++)
-        {
-            var st = chapter.PassengerStories[i];
-            bool completed = story.CompletedStoryIds.Contains(st.Id);
-            bool inProgress = active is not null && string.Equals(active.StoryId, st.Id, StringComparison.Ordinal);
-            string status = completed ? "✓ 완료" : inProgress ? $"● {active!.CurrentStep}/{st.Steps.Count}" : $"○ {st.StartAtSectionStop}정차~";
-            Color col = completed ? UiStyle.SuccessMint : inProgress ? UiStyle.AlertAmber : UiStyle.TextMuted;
-
-            var lbl = new Label { Text = $"{status}  {st.PassengerName} ({st.PassengerRole})", MouseFilter = MouseFilterEnum.Ignore, ClipText = true };
-            lbl.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, _scale, 8));
-            lbl.AddThemeColorOverride("font_color", col);
-            _storyVBox.AddChild(lbl);
-        }
+        return;
     }
 
     private void RefreshListAndDetail(GameSession session)
@@ -425,15 +388,13 @@ public partial class JournalTab : Control
                     string dot = entry.IsRead ? "" : "● ";
                     string kind = $"[{UiStyle.NarrativeKindLabel(entry.Kind)}]";
                     string time = UiStyle.FormatElapsed(entry.OccurredAtElapsedSeconds);
-                    string preview = entry.Lines.Count > 0 ? entry.Lines[0].Text : "";
-                    if (preview.Length > 34) preview = preview[..34] + "…";
 
                     var btn = new Button
                     {
                         FocusMode = FocusModeEnum.None,
                         Alignment = HorizontalAlignment.Left,
                         ClipText = true,
-                        Text = $"{dot}{kind} {entry.Title} ({time})\n{preview}",
+                        Text = $"{dot}{kind} {entry.Title} ({time})",
                     };
                     btn.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.2f, _scale, 8));
                     btn.AddThemeColorOverride("font_color", selected ? UiStyle.TextPrimary : UiStyle.TextSecondary);
@@ -480,8 +441,7 @@ public partial class JournalTab : Control
             else
             {
                 if (_detailTitle is not null) _detailTitle.Text = sel.Title;
-                if (_detailMeta is not null)
-                    _detailMeta.Text = $"{UiStyle.NarrativeKindLabel(sel.Kind)}  ·  운행 {UiStyle.FormatElapsed(sel.OccurredAtElapsedSeconds)}  ·  대사 {sel.Lines.Count}줄";
+                if (_detailMeta is not null) _detailMeta.Visible = false;
 
                 bool isCut = sel.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial;
                 if (_replayBtn is not null)

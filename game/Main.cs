@@ -192,6 +192,7 @@ public partial class Main : Node2D
     private Rect2 _expandedContentRect;
     private Rect2 _exteriorReturnBtnRect;
     private Rect2 _exteriorTalkBtnRect;
+    private Rect2 _exteriorMemoBtnRect;
     private Rect2 _sceneBadgeRect;
     /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
     private Rect2 _dialogueBadgeRect;

@@ -28,7 +28,7 @@ public partial class Main
             return ModalKind.RoomDetail;
         if (_cutscene.IsActive)
             return _cutscene.IsForcedActive ? ModalKind.None : ModalKind.NonForcedCutscene;
-        if (_state == DockState.Expanded && IsPanelExpandedView)
+        if (_state is DockState.Docked or DockState.Expanded && IsPanelExpandedView)
             return ModalKind.ExpandedPopup;
         return ModalKind.None;
     }
@@ -36,7 +36,7 @@ public partial class Main
     private bool HasAnyModalPopup =>
         IsRoomDetailOpen
         || _cutscene.IsActive
-        || (_state == DockState.Expanded && IsPanelExpandedView);
+        || (_state is DockState.Docked or DockState.Expanded && IsPanelExpandedView);
 
     private void EnterModalFocus(ModalKind kind)
     {

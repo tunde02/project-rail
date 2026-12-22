@@ -60,7 +60,7 @@ public partial class HoverTooltipPanel : Control
         _boxStyle?.Dispose();
         _boxStyle = new StyleBoxFlat
         {
-            BgColor = new Color(UiStyle.PanelBg.R, UiStyle.PanelBg.G, UiStyle.PanelBg.B, 0.97f),
+            BgColor = new Color(UiStyle.PanelBg.R, UiStyle.PanelBg.G, UiStyle.PanelBg.B, 1.0f),
             BorderColor = UiStyle.BrassBright,
             BorderWidthLeft = bw,
             BorderWidthRight = bw,
@@ -78,10 +78,10 @@ public partial class HoverTooltipPanel : Control
         _vbox?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         _headerRow?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(10f * scale)));
 
-        int titleFs = Mathf.Max(11, Mathf.RoundToInt(13f * scale));
-        int tagFs = Mathf.Max(10, Mathf.RoundToInt(11f * scale));
-        int bodyFs = Mathf.Max(10, Mathf.RoundToInt(11.5f * scale));
-        int metaFs = Mathf.Max(10, Mathf.RoundToInt(10.8f * scale));
+        int titleFs = UiStyle.FontPx(11f, scale);
+        int tagFs = UiStyle.FontPx(9.5f, scale);
+        int bodyFs = UiStyle.FontPx(9.5f, scale);
+        int metaFs = UiStyle.FontPx(9.5f, scale);
 
         if (_titleLabel is not null)
         {
@@ -142,14 +142,11 @@ public partial class HoverTooltipPanel : Control
         }
         if (_bodyLabel is not null)
         {
-            _bodyLabel.Visible = !string.IsNullOrWhiteSpace(c.Body);
-            _bodyLabel.Text = c.Body;
+            _bodyLabel.Visible = false;
         }
         if (_metaLabel is not null)
         {
-            bool hasMeta = !string.IsNullOrWhiteSpace(c.Meta);
-            _metaLabel.Visible = hasMeta;
-            _metaLabel.Text = c.Meta ?? string.Empty;
+            _metaLabel.Visible = false;
         }
         bool hasLive = !string.IsNullOrWhiteSpace(c.LiveLine);
         if (_sep2 is not null) _sep2.Visible = hasLive;

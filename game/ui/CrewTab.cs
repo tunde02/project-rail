@@ -203,8 +203,7 @@ public partial class CrewTab : Control
 
         double nextCost = sim.NextStoryCrewPlacementCost;
         string costText = nextCost <= 0.0 ? "무료 (0G)" : $"{nextCost:0}G";
-        if (_leftSummary is not null)
-            _leftSummary.Text = $"합류 {sim.Crew.Count}명 (배치 {assignedCount}명)  |  다음 최초 배치: {costText}  |  보유 {sim.Coins:0}G";
+        if (_summaryBar is not null) _summaryBar.Visible = false;
 
         if (_feedbackLabel is not null)
         {
@@ -251,7 +250,7 @@ public partial class CrewTab : Control
         {
             var lbl = new Label
             {
-                Text = "아직 합류한 승무원이 없습니다.\n\n• 정류장 만남과 승객 사연을 진행하면 사연 승무원이 차례로 합류합니다.\n• 구간의 감정을 조율해 해금하면 새 동료가 추가로 합류합니다.\n• 합류한 승무원은 원하는 구역에 자유롭게 배치할 수 있습니다.",
+                Text = "합류한 승무원이 없습니다.\n\n• 정류장 만남과 승객 사연을 진행하면 차례로 합류합니다.\n• 합류한 승무원은 원하는 구역에 자유롭게 배치할 수 있습니다.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
@@ -349,13 +348,15 @@ public partial class CrewTab : Control
         if (selected is null)
         {
             if (_portraitRect is not null) { _portraitRect.Visible = false; _portraitRect.Texture = null; }
-            if (_detailTitle is not null) _detailTitle.Text = "구역별 현재 승무원 효과 미리보기";
-            if (_detailSub is not null) _detailSub.Text = "";
-            if (_detailSummary is not null) _detailSummary.Text = "승무원이 합류하면 왼쪽 목록에서 선택해 아래 칸에 배치하거나 무료로 이동할 수 있습니다.";
+            if (_detailTitle is not null) _detailTitle.Text = "구역별 배치 현황";
+            if (_detailSub is not null) _detailSub.Visible = false;
+            if (_detailSummary is not null) _detailSummary.Visible = false;
             if (_autoAssignBtn is not null) _autoAssignBtn.Visible = false;
             if (_unassignBtn is not null) _unassignBtn.Visible = false;
             return;
         }
+        if (_detailSub is not null) _detailSub.Visible = true;
+        if (_detailSummary is not null) _detailSummary.Visible = true;
 
         var def = story.GetCrewDef(selected.Id);
         Texture2D? portrait = ArtAssets.LoadPortrait("crew", null, selected.Name, def?.PortraitKey);
@@ -418,10 +419,10 @@ public partial class CrewTab : Control
             var rowHBox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
 
             string crewNames = FormatAssignedCrewNames(sim.Crew, zone) ?? "빈 자리";
-            string cabinPart = zone == ZoneType.Engine ? "1칸" : $"선실 {zs.Cabins}({zs.VisualCarCount}칸)";
+            string multTag = zs.CrewMultiplier > 1.001 ? $" · ×{zs.CrewMultiplier:0.00}" : "";
             var infoLbl = new Label
             {
-                Text = $"Lv.{zs.Level} {cabinPart}  |  자리 {zs.StoryCrew}/{zs.StoryCrewCapacity} (×{zs.CrewMultiplier:0.00})  |  {crewNames}",
+                Text = $"Lv.{zs.Level}  |  자리 {zs.StoryCrew}/{zs.StoryCrewCapacity}{multTag}  |  {crewNames}",
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 SizeFlagsVertical = SizeFlags.ShrinkCenter,
                 ClipText = true,

@@ -55,7 +55,7 @@ public partial class Main
             return;
 
         // 2. 구역 상세 탭 2D Pan & Zoom 입력(버튼·조율 카드는 InteriorPanel/EmotionTunerCard Control 전담)
-        if (_state == DockState.Expanded && _view == ActiveView.InteriorView)
+        if (_state is DockState.Docked or DockState.Expanded && _view == ActiveView.InteriorView)
         {
             if (_interior.HandleInput(e, _expandedContentRect, Sim, now, _scale))
             {
@@ -120,7 +120,7 @@ public partial class Main
         // 3-1. 외부 열차 칸 좌클릭 시 해당 객실 내부 확대 UI 열기
         if (mb.ButtonIndex == MouseButton.Left && !IsRoomDetailOpen)
         {
-            bool overPanel = _state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(mb.Position);
+            bool overPanel = _state is DockState.Docked or DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(mb.Position);
             bool overHud = _hudRect.Size.X > 1f && _hudRect.HasPoint(mb.Position);
             if (!overPanel && !overHud)
             {

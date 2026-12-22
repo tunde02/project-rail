@@ -391,21 +391,18 @@ public partial class ExpandedShell : Control
         HeaderToastDrawn = false;
         if (_summaryLabel is not null)
         {
-            bool showSummary = expandedRect.Size.X >= 560f * scale;
-            _summaryLabel.Visible = showSummary;
-            if (showSummary)
+            // 상단 우측 고정 자원 요약 제거(2026-12-23 오너 피드백): 일시 토스트만 표시하되 ExpandFill 스페이서 역할은 유지해 [✕]를 우측 끝에 고정
+            bool hasToast = !string.IsNullOrEmpty(activeToastText);
+            _summaryLabel.Visible = true;
+            if (hasToast)
             {
-                if (!string.IsNullOrEmpty(activeToastText))
-                {
-                    _summaryLabel.Text = activeToastText!;
-                    _summaryLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
-                    HeaderToastDrawn = true;
-                }
-                else
-                {
-                    _summaryLabel.Text = summaryText;
-                    _summaryLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.86f, 0.75f));
-                }
+                _summaryLabel.Text = activeToastText!;
+                _summaryLabel.AddThemeColorOverride("font_color", UiStyle.BrassBright);
+                HeaderToastDrawn = true;
+            }
+            else
+            {
+                _summaryLabel.Text = "";
             }
         }
 

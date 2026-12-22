@@ -155,14 +155,11 @@ public partial class JournalTab
         int unseen = session.UnseenMilestoneCount;
         if (_stampsBtn is not null)
         {
-            _stampsBtn.Visible = catalog.Entries.Count > 0;
-            string countText = $"{CountUnlocked(catalog, unlocked)}/{catalog.Entries.Count}";
-            _stampsBtn.Text = unseen > 0 && !_stampMode ? $"승차권 스탬프 ({countText}) ●" : $"승차권 스탬프 ({countText})";
-            _stampsBtn.AddThemeStyleboxOverride("normal", _stampMode ? _btnActiveStyle : _btnNormalStyle);
-            _stampsBtn.AddThemeColorOverride("font_color", _stampMode ? new Color(1f, 0.95f, 0.80f) : (unseen > 0 ? UiStyle.BrassBright : UiStyle.TextPrimary));
+            _stampsBtn.Visible = false;
         }
 
         bool show = _stampMode && catalog.Entries.Count > 0;
+        if (_summaryBar is not null) _summaryBar.Visible = !show;
         if (_bodySplit is not null) _bodySplit.Visible = !show;
         if (_stampsPanel is not null) _stampsPanel.Visible = show;
         if (!show) return false;
@@ -177,7 +174,7 @@ public partial class JournalTab
 
         var progress = session.MilestoneProgress;
         bool joyUnlocked = CompanionGate.IsUnlocked(session.Story);
-        int columns = Math.Max(1, (int)((_stampsScroll?.Size.X ?? 300f) / MathF.Max(1f, 128f * _scale)));
+        int columns = Math.Max(1, Math.Min(3, (int)((_stampsScroll?.Size.X ?? 300f) / MathF.Max(1f, 162f * _scale))));
         var sb = new StringBuilder();
         sb.Append(columns).Append('|').Append(_scale.ToString("0.00")).Append('|').Append(_selectedStampId).Append('|')
           .Append(joyUnlocked ? 'J' : '-').Append('|');
@@ -229,22 +226,26 @@ public partial class JournalTab
         {
             // 제목이 10자까지라 좁은 칸에서 "NEW"가 잘려, 도감 탭과 같은 점 하나로 표시한다.
             Text = isNew ? $"{mark} {def.Title} ●" : $"{mark} {def.Title}",
-            ClipText = true,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         title.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, _scale, 8));
         title.AddThemeColorOverride("font_color", got ? (isNew ? UiStyle.BrassBright : UiStyle.TextPrimary) : gateOpen ? UiStyle.TextSecondary : UiStyle.TextMuted);
         vbox.AddChild(title);
 
-        var sub = new Label
+        if (got || !gateOpen)
         {
-            Text = got ? $"{date} 획득" : gateOpen ? ProgressText(def, progress) : "이후 업데이트에서 열림",
-            ClipText = true,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        sub.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.5f, _scale, 8));
-        sub.AddThemeColorOverride("font_color", got ? UiStyle.SuccessMint : UiStyle.TextMuted);
-        vbox.AddChild(sub);
+            var sub = new Label
+            {
+                Text = got ? $"{date} 획득" : "이후 업데이트에서 열림",
+                ClipText = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            sub.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(8.5f, _scale, 8));
+            sub.AddThemeColorOverride("font_color", got ? UiStyle.SuccessMint : UiStyle.TextMuted);
+            vbox.AddChild(sub);
+        }
 
         string id = def.Id;
         cell.GuiInput += e =>

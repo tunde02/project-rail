@@ -310,12 +310,13 @@ public partial class TodoPopupPanel : Control
         Vector2 winSize,
         float scale,
         bool showOpenButton,
-        float openButtonRightX,
+        float openButtonAnchorX,
         float openButtonY,
         Rect2 dockArea,
         float panelWidth,
         float maxHeight,
-        double now)
+        double now,
+        bool alignLeft = false)
     {
         ApplyScale(scale);
         Visible = true;
@@ -335,7 +336,9 @@ public partial class TodoPopupPanel : Control
                 _openNormalStyle!.BorderColor = IsOpen ? UiStyle.BrassBright : UiStyle.Brass;
                 Vector2 sz = _openBtn.GetCombinedMinimumSize();
                 sz.Y = MathF.Max(sz.Y, Mathf.Round(22f * scale));
-                float x = MathF.Max(8f * scale, openButtonRightX - sz.X);
+                float x = alignLeft
+                    ? Mathf.Clamp(openButtonAnchorX, 8f * scale, MathF.Max(8f * scale, winSize.X - sz.X - 8f * scale))
+                    : MathF.Max(8f * scale, openButtonAnchorX - sz.X);
                 _openBtn.Position = new Vector2(Mathf.Round(x), Mathf.Round(openButtonY));
                 _openBtn.Size = new Vector2(Mathf.Round(sz.X), Mathf.Round(sz.Y));
             }
@@ -384,9 +387,11 @@ public partial class TodoPopupPanel : Control
         if (_scroll is not null) _scroll.CustomMinimumSize = new Vector2(0f, Mathf.Round(scrollH));
         float h = Mathf.Round(MathF.Min(maxHeight, baseH + scrollH));
 
-        float x0 = dockArea.End.X - w;
+        float x0 = alignLeft
+            ? Mathf.Clamp(dockArea.Position.X, 8f * scale, MathF.Max(8f * scale, winSize.X - w - 8f * scale))
+            : MathF.Max(dockArea.Position.X, dockArea.End.X - w);
         float y0 = dockArea.Position.Y;
-        _panel.Position = new Vector2(Mathf.Round(MathF.Max(dockArea.Position.X, x0)), Mathf.Round(y0));
+        _panel.Position = new Vector2(Mathf.Round(x0), Mathf.Round(y0));
         _panel.Size = new Vector2(w, h);
     }
 

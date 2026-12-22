@@ -81,6 +81,7 @@ public partial class Main
             _hudOverlays.JournalBadgePressed += OnJournalBadgePressed;
             _hudOverlays.ExteriorReturnPressed += SwitchToLastPanelView;
             _hudOverlays.ExteriorTalkPressed += OpenGirlCasualChat;
+            _hudOverlays.ExteriorMemoPressed += ToggleTodoPanel;
             _hudOverlays.DevButtonPressed += ShowDevMenu;
             _hudOverlays.ContextMenuRequested += ShowViewContextMenu;
             _hudOverlays.MiddleClickRequested += CycleViewByMiddleClick;
@@ -340,10 +341,10 @@ public partial class Main
     private void OnCompactHandleLeft()
     {
         if (_cutscene.IsForcedActive) return;
-        if (_state == DockState.Docked)
-            SwitchToLastPanelView();
+        if (IsPanelExpandedView)
+            OnExpandedPanelCloseLeft();
         else
-            SwitchToNormalBar();
+            SwitchToLastPanelView();
     }
 
     private void OnCompactHandleRight()
@@ -431,6 +432,7 @@ public partial class Main
             _hudOverlays.JournalBadgePressed -= OnJournalBadgePressed;
             _hudOverlays.ExteriorReturnPressed -= SwitchToLastPanelView;
             _hudOverlays.ExteriorTalkPressed -= OpenGirlCasualChat;
+            _hudOverlays.ExteriorMemoPressed -= ToggleTodoPanel;
             _hudOverlays.DevButtonPressed -= ShowDevMenu;
             _hudOverlays.ContextMenuRequested -= ShowViewContextMenu;
             _hudOverlays.MiddleClickRequested -= CycleViewByMiddleClick;

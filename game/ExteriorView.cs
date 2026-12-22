@@ -536,15 +536,15 @@ public sealed partial class ExteriorView
             var font = ArtAssets.LoadUiFont();
             int signFs = UiStyle.FontPx(9.5f, scale);
             float textW = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs).X;
-            float signW = MathF.Max(destRect.Size.X * 0.34f, textW + 22f * scale);
-            float signH = 20f * scale;
+            float signW = MathF.Max(destRect.Size.X * 0.34f, textW + 26f * scale);
+            float signH = Mathf.Round(24f * scale);
             float signX = destRect.Position.X + (destRect.Size.X - signW) * 0.5f;
-            float signY = destRect.Position.Y + 1f * scale;
+            float signY = destRect.Position.Y - 1f * scale;
             var signRect = new Rect2(Mathf.Floor(signX), Mathf.Floor(signY), Mathf.Floor(signW), Mathf.Floor(signH));
-            canvas.DrawRect(signRect, new Color(0.13f, 0.11f, 0.18f, 0.96f));
-            canvas.DrawRect(signRect, new Color(0.80f, 0.62f, 0.32f, 0.95f), filled: false, width: Mathf.Max(1f, 1.4f * scale));
-            canvas.DrawString(font, new Vector2(signRect.Position.X + 4f * scale, signRect.Position.Y + 14.5f * scale), name,
-                HorizontalAlignment.Center, signRect.Size.X - 8f * scale, signFs, new Color(0.97f, 0.92f, 0.78f));
+            canvas.DrawRect(signRect, new Color(0.11f, 0.09f, 0.16f, 0.98f));
+            canvas.DrawRect(signRect, new Color(0.80f, 0.62f, 0.32f, 0.96f), filled: false, width: Mathf.Max(1f, 1.5f * scale));
+            canvas.DrawString(font, new Vector2(signRect.Position.X + 4f * scale, signRect.Position.Y + signRect.Size.Y * 0.5f + signFs * 0.34f), name,
+                HorizontalAlignment.Center, signRect.Size.X - 8f * scale, signFs, new Color(0.98f, 0.93f, 0.80f));
             return;
         }
 

@@ -134,7 +134,7 @@ public partial class Main
 
         // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
         _expandedRect = _expandedContentRect = new Rect2();
-        _exteriorReturnBtnRect = _exteriorTalkBtnRect = _devBtnRect = _mediumRect = new Rect2();
+        _exteriorReturnBtnRect = _exteriorTalkBtnRect = _exteriorMemoBtnRect = _devBtnRect = _mediumRect = new Rect2();
 
         if (state == DockState.Collapsed)
         {
@@ -148,9 +148,9 @@ public partial class Main
         }
         else
         {
-            bool isPanelExpanded = state == DockState.Expanded && IsPanelExpandedView && !_cutscene.IsActive;
+            bool isPanelExpanded = state is DockState.Docked or DockState.Expanded && IsPanelExpandedView && !_cutscene.IsActive;
             bool isPureExterior = !_cutscene.IsActive && _view == ActiveView.ExteriorView && _hideHudInExterior;
-            bool showCompactHud = !isPanelExpanded && !isPureExterior;
+            bool showCompactHud = !isPureExterior && (!isPanelExpanded || state == DockState.Docked);
 
             if (showCompactHud)
             {
@@ -191,6 +191,7 @@ public partial class Main
             {
                 _exteriorReturnBtnRect = new Rect2(Px(12), Px(10), Px(76), Px(24));
                 _exteriorTalkBtnRect = new Rect2(_exteriorReturnBtnRect.End.X + Px(6), Px(10), Px(68), Px(24));
+                _exteriorMemoBtnRect = new Rect2(_exteriorTalkBtnRect.End.X + Px(6), Px(10), Px(74), Px(24));
             }
 
             if (_devStoryMode)
@@ -270,19 +271,18 @@ public partial class Main
         bool showDialogueBadge = ShouldShowDialogueBadge;
         if (!hasHud && !isPanelExpanded)
         {
-            // 외부 주행 뷰(HUD 숨김): 우측 하단 조작 힌트 위에 대화 알림만 띄운다.
-            // 일상 대화 말풍선이 동시에 떠 있으면 말풍선 위로 올려 겹침을 방지한다(교차 검토 #3).
+            // 외부 주행 뷰(HUD 숨김): 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 대화 알림을 띄워 시선 이동을 줄인다.
             if (showDialogueBadge && !_cutscene.IsActive && _view == ActiveView.ExteriorView)
             {
                 float w = Mathf.Min(Px(150), _winSize.X - Px(24));
-                float badgeY = Mathf.Max(Px(40), _winSize.Y - Px(28) - Px(30));
+                float badgeY = Px(40);
                 if (_bubblePanel is { Visible: true })
                 {
-                    float aboveBubble = _bubblePanel.BubbleRect.Position.Y - Px(28) - Px(6);
-                    if (aboveBubble >= Px(40))
-                        badgeY = Mathf.Min(badgeY, aboveBubble);
+                    float belowBubble = _bubblePanel.BubbleRect.End.Y + Px(6);
+                    if (belowBubble + Px(28) <= _winSize.Y - Px(8))
+                        badgeY = MathF.Max(badgeY, belowBubble);
                 }
-                _dialogueBadgeRect = new Rect2(_winSize.X - w - Px(12), badgeY, w, Px(28));
+                _dialogueBadgeRect = new Rect2(Px(12), badgeY, w, Px(28));
             }
             return;
         }
@@ -447,7 +447,8 @@ public partial class Main
         _lastPanelView = panelView;
         _lastExpandedTarget = ExpandedViewTarget.Panel;
         _hideHudInExterior = false;
-        ApplyState(DockState.Expanded);
+        // 일반 뷰에서 패널을 열면 배경 뷰 높이(Docked)를 그대로 유지한 채 중앙 별도 팝업만 띄운다.
+        ApplyState(_panelOpenedFromExterior ? DockState.Expanded : DockState.Docked);
     }
 
     private void OnExpandedPanelCloseLeft()
@@ -596,7 +597,7 @@ public partial class Main
             && !_interior.IsDragging
             && !(_soundPanel?.IsDragging ?? false)
             && !overHudRect
-            && !(_state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(local));
+            && !(IsPanelExpandedView && _expandedRect.HasPoint(local));
         if (canHoverTrain)
         {
             float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
@@ -641,7 +642,7 @@ public partial class Main
             return;
         }
 
-        if (_state == DockState.Expanded && IsPanelExpandedView && _expandedRect.HasPoint(localMouse))
+        if (IsPanelExpandedView && _expandedRect.HasPoint(localMouse))
         {
             TooltipContent content = default;
             bool found = _view switch

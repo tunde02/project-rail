@@ -51,7 +51,7 @@ public partial class Main
 
     private void OnInteriorCanvasDraw(CanvasItem canvas)
     {
-        if (_cutscene.IsActive || _state != DockState.Expanded || _view != ActiveView.InteriorView || _expandedRect.Size.X <= 1f)
+        if (_cutscene.IsActive || _state is not (DockState.Docked or DockState.Expanded) || _view != ActiveView.InteriorView || _expandedRect.Size.X <= 1f)
             return;
         double now = _clock.Elapsed.TotalSeconds;
         var bodyRect = new Rect2(
@@ -102,9 +102,8 @@ public partial class Main
         }
         _interiorCanvasHost?.QueueRedraw();
 
-        // 교차 검토 #2: CanvasLayer는 Main 클립을 상속하지 않으므로 확장 전용 Control은 페이드/즉시 숨김 처리한다.
-        float panelAlpha = IsFixedCanvasActive ? _revealAnim.ExpandedPanelAlpha : 1f;
-        var mod = new Color(1f, 1f, 1f, panelAlpha);
+        // 중앙 별도 팝업은 배경 노출 높이와 무관하게 항상 불투명 표시(Visible로 제어).
+        var mod = Colors.White;
         if (_expandedShell is not null) _expandedShell.Modulate = mod;
         if (_interiorCanvasHost is not null) _interiorCanvasHost.Modulate = mod;
         if (_journalTab is not null) _journalTab.Modulate = mod;

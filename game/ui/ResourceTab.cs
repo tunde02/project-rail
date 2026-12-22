@@ -212,10 +212,10 @@ public partial class ResourceTab : Control
             _buffTitleLbls[g].AddThemeFontSizeOverride("font_size", titleFs);
             _buffTitleLbls[g].AddThemeColorOverride("font_color", TrainSkin.Active[g].Accent.Lightened(0.25f));
             _buffMultLbls[g].AddThemeFontSizeOverride("font_size", titleFs);
-            _buffSubLbls[g].AddThemeFontSizeOverride("font_size", smallFs);
-            _buffSubLbls[g].AddThemeColorOverride("font_color", UiStyle.TextMuted);
-            _buffChargeLbls[g].AddThemeFontSizeOverride("font_size", smallFs);
-            _buffChargeLbls[g].AddThemeColorOverride("font_color", UiStyle.TextSecondary);
+        if (_buffSubLbls[g] is not null)
+            _buffSubLbls[g].Visible = false;
+        if (_buffChargeLbls[g] is not null)
+            _buffChargeLbls[g].Visible = false;
             _buffFooterLbls[g].AddThemeFontSizeOverride("font_size", smallFs);
             _buffFooterLbls[g].AddThemeColorOverride("font_color", UiStyle.TextPrimary);
         }
@@ -245,10 +245,11 @@ public partial class ResourceTab : Control
                 BorderWidthBottom = b1,
                 ContentMarginLeft = 9f * scale,
                 ContentMarginRight = 7f * scale,
-                ContentMarginTop = 5f * scale,
-                ContentMarginBottom = 5f * scale,
+                ContentMarginTop = 6f * scale,
+                ContentMarginBottom = 6f * scale,
             };
             _resCards[i].AddThemeStyleboxOverride("panel", _resCardStyles[i]);
+            _resCards[i].CustomMinimumSize = new Vector2(0f, Mathf.Round(66f * scale));
             _resTitleLbls[i].AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, scale, 8));
             _resTitleLbls[i].AddThemeColorOverride("font_color", acc.Lightened(0.28f));
             _resValLbls[i].AddThemeFontSizeOverride("font_size", valFs);
@@ -345,14 +346,13 @@ public partial class ResourceTab : Control
         if (_dailyLabel is not null)
         {
             var daily = session.DailyStats;
-            _dailyLabel.Text = $"오늘의 운행 기록 ({daily.DateKey})  |  타자 {daily.KeystrokesToday:N0}타  ·  집중 주행 {daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분)  ·  정차 {daily.StopsToday}회";
+            _dailyLabel.Text = $"오늘 ({daily.DateKey})   타자 {daily.KeystrokesToday:N0} · 집중 {daily.FocusSessionsCompleted}회 ({daily.FocusMinutesToday}분) · 정차 {daily.StopsToday}회";
         }
         if (_lifetimeLabel is not null)
         {
             // 정차 수·운행 거리는 TrainSimulation에서 직접 파생하고, 동반자 누적치만 LifetimeStats에서 읽는다(7.1절 단일 출처).
             var life = session.LifetimeSnapshot;
-            _lifetimeLabel.Text = $"누적 운행 기록  |  타자 {life.TotalKeystrokes:N0}타  ·  집중 주행 {life.TotalFocusSessions:N0}회 ({life.TotalFocusMinutes:N0}분)  ·  " +
-                                  $"메모 완료 {life.TotalTodosCompleted:N0}개  ·  정차 {sim.TotalStops:N0}회  ·  주행 거리 {sim.TotalDistanceUnits:N1}구간";
+            _lifetimeLabel.Text = $"누적   타자 {life.TotalKeystrokes:N0} · 집중 {life.TotalFocusSessions:N0}회 ({life.TotalFocusMinutes:N0}분) · 메모 {life.TotalTodosCompleted:N0} · 정차 {sim.TotalStops:N0} · 거리 {sim.TotalDistanceUnits:N1}";
         }
         double fuelBurn = sim.FuelBurnPerMin(engBuff);
         double fuelNet = fuelProd - fuelBurn;
@@ -378,10 +378,10 @@ public partial class ResourceTab : Control
         _resSubLbls[4].Text = $"생산 {gearProd:0.00}/분";
 
         _resValLbls[5].Text = $"{story.MemoryFragments}개";
-        _resSubLbls[5].Text = "거래 불가 · 상한 없음";
+        _resSubLbls[5].Visible = false;
 
         _resValLbls[6].Text = $"{collectedMatCount} / {reqMatCount}종";
-        _resSubLbls[6].Text = $"구간 {sim.Section} 감정 조율 목표";
+        _resSubLbls[6].Visible = false;
 
         double avgMinPerStop = speed > 0.01 ? sim.CurrentLegDistance / (speed * 60.0) : 0.0;
         string balanceTag = fuelNet >= -0.005 ? "연료 흑자" : "연료 적자";
@@ -389,7 +389,7 @@ public partial class ResourceTab : Control
         _resCardStyles[7].BorderColor = new Color(effColor.R, effColor.G, effColor.B, 0.72f);
         _resTitleLbls[7].AddThemeColorOverride("font_color", effColor.Lightened(0.25f));
         _resValLbls[7].Text = $"{balanceTag} ({(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분)";
-        _resSubLbls[7].Text = $"예상 역 간격 약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}개 ({sim.TotalVisualCarCount}칸)";
+        _resSubLbls[7].Text = $"약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}";
     }
 
     private void DrawSpectrum(Control canvas, int groupIndex)
