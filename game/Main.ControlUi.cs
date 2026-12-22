@@ -499,6 +499,8 @@ public partial class Main
             _focusChip.ContextMenuRequested -= ShowViewContextMenu;
             _focusChip.MiddleClickRequested -= CycleViewByMiddleClick;
         }
+        if (_interiorCanvasHost is not null)
+            _interiorCanvasHost.GuiInput -= OnInteriorCanvasGuiInput;
         _interior.ZoneClicked -= OpenRoomDetail;
         TeardownRoomDetailOverlay();
     }

@@ -44,16 +44,49 @@ public partial class Main
         {
             Name = "InteriorCanvasHost",
             ClipContents = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
+            MouseFilter = Control.MouseFilterEnum.Stop,
         };
+        _interiorCanvasHost.GuiInput += OnInteriorCanvasGuiInput;
         _controlLayer.AddChild(_interiorCanvasHost);
+    }
+
+    private void OnInteriorCanvasGuiInput(InputEvent e)
+    {
+        if (_cutscene.IsActive || _state is not (DockState.Docked or DockState.Expanded) || _view != ActiveView.InteriorView || _interiorCanvasHost is null)
+            return;
+        // _interiorCanvasHost 로컬 좌표를 Main 로컬 좌표로 변환해 2D 객실 클릭·드래그·휠을 전달한다.
+        InputEvent translated = e;
+        if (e is InputEventMouse mouse)
+        {
+            var copy = (InputEventMouse)mouse.Duplicate();
+            copy.Position = mouse.Position + _interiorCanvasHost.Position;
+            translated = copy;
+        }
+        if (_interior.HandleInput(translated, _expandedContentRect, Sim, _clock.Elapsed.TotalSeconds, _scale))
+        {
+            _interiorCanvasHost.AcceptEvent();
+            QueueRedraw();
+            QueueWorldRedraw();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        {
+            _interiorCanvasHost.AcceptEvent();
+            ShowViewContextMenu();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle })
+        {
+            _interiorCanvasHost.AcceptEvent();
+            CycleViewByMiddleClick();
+        }
     }
 
     private void OnInteriorCanvasDraw(CanvasItem canvas)
     {
-        if (_cutscene.IsActive || _state is not (DockState.Docked or DockState.Expanded) || _view != ActiveView.InteriorView || _expandedRect.Size.X <= 1f)
+        if (_cutscene.IsActive || _state is not (DockState.Docked or DockState.Expanded) || _view != ActiveView.InteriorView || _expandedRect.Size.X <= 1f || _interiorCanvasHost is null)
             return;
         double now = _clock.Elapsed.TotalSeconds;
+        Vector2 origin = _interiorCanvasHost.Position;
+        canvas.DrawSetTransform(-origin);
         var bodyRect = new Rect2(
             _expandedRect.Position.X + Px(2),
             _expandedContentRect.Position.Y - Px(2),
@@ -61,6 +94,7 @@ public partial class Main
             Mathf.Max(0f, _expandedRect.End.Y - _expandedContentRect.Position.Y));
         canvas.DrawRect(bodyRect, UiStyle.PanelBg);
         _interior.Draw(canvas, _expandedContentRect, Sim, _buffs, now, _scale);
+        canvas.DrawSetTransform(Vector2.Zero);
     }
 
     public override void _Draw()

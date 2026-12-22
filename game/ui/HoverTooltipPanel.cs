@@ -120,9 +120,9 @@ public partial class HoverTooltipPanel : Control
         }
     }
 
-    public void UpdateState(HoverTooltip tooltip, Vector2 winSize, float scale)
+    public void UpdateState(HoverTooltip tooltip, Vector2 overlayPos, Vector2 overlaySize, float scale)
     {
-        if (!tooltip.IsVisible || _box is null || winSize.X < 40f || winSize.Y < 40f)
+        if (!tooltip.IsVisible || _box is null || overlaySize.X < 40f || overlaySize.Y < 40f)
         {
             Visible = false;
             return;
@@ -130,8 +130,9 @@ public partial class HoverTooltipPanel : Control
 
         ApplyScale(scale);
         Visible = true;
-        Position = Vector2.Zero;
-        Size = winSize;
+        Position = overlayPos;
+        Size = overlaySize;
+        Vector2 winSize = overlaySize;
 
         var c = tooltip.Content;
         if (_titleLabel is not null) _titleLabel.Text = c.Title;
@@ -195,7 +196,7 @@ public partial class HoverTooltipPanel : Control
 
         float offX = 14f * scale;
         float offY = 16f * scale;
-        Vector2 cursor = tooltip.CursorPos;
+        Vector2 cursor = tooltip.CursorPos - overlayPos;
 
         float x = cursor.X + offX;
         if (x + boxW > winSize.X - margin)

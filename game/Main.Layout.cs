@@ -540,6 +540,8 @@ public partial class Main
         Vector2 local = osLocal - new Vector2(0, _canvasOffsetY);
         var logicalWindowRect = new Rect2(Vector2.Zero, new Vector2(_winSize.X, _winSize.Y));
         bool cursorInWindow = logicalWindowRect.HasPoint(local);
+        bool cursorInOsWindow = new Rect2(Vector2.Zero, new Vector2(_osWinSize.X, _osWinSize.Y)).HasPoint(osLocal);
+        bool cursorInActiveArea = cursorInWindow || (HasAnyModalPopup && cursorInOsWindow);
         bool overHudRect = _hudRect.Size.X > 1f && _hudRect.HasPoint(local);
 
         _collapsedHovered = _state == DockState.Collapsed && overHudRect;
@@ -612,7 +614,7 @@ public partial class Main
             _exterior.HoveredCar = null;
         }
 
-        UpdateHoverTooltip(dt, local, cursorInWindow, _clock.Elapsed.TotalSeconds);
+        UpdateHoverTooltip(dt, local, cursorInActiveArea, _clock.Elapsed.TotalSeconds);
     }
 
     private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)

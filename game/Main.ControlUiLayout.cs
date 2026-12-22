@@ -196,6 +196,16 @@ public partial class Main
         bool showInteriorUi = showExpandedShell && _view == ActiveView.InteriorView;
         if (showInteriorUi)
             _interior.UpdateViewportRect(_expandedContentRect, _scale);
+        if (_interiorCanvasHost is not null)
+        {
+            _interiorCanvasHost.Visible = showInteriorUi;
+            if (showInteriorUi)
+            {
+                _interiorCanvasHost.Position = _interior.ViewportRect.Position;
+                _interiorCanvasHost.Size = _interior.ViewportRect.Size;
+                _interiorCanvasHost.QueueRedraw();
+            }
+        }
         if (_interiorPanel is not null)
         {
             if (showInteriorUi)
@@ -214,11 +224,11 @@ public partial class Main
                 _tunerCard.Visible = false;
         }
 
-        // UI-07: 공통 호버 툴팁 Control
+        // UI-07: 공통 호버 툴팁 Control (일반 뷰 중앙 팝업 위에서도 음수 Y 클램핑이 되지 않도록 OS 캔버스 전체 영역 기준 배치)
         if (_tooltipPanel is not null)
         {
             if (canShowStandardLayer && _tooltip.IsVisible)
-                _tooltipPanel.UpdateState(_tooltip, winVec, _scale);
+                _tooltipPanel.UpdateState(_tooltip, popupOverlayPos, popupOverlaySize, _scale);
             else
                 _tooltipPanel.Visible = false;
         }
