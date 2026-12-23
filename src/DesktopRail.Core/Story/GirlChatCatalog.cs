@@ -3,11 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace DesktopRail.Core.Story;
 
-/// <summary>
-/// 태엽 소녀 일상 대화 카탈로그 로더 및 상황 반응형 선택기(Godot 비의존).
-/// 스토리 진행·일지·세이브 스냅샷에 부작용을 주지 않고, 현재 소녀 상태·운행 상태·승무원·시간대에 맞는
-/// 짧은 일상 대화를 최근 중복 없이 골라 준다.
-/// </summary>
 public sealed class GirlChatCatalog
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -33,17 +28,12 @@ public sealed class GirlChatCatalog
         "interval", "keystrokes_1000", "weather_start", "focus_completed",
     };
 
-    /// <summary>
-    /// 선택지를 고른 뒤 게임이 해 줄 수 있는 일(5.4절). 없음(null) 외에는 이 둘만 허용한다:
-    /// complete_task(묶어 둔 메모 완료, requiresTodoTask 대화만) · start_focus(집중 주행 시작).
-    /// </summary>
-    public static readonly HashSet<string> ValidSuggestedActions = new(StringComparer.Ordinal)
+        public static readonly HashSet<string> ValidSuggestedActions = new(StringComparer.Ordinal)
     {
         "start_focus", "complete_task",
     };
 
-    /// <summary>선택지 버튼 글자 수 상한(일반 바 우측 세로 열에서도 한 줄에 들어가게).</summary>
-    public const int MaxChoiceLabelLength = 12;
+     public const int MaxChoiceLabelLength = 12;
 
     private readonly IReadOnlyList<GirlChatEntry> _entries;
     private readonly Queue<string> _recentIds = new();
@@ -161,8 +151,7 @@ public sealed class GirlChatCatalog
         }
     }
 
-    /// <summary>선택지·메모 토큰 검증(5.4절): 선택지 2~3개, {task 토큰은 RequiresTodoTask 필수·허용 조사만.</summary>
-    private static void ValidateInteractive(GirlChatEntry entry, bool isAmbient)
+     private static void ValidateInteractive(GirlChatEntry entry, bool isAmbient)
     {
         var choices = entry.Choices ?? new();
         if (isAmbient && (choices.Count > 0 || entry.RequiresTodoTask || entry.AllowAsPrompt))
@@ -214,8 +203,7 @@ public sealed class GirlChatCatalog
             throw new InvalidDataException($"Girl chat entry '{entry.Id}' uses a task token but requiresTodoTask is false.");
     }
 
-    /// <summary>{task} 토큰을 메모 글과 알맞은 조사로 바꾼 대화 사본을 만든다(선택지 답 포함).</summary>
-    public static GirlChatEntry RenderWithTask(GirlChatEntry entry, string? taskText)
+     public static GirlChatEntry RenderWithTask(GirlChatEntry entry, string? taskText)
     {
         if (!entry.RequiresTodoTask || taskText is null) return entry;
         List<DialogueLine> RenderLines(List<DialogueLine> lines) =>
@@ -248,15 +236,10 @@ public sealed class GirlChatCatalog
         };
     }
 
-    /// <summary>현재 컨텍스트에 맞는 일상 대화 후보 목록을 반환한다.</summary>
-    public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx) =>
+     public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx) =>
         GetMatchingEntries(ctx, triggerFilter: null, maxAllowedLines: null);
 
-    /// <summary>
-    /// 트리거·최대 줄 수 필터를 포함해 현재 컨텍스트에 맞는 후보 목록을 반환한다.
-    /// includeInteractivePrompts=false(기본)면 선택지·메모 대화를 빼서 {task} 날문자가 일반 풀에 나오지 않게 한다(#16).
-    /// </summary>
-    public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx, string? triggerFilter, int? maxAllowedLines, bool includeInteractivePrompts = false)
+        public List<GirlChatEntry> GetMatchingEntries(GirlChatContext ctx, string? triggerFilter, int? maxAllowedLines, bool includeInteractivePrompts = false)
     {
         string motion = MotionStateToken(ctx.MotionState);
         string timeBand = TimeBandToken(ctx.LocalHour);
@@ -310,10 +293,7 @@ public sealed class GirlChatCatalog
         return result;
     }
 
-    /// <summary>
-    /// 알림 점으로 먼저 말을 걸 수 있는 대화 후보(AllowAsPrompt). 미완료 메모가 없으면 메모 대화는 뺀다.
-    /// </summary>
-    public List<GirlChatEntry> GetPromptCandidates(GirlChatContext ctx, bool hasIncompleteTodo)
+       public List<GirlChatEntry> GetPromptCandidates(GirlChatContext ctx, bool hasIncompleteTodo)
     {
         var all = GetMatchingEntries(ctx, triggerFilter: null, maxAllowedLines: null, includeInteractivePrompts: true);
         return all.Where(e => e.AllowAsPrompt && (!e.RequiresTodoTask || hasIncompleteTodo)).ToList();
@@ -322,12 +302,10 @@ public sealed class GirlChatCatalog
     public GirlChatEntry? FindById(string? id) =>
         id is null ? null : _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.Ordinal));
 
-    /// <summary>현재 컨텍스트에 맞는 일상 대화 하나를 최근 중복을 피해 선택한다.</summary>
-    public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng = null) =>
+     public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng = null) =>
         PickNext(ctx, rng, triggerFilter: null, maxAllowedLines: null);
 
-    /// <summary>트리거·최대 줄 수 필터를 적용해 최근 중복을 피해 대사 하나를 선택한다.</summary>
-    public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng, string? triggerFilter, int? maxAllowedLines)
+     public GirlChatEntry? PickNext(GirlChatContext ctx, Random? rng, string? triggerFilter, int? maxAllowedLines)
     {
         var candidates = GetMatchingEntries(ctx, triggerFilter, maxAllowedLines);
         if (candidates.Count == 0)
@@ -372,8 +350,7 @@ public sealed class GirlChatCatalog
         return chosen;
     }
 
-    /// <summary>선택된 일상 대화를 말풍선 UI 표시용 NarrativePresentation으로 감싼다.</summary>
-    public NarrativePresentation ToPresentation(GirlChatEntry entry, double elapsedSeconds)
+     public NarrativePresentation ToPresentation(GirlChatEntry entry, double elapsedSeconds)
     {
         _sequence++;
         return new NarrativePresentation(
@@ -393,8 +370,7 @@ public sealed class GirlChatCatalog
     public static int EffectiveWeight(GirlChatEntry e)
     {
         int w = Math.Max(1, e.Weight);
-        // 단일 감정 상태 전용 대사·운행 상태·시간대·승무원 조건이 붙은 대사가 공통 대사보다 조금 더 자주 나오도록 보정
-        int specificity = 0;
+             int specificity = 0;
         if (e.GirlStates.Count == 1) specificity++;
         if (e.MotionStates.Count > 0) specificity++;
         if (e.TimeBands.Count > 0) specificity++;

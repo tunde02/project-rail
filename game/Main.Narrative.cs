@@ -6,9 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 대화 말풍선·컷신 재생 흐름 제어 및 상태 배너·토스트 표시 계산.
-/// </summary>
 public partial class Main
 {
     private double _casualClosedAtSec = -10.0;
@@ -32,8 +29,7 @@ public partial class Main
             Section: Sim.Section,
             Flags: Story.Flags,
             CrewIds: crewIds,
-            // 단위 ②: 대사 시간대도 하늘과 같은 게임 내 시각을 쓴다(개발 옵션 --dev-time 우선).
-            LocalHour: (int)Math.Floor(_devTimeHours ?? _session.GameTimeHours));
+                     LocalHour: (int)Math.Floor(_devTimeHours ?? _session.GameTimeHours));
     }
 
     private void OpenGirlCasualChat()
@@ -54,8 +50,7 @@ public partial class Main
         if (now - _casualClosedAtSec < CasualReopenCooldownSec)
             return;
 
-        // 5.4절: 알림 점이 붙은 선택지 대화가 있으면 그것을 먼저 연다.
-        if (TryOpenChatPrompt())
+             if (TryOpenChatPrompt())
             return;
 
         var ctx = BuildGirlChatContext();
@@ -85,8 +80,7 @@ public partial class Main
     {
         double now = _clock.Elapsed.TotalSeconds;
         AudioController.TryPlaySfx("station_bell");
-        // 통계·보상과 같은 값: 시작할 때 고정한 세션 길이(도중 프리셋 변경 무시)
-        int mins = _session.FocusTimer.SessionWorkMinutes;
+             int mins = _session.FocusTimer.SessionWorkMinutes;
         int brk = _session.FocusTimer.SessionBreakMinutes;
         var reward = _session.LastFocusReward;
         bool granted = reward is { Granted: true };
@@ -156,8 +150,7 @@ public partial class Main
     private void OnDialogueBubbleAdvance()
     {
         if (_cutscene.IsActive) return;
-        // 마지막 줄을 넘겨 닫힌 경우만 완독이다(Dismiss·뷰 전환으로 닫힌 것은 아니다).
-        string? questStoryId = PeekOpenQuestStoryInstanceId();
+             string? questStoryId = PeekOpenQuestStoryInstanceId();
         if (_bubble.Advance(_session))
         {
             if (questStoryId is not null && !_bubble.IsCasualOpen) CompleteQuestStory(questStoryId);
@@ -245,8 +238,7 @@ public partial class Main
             float textW = Mathf.Min(maxBannerW - Px(16), font.GetStringSize(text, HorizontalAlignment.Left, -1, fs).X);
             float bannerH = Px(22);
             float bannerW = textW + Px(18);
-            // 720p 등 HUD 위 여백이 배너보다 좁으면 HUD 윗줄을 덮지 않도록 HUD 오른쪽 상단으로 옮긴다(교차 검토 3-6).
-            if (_hudRect.Position.Y >= bannerH + Px(6))
+                     if (_hudRect.Position.Y >= bannerH + Px(6))
             {
                 rect = new Rect2(_hudRect.Position.X, _hudRect.Position.Y - bannerH - Px(4), bannerW, bannerH);
             }

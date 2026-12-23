@@ -5,11 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 도트 PNG 에셋 로더·캐시.
-/// Godot 에디터의 사전 --import 없이 클린 체크아웃 직후 run.cmd나 스모크 러너를 실행해도
-/// res://assets/art/{icons,portraits,train}/*.png를 에러 없이 즉시 Texture2D로 로드한다(Export PCK와 로컬 모두 호환).
-/// </summary>
 public static class ArtAssets
 {
     private static readonly Dictionary<string, Texture2D?> Cache = new(StringComparer.Ordinal);
@@ -19,11 +14,7 @@ public static class ArtAssets
 
     private const string UiFontPath = "res://assets/fonts/Galmuri14.ttf";
 
-    /// <summary>
-    /// 상업용 무료 도트 한글 폰트(Galmuri14, 16px 네이티브 격자, OFL-1.1)를 사전 import 없이 로드한다.
-    /// 미지원 특수 기호(▲▼◀▶✓ 등) 깨짐 방지를 위해 ThemeDB.FallbackFont를 폴백 체인에 연결한다.
-    /// </summary>
-    public static Font LoadUiFont()
+        public static Font LoadUiFont()
     {
         if (_uiFontLoaded)
             return _uiFont ?? ThemeDB.FallbackFont;
@@ -57,8 +48,7 @@ public static class ArtAssets
         return ThemeDB.FallbackFont;
     }
 
-    /// <summary>전체 Control UI 및 팝업 메뉴 공용 도트 폰트 테마를 반환한다.</summary>
-    public static Theme LoadUiTheme()
+     public static Theme LoadUiTheme()
     {
         if (_uiTheme is not null)
             return _uiTheme;
@@ -73,11 +63,7 @@ public static class ArtAssets
 
     public static Texture2D? LoadIcon(string name) => LoadPath($"res://assets/art/icons/{name}.png");
 
-    /// <summary>
-    /// 명시적 portraitKey → 화자·표정 규칙(`girl_{mood}`, `scientist`) → 레거시 이름 폴백 순으로 초상화 PNG를 로드한다.
-    /// 매칭되지 않으면 null을 반환해 호출부가 폴백 표시할 수 있게 한다.
-    /// </summary>
-    public static Texture2D? LoadPortrait(string? speaker, string? mood = null, string? speakerName = null, string? portraitKey = null)
+        public static Texture2D? LoadPortrait(string? speaker, string? mood = null, string? speakerName = null, string? portraitKey = null)
     {
         if (!string.IsNullOrWhiteSpace(portraitKey))
         {
@@ -125,8 +111,7 @@ public static class ArtAssets
         return LoadPath($"res://assets/art/interior/{name}.png");
     }
 
-    /// <summary>객실 클릭 시 열리는 별개의 확대 내부 UI 전용 16:9 풀컷 아트(v2)를 로드한다.</summary>
-    public static Texture2D? LoadInteriorDetail(ZoneType zone)
+     public static Texture2D? LoadInteriorDetail(ZoneType zone)
     {
         string name = zone switch
         {

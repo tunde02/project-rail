@@ -3,16 +3,10 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 통합 중앙 팝업(개편 1안: 4탭 슬림 허브 [열차 | 자원 | 승무원 | 기록] + [✕]) 공통 크롬 Control 장면(UI-08).
-/// - 중복 글로벌 액션(대화·의뢰·메모·머무르기·외부 뷰)은 하단 메인 바 전용으로 분리.
-/// - [기록] 탭 활성 시 하위 칩 바([일지 | 도감 | 스탬프])를 표시한다.
-/// - 바깥 클릭 수신용 투명 Backdrop + 실제 보이는 게임 영역만 덮는 DimRect를 포함한다.
-/// </summary>
 public partial class ExpandedShell : Control
 {
-    public event Action<int>? TabSelected; // 0:열차(Interior), 1:자원(Resource), 2:승무원(Crew), 3:기록(Journal/Codex/Stamp)
-    public event Action<int>? RecordSubTabSelected; // 0:일지, 1:도감, 2:스탬프
+    public event Action<int>? TabSelected;
+    public event Action<int>? RecordSubTabSelected;
     public event Action? CloseLeftPressed;
     public event Action? CloseRightPressed;
     public event Action? BackdropClicked;
@@ -172,7 +166,7 @@ public partial class ExpandedShell : Control
         _frameStyle?.Dispose();
         _frameStyle = new StyleBoxFlat
         {
-            BgColor = new Color(0f, 0f, 0f, 0f), // 본문 2D InteriorView가 비치도록 투명(배경은 Main.Draw/각 탭 BgPanel이 담당)
+            BgColor = new Color(0f, 0f, 0f, 0f),
             BorderColor = UiStyle.BrassBright,
             BorderWidthLeft = b2,
             BorderWidthRight = b2,
@@ -392,8 +386,7 @@ public partial class ExpandedShell : Control
         HeaderToastDrawn = false;
         if (_summaryLabel is not null)
         {
-            // 상단 우측 고정 자원 요약 제거(2026-12-23 오너 피드백): 일시 토스트만 표시하되 ExpandFill 스페이서 역할은 유지해 [✕]를 우측 끝에 고정
-            bool hasToast = !string.IsNullOrEmpty(activeToastText);
+                     bool hasToast = !string.IsNullOrEmpty(activeToastText);
             _summaryLabel.Visible = true;
             if (hasToast)
             {

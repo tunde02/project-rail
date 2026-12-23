@@ -6,21 +6,13 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 동반자 v2 단위 ③: 단편 승객 퀘스트 팝업·이야기 듣기·3뷰 배지 배선(COMPANION_V2_TECH 6장).
-/// - 규칙·타이머·보상은 GameSession.Quest(코어)가 맡고, 여기서는 팝업 배치·버튼 처리·토스트만 한다.
-/// - 해금(기쁨) 전에는 여는 버튼·확장 셸 버튼·배지·메뉴를 모두 숨기거나 끈다.
-/// - [이야기 듣기]는 팝업을 닫고 같은 말풍선(일상 대화 경로)에 SourceId "quest:{instanceId}"로 연다.
-///   마지막 줄을 넘겨 닫힌 경우에만 완독으로 본다(Main.Narrative.OnDialogueBubbleAdvance).
-/// </summary>
 public partial class Main
 {
     private const string QuestPopupScenePath = "res://ui/QuestPopupPanel.tscn";
 
     private QuestPopupPanel? _questPanel;
 
-    /// <summary>해금 후 의뢰 알림 수(제안 + 완료 가능). 해금 전·엔진 없음이면 0.</summary>
-    private int QuestAlertCount => _session?.QuestAlertCount ?? 0;
+     private int QuestAlertCount => _session?.QuestAlertCount ?? 0;
 
     private bool IsQuestFeatureAvailable => _session is { IsCompanionUnlocked: true, HasQuestEngine: true };
 
@@ -72,8 +64,7 @@ public partial class Main
             _questPanel.ContextMenuRequested += ShowViewContextMenu;
             _questPanel.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_questPanel);
-            // 메모 팝업과 같은 층(말풍선·칩보다 위, 사운드 패널·툴팁보다 아래)
-            if (_soundPanel is not null)
+                     if (_soundPanel is not null)
                 _controlLayer.MoveChild(_questPanel, _soundPanel.GetIndex());
         }
     }
@@ -99,8 +90,7 @@ public partial class Main
         }
     }
 
-    /// <summary>_Process에서 SyncTunedWeather 뒤에 부른다. 비배속 실경과(AppliedWallDeltaSeconds)만 넘긴다.</summary>
-    private void UpdateQuestsFrame(double wallDt)
+     private void UpdateQuestsFrame(double wallDt)
     {
         _session.UpdateQuests(wallDt, _state is DockState.Collapsed or DockState.Medium, _weatherDirector.ActiveKind);
     }
@@ -115,8 +105,7 @@ public partial class Main
             return;
         }
 
-        // [메모]는 좌측 CompactHud 옆으로 이동했으므로 [의뢰]는 집중 타이머 칩 왼쪽(우측 상단)을 기준으로 둔다.
-        float openRight = _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
+             float openRight = _focusChip is { Visible: true } && _focusChip.ChipRect.Size.X > 1f
             ? _focusChip.ChipRect.Position.X - Px(6)
             : (_focusChipRightX > 0f ? _focusChipRightX : winVec.X - Px(12));
         var (showOpenButton, right, dock, width, maxH) = ComputeRightDockLayout(winVec, openRight);
@@ -136,8 +125,7 @@ public partial class Main
             _clock.Elapsed.TotalSeconds);
     }
 
-    /// <summary>중간 뷰 [의뢰 N] 배지: 일반 뷰로 돌린 뒤 의뢰 팝업을 연다.</summary>
-    private void OnMediumQuestBadgePressed()
+     private void OnMediumQuestBadgePressed()
     {
         if (_state != DockState.Medium || !IsQuestFeatureAvailable) return;
         SwitchToNormalBar();
@@ -218,8 +206,7 @@ public partial class Main
         _questPanel?.ShowStatus(message, _clock.Elapsed.TotalSeconds, 4.0);
     }
 
-    /// <summary>[이야기 듣기]: 팝업을 닫고 승객 이야기를 말풍선으로 연다. 스토리 대화가 열려 있으면 열지 않는다.</summary>
-    private void TryStartQuestStory(string instanceId)
+     private void TryStartQuestStory(string instanceId)
     {
         var q = _session.FindActiveQuest(instanceId);
         if (q is null || q.Kind != QuestKind.ListenStory || q.State != QuestState.Active
@@ -255,8 +242,7 @@ public partial class Main
         QueueRedraw();
     }
 
-    /// <summary>열려 있는 말풍선이 승객 의뢰 이야기면 그 인스턴스 id(선택지 답으로 이어진 뒤에도 같다).</summary>
-    private string? PeekOpenQuestStoryInstanceId()
+     private string? PeekOpenQuestStoryInstanceId()
     {
         if (!_bubble.IsCasualOpen) return null;
         string? source = _bubble.CasualSourceId;
@@ -266,8 +252,7 @@ public partial class Main
             : null;
     }
 
-    /// <summary>마지막 줄을 넘겨 이야기 말풍선이 닫혔을 때만 부른다. QuestReady 토스트가 따라 나간다.</summary>
-    private void CompleteQuestStory(string instanceId) => _session.CompleteListenStoryQuest(instanceId);
+     private void CompleteQuestStory(string instanceId) => _session.CompleteListenStoryQuest(instanceId);
 
     private void OnQuestReady(QuestViewItem q)
     {

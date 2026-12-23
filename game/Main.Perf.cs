@@ -8,16 +8,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 뷰 렌더링 측정 도구(docs/VIEW_RENDER_STUDY.md 11절). 개발 옵션으로만 켜진다.
-/// - --dev-perf: 프레임·전환 기록(user://perf/)
-/// - --dev-window-mode=cycle: 일반 바 → 외부 뷰 → 구역 상세 → 외부 뷰 순환(강제 컷신 억제)
-/// - --dev-cycle-seconds=N: 순환 간격(기본 3초)
-/// - --dev-flicker-probe: 전환 전후 화면 하단 공통 띠를 캡처해 깜빡임 판정(순환 모드에서만)
-/// - --dev-probe-region=full: 탐침 영역을 하단 띠 대신 확장 창 전체로(커질 때 윗부분 섬광까지 잡는다)
-/// - --dev-motion=stopped: 다음 역에 세워 정차 상태로 측정
-/// - --dev-perf-seconds=N: N초 뒤 자동 종료
-/// </summary>
 public partial class Main
 {
     private const double ProbeLeadSeconds = 0.3;
@@ -53,8 +43,7 @@ public partial class Main
         _devAnimEnabled = !string.Equals(ReadDevOptionValue(userArgs, "--dev-anim"), "off", StringComparison.OrdinalIgnoreCase);
         if (string.Equals(ReadDevOptionValue(userArgs, "--dev-motion"), "stopped", StringComparison.OrdinalIgnoreCase))
         {
-            // 정차 상태 측정: 다음 역에 바로 세우고 머무르기로 붙잡아 둔다(외부 뷰는 첫 Update에서 감속 연출 없이 스냅).
-            DevJumps.JumpToNextStation(_session);
+                     DevJumps.JumpToNextStation(_session);
             if (Sim.MotionState == TrainMotionState.DockedAtStation)
                 Sim.ToggleStay();
             GD.Print($"dev-perf: motion={Sim.MotionState}");
@@ -85,8 +74,7 @@ public partial class Main
 
     private string PerfStateLabel() => $"{_state}/{_view}{(_cutscene.IsActive ? "/cut" : "")}";
 
-    /// <summary>_Process 맨 앞에서 부른다. 직전 프레임의 그리기 시간과 렌더 모니터를 기록한다.</summary>
-    private void PerfFrame(double delta)
+     private void PerfFrame(double delta)
     {
         if (_perf is null) return;
         double renderCpu = 0, renderGpu = 0;
@@ -132,22 +120,20 @@ public partial class Main
         _lastDrawMs = _drawWatch.Elapsed.TotalMilliseconds;
     }
 
-    /// <summary>현재 화면에 보이는 논리 뷰 높이(px). 고정 크기 창 도입 후에도 기존 모드와 동일한 분모로 전환을 센다.</summary>
-    private int LogicalVisibleHeightPx() => _state switch
+     private int LogicalVisibleHeightPx() => _state switch
     {
         DockState.Docked => _dockedHeightPx > 0 ? _dockedHeightPx : _winSize.Y,
         DockState.Expanded => _expandedHeightPx > 0 ? _expandedHeightPx : _winSize.Y,
         _ => _winSize.Y,
     };
 
-    /// <summary>ApplyState 끝에서 부른다. oldOsSize는 직전 OS 창 크기다.</summary>
-    private void PerfNoteApply(Vector2I oldOsSize, double applyMs)
+     private void PerfNoteApply(Vector2I oldOsSize, double applyMs)
     {
         if (_perf is null) return;
         string label = PerfStateLabel();
         int newLogicalH = LogicalVisibleHeightPx();
         if (label == _perfLastLabel && oldOsSize == _osWinSize && newLogicalH == _perfLastLogicalHeight)
-            return; // 레이아웃만 다시 잡은 호출은 전환으로 세지 않는다
+            return;
 
         bool isInitial = string.IsNullOrEmpty(_perfLastLabel);
         bool logicalChanged = !isInitial && newLogicalH != _perfLastLogicalHeight;
@@ -185,8 +171,7 @@ public partial class Main
         }
     }
 
-    /// <summary>하단 공통 띠(일반 바 높이)의 오른쪽 1/4을 캡처한다. HUD·패널이 덮지 않는 풍경 구간이다.</summary>
-    private void ArmProbe()
+     private void ArmProbe()
     {
         if (_probe is null || _state == DockState.Collapsed) return;
         if (!WindowGeometry.TryGetRect(NativeHandle(), out int x, out int y, out int w, out int h)) return;
@@ -195,8 +180,7 @@ public partial class Main
         int px = x + w - stripW;
         if (_probeFullWindow)
         {
-            // 확장 창 전체(가장 큰 상태)를 본다: 새로 드러나거나 사라지는 윗부분의 섬광까지 잡는다.
-            stripH = Math.Max(stripH, _expandedHeightPx);
+                     stripH = Math.Max(stripH, _expandedHeightPx);
             stripW = w;
             px = x;
         }

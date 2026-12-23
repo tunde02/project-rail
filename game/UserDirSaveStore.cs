@@ -5,10 +5,6 @@ using DesktopRail.Core.Persistence;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 로컬 디렉터리(user:// 또는 --save-dir) 기반 원자적 파일 저장소(docs/PHASE3D_TECH.md 4.1절).
-/// 메인 스레드 자동 저장과 리스너 스레드 OS 종료 폴백 저장이 겹치지 않도록 lock으로 직렬화한다.
-/// </summary>
 public sealed class UserDirSaveStore : ISaveStore
 {
     private readonly string _baseDir;

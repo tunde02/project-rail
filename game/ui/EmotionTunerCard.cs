@@ -4,12 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 공방 감정 조율 장치 카드 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-09b).
-/// - MouseFilter=Stop으로 카드 위 클릭·휠 이벤트를 모두 소비해 뒤 2D 단면 드래그/줌을 차단한다(교차 검토 L6).
-/// - 도트 아이콘(emotion_joy.png) + 진행 ProgressBar + [감정 조율 실행]/[장면 보기 ▶] 버튼.
-/// - 동반자 v2 단위 ②: 「기쁨」 해금 후 [감정 조율 | 기상 조율] 탭(EmotionTunerCard.Weather.cs).
-/// </summary>
 public partial class EmotionTunerCard : Control
 {
     public event Action? TuneRequested;
@@ -323,8 +317,7 @@ public partial class EmotionTunerCard : Control
     {
         if (_cardPanel is null) return;
         float cardW = MathF.Min(264f * scale, viewport.Size.X - 16f * scale);
-        // 상단 [뷰 리셋] 버튼(약 26dp) 아래 공간을 넘지 않도록 높이를 제한하고, 모자라면 스크롤·안내 줄 숨김으로 맞춘다(교차 검토 3-2·11회차).
-        float topLimitY = viewport.Position.Y + 28f * scale;
+             float topLimitY = viewport.Position.Y + 28f * scale;
         float maxCardH = MathF.Max(80f * scale, viewport.End.Y - 6f * scale - topLimitY);
         if (_weatherScroll is { Visible: true } && _weatherBox is not null)
         {
@@ -374,8 +367,7 @@ public partial class EmotionTunerCard : Control
     private void OnCardGuiInput(InputEvent e)
     {
         if (e is not InputEventMouseButton mb) return;
-        // 좌클릭·휠 업/다운만 소비해 뒤 2D 단면 드래그/줌을 차단하고, 우클릭·휠클릭은 상위 뷰 메뉴·4단계 순환으로 넘긴다(교차 검토 1-1).
-        if (mb.ButtonIndex is MouseButton.Left or MouseButton.WheelUp or MouseButton.WheelDown)
+             if (mb.ButtonIndex is MouseButton.Left or MouseButton.WheelUp or MouseButton.WheelDown)
         {
             AcceptEvent();
             return;

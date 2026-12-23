@@ -5,17 +5,9 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 2D 게임 월드 렌더링 전용(외부 주행 배경·열차·해금 클라이맥스 2D 무대·구역 상세 2D 차량 단면).
-/// 상시 HUD·배지·말풍선·컷신·툴팁·확장 5탭 크롬·일지·승무원·자원·도감은 모두 ControlOverlayLayer(game/ui/*.tscn)가 전담한다.
-/// </summary>
 public partial class Main
 {
-    /// <summary>
-    /// 2D 월드 그리기를 담당하는 클리핑 전용 Control 래퍼(교차 검토 #7 2순위).
-    /// Node2D의 CanvasItemSetClip과 달리 Control.ClipContents=true는 GL 시저로 자기 _Draw를 확실히 자른다.
-    /// </summary>
-    private sealed partial class WorldCanvasControl : Control
+        private sealed partial class WorldCanvasControl : Control
     {
         private readonly Action<CanvasItem> _onDraw;
         public WorldCanvasControl(Action<CanvasItem> onDraw)
@@ -54,8 +46,7 @@ public partial class Main
     {
         if (_cutscene.IsActive || _state is not (DockState.Docked or DockState.Expanded) || _view != ActiveView.InteriorView || _interiorCanvasHost is null)
             return;
-        // _interiorCanvasHost 로컬 좌표를 Main 로컬 좌표로 변환해 2D 객실 클릭·드래그·휠을 전달한다.
-        InputEvent translated = e;
+             InputEvent translated = e;
         if (e is InputEventMouse mouse)
         {
             var copy = (InputEventMouse)mouse.Duplicate();
@@ -99,8 +90,7 @@ public partial class Main
 
     public override void _Draw()
     {
-        // 실제 2D 그리기는 _worldCanvas.QueueRedraw() -> OnWorldCanvasDraw가 수행한다.
-    }
+         }
 
     private void QueueWorldRedraw()
     {
@@ -136,8 +126,7 @@ public partial class Main
         }
         _interiorCanvasHost?.QueueRedraw();
 
-        // 중앙 별도 팝업은 배경 노출 높이와 무관하게 항상 불투명 표시(Visible로 제어).
-        var mod = Colors.White;
+             var mod = Colors.White;
         if (_expandedShell is not null) _expandedShell.Modulate = mod;
         if (_interiorCanvasHost is not null) _interiorCanvasHost.Modulate = mod;
         if (_journalTab is not null) _journalTab.Modulate = mod;
@@ -155,7 +144,7 @@ public partial class Main
         var brass = UiStyle.Brass;
 
         if (_state == DockState.Collapsed)
-            return; // V2 최소화 뷰 렌더링은 Control 장면(game/ui/MiniTabPanel.tscn, UI-01) 전담.
+            return;
         if (_state == DockState.Medium)
         {
             DrawMediumView(canvas, brass, now);
@@ -165,10 +154,7 @@ public partial class Main
         var winVec = new Vector2(_winSize.X, _winSize.Y);
         var theme = SectionPresentation.ThemeFor(Story, Sim.Section);
 
-        // 1. 외부 주행 2D 배경 + 열차
-        // 교차 검토 #1: fixed-canvas에서는 OS 캔버스 전체 높이로 그려 레일 기준선이 1px도 흔들리지 않고,
-        // WorldCanvasControl(ClipContents=true)이 위쪽 여백을 스르륵 자른다.
-        float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
+                       float revealH = IsFixedCanvasActive ? MathF.Max(1f, _revealAnim.CurrentHeight) : _winSize.Y;
         var fullViewport = IsFixedCanvasActive
             ? new Rect2(0, -(_osWinSize.Y - revealH), _osWinSize.X, _osWinSize.Y)
             : new Rect2(Vector2.Zero, winVec);
@@ -180,8 +166,7 @@ public partial class Main
             rareSighting: _rareSightingDirector.Active,
             rareSightingProgress: _rareSightingDirector.Progress);
 
-        // 2. 컷신 해금 클라이맥스 2D 무대(구역 상세 2D 차량 단면은 _interiorCanvasHost가 DimRect 위·탭 Control 아래에 그린다)
-        if (_cutscene.IsActive)
+             if (_cutscene.IsActive)
         {
             if (IsFixedCanvasActive)
                 canvas.DrawSetTransform(new Vector2(0, revealH - _winSize.Y));

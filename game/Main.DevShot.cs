@@ -9,16 +9,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 개발용 화면 캡처(--dev-shot) 및 Phase 3D-1b Godot 스모크 러너(--dev-smoke)(docs/PHASE3D_TECH.md 5절).
-/// - --dev-smoke=boot           : 3초 진행, 예외·지속 오류 없음, 리스너 keyboard target=ours 단언
-/// - --dev-smoke=window         : 일반·확장·최소화 전환마다 확장 스타일 비트·창 Rect·클릭 투과 왕복 단언(마우스 미사용)
-/// - --dev-smoke=medium-start   : --dev-start-view=medium 시작 직후 중간 뷰 크기·오버레이·강제 풍경 진행 단언
-/// - --dev-smoke=party          : 조율 직전 점프 → Ready → AwaitingScene → 클라이맥스 완료 → Completed 단언
-/// - --dev-smoke=save-roundtrip : 1회차(새 게임) 점프 후 저장 종료 / 2회차(복원) 정차·자원 일치 및 ~600초 1회 정산·배지 단언
-/// - --dev-shot=tuner|party     : 기존 캡처 경로 유지(--dev-story 전용)
-/// - --dev-capture=2,4.5,8      : 지정한 경과 초마다 화면을 <--dev-shot-out 접두>_<초>.png로 저장하고 마지막 뒤 종료(희귀 날씨·풍경 육안 검수용)
-/// </summary>
 public partial class Main
 {
     private const double SmokeTimeoutSeconds = 25.0;
@@ -63,8 +53,7 @@ public partial class Main
             value = arg[prefix.Length..].Trim();
             return true;
         }
-        // Windows cmd.exe(run.cmd)는 '='를 인자 구분자로 분리하므로 "--opt value" 형태도 함께 받는다.
-        if (string.Equals(arg, optionName, StringComparison.OrdinalIgnoreCase) && index + 1 < userArgs.Length)
+             if (string.Equals(arg, optionName, StringComparison.OrdinalIgnoreCase) && index + 1 < userArgs.Length)
         {
             value = userArgs[++index].Trim();
             return true;
@@ -291,8 +280,7 @@ public partial class Main
 
     private void SaveViewportPng(string path, string label)
     {
-        // 파일 이름만 받으면(--dev-shot-out=shot.png) 디렉터리가 빈 문자열이다(교차 검토 L2).
-        string? dir = Path.GetDirectoryName(path);
+             string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
         var err = GetViewport().GetTexture().GetImage().SavePng(path);
@@ -389,8 +377,7 @@ public partial class Main
                 case 2:
                     if (!AssertOverlayWindowState(host, "Expanded", expectClickThrough: false, out _expandedSize, out message))
                         return SmokeStepResult.Failed;
-                    // fixed-canvas에서는 OS 창 크기가 상태와 무관하게 같고, 노출 높이(_revealAnim)가 늘어난다.
-                    float expandedReveal = host._revealAnim.CurrentHeight;
+                                     float expandedReveal = host._revealAnim.CurrentHeight;
                     bool grew = host.IsFixedCanvasActive ? expandedReveal > _dockedReveal : _expandedSize.Y > _dockedSize.Y;
                     if (!grew)
                     {
@@ -575,9 +562,7 @@ public partial class Main
             error = $"{label}: overlay style mismatch (ex=0x{ex.Raw:X} layered={ex.Layered} tool={ex.ToolWindow} noActivate={ex.NoActivate} app={ex.AppWindow})";
             return false;
         }
-        // fixed-canvas에서는 클릭 투과가 실제 마우스 위치(투명 여백 위인지)에 달려 있어 상태만으로 기대값을 정할 수 없다.
-        // 투과 토글 자체는 SetClickThrough 왕복 검사가 맡는다.
-        if (host.IsFixedCanvasActive && label != "Collapsed")
+                  if (host.IsFixedCanvasActive && label != "Collapsed")
             expectClickThrough = null;
         if (expectClickThrough.HasValue && ex.Transparent != expectClickThrough.Value)
         {
@@ -727,8 +712,7 @@ public partial class Main
                 return SmokeStepResult.PassedWithSave;
             }
 
-            // 2회차: 저장 복원 + ~600초 1회 오프라인 정산 + 배지 표시 단언
-            switch (_step)
+                     switch (_step)
             {
                 case 0:
                     if (host._cutscene.IsActive) host._cutscene.CloseWithoutComplete();

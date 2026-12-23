@@ -1,6 +1,5 @@
 namespace DesktopRail.Core.Audio;
 
-/// <summary>3채널 오디오 구분(GDD 6.2, PHASE3D_TECH 6절).</summary>
 public enum AudioChannel
 {
     Asmr,
@@ -8,10 +7,6 @@ public enum AudioChannel
     Sfx,
 }
 
-/// <summary>
-/// ASMR 버스 아래 5개 설비 환경음 하위 채널(COMPANION_V2_TECH 2.4절, #26).
-/// 마스터 ASMR 버스(AudioChannel.Asmr) 볼륨·음소거는 그대로 두고, 채널마다 별도 플레이어 볼륨을 곱한다.
-/// </summary>
 public enum AsmrLayerChannel
 {
     Rail,
@@ -21,10 +16,6 @@ public enum AsmrLayerChannel
     NightWind,
 }
 
-/// <summary>
-/// 0..1 정규화 볼륨과 데시벨·음소거·메뉴 단계(0/25/50/75/100%) 변환 순수 로직.
-/// 볼륨 0은 LinearToDb(-inf) 대신 음소거로 처리한다(PHASE3D_TECH 6.2절).
-/// </summary>
 public static class AudioMath
 {
     public const float MuteThreshold = 0.0001f;
@@ -86,11 +77,9 @@ public static class AudioMath
         _ => settings,
     };
 
-    /// <summary>기상 빗소리 연동 시 기상 세기에 곱하는 빗소리 볼륨(단위 3 빗소리 ASMR과 같은 0.65).</summary>
-    public const float WeatherRainGain = 0.65f;
+     public const float WeatherRainGain = 0.65f;
 
-    /// <summary>이 값 이하이면 플레이어를 Stop()한다.</summary>
-    public const float LayerStopThreshold = 0.001f;
+     public const float LayerStopThreshold = 0.001f;
 
     public static readonly AsmrLayerChannel[] AllAsmrLayers =
     {
@@ -122,14 +111,7 @@ public static class AudioMath
         };
     }
 
-    /// <summary>
-    /// 하위 채널 하나의 실제 플레이어 볼륨(0..1, 마스터 ASMR 버스 볼륨은 따로 곱해진다). 0이면 Stop() 대상.
-    /// - 부재·차고 중에는 모두 0.
-    /// - Rail: 주행 페이드(railFade, 정차·정지 때 0) × 선로 볼륨.
-    /// - Rain: 기상 빗소리 연동이 켜져 있으면 max(기상 빗소리 세기 × 0.65, 빗소리 볼륨), 꺼져 있으면 빗소리 볼륨만.
-    /// - Firebox·Clocktower·NightWind: 연속 루프 × 각 볼륨(정차 중에도 울린다).
-    /// </summary>
-    public static float ComputeEffectiveAsmrLayerVolume(
+           public static float ComputeEffectiveAsmrLayerVolume(
         AudioSettingsSnapshot settings,
         AsmrLayerChannel layer,
         bool isAway,
@@ -151,13 +133,9 @@ public static class AudioMath
         return Math.Clamp(result, 0f, 1f);
     }
 
-    /// <summary>유효 볼륨이 0이라 플레이어를 멈춰야 하는지.</summary>
-    public static bool ShouldStopLayer(float effectiveVolume) => effectiveVolume <= LayerStopThreshold;
+     public static bool ShouldStopLayer(float effectiveVolume) => effectiveVolume <= LayerStopThreshold;
 }
 
-/// <summary>
-/// 같은 SFX가 짧은 시간(기본 0.3초) 안에 겹쳐 울리는 것을 막는 쿨다운 추적기(PHASE3D_TECH 6.2절).
-/// </summary>
 public sealed class SfxCooldownTracker
 {
     private readonly double _minIntervalSeconds;
@@ -183,11 +161,6 @@ public sealed class SfxCooldownTracker
     public void Reset() => _lastPlayed.Clear();
 }
 
-/// <summary>
-/// ASMR·BGM 재생 허용 판정(PHASE3D_TECH 6.2절).
-/// - ASMR: 주행 중이고 차고·부재(잠금)가 아닐 때만 재생.
-/// - BGM: 차고·부재(잠금)가 아닐 때 재생.
-/// </summary>
 public static class AmbientPlaybackPolicy
 {
     public static bool ShouldPlayAsmr(TrainMotionState motionState, bool isInGarage, bool isAway) =>

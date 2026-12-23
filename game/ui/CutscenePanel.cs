@@ -4,12 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 컷신·튜토리얼 오버레이 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-06).
-/// - 0구간 도트 초상화 PNG(ArtAssets.LoadPortrait) + 타이핑 연출 + [나중에]/[건너뛰기]/[다음 ▶] 버튼.
-/// - 해금 클라이맥스 양옆 CelebrationStage 2D 무대 위에 투명 클릭 차단기(StageLeftBlocker/StageRightBlocker)를 배치해
-///   무대 위 클릭을 아무 동작 없이 소비한다(Phase 3C L5).
-/// </summary>
 public partial class CutscenePanel : Control
 {
     public event Action? AdvanceRequested;
@@ -326,8 +320,7 @@ public partial class CutscenePanel : Control
             _cardPanel.Size = panelRect.Size;
         }
 
-        // Phase 3C L5: 해금 클라이맥스 양옆 무대 영역 클릭 차단
-        bool hasStage = cutscene.Stage.Applies(cur)
+             bool hasStage = cutscene.Stage.Applies(cur)
             && CelebrationStage.TryGetStageRects(panelRect, scale, out var leftStage, out var rightStage);
         if (_stageLeftBlocker is not null && _stageRightBlocker is not null)
         {

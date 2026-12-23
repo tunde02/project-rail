@@ -3,10 +3,6 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core.Codex;
 
-/// <summary>
-/// 도감 JSON 로더 및 StoryChapterData 교차 무결성 검증기(Godot 비의존).
-/// 존재하지 않는 targetId, 범위 밖 stepIndex, 중복 entry.id, 잘못된 category/type을 즉시 탐지한다.
-/// </summary>
 public static class CodexLoader
 {
     public static CodexChapterData LoadFromJson(string json)
@@ -59,8 +55,7 @@ public static class CodexLoader
 
         errors.AddRange(ValidateStructure(codexChapters));
 
-        // StoryChapterData에서 교차 검증용 ID 테이블 수집
-        var materialIds = new HashSet<string>(StringComparer.Ordinal);
+             var materialIds = new HashSet<string>(StringComparer.Ordinal);
         var storyMap = new Dictionary<string, PassengerStoryDef>(StringComparer.Ordinal);
         var eventIds = new HashSet<string>(StringComparer.Ordinal);
         var flagIds = new HashSet<string>(StringComparer.Ordinal);

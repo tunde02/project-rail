@@ -5,10 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 동반자 v2 단위 ②: 사운드 패널의 [설비 환경음 믹서 ▾] 접이식 5채널 슬라이더와 [기상 빗소리 연동] 체크(COMPANION_V2_TECH 2.4절).
-/// 슬라이더는 다른 채널과 같게 드래그 중 SettingsPreviewed로 바로 들리고, 놓을 때 SettingsCommitted로 저장한다.
-/// </summary>
 public partial class SoundPanel
 {
     private sealed class LayerRow
@@ -26,8 +22,7 @@ public partial class SoundPanel
     private LayerRow[] _layerRows = Array.Empty<LayerRow>();
     private bool _mixerExpanded;
 
-    /// <summary>믹서 펼침 여부(개발 캡처에서 펼친 상태로 열 때 쓴다).</summary>
-    public void SetMixerExpanded(bool expanded)
+     public void SetMixerExpanded(bool expanded)
     {
         _mixerExpanded = expanded;
         if (!_layoutBuilt) return;

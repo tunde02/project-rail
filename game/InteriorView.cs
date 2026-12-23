@@ -5,11 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 구역 상세 뷰 2D 차량 단면 렌더러 & Pan/Zoom/칸 선택 컨트롤러.
-/// 하단 관리 푸터·버튼·안내 라벨·리셋 버튼은 Control 장면(game/ui/InteriorPanel.tscn, UI-09a)이,
-/// 공방 감정 조율 장치는 Control 장면(game/ui/EmotionTunerCard.tscn, UI-09b)이 전담한다.
-/// </summary>
 public sealed partial class InteriorView
 {
     private readonly List<(Rect2 Rect, ZoneType Zone)> _carHitboxes = new();
@@ -88,8 +83,7 @@ public sealed partial class InteriorView
                         {
                             if (hit.Rect.HasPoint(mb.Position))
                             {
-                                // 첫 클릭은 구역 선택(하단 정보 전환), 이미 선택된 구역을 한 번 더 클릭하면 객실 내부 상세 UI 오픈
-                                if (_selectedZone == hit.Zone)
+                                                             if (_selectedZone == hit.Zone)
                                     ZoneClicked?.Invoke(hit.Zone);
                                 else
                                     _selectedZone = hit.Zone;
@@ -144,13 +138,11 @@ public sealed partial class InteriorView
         var font = ArtAssets.LoadUiFont();
         var brass = UiStyle.Brass;
 
-        // 단면 뷰포트 배경 + 내부 여백(실기 피드백 A-1: 선택 테두리가 외곽선과 겹치지 않도록 안쪽 패딩 유지)
-        canvas.DrawRect(_viewportRect, new Color(0.06f, 0.05f, 0.09f, 0.94f));
+             canvas.DrawRect(_viewportRect, new Color(0.06f, 0.05f, 0.09f, 0.94f));
         canvas.DrawRect(_viewportRect, new Color(brass.R, brass.G, brass.B, 0.45f), filled: false, width: Mathf.Max(1f, scale));
         var innerClip = _viewportRect.Grow(-6f * scale);
 
-        // Pan 범위 제한 및 각 칸 단면 그리기
-        _orderedCarsScratch.Clear();
+             _orderedCarsScratch.Clear();
         foreach (var entry in sim.OrderedCars())
             _orderedCarsScratch.Add(entry);
 
@@ -201,23 +193,20 @@ public sealed partial class InteriorView
         var interiorTex = ArtAssets.LoadInteriorCar(zone);
         if (interiorTex is not null)
         {
-            // 뷰포트 클리핑에 맞춰 소스 텍스처 영역도 비율 계산해 그린다(Pan/Zoom 시 뷰포트 밖으로 넘치지 않게).
-            Vector2 texSize = interiorTex.GetSize();
+                     Vector2 texSize = interiorTex.GetSize();
             float u0 = (r.Position.X - rect.Position.X) / MathF.Max(1f, rect.Size.X);
             float v0 = (r.Position.Y - rect.Position.Y) / MathF.Max(1f, rect.Size.Y);
             float u1 = (r.End.X - rect.Position.X) / MathF.Max(1f, rect.Size.X);
             float v1 = (r.End.Y - rect.Position.Y) / MathF.Max(1f, rect.Size.Y);
             var srcRect = new Rect2(u0 * texSize.X, v0 * texSize.Y, (u1 - u0) * texSize.X, (v1 - v0) * texSize.Y);
 
-            // 버프가 켜지면 은은하게 따뜻/밝은 발광 틴트를 얹는다.
-            float glowBoost = 1f + MathF.Min(0.22f, buffLvl * 0.14f);
+                     float glowBoost = 1f + MathF.Min(0.22f, buffLvl * 0.14f);
             Color tint = selected
                 ? new Color(MathF.Min(1.15f, glowBoost + 0.06f), MathF.Min(1.12f, glowBoost + 0.04f), MathF.Min(1.06f, glowBoost), 1f)
                 : new Color(glowBoost, glowBoost, glowBoost, 0.96f);
             canvas.DrawTextureRectRegion(interiorTex, r, srcRect, tint);
 
-            // 상단 제목 가독성용 얇은 반투명 헤더 바
-            float headerH = MathF.Min(24f * scale, r.Size.Y);
+                     float headerH = MathF.Min(24f * scale, r.Size.Y);
             canvas.DrawRect(new Rect2(r.Position.X, r.Position.Y, r.Size.X, headerH), new Color(0.06f, 0.05f, 0.10f, 0.72f));
         }
         else

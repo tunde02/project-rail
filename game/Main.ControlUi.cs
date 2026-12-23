@@ -5,9 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Control UI 16개 장면(.tscn) 마운트·시그널 연결·프레임 동기화·해제 담당.
-/// </summary>
 public partial class Main
 {
     private const string OfflineBadgeScenePath = "res://ui/OfflineReportBadge.tscn";
@@ -29,7 +26,6 @@ public partial class Main
     private const string FocusTimerChipScenePath = "res://ui/FocusTimerChip.tscn";
     private const string MiniChatterBubbleScenePath = "res://ui/MiniChatterBubble.tscn";
 
-
     private CanvasLayer? _controlLayer;
     private OfflineReportBadge? _offlineBadge;
     private SoundPanel? _soundPanel;
@@ -49,7 +45,6 @@ public partial class Main
     private EmotionTunerCard? _tunerCard;
     private FocusTimerChip? _focusChip;
     private MiniChatterBubble? _miniChatter;
-
 
     private void SetupControlUi()
     {
@@ -272,8 +267,7 @@ public partial class Main
         SetupRoomDetailOverlay();
         _interior.ZoneClicked += OpenRoomDetail;
 
-        // HudOverlays(배지·DEV)·DialogueBubblePanel·CutscenePanel·HoverTooltipPanel이 확장 탭보다 위에 표시되도록 Z-order 정렬
-        if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
+             if (_hudOverlays is not null) _controlLayer.MoveChild(_hudOverlays, _controlLayer.GetChildCount() - 1);
         if (_focusChip is not null) _controlLayer.MoveChild(_focusChip, _controlLayer.GetChildCount() - 1);
         if (_miniChatter is not null) _controlLayer.MoveChild(_miniChatter, _controlLayer.GetChildCount() - 1);
         if (_bubblePanel is not null) _controlLayer.MoveChild(_bubblePanel, _controlLayer.GetChildCount() - 1);
@@ -283,8 +277,7 @@ public partial class Main
         if (_roomDetailOverlay is not null) _controlLayer.MoveChild(_roomDetailOverlay, _controlLayer.GetChildCount() - 1);
         if (_tooltipPanel is not null) _controlLayer.MoveChild(_tooltipPanel, _controlLayer.GetChildCount() - 1);
 
-        // 전체 Control UI 장면에 Galmuri11 도트 한글 공용 테마 일괄 적용
-        var uiTheme = ArtAssets.LoadUiTheme();
+             var uiTheme = ArtAssets.LoadUiTheme();
         foreach (Node child in _controlLayer.GetChildren())
         {
             if (child is Control ctrl)

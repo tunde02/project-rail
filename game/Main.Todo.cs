@@ -5,12 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 동반자 v2 단위 ①: 간이 메모 팝업·텍스트 입력 포그라운드 전환·우측 도킹 슬롯 상호 배타·스탬프 알림(COMPANION_V2_TECH 5.1·5.2·6.4·7.2절).
-/// - 오버레이 창은 늘 WS_EX_NOACTIVATE라 키 입력을 받지 못한다. 메모 입력칸이 편집 모드에 들어간 동안에만
-///   직전 포그라운드 창을 기억해 두고 이 창을 포그라운드로 올리며, 끝나면 즉시 되돌린다. 확장 스타일·클릭 투과 규칙은 건드리지 않는다.
-/// - 입력 종료 조건 4종: ① Enter/[추가] ② Esc/[닫기]/바깥 클릭 ③ 다른 프로세스 창으로 포그라운드 이탈 ④ 최소화·중간 뷰·컷신 전환.
-/// </summary>
 public partial class Main
 {
     private const string TodoPopupScenePath = "res://ui/TodoPopupPanel.tscn";
@@ -18,8 +12,7 @@ public partial class Main
     private const string DockIdTodo = "todo";
     private const string DockIdQuest = "quest";
     private const string DockIdDialogue = "dialogue";
-    /// <summary>SetForegroundWindow 직후 활성화 메시지가 처리될 때까지 포그라운드 이탈 판정을 미루는 시간.</summary>
-    private const double TextInputForegroundGraceSec = 0.25;
+     private const double TextInputForegroundGraceSec = 0.25;
 
     private TodoPopupPanel? _todoPanel;
     private readonly RightDockArbiter _rightDock = new();
@@ -81,8 +74,7 @@ public partial class Main
             _todoPanel.ContextMenuRequested += ShowViewContextMenu;
             _todoPanel.MiddleClickRequested += CycleViewByMiddleClick;
             _controlLayer.AddChild(_todoPanel);
-            // 말풍선·칩보다 위, 사운드 패널·툴팁보다 아래
-            if (_soundPanel is not null)
+                     if (_soundPanel is not null)
                 _controlLayer.MoveChild(_todoPanel, _soundPanel.GetIndex());
         }
 
@@ -110,8 +102,7 @@ public partial class Main
         TeardownQuestUi();
     }
 
-    /// <summary>UpdateControlUiLayout 끝에서 매번 부른다(일반·외부·확장 뷰). 최소화·중간 뷰·컷신 중에는 HideCompanionUi.</summary>
-    private void UpdateCompanionUi(float dt, Vector2 winVec)
+     private void UpdateCompanionUi(float dt, Vector2 winVec)
     {
         UpdateDevCompanionUi();
         UpdateTextInputGuard();
@@ -124,8 +115,7 @@ public partial class Main
 
     private void HideCompanionUi()
     {
-        // 이탈 조건 ④: 최소화·중간 뷰·컷신 전환
-        if (_isTextInputFocused) ExitTextInputMode("view-change", restoreForeground: true);
+             if (_isTextInputFocused) ExitTextInputMode("view-change", restoreForeground: true);
         _todoPanel?.Close();
         if (_todoPanel is not null) _todoPanel.Visible = false;
         HideQuestPanel();
@@ -179,8 +169,7 @@ public partial class Main
                 _todoPanel.ShowStatus("적을 내용을 입력해 주세요.", now, 2.5);
                 break;
         }
-        // Enter/[추가] 후에도 입력칸에 커서를 유지한다(Esc·닫기·바깥 클릭으로 종료).
-        _todoPanel.KeepEditingAfterSubmit();
+             _todoPanel.KeepEditingAfterSubmit();
         UpdateControlUiLayout(0f);
     }
 
@@ -215,11 +204,7 @@ public partial class Main
             ExitTextInputMode("unedit", restoreForeground: true);
     }
 
-    /// <summary>
-    /// 5.2절 1: 지금 포그라운드 창이 우리 프로세스가 아니면 기억해 두고 이 창을 포그라운드로 올린다.
-    /// SetForegroundWindow가 거부돼도(포그라운드 잠금) 다음 프레임 판정(③)에서 안전하게 입력 모드를 정리한다.
-    /// </summary>
-    private void EnterTextInputMode()
+        private void EnterTextInputMode()
     {
         if (_isTextInputFocused) return;
         if (_todoPanel is not { IsOpen: true } || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium)
@@ -239,11 +224,7 @@ public partial class Main
             GD.Print($"text-input: enter prev=0x{_prevForeground:X} granted={_textInputForegroundGranted} {WindowStyles.Describe(hwnd)}");
     }
 
-    /// <summary>
-    /// 5.2절 3: 입력 모드를 끝내고, 아직 이 창이 포그라운드면 기억해 둔 창(존재·표시 중일 때)으로, 아니면 Z 순서상 다음 창으로 되돌린다.
-    /// 사용자가 이미 다른 앱으로 옮겨 갔으면(③) 포그라운드를 건드리지 않는다.
-    /// </summary>
-    private void ExitTextInputMode(string reason, bool restoreForeground)
+        private void ExitTextInputMode(string reason, bool restoreForeground)
     {
         if (!_isTextInputFocused) return;
         _isTextInputFocused = false;
@@ -262,8 +243,7 @@ public partial class Main
             GD.Print($"text-input: exit reason={reason} restore={restoreForeground} prev=0x{prev:X} fg=0x{WindowStyles.GetForegroundWindow():X}");
     }
 
-    /// <summary>입력 중 매 프레임: 이탈 조건 ③(다른 프로세스로 포그라운드 이탈)·④(뷰 전환)를 확인한다.</summary>
-    private void UpdateTextInputGuard()
+     private void UpdateTextInputGuard()
     {
         if (!_isTextInputFocused) return;
         if (_todoPanel is not { IsOpen: true } || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium)
@@ -272,13 +252,11 @@ public partial class Main
             return;
         }
         if (_clock.Elapsed.TotalSeconds - _textInputEnteredAt < TextInputForegroundGraceSec) return;
-        // 5.2절 2: NativeHandle() 단일 핸들이 아니라 프로세스 기준으로 판정한다(Godot 보조 창 포함).
-        if (!WindowStyles.IsWindowInCurrentProcess(WindowStyles.GetForegroundWindow()))
+             if (!WindowStyles.IsWindowInCurrentProcess(WindowStyles.GetForegroundWindow()))
             ExitTextInputMode("foreground-lost", restoreForeground: false);
     }
 
-    /// <summary>입력 중 키 이벤트 처리. true면 Main의 다른 입력 처리로 넘기지 않는다.</summary>
-    private bool HandleTextInputKey(InputEvent e)
+     private bool HandleTextInputKey(InputEvent e)
     {
         if (!_isTextInputFocused || e is not InputEventKey key) return false;
         // 이탈 조건 ②: Esc. 한글 조합 중 Esc는 IME 조합 취소에 맡긴다.
@@ -290,19 +268,14 @@ public partial class Main
         return true;
     }
 
-    /// <summary>입력 중 메모 팝업 바깥(같은 창 안)을 누르면 입력을 끝낸다(이탈 조건 ②).</summary>
-    private void HandleTextInputOutsideClick(Vector2 layerMouse)
+     private void HandleTextInputOutsideClick(Vector2 layerMouse)
     {
         if (!_isTextInputFocused || _todoPanel is null) return;
         if (!_todoPanel.PanelRect.HasPoint(layerMouse))
             ExitTextInputMode("outside-click", restoreForeground: true);
     }
 
-    /// <summary>
-    /// 6.4절: 우측 도킹 팝업(사운드·메모·대화 말풍선, 단위 ③ 퀘스트 팝업 추가 예정)은 한 번에 하나만 연다.
-    /// 메모를 입력하는 중에는 자동으로 열린 말풍선이 입력을 끊지 않도록 메모가 슬롯을 지킨다.
-    /// </summary>
-    private void ApplyRightDockExclusivity()
+        private void ApplyRightDockExclusivity()
     {
         bool dialogueOpen = _bubble.IsOpen || _bubble.IsCasualOpen;
         if (_isTextInputFocused && dialogueOpen && _rightDock.Owner == DockIdTodo)
@@ -345,8 +318,7 @@ public partial class Main
         bool bubbleShown = _bubblePanel is { Visible: true };
         bool anyDockedPopupOpen = _state is DockState.Docked or DockState.Expanded &&
             (_todoPanel.IsOpen || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));
-        // 일반 뷰는 CompactHud 안의 [메모] 버튼, 확대 외부 뷰는 HudOverlays 좌측 상단 [메모] 버튼을 사용하므로 별도 여는 버튼은 숨긴다.
-        bool showOpenButton = false;
+             bool showOpenButton = false;
         float openAnchorX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
         float openY = _hudRect.Size.X > 1f ? _hudRect.Position.Y : Px(10);
 
@@ -364,16 +336,14 @@ public partial class Main
         }
         else if (_state == DockState.Expanded)
         {
-            // 확대 외부 뷰: 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 좌측 정렬
-            dock = new Rect2(Px(12), Px(40), MathF.Max(Px(200), winVec.X - Px(24)), MathF.Max(Px(80), winVec.Y - Px(48)));
+                     dock = new Rect2(Px(12), Px(40), MathF.Max(Px(200), winVec.X - Px(24)), MathF.Max(Px(80), winVec.Y - Px(48)));
             width = Px(310);
             maxH = MathF.Min(Px(380), winVec.Y - Px(48));
             alignLeft = true;
         }
         else
         {
-            // 일반 뷰(18% 높이): CompactHud 바로 오른쪽에 좌측 정렬
-            float leftX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
+                     float leftX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
             dock = new Rect2(leftX, Px(6), MathF.Max(Px(180), winVec.X - leftX - Px(10)), MathF.Max(Px(80), winVec.Y - Px(12)));
             width = Px(300);
             maxH = winVec.Y - Px(12);
@@ -394,8 +364,7 @@ public partial class Main
             alignLeft: alignLeft);
     }
 
-    /// <summary>우측 도킹 팝업(의뢰·패널 열린 상태 보조) 공용 배치: 여는 버튼 표시 여부와 도킹 영역·폭·최대 높이.</summary>
-    private (bool ShowOpenButton, float OpenRight, Rect2 Dock, float Width, float MaxH) ComputeRightDockLayout(Vector2 winVec, float openRight)
+     private (bool ShowOpenButton, float OpenRight, Rect2 Dock, float Width, float MaxH) ComputeRightDockLayout(Vector2 winVec, float openRight)
     {
         bool panelExpanded = IsPanelExpandedView && _expandedContentRect.Size.X > 1f;
         bool bubbleShown = _bubblePanel is { Visible: true };
@@ -408,8 +377,7 @@ public partial class Main
         float maxH;
         if (panelExpanded)
         {
-            // 확대 5탭 뷰: 종합 패널 오른쪽 바깥에 공간이 충분하면 겹치지 않게 따로 배치하고, 좁은 화면(720p 등)만 안쪽 폴백
-            float rightSpace = winVec.X - _expandedRect.End.X - Px(16);
+                     float rightSpace = winVec.X - _expandedRect.End.X - Px(16);
             if (rightSpace >= Px(240))
             {
                 float x = _expandedRect.End.X + Px(8);
@@ -427,15 +395,13 @@ public partial class Main
         }
         else if (_state == DockState.Expanded)
         {
-            // 확대 외부 뷰: 창 우측 상단에 바짝 붙인다
-            dock = new Rect2(Px(8), Px(10), winVec.X - Px(14), winVec.Y - Px(20));
+                     dock = new Rect2(Px(8), Px(10), winVec.X - Px(14), winVec.Y - Px(20));
             width = Px(310);
             maxH = MathF.Min(Px(380), winVec.Y - Px(20));
         }
         else
         {
-            // 일반 뷰(18% 높이): 높이 winSize.Y - 12dp, 폭 300dp로 자르고 목록은 스크롤
-            dock = new Rect2(Px(8), Px(6), winVec.X - Px(18), winVec.Y - Px(12));
+                     dock = new Rect2(Px(8), Px(6), winVec.X - Px(18), winVec.Y - Px(12));
             width = Px(300);
             maxH = winVec.Y - Px(12);
         }

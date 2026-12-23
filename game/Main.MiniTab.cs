@@ -6,14 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 최소화 뷰(208×64dp) 및 중간 뷰(320×136dp) 공용 위치 해석·드래그·클릭 처리(docs/V1_V2_TECH.md, docs/VIEW_RENDER_STUDY.md 18절).
-/// - 창 위 휠클릭 = 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반). 드래그 중 휠클릭은 무시한다.
-/// - 최소화·중간 뷰 모두 좌클릭 드래그(4dp 문턱)로 옮기고 각자 독립 좌표(CollapsedTabX/Y, MediumViewX/Y)를 저장한다.
-/// - 최소화 뷰 짧게 좌클릭 = 일반 뷰 복귀.
-/// - 중간 뷰 말풍선 알림 클릭 = 컷신은 바로 열어 종료 후 중간 뷰 복귀, 스토리 대화는 일반 뷰로 펼쳐 열기.
-///   중간 뷰 배경 짧게 좌클릭 = 무시(드래그·휠클릭·우클릭만 허용, 2026-11-28 오너 결정 D-V1-1 B).
-/// </summary>
 public partial class Main
 {
     private bool _miniTabPressed;
@@ -24,8 +16,7 @@ public partial class Main
 
     private bool IsCompactDraggableState => _state is DockState.Collapsed or DockState.Medium;
 
-    /// <summary>최소화·중간 뷰의 화면 사각형 계산. 저장 위치가 화면 밖이면 보이는 모니터 안으로 끌어온다(검토 #7·#8).</summary>
-    private Rect2I ResolveCompactWindowRect(
+     private Rect2I ResolveCompactWindowRect(
         Vector2I size, Rect2I primaryUsable, int? x, int? y, Vector2I? monitorSelectSize = null)
     {
         var rects = new List<MiniTabPlacement.IntRect>();
@@ -40,8 +31,7 @@ public partial class Main
         return new Rect2I(r.X, r.Y, r.Width, r.Height);
     }
 
-    /// <summary>휠클릭·메뉴 공통: 최소화 뷰로 바꾼다. 재생 중인 컷신은 완료 처리 없이 닫는다(강제 컷신은 펼칠 때 다시 열린다).</summary>
-    private void CollapseToMiniTab()
+     private void CollapseToMiniTab()
     {
         if (_state == DockState.Collapsed) return;
         if (_cutscene.IsActive)
@@ -54,8 +44,7 @@ public partial class Main
         ApplyState(DockState.Collapsed);
     }
 
-    /// <summary>휠클릭·메뉴 공통: 중간 뷰(320×136dp)로 바꾼다.</summary>
-    private void SwitchToMediumView()
+     private void SwitchToMediumView()
     {
         if (_state == DockState.Medium) return;
         if (_cutscene.IsActive)
@@ -68,8 +57,7 @@ public partial class Main
         ApplyState(DockState.Medium);
     }
 
-    /// <summary>최소화·중간 뷰 공용 입력: 우클릭은 메뉴, 좌클릭은 드래그 이동 또는 클릭 동작.</summary>
-    private void HandleCompactWindowInput(InputEvent e)
+     private void HandleCompactWindowInput(InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
@@ -97,11 +85,7 @@ public partial class Main
         }
     }
 
-    /// <summary>
-    /// 드래그 중이면 창을 커서를 따라 옮긴다. 창 로컬 좌표는 창이 움직이면 바뀌므로 화면 좌표로 계산한다.
-    /// 매 프레임과 마우스 이동 이벤트에서 부른다.
-    /// </summary>
-    private void UpdateMiniTabDrag()
+        private void UpdateMiniTabDrag()
     {
         if (!_miniTabPressed) return;
         if (!IsCompactDraggableState)
@@ -124,8 +108,7 @@ public partial class Main
                 DisplayServer.WindowSetPosition(rect.Position);
         }
 
-        // 떼기 이벤트를 놓친 경우(캡처 해제 등) 드래그를 끝낸다.
-        if ((DisplayServer.MouseGetButtonState() & MouseButtonMask.Left) == 0 && _miniTabDragging)
+             if ((DisplayServer.MouseGetButtonState() & MouseButtonMask.Left) == 0 && _miniTabDragging)
             FinishMiniTabPress(click: false, clickLocalPos: _miniTabPressLocal);
     }
 
@@ -145,19 +128,15 @@ public partial class Main
 
         if (!click) return;
 
-        // 중간 뷰: 말풍선 알림 클릭은 MediumOverlay Control 버튼이 처리하고, 배경 짧은 좌클릭은 무시한다(D-V1-1 B)
-        if (_state == DockState.Medium)
+             if (_state == DockState.Medium)
             return;
 
-        // 최소화 뷰 짧은 좌클릭: 일반 뷰 복귀
-        SwitchToNormalBar();
+             SwitchToNormalBar();
         SyncForcedCutscene();
-        // 단위 ③: 긴급 컷신·대화가 없고 승객 의뢰 알림이 있으면 의뢰 팝업을 바로 연다.
-        if (!_cutscene.IsActive && Story.PendingStoryDialogueCount == 0 && QuestAlertCount > 0) OpenQuestPanel();
+             if (!_cutscene.IsActive && Story.PendingStoryDialogueCount == 0 && QuestAlertCount > 0) OpenQuestPanel();
     }
 
-    /// <summary>중간 뷰 MediumOverlay 말풍선 알림 버튼 클릭 처리(UI-02, 검토 #6).</summary>
-    private void OnMediumAlertBubblePressed()
+     private void OnMediumAlertBubblePressed()
     {
         if (_state != DockState.Medium) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)

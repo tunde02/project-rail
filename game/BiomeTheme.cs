@@ -5,10 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 바이옴별 비주얼(하늘·구름·원경·도시·고가교·정류장·소품·해금 무대) 및 오디오(BGM·ASMR) 단일 정의 표.
-/// EconomyRules의 경제 순수성을 유지하기 위해 표현 데이터는 게임 계층의 본 테이블로 모은다.
-/// </summary>
 public sealed record BiomeTheme(
     string Id,
     string SkySprite,
@@ -70,13 +66,12 @@ public sealed record BiomeTheme(
             : TwilightDefault;
 }
 
-/// <summary>구간(Section)과 바이옴 표현 데이터 연결. 챕터 JSON의 biomeId가 있으면 우선한다.</summary>
 public static class SectionPresentation
 {
     private static readonly string[] DefaultBiomeIds =
     {
-        "twilight_viaduct", // 0구간: 황혼의 구름 고가선
-        "twilight_viaduct", // 1구간 이후: 신규 바이옴 추가 시 ID 교체
+        "twilight_viaduct",
+        "twilight_viaduct",
         "twilight_viaduct",
         "twilight_viaduct",
         "twilight_viaduct",

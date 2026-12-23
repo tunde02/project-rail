@@ -1,6 +1,5 @@
 namespace DesktopRail.Core;
 
-/// <summary>TrainSimulation의 승무원 목록과 구역 단위 배치 규칙(구역 상태는 TrainSimulation과 공유하며, StateMutated 발행은 TrainSimulation이 맡는다).</summary>
 internal sealed class CrewRoster
 {
     private readonly IReadOnlyDictionary<ZoneType, ZoneState> _zones;
@@ -13,20 +12,13 @@ internal sealed class CrewRoster
 
     public IReadOnlyList<CrewMember> Members => _members;
 
-    /// <summary>배치 정산 완료된 사연 승무원 수(무료 첫 승무원 포함, M2).</summary>
-    public int SettledStoryCrewCount => _members.Count(c => c.Kind == CrewKind.Story && c.IsPlacementSettled);
+     public int SettledStoryCrewCount => _members.Count(c => c.Kind == CrewKind.Story && c.IsPlacementSettled);
 
-    /// <summary>다음 사연 승무원 최초 배치 비용(2026-11-28 오너 결정으로 전면 무료 0G).</summary>
-    public double NextStoryCrewPlacementCost => EconomyRules.CrewPlacementCost(SettledStoryCrewCount);
+     public double NextStoryCrewPlacementCost => EconomyRules.CrewPlacementCost(SettledStoryCrewCount);
 
-    /// <summary>스냅샷 복원용: 검증 없이 승무원을 목록에 넣는다.</summary>
-    internal void AddRestored(CrewMember member) => _members.Add(member);
+     internal void AddRestored(CrewMember member) => _members.Add(member);
 
-    /// <summary>
-    /// 승무원을 합류시킨다(중복 ID 차단). assigned는 무료 자동 배치가 성공했는지(성공 시 TryAssign이 coins를 갱신한다).
-    /// 2026-11-28 오너 결정: 승무원 배치는 전면 무료(0G)이며, 합류 시 선호 구역(빈 자리 없으면 추천 구역)에 즉시 자동 배치한다.
-    /// </summary>
-    public bool AddCrew(
+        public bool AddCrew(
         string id,
         string name,
         CrewKind kind,
@@ -56,8 +48,7 @@ internal sealed class CrewRoster
         return true;
     }
 
-    /// <summary>승무원을 지정 구역에 배치(또는 재배치)한다. 최초 배치 시 IsPlacementSettled=true로 고정(M2, L-2). 유료 배치 비용은 coins에서 차감한다.</summary>
-    public CrewAssignResult TryAssign(string crewId, ZoneType zone, ref double coins)
+     public CrewAssignResult TryAssign(string crewId, ZoneType zone, ref double coins)
     {
         var member = _members.FirstOrDefault(c => string.Equals(c.Id, crewId, StringComparison.Ordinal));
         if (member is null) return CrewAssignResult.NotFound;
@@ -85,8 +76,7 @@ internal sealed class CrewRoster
         return CrewAssignResult.Success;
     }
 
-    /// <summary>승무원을 구역에서 내려 대기 상태로 돌린다(IsPlacementSettled 유지, 비용 환불 없음).</summary>
-    public bool Unassign(string crewId)
+     public bool Unassign(string crewId)
     {
         var member = _members.FirstOrDefault(c => string.Equals(c.Id, crewId, StringComparison.Ordinal));
         if (member is null || !member.IsAssigned) return false;
@@ -96,8 +86,7 @@ internal sealed class CrewRoster
         return true;
     }
 
-    /// <summary>GDD 4.4.6 우선순위(기관실 → 여관 → 공방 → 연료실, 승무원 적은 구역)로 추천 구역 반환.</summary>
-    public ZoneType? SuggestZone(CrewKind kind)
+     public ZoneType? SuggestZone(CrewKind kind)
     {
         ZoneType? bestZone = null;
         int bestZoneTotal = int.MaxValue;

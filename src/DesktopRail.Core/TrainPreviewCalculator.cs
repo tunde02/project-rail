@@ -1,6 +1,5 @@
 namespace DesktopRail.Core;
 
-/// <summary>TrainSimulation의 효율 업그레이드·선실 증설 미리보기 계산(읽기 전용, 상태를 바꾸지 않는다).</summary>
 internal static class TrainPreviewCalculator
 {
     internal static UpgradePreview GetUpgradePreview(TrainSimulation sim, ZoneType zone, double zoneBuff = 1.0)

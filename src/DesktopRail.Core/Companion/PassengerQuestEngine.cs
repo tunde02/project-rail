@@ -1,13 +1,5 @@
 namespace DesktopRail.Core.Companion;
 
-/// <summary>
-/// 단편 승객 퀘스트 상태 머신(COMPANION_V2_TECH 6.1·6.2절, D-V2-1 A안). Godot 비의존.
-/// - 역 정차 때 30% 확률로 제안(Offered, 최대 3건, 20분 대기)하고 스폰 뒤 15분 쿨다운을 둔다.
-/// - 수락한 Active 목록은 개수 제한이 없다. 다만 같은 유형의 진행 카운트는 가장 먼저 수락한 1건(선두)에만 쌓인다
-///   (타자·집중 1회로 여러 건이 동시에 끝나 보상이 배수로 터지는 것 차단, #10). 기상 감상은 (유형, 기상)별 선두다.
-/// - 모든 시계는 호출부가 넘기는 배속 미적용 실경과(AppliedWallDeltaSeconds)로만 흐른다. 부재·차고 중에는 호출부가 0을 넘긴다.
-/// - WitnessWeather는 최소화·중간 뷰에서 기한과 감상 누적을 함께 멈춘다(WeatherDirector와 같은 규칙, #28).
-/// </summary>
 public sealed class PassengerQuestEngine
 {
     public const double SpawnChance = 0.30;
@@ -24,8 +16,7 @@ public sealed class PassengerQuestEngine
         public int Target;
         public double RemainingSeconds;
         public double OfferRemainingSeconds;
-        /// <summary>감상 실초의 소수 부분(1초 미만 프레임이 버려지지 않게 모았다가 정수로 넘긴다). 저장하지 않는다.</summary>
-        public double WitnessAccum;
+             public double WitnessAccum;
     }
 
     private readonly List<Instance> _offered = new();
@@ -39,8 +30,7 @@ public sealed class PassengerQuestEngine
     public int OfferedCount => _offered.Count;
     public int ActiveCount => _active.Count;
 
-    /// <summary>제안 + 완료 대기 수(알림 배지용).</summary>
-    public int AlertCount
+     public int AlertCount
     {
         get
         {
@@ -51,10 +41,7 @@ public sealed class PassengerQuestEngine
         }
     }
 
-    /// <summary>
-    /// 저장된 목록을 복원한다. 카탈로그에 없는 퀘스트(데이터 교체로 사라진 id)·유형이 바뀐 항목·알 수 없는 상태는 버린다.
-    /// </summary>
-    public void Restore(
+       public void Restore(
         IReadOnlyList<QuestInstanceSnapshot>? offered,
         IReadOnlyList<QuestInstanceSnapshot>? active,
         double cooldownSec,
@@ -117,15 +104,13 @@ public sealed class PassengerQuestEngine
         q.RemainingSeconds,
         q.OfferRemainingSeconds);
 
-    /// <summary>저장 문자열: JSON과 같은 camelCase(예: focusSession, readyToComplete).</summary>
-    public static string ToSaveName<T>(T value) where T : struct, Enum
+     public static string ToSaveName<T>(T value) where T : struct, Enum
     {
         string name = value.ToString();
         return name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
     }
 
-    /// <summary>제안 목록(제안 순서).</summary>
-    public List<QuestViewItem> BuildOfferedView()
+     public List<QuestViewItem> BuildOfferedView()
     {
         var list = new List<QuestViewItem>(_offered.Count);
         for (int i = 0; i < _offered.Count; i++)
@@ -133,8 +118,7 @@ public sealed class PassengerQuestEngine
         return list;
     }
 
-    /// <summary>진행 목록(수락 순서). 같은 진행 키의 선두가 아닌 Active 항목은 대기 중으로 표시한다.</summary>
-    public List<QuestViewItem> BuildActiveView()
+     public List<QuestViewItem> BuildActiveView()
     {
         var list = new List<QuestViewItem>(_active.Count);
         for (int i = 0; i < _active.Count; i++)
@@ -149,11 +133,7 @@ public sealed class PassengerQuestEngine
     private static QuestViewItem ToView(Instance q, int order, bool queued) => new(
         q.InstanceId, q.Def, q.State, q.Current, q.Target, q.RemainingSeconds, q.OfferRemainingSeconds, order, queued);
 
-    /// <summary>
-    /// 역 정차 때 부른다. 해금 후·쿨다운 0·제안 3건 미만일 때 30% 확률로 현재 구간에 맞는 퀘스트 하나를 제안한다.
-    /// 이미 제안·진행 중인 같은 id는 고르지 않는다. 스폰했으면 true.
-    /// </summary>
-    public bool OnStationArrived(int currentSection, bool companionUnlocked, Random rng)
+        public bool OnStationArrived(int currentSection, bool companionUnlocked, Random rng)
     {
         ArgumentNullException.ThrowIfNull(rng);
         if (!companionUnlocked || CooldownRemainingSeconds > 0.0 || _offered.Count >= MaxOffered) return false;
@@ -178,8 +158,7 @@ public sealed class PassengerQuestEngine
         return true;
     }
 
-    /// <summary>테스트·개발 시드용: 지정 퀘스트를 바로 제안 목록에 넣는다(확률·쿨다운 무시, 3건 상한은 지킨다).</summary>
-    public string? ForceOffer(string questId)
+     public string? ForceOffer(string questId)
     {
         var def = _catalog.FindById(questId);
         if (def is null || _offered.Count >= MaxOffered) return null;
@@ -198,11 +177,7 @@ public sealed class PassengerQuestEngine
     private string NewInstanceId(string questId) =>
         $"{questId}#{DateTime.UtcNow.Ticks:x}{++_seq}";
 
-    /// <summary>
-    /// 시계를 흘린다. wallDeltaSec는 배속 미적용 실경과(부재·차고 중 0).
-    /// 상태가 바뀐 건(만료·목표 달성)이 있으면 true, 이번에 목표를 채운 수는 newlyReadyCount.
-    /// </summary>
-    public bool Tick(double wallDeltaSec, bool isCompactOrMinimized, WeatherKind activeWeather, out int newlyReadyCount)
+        public bool Tick(double wallDeltaSec, bool isCompactOrMinimized, WeatherKind activeWeather, out int newlyReadyCount)
     {
         newlyReadyCount = 0;
         if (!(wallDeltaSec > 0.0) || double.IsInfinity(wallDeltaSec)) return false;
@@ -221,8 +196,7 @@ public sealed class PassengerQuestEngine
             }
         }
 
-        // 감상 누적은 기한 차감 전에 선두를 정해 둔다(같은 프레임에 만료된 선두 뒤 항목이 덤으로 쌓이지 않게).
-        Instance? witnessLead = activeWeather != WeatherKind.Clear && !isCompactOrMinimized
+             Instance? witnessLead = activeWeather != WeatherKind.Clear && !isCompactOrMinimized
             ? FindLead(QuestKind.WitnessWeather, activeWeather)
             : null;
         if (witnessLead is not null)
@@ -255,16 +229,14 @@ public sealed class PassengerQuestEngine
         return changed;
     }
 
-    /// <summary>물리 타자 수를 Keystrokes 선두 1건에만 더한다. 이번에 목표를 채웠으면 true.</summary>
-    public bool RecordKeystrokes(int count)
+     public bool RecordKeystrokes(int count)
     {
         if (count <= 0) return false;
         var lead = FindLead(QuestKind.Keystrokes, null);
         return lead is not null && AddProgress(lead, count, _justReady);
     }
 
-    /// <summary>집중 주행 완료 1회를 FocusSession 선두 1건에만 더한다. 이번에 목표를 채웠으면 true.</summary>
-    public bool RecordFocusCompleted()
+     public bool RecordFocusCompleted()
     {
         var lead = FindLead(QuestKind.FocusSession, null);
         return lead is not null && AddProgress(lead, 1, _justReady);
@@ -281,8 +253,7 @@ public sealed class PassengerQuestEngine
         return true;
     }
 
-    /// <summary>마지막으로 비운 뒤 진행 누적(타자·집중·감상)으로 목표를 채운 인스턴스 id를 꺼낸다.</summary>
-    public List<string> DrainJustReady()
+     public List<string> DrainJustReady()
     {
         var list = new List<string>(_justReady);
         _justReady.Clear();
@@ -292,11 +263,7 @@ public sealed class PassengerQuestEngine
     private static bool IsLeadLimited(QuestKind kind) =>
         kind is QuestKind.Keystrokes or QuestKind.FocusSession or QuestKind.WitnessWeather;
 
-    /// <summary>
-    /// 진행 키의 선두: 수락 순서상 가장 먼저인 Active 항목(완료 대기는 건너뛴다).
-    /// WitnessWeather는 기다리는 기상까지 같아야 같은 키다.
-    /// </summary>
-    private Instance? FindLead(QuestKind kind, WeatherKind? weather)
+        private Instance? FindLead(QuestKind kind, WeatherKind? weather)
     {
         foreach (var q in _active)
         {
@@ -307,8 +274,7 @@ public sealed class PassengerQuestEngine
         return null;
     }
 
-    /// <summary>제안을 수락해 진행 목록 끝에 붙인다(개수 제한 없음, A안). 기한은 수락 시점부터 MaxDuration.</summary>
-    public bool TryAccept(string instanceId)
+     public bool TryAccept(string instanceId)
     {
         int idx = _offered.FindIndex(q => q.InstanceId == instanceId);
         if (idx < 0) return false;
@@ -323,16 +289,13 @@ public sealed class PassengerQuestEngine
         return true;
     }
 
-    /// <summary>제안 거절(무페널티).</summary>
-    public bool TryDecline(string instanceId) =>
+     public bool TryDecline(string instanceId) =>
         _offered.RemoveAll(q => q.InstanceId == instanceId) > 0;
 
-    /// <summary>진행 중 포기(무페널티). 완료 대기 항목도 버릴 수 있다.</summary>
-    public bool TryAbandon(string instanceId) =>
+     public bool TryAbandon(string instanceId) =>
         _active.RemoveAll(q => q.InstanceId == instanceId) > 0;
 
-    /// <summary>이야기를 끝까지 듣고 선택지까지 골랐을 때만 부른다. Active 이야기 퀘스트를 완료 대기로 바꾼다.</summary>
-    public bool TryCompleteListenStory(string instanceId)
+     public bool TryCompleteListenStory(string instanceId)
     {
         var q = _active.Find(x => x.InstanceId == instanceId);
         if (q is null || q.Def.Kind != QuestKind.ListenStory || q.State != QuestState.Active) return false;
@@ -341,18 +304,13 @@ public sealed class PassengerQuestEngine
         return true;
     }
 
-    /// <summary>진행 목록의 항목 정의(이야기 열기 등 UI용).</summary>
-    public QuestViewItem? FindActive(string instanceId)
+     public QuestViewItem? FindActive(string instanceId)
     {
         int idx = _active.FindIndex(x => x.InstanceId == instanceId);
         return idx < 0 ? null : ToView(_active[idx], idx, queued: false);
     }
 
-    /// <summary>
-    /// 완료 처리. 납품 유형은 Active 상태에서 deliverHandler가 자원을 실제로 차감해야 완료된다(부족하면 실패, 상태 유지).
-    /// 그 밖의 유형은 ReadyToComplete여야 한다. 성공하면 목록에서 빼고 Completed 사본을 돌려준다.
-    /// </summary>
-    public bool TryComplete(
+        public bool TryComplete(
         string instanceId,
         Func<QuestKind, PassengerQuestDef, bool> deliverHandler,
         out QuestViewItem? completed,

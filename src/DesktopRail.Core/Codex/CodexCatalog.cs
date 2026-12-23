@@ -2,10 +2,6 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core.Codex;
 
-/// <summary>
-/// 도감 항목 카탈로그 및 StoryEngine 기반 파생 해금·미확인 판정 엔진.
-/// 해금 상태는 별도 영속화하지 않고 StoryEngine 상태에서 매번 결정론적으로 계산한다(6.4절).
-/// </summary>
 public sealed class CodexCatalog
 {
     public static readonly CodexCatalog Empty = new(Array.Empty<CodexChapterData>());

@@ -3,12 +3,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3D 첫 Control 장면: 밤사이(오프라인) 정산 비모달 배지(docs/PHASE3D_TECH.md 4.6절).
-/// - AppliedSeconds >= 300(5분) 이상일 때만 표시, [받기] 클릭 시 자동 수령 후 닫힘.
-/// - 모든 Control은 FocusMode = None(NOACTIVATE 창에서 키보드 포커스를 빼앗지 않음).
-/// - _scale 변경 시 ApplyScale(scale)로 글꼴·여백·테두리를 동적 재계산한다.
-/// </summary>
 public partial class OfflineReportBadge : PanelContainer
 {
     public event Action? ClaimRequested;

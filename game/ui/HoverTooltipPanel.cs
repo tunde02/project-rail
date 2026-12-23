@@ -3,10 +3,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 공통 호버 툴팁 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-07).
-/// PanelContainer 자동 크기 + 창 경계 반전/클램핑 + MouseFilter=Ignore(클릭 방해 0).
-/// </summary>
 public partial class HoverTooltipPanel : Control
 {
     private const float MaxWidthDp = 320f;
@@ -177,8 +173,7 @@ public partial class HoverTooltipPanel : Control
         _box.Size = new Vector2(boxW, 0f);
         float boxH = MathF.Max(sz.Y, _box.GetCombinedMinimumSize().Y);
 
-        // 창 높이가 좁아 툴팁이 밖으로 잘리면 Meta → Live 순으로 축약해 창 안에 맞춘다(교차 검토 3-1).
-        if (boxH > maxBoxH && _metaLabel is { Visible: true })
+             if (boxH > maxBoxH && _metaLabel is { Visible: true })
         {
             _metaLabel.Visible = false;
             _box.ResetSize();

@@ -5,12 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 객실 클릭(외부 열차 칸 · 구역 상세 패널) 시 열리는 별개의 16:9 객실 내부 확대 UI (1차 MVP).
-/// v2 무인 단면 풀컷(res://assets/art/interior/interior_*_v2.png)을 크게 보여 주며,
-/// 구역 전환(탭·◀/▶)·상태 요약·닫기(버튼·Esc·바깥 클릭)만 먼저 검증한다.
-/// 추후 인물·소품 스프라이트 및 호버 하이라이트 상호작용을 이 장면 위에 올린다.
-/// </summary>
 public partial class RoomDetailOverlay : Control
 {
     public event Action? CloseRequested;
@@ -202,9 +196,7 @@ public partial class RoomDetailOverlay : Control
         Position = overlayPos;
         Size = overlaySize;
 
-        // 실제 게임 화면(visibleWorldHeight)만 어둡게 덮어, 일반 뷰/낮은 확장 뷰에서
-        // 바깥 투명 바탕화면 영역에 어두운 사각형이 뜨지 않게 한다.
-        if (_dimRect is not null)
+                  if (_dimRect is not null)
         {
             float clampedH = Mathf.Clamp(visibleWorldHeight, 0f, overlaySize.Y);
             _dimRect.Position = new Vector2(0f, overlaySize.Y - clampedH);
@@ -228,8 +220,7 @@ public partial class RoomDetailOverlay : Control
                 : $"{look.Name}  Lv.{zs.Level} · 선실 {zs.Cabins}";
         }
 
-        // 활성 구역 버튼 강조
-        foreach (var kv in _zoneButtons)
+             foreach (var kv in _zoneButtons)
         {
             bool active = kv.Key == _currentZone;
             var btn = kv.Value;
@@ -271,8 +262,7 @@ public partial class RoomDetailOverlay : Control
             _infoLabel.Text = $"{crewPart}   |   {metricPart}";
         }
 
-        // 카드 크기 계산: 가능한 한 16:9 비율로 시원하게 표시하되 창 밖으로 넘치지 않게 클램프
-        if (_card is not null && _artFrame is not null)
+             if (_card is not null && _artFrame is not null)
         {
             float marginX = 24f * scale;
             float marginY = 18f * scale;

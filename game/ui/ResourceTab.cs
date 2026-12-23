@@ -5,10 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 확장 5탭 '자원 효율' 탭 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-12).
-/// 상단 4그룹 키보드 리듬 버프 카드(스펙트럼 비주얼라이저) + 하단 4×2 자원/운행 효율 카드 + 호버 툴팁 지원.
-/// </summary>
 public partial class ResourceTab : Control
 {
     public event Action? ContextMenuRequested;

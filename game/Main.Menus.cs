@@ -14,31 +14,26 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 트레이·외부 뷰 우클릭 메뉴·디버그 메뉴, 입력 기록.
-/// </summary>
 public partial class Main
 {
     private sealed record AudioSubmenuGroup(PopupMenu Root, PopupMenu Asmr, PopupMenu Bgm, PopupMenu Sfx);
 
     private const int AudioChannelCurrentId = 509;
     private const int AudioChannelMuteId = 510;
-    private const int AudioChannelStepBaseId = 520; // 520 + pct (0..100)
+    private const int AudioChannelStepBaseId = 520;
 
     private PopupMenu? _activePopupMenu;
     private IntPtr _popupOpenedForeground;
     private bool _popupPrevMouseDown;
 
-    // ---- 트레이 & 외부 뷰 우클릭 메뉴 ----
-
+ 
     private void SetupMenus()
     {
         _audioMenuGroups.Clear();
 
         var uiTheme = ArtAssets.LoadUiTheme();
 
-        // 1) 시스템 트레이 메뉴
-        _trayMenu = new PopupMenu { Theme = uiTheme };
+             _trayMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_trayMenu);
         var trayAudio = BuildAudioSubmenu("TrayAudio");
         _trayMenu.AddChild(trayAudio.Root);
@@ -67,8 +62,7 @@ public partial class Main
         AddChild(_tray);
         _tray.Menu = _tray.GetPathTo(_trayMenu);
 
-        // 2) 최소화·중간 뷰 우클릭 메뉴 (일반/확대 뷰와 동일한 4그룹 구조)
-        _miniMenu = new PopupMenu { Name = "MiniTabMenu", Theme = uiTheme };
+             _miniMenu = new PopupMenu { Name = "MiniTabMenu", Theme = uiTheme };
         AddChild(_miniMenu);
         _miniFocusMenu = BuildFocusSubmenu("MiniFocusMenu");
         _miniMenu.AddChild(_miniFocusMenu);
@@ -99,8 +93,7 @@ public partial class Main
         _miniMenu.IdPressed += OnMiniMenu;
         _miniMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
-        // 3) 일반·확대 뷰 우클릭 메뉴 (초심플 4그룹 구조, 뷰 전환 라디오 통일)
-        _viewMenu = new PopupMenu { Theme = uiTheme };
+             _viewMenu = new PopupMenu { Theme = uiTheme };
         AddChild(_viewMenu);
         _focusMenu = BuildFocusSubmenu("ViewFocusMenu");
         _viewMenu.AddChild(_focusMenu);
@@ -133,8 +126,7 @@ public partial class Main
         _viewMenu.IdPressed += OnViewMenu;
         _viewMenu.PopupHide += () => Callable.From(ReleaseStartupFocus).CallDeferred();
 
-        // 피드백 2차: 메뉴 글자도 기존 테마 크기에서 +2pt 키운다
-        var allMenus = new List<PopupMenu?>
+             var allMenus = new List<PopupMenu?>
         {
             _trayMenu, _traySettingsMenu, _trayHeightMenu,
             _miniMenu, _miniSettingsMenu, _miniHeightMenu, _miniFocusMenu, _miniDevMenu,
@@ -152,7 +144,7 @@ public partial class Main
         {
             if (menu is null) continue;
             menu.AddThemeFontSizeOverride("font_size", menuFontPx);
-            menu.SubmenuPopupDelay = 0.05f; // 하위 메뉴 호버 반응 속도 단축(기본 0.3초 -> 0.05초)
+            menu.SubmenuPopupDelay = 0.05f;
         }
     }
 
@@ -244,10 +236,7 @@ public partial class Main
 
     private void ShowMiniTabContextMenu() => ShowContextPopup(_miniMenu);
 
-    /// <summary>
-    /// 비포커스(NOACTIVATE) 오버레이에서 열린 PopupMenu가 다른 앱 전환·메뉴 밖 클릭 시 안 닫히는 Windows 한계를 보완한다.
-    /// </summary>
-    private void UpdateActivePopupDismiss()
+       private void UpdateActivePopupDismiss()
     {
         if (_activePopupMenu is null) return;
         if (!_activePopupMenu.Visible)
@@ -256,8 +245,7 @@ public partial class Main
             return;
         }
 
-        // 1) 다른 외부 앱 창으로 포그라운드가 바뀌면 즉시 닫는다
-        IntPtr fg = WindowStyles.GetForegroundWindow();
+             IntPtr fg = WindowStyles.GetForegroundWindow();
         if (fg != IntPtr.Zero && fg != _popupOpenedForeground && !WindowStyles.IsWindowInCurrentProcess(fg))
         {
             _activePopupMenu.Hide();
@@ -265,8 +253,7 @@ public partial class Main
             return;
         }
 
-        // 2) 마우스 버튼이 새로 눌렸을 때 열린 메뉴(하위 서브메뉴 포함) 바깥이면 닫는다
-        bool mouseDown = WindowStyles.IsAnyMouseButtonDown();
+             bool mouseDown = WindowStyles.IsAnyMouseButtonDown();
         bool justPressed = mouseDown && !_popupPrevMouseDown;
         _popupPrevMouseDown = mouseDown;
         if (justPressed && !IsPointInsideVisiblePopupTree(_activePopupMenu, DisplayServer.MouseGetPosition()))
@@ -782,8 +769,7 @@ public partial class Main
         QueueRedraw();
     }
 
-    // ---- 입력 기록 ----
-
+ 
     private void ToggleInputLog()
     {
         if (_log != null)

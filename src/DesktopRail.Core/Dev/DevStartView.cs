@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace DesktopRail.Core.Dev;
 
-/// <summary>개발용 시작 뷰 옵션(<c>--dev-start-view</c>) 대상.</summary>
 public enum DevStartView
 {
     Normal,
@@ -12,10 +11,6 @@ public enum DevStartView
     Collapsed,
 }
 
-/// <summary>
-/// <c>--dev-start-view=&lt;normal|expanded|medium|collapsed&gt;</c> 인자 파서(Godot 비의존).
-/// Windows cmd.exe(<c>run.cmd</c>)의 '=' 분리(<c>--dev-start-view medium</c>)도 함께 처리한다.
-/// </summary>
 public static class DevStartViewParser
 {
     public const string OptionName = "--dev-start-view";

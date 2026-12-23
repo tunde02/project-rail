@@ -2,10 +2,6 @@ using System.Globalization;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>
-/// 오늘의 타자 수 · 집중 완료 횟수 · 정차 · 운행 거리 추적기(COMPANION_CONTENT_TECH.md 2.2절, 교차 검토 #14).
-/// 로컬 날짜(yyyy-MM-dd)가 바뀌면(앞/뒤 방향 무관) 자동으로 0으로 롤오버한다.
-/// </summary>
 public sealed class DailyStatsTracker
 {
     public string DateKey { get; private set; } = "";
@@ -27,8 +23,7 @@ public sealed class DailyStatsTracker
         !string.IsNullOrWhiteSpace(key)
         && DateOnly.TryParseExact(key.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
-    /// <summary>날짜가 바뀌었으면 롤오버하고 true를 반환한다.</summary>
-    public bool EnsureCurrentDate(DateTimeOffset utcNow)
+     public bool EnsureCurrentDate(DateTimeOffset utcNow)
     {
         string today = FormatDateKey(utcNow);
         if (string.Equals(DateKey, today, StringComparison.Ordinal))

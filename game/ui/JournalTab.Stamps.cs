@@ -7,12 +7,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 일지 탭 안의 [승차권 스탬프 (N/14)] 전용 뷰(COMPANION_V2_TECH 7.2절).
-/// - 스탬프 14종을 모두 보여 주되, 아직 열리지 않은 단위(featureGate)의 스탬프는 "이후 업데이트"로 잠가 표시한다.
-/// - 뷰를 여는 순간의 미확인 스탬프는 NEW로 강조하고 미확인 목록을 비운다(일지 탭 배지에서 빠진다).
-/// - 획득한 스탬프는 오른쪽 상세에서 에피소드 대사를 다시 볼 수 있다. 일지(Story.Journal)에는 넣지 않는다(1.4절 열거형 동결).
-/// </summary>
 public partial class JournalTab
 {
     private Button? _stampsBtn;
@@ -32,17 +26,14 @@ public partial class JournalTab
     private readonly HashSet<string> _newStampIds = new(StringComparer.Ordinal);
     private string _lastStampsSignature = "";
 
-    /// <summary>스탬프 뷰를 보고 있는지(개발 캡처·스모크 확인용).</summary>
-    public bool IsStampViewOpen => Visible && _stampMode;
+     public bool IsStampViewOpen => Visible && _stampMode;
 
-    /// <summary>스탬프 뷰를 코드로 연다(개발 캡처·기록 하위 탭용).</summary>
-    public void OpenStampView()
+     public void OpenStampView()
     {
         if (!_stampMode) ToggleStampMode();
     }
 
-    /// <summary>스탬프 뷰를 닫고 일지 목록으로 돌아간다(기록 하위 탭용).</summary>
-    public void CloseStampView()
+     public void CloseStampView()
     {
         if (_stampMode) ToggleStampMode();
     }
@@ -62,8 +53,7 @@ public partial class JournalTab
             _stampsBtn.Pressed += ToggleStampMode;
             _stampsBtn.GuiInput += OnPassthroughGuiInput;
         }
-        // 필터 버튼을 누르면 대사 목록으로 돌아간다.
-        for (int i = 0; i < _filterBtns.Length; i++)
+             for (int i = 0; i < _filterBtns.Length; i++)
         {
             if (_filterBtns[i] is { } btn)
                 btn.Pressed += LeaveStampMode;
@@ -147,8 +137,7 @@ public partial class JournalTab
         _lastStampsSignature = "";
     }
 
-    /// <summary>요약 줄의 스탬프 버튼을 갱신하고, 스탬프 뷰면 본문을 대신 그린다. 스탬프 뷰를 그렸으면 true.</summary>
-    private bool UpdateStampsView(GameSession session)
+     private bool UpdateStampsView(GameSession session)
     {
         var catalog = session.Milestones;
         var unlocked = session.CompanionSettings.UnlockedMilestones;
@@ -164,8 +153,7 @@ public partial class JournalTab
         if (_stampsPanel is not null) _stampsPanel.Visible = show;
         if (!show) return false;
 
-        // 보고 있는 동안 새로 받은 스탬프도 NEW로 남기고 미확인 목록에서는 뺀다(일지 탭 배지 합산 해제).
-        if (unseen > 0)
+             if (unseen > 0)
         {
             foreach (string id in session.CompanionSettings.UnseenMilestoneIds)
                 _newStampIds.Add(id);
@@ -221,8 +209,7 @@ public partial class JournalTab
         vbox.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * _scale)));
         cell.AddChild(vbox);
 
-        // 스탬프 도장 인장(Stamp Seal) 비주얼: 획득 시 황동 이중 원 + 잉크 도장, 미획득 시 빈 도장 틀
-        float sealPx = Mathf.Round(38f * _scale);
+             float sealPx = Mathf.Round(38f * _scale);
         var seal = new Control
         {
             CustomMinimumSize = new Vector2(sealPx, sealPx),
@@ -253,8 +240,7 @@ public partial class JournalTab
             else if (capGate)
             {
                 seal.DrawCircle(c, r, new Color(0.08f, 0.07f, 0.12f, 0.75f));
-                // 점선 느낌의 8조각 아크로 빈 도장 자리를 표현한다.
-                Color rim = new(UiStyle.BrassDim.R, UiStyle.BrassDim.G, UiStyle.BrassDim.B, 0.65f);
+                             Color rim = new(UiStyle.BrassDim.R, UiStyle.BrassDim.G, UiStyle.BrassDim.B, 0.65f);
                 for (int k = 0; k < 8; k++)
                 {
                     float a0 = k * (Mathf.Tau / 8f) + 0.08f;
@@ -337,8 +323,7 @@ public partial class JournalTab
         if (got)
         {
             AddDetailLabel($"{date} 획득", 9f, UiStyle.SuccessMint);
-            // 「기쁨」 해금 전에는 무표정 말투판(episodeBeforeJoy)이 있으면 그것을 보여 준다.
-            foreach (var line in def.EpisodeFor(joyUnlocked))
+                     foreach (var line in def.EpisodeFor(joyUnlocked))
             {
                 string speaker = UiStyle.FormatSpeakerName(line);
                 AddDetailLabel($"{speaker}: {line.Text}", 9.5f, UiStyle.TextPrimary);

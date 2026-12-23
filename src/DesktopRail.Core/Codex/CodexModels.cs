@@ -1,13 +1,11 @@
 namespace DesktopRail.Core.Codex;
 
-/// <summary>도감 항목 분류.</summary>
 public enum CodexCategory
 {
     Material,
     Artifact,
 }
 
-/// <summary>도감 항목의 파생 해금 조건 타입.</summary>
 public enum CodexUnlockConditionType
 {
     HasMaterial,
@@ -18,7 +16,6 @@ public enum CodexUnlockConditionType
     UnlockedEmotion,
 }
 
-/// <summary>도감 항목 해금 조건 정의(JSON).</summary>
 public sealed record CodexUnlockCondition
 {
     public CodexUnlockConditionType Type { get; init; }
@@ -26,7 +23,6 @@ public sealed record CodexUnlockCondition
     public int? StepIndex { get; init; }
 }
 
-/// <summary>도감 단일 항목 정의(JSON).</summary>
 public sealed record CodexEntryDef
 {
     public string Id { get; init; } = "";
@@ -43,7 +39,6 @@ public sealed record CodexEntryDef
     public string GirlNote { get; init; } = "";
 }
 
-/// <summary>한 구간(챕터)의 도감 데이터 루트(JSON).</summary>
 public sealed record CodexChapterData
 {
     public int SchemaVersion { get; init; } = 1;

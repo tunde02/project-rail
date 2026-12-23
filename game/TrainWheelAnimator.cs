@@ -4,16 +4,11 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 외부 주행 뷰의 도트 열차 스프라이트 위에 물리 속도(_scroll)와 동기화된
-/// 바퀴 스포크 회전 및 기관차 사이드로드/피스톤 왕복 애니메이션을 덧그린다.
-/// </summary>
 internal static class TrainWheelAnimator
 {
     private readonly record struct WheelSpec(float U, float V, float RadiusRatio);
 
-    // 각 차량 PNG(car_*.png)의 실측 바퀴 중심(u, v)과 높이 대비 반지름 비율
-    private static readonly WheelSpec[] EngineDriveWheels =
+     private static readonly WheelSpec[] EngineDriveWheels =
     {
         new(0.3042f, 0.858f, 0.135f),
         new(0.4743f, 0.858f, 0.135f),
@@ -63,10 +58,7 @@ internal static class TrainWheelAnimator
     private static readonly Color BogieBeam = new(0.36f, 0.28f, 0.24f, 1.0f);
     private static readonly Color BogieBox = new(0.45f, 0.34f, 0.26f, 1.0f);
 
-    /// <summary>
-    /// 선로 이동 거리(px)와 바퀴 반지름(px)에서 미끄러짐 없는 회전각(rad)을 계산한다.
-    /// </summary>
-    public static float ComputeWheelAngle(double scrollPx, float radiusPx)
+       public static float ComputeWheelAngle(double scrollPx, float radiusPx)
     {
         double r = Math.Max(1.0, radiusPx);
         double turns = (scrollPx / r) % (Math.PI * 2.0);
@@ -97,8 +89,7 @@ internal static class TrainWheelAnimator
         float w = destRect.Size.X;
         float h = destRect.Size.Y;
 
-        // 1) 정적 사이드로드 노출 구간(두 구동륜 사이 좁은 틈 + 둘째 구동륜~크로스헤드 사이)을 섀시 색으로 덮어 이중 로드 방지
-        float driveR = EngineDriveWheels[0].RadiusRatio * h;
+             float driveR = EngineDriveWheels[0].RadiusRatio * h;
         Vector2 c0 = ToCenter(destRect, EngineDriveWheels[0]);
         Vector2 c1 = ToCenter(destRect, EngineDriveWheels[1]);
 
@@ -112,13 +103,11 @@ internal static class TrainWheelAnimator
         if (crossheadBaseX > rightPatchX)
             canvas.DrawRect(new Rect2(rightPatchX, c1.Y - driveR * 0.08f, crossheadBaseX - rightPatchX, driveR * 0.78f), ChassisPatch * tint);
 
-        // 2) 큰 구동륜 2개: 원본 외곽 림을 유지하고 내부 스포크 영역만 회전 렌더링
-        float driveAngle = ComputeWheelAngle(scrollPx, driveR);
+             float driveAngle = ComputeWheelAngle(scrollPx, driveR);
         DrawSpokedWheel(canvas, c0, driveR, driveAngle, spokePairs: 4, scale, tint, isDriveWheel: true);
         DrawSpokedWheel(canvas, c1, driveR, driveAngle, spokePairs: 4, scale, tint, isDriveWheel: true);
 
-        // 3) 작은 앞바퀴 2개: 반지름에 비례해 더 빠르게 회전
-        float leadR = EngineLeadWheels[0].RadiusRatio * h;
+             float leadR = EngineLeadWheels[0].RadiusRatio * h;
         float leadAngle = ComputeWheelAngle(scrollPx, leadR);
         for (int i = 0; i < EngineLeadWheels.Length; i++)
         {
@@ -126,14 +115,12 @@ internal static class TrainWheelAnimator
             DrawSpokedWheel(canvas, lc, leadR, leadAngle, spokePairs: 2, scale, tint, isDriveWheel: false);
         }
 
-        // 4) 크랭크핀 + 사이드 로드(두 구동륜 연결) + 메인 커넥팅 로드(크로스헤드 왕복)
-        float crankR = driveR * 0.50f;
+             float crankR = driveR * 0.50f;
         var crankOffset = new Vector2(Mathf.Cos(driveAngle) * crankR, Mathf.Sin(driveAngle) * crankR);
         Vector2 pin0 = c0 + crankOffset;
         Vector2 pin1 = c1 + crankOffset;
 
-        // 크로스헤드(피스톤 연결점): 크랭크 수평 위상에 맞춰 가이드 안에서 앞뒤로 왕복
-        float pistonStroke = crankR * 0.55f;
+             float pistonStroke = crankR * 0.55f;
         var crosshead = new Vector2(
             destRect.Position.X + w * 0.630f + Mathf.Cos(driveAngle) * pistonStroke,
             c1.Y - driveR * 0.04f);
@@ -142,21 +129,17 @@ internal static class TrainWheelAnimator
         float rodOuterW = Mathf.Max(2.2f, 2.8f * scale);
         float rodInnerW = Mathf.Max(1.0f, 1.3f * scale);
 
-        // 피스톤 수평 로드(크로스헤드 → 실린더)
-        canvas.DrawLine(crosshead, cylinderEntry, RodOutline * tint, rodOuterW);
+             canvas.DrawLine(crosshead, cylinderEntry, RodOutline * tint, rodOuterW);
         canvas.DrawLine(crosshead, cylinderEntry, RodSteel * tint, rodInnerW);
 
-        // 메인 커넥팅 로드(둘째 구동륜 핀 → 크로스헤드)
-        canvas.DrawLine(pin1, crosshead, RodOutline * tint, rodOuterW);
+             canvas.DrawLine(pin1, crosshead, RodOutline * tint, rodOuterW);
         canvas.DrawLine(pin1, crosshead, RodSteel * tint, rodInnerW);
 
-        // 사이드 로드(첫째 구동륜 핀 ↔ 둘째 구동륜 핀)
-        canvas.DrawLine(pin0, pin1, RodOutline * tint, rodOuterW + 0.6f * scale);
+             canvas.DrawLine(pin0, pin1, RodOutline * tint, rodOuterW + 0.6f * scale);
         canvas.DrawLine(pin0, pin1, RodSteel * tint, rodInnerW + 0.3f * scale);
         canvas.DrawLine(pin0, pin1, RodHighlight * tint, Mathf.Max(0.7f, 0.75f * scale));
 
-        // 크랭크핀 & 크로스헤드 볼트
-        float pinR = Mathf.Max(1.5f, 1.9f * scale);
+             float pinR = Mathf.Max(1.5f, 1.9f * scale);
         DrawPin(canvas, pin0, pinR, tint);
         DrawPin(canvas, pin1, pinR, tint);
         DrawPin(canvas, crosshead, Mathf.Max(1.2f, 1.5f * scale), tint);
@@ -168,16 +151,14 @@ internal static class TrainWheelAnimator
         float wheelR = specs[0].RadiusRatio * h;
         float angle = ComputeWheelAngle(scrollPx, wheelR);
 
-        // 1) 4개 바퀴 내부 회전 스포크
-        Span<Vector2> centers = stackalloc Vector2[4];
+             Span<Vector2> centers = stackalloc Vector2[4];
         for (int i = 0; i < specs.Length; i++)
         {
             centers[i] = ToCenter(destRect, specs[i]);
             DrawSpokedWheel(canvas, centers[i], wheelR, angle, spokePairs: 3, scale, tint, isDriveWheel: false);
         }
 
-        // 2) 대차 프레임(수평 빔 + 축상자)을 바퀴 위에 복원해 바퀴가 대차 뒤에서 돌아가는 입체감 유지
-        float beamH = Mathf.Max(1.8f, wheelR * 0.30f);
+             float beamH = Mathf.Max(1.8f, wheelR * 0.30f);
         float boxSize = Mathf.Max(3.2f, wheelR * 0.56f);
         float border = Mathf.Max(0.8f, 0.9f * scale);
 
@@ -186,14 +167,12 @@ internal static class TrainWheelAnimator
             Vector2 left = centers[pair * 2];
             Vector2 right = centers[pair * 2 + 1];
 
-            // 수평 대차 빔(바퀴 중심 약간 위쪽을 가로지름)
-            float beamY = left.Y - wheelR * 0.26f;
+                     float beamY = left.Y - wheelR * 0.26f;
             var beamRect = new Rect2(left.X - boxSize * 0.45f, beamY - beamH * 0.5f, (right.X - left.X) + boxSize * 0.90f, beamH);
             canvas.DrawRect(beamRect.Grow(border), BogieOutline * tint);
             canvas.DrawRect(beamRect, BogieBeam * tint);
 
-            // 양쪽 축상자(axle box)
-            DrawAxleBox(canvas, left, boxSize, border, tint);
+                     DrawAxleBox(canvas, left, boxSize, border, tint);
             DrawAxleBox(canvas, right, boxSize, border, tint);
         }
     }
@@ -204,8 +183,7 @@ internal static class TrainWheelAnimator
         if (innerR < 1.5f)
             return;
 
-        // 원본 외곽 림을 보존한 채 내부 스포크 영역만 어둡게 덮는다.
-        canvas.DrawCircle(center, innerR, WheelVoid * tint);
+             canvas.DrawCircle(center, innerR, WheelVoid * tint);
 
         float spokeW = Mathf.Max(0.9f, (isDriveWheel ? 1.35f : 1.05f) * scale);
         Color spokeCol = (isDriveWheel ? SpokeBrass : SpokeCar) * tint;
@@ -218,11 +196,9 @@ internal static class TrainWheelAnimator
             canvas.DrawLine(center - dir, center + dir, spokeCol, spokeW);
         }
 
-        // 안쪽 림 윤곽 링(도트 질감 보강)
-        canvas.DrawArc(center, innerR - 0.4f * scale, 0f, Mathf.Tau, isDriveWheel ? 16 : 12, SpokeRim * tint, Mathf.Max(0.8f, 0.9f * scale));
+             canvas.DrawArc(center, innerR - 0.4f * scale, 0f, Mathf.Tau, isDriveWheel ? 16 : 12, SpokeRim * tint, Mathf.Max(0.8f, 0.9f * scale));
 
-        // 중앙 허브
-        float hubR = Mathf.Max(1.3f, radius * (isDriveWheel ? 0.24f : 0.22f));
+             float hubR = Mathf.Max(1.3f, radius * (isDriveWheel ? 0.24f : 0.22f));
         canvas.DrawCircle(center, hubR + 0.6f * scale, HubDark * tint);
         canvas.DrawCircle(center, hubR, HubBrass * tint);
         canvas.DrawCircle(center, hubR * 0.42f, HubDark * tint);

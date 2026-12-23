@@ -2,10 +2,6 @@ using System.Text.Json;
 
 namespace DesktopRail.Core.Story;
 
-/// <summary>
-/// 외부 스토리 JSON 로더 및 무결성 검증기(Godot 비의존).
-/// EconomyRules 단일 권위 출처 교차 검증(M1, M-3), null 필드 방어(L-6), 스키마 정규화(L7), 사연·전조 일정 충돌 검사(L8)를 수행한다.
-/// </summary>
 public static class StoryScriptLoader
 {
     public static readonly IReadOnlySet<string> AllowedSpeakers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -70,8 +66,7 @@ public static class StoryScriptLoader
         if (!validSection)
             errors.Add($"section {data.Section} is out of range (0..{EconomyRules.SectionDistances.Length - 1}).");
 
-        // 1. CrewDefs 검증 (L-6 null 방어)
-        var crewIds = new HashSet<string>(StringComparer.Ordinal);
+             var crewIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var crew in data.CrewDefs ?? new())
         {
             if (crew is null)
@@ -88,8 +83,7 @@ public static class StoryScriptLoader
                 errors.Add($"crewDef '{crew.Id}' has empty name.");
         }
 
-        // 2. PassengerStories 검증 + 지급 재료 수집 + 일정 겹침·EconomyRules 정합 검사(M-3, L8)
-        var storyMap = new Dictionary<string, PassengerStoryDef>(StringComparer.Ordinal);
+             var storyMap = new Dictionary<string, PassengerStoryDef>(StringComparer.Ordinal);
         var grantedMaterials = new HashSet<string>(StringComparer.Ordinal);
         int maxSectionStops = validSection ? EconomyRules.RequiredSectionStops(data.Section) : int.MaxValue;
 
@@ -148,8 +142,7 @@ public static class StoryScriptLoader
                 errors.Add($"passengerStory schedule overlap: '{curr.Id}' (stops {curr.StartAtSectionStop}..{currEnd}) overlaps '{next.Id}' (starts at {next.StartAtSectionStop}).");
         }
 
-        // M-3: EconomyRules 단일 권위 일정 정합 교차 검증
-        if (validateEconomySchedule && validSection)
+             if (validateEconomySchedule && validSection)
         {
             int expectedStoryCount = EconomyRules.SectionCoreStoryCounts[data.Section];
             int expectedStoryLen = EconomyRules.SectionStoryLengths[data.Section];
@@ -181,8 +174,7 @@ public static class StoryScriptLoader
             }
         }
 
-        // 3. Events 검증 + 전조/사연 충돌 및 승무원 합류 이벤트 검사(M-3, L-6, L8, PHASE3E_TECH 3.3절)
-        var eventMap = new Dictionary<string, StoryEventDef>(StringComparer.Ordinal);
+             var eventMap = new Dictionary<string, StoryEventDef>(StringComparer.Ordinal);
         bool hasCrewJoinEvent = false;
         var allEventIds = (data.Events ?? new())
             .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id))
@@ -209,8 +201,7 @@ public static class StoryScriptLoader
             ValidateLines(ev.Lines, $"event '{ev.Id}'", errors);
             ValidateEffects(ev.Effects, crewIds, grantedMaterials, $"event '{ev.Id}'", errors);
 
-            // 15.1절: 컷신·튜토리얼은 화면 표시가 정해진 스토리 채널이므로 일상 대화 등급을 허용하지 않는다
-            if (ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial && ev.Presentation == DialoguePresentation.Ambient)
+                     if (ev.Kind is NarrativeKind.Cutscene or NarrativeKind.Tutorial && ev.Presentation == DialoguePresentation.Ambient)
                 errors.Add($"event '{ev.Id}' kind {ev.Kind} must not use presentation 'ambient'.");
 
             if (ev.Trigger is null)
@@ -225,8 +216,7 @@ public static class StoryScriptLoader
             if (ev.Effects?.Any(e => e?.Type == StoryEffectType.AddCrew) == true)
                 hasCrewJoinEvent = true;
 
-            // 3.3절: 사연 확인 기준 트리거는 실제 정차 번호가 확인 시점에 따라 달라지므로 정차 번호 충돌 검사 대신 참조·간격만 검사한다
-            bool isStoryConfirmTrigger = !string.IsNullOrWhiteSpace(ev.Trigger.AfterStoryConfirmed);
+                     bool isStoryConfirmTrigger = !string.IsNullOrWhiteSpace(ev.Trigger.AfterStoryConfirmed);
             bool isEventConfirmTrigger = !string.IsNullOrWhiteSpace(ev.Trigger.AfterEventConfirmed);
             if (isStoryConfirmTrigger && isEventConfirmTrigger)
                 errors.Add($"event '{ev.Id}' must not set both afterStoryConfirmed and afterEventConfirmed.");
@@ -260,8 +250,7 @@ public static class StoryScriptLoader
             errors.Add($"chapter '{data.ChapterId}' has no crew join event (an event with an addCrew effect).");
         }
 
-        // 4. Emotion 검증 + EconomyRules 교차 검증(M1, L-6, L7)
-        if (data.Emotion is { } emo)
+             if (data.Emotion is { } emo)
         {
             if (string.IsNullOrWhiteSpace(emo.Id))
                 errors.Add("emotion.id must not be empty.");
@@ -310,8 +299,7 @@ public static class StoryScriptLoader
                 errors.Add($"emotion.rewardCrewId '{emo.RewardCrewId}' does not exist in crewDefs.");
         }
 
-        // 5. AmbientPools 검증 (L-6 null 방어)
-        var poolIds = new HashSet<string>(StringComparer.Ordinal);
+             var poolIds = new HashSet<string>(StringComparer.Ordinal);
         int stationCount = validSection ? EconomyRules.SectionStationCounts[data.Section] : 0;
         foreach (var pool in data.AmbientPools ?? new())
         {

@@ -6,10 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 확장 5탭 '일지' 탭 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-10).
-/// 필터 4종·[모두 읽음]·네이티브 ScrollContainer 목록·선택 대사 전문·컷신 다시 보기를 제공한다.
-/// </summary>
 public partial class JournalTab : Control
 {
     public enum JournalFilter { All, Unread, Stories, CutscenesAndForeshadow }

@@ -13,24 +13,13 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3B-2 루트 노드(docs/PHASE3B2_TECH.md 3·11·12·14절).
-/// - GameSession 파사드 + story_ch0.json / codex_ch0.json 로드. 스토리 대화는 알림만 띄우고 정차를 늘리지 않는다(PHASE3E_TECH 3.1절).
-/// - 일반 뷰(NormalBar, 18%): 불투명 + 창 전체 클릭 수신. 창 위 휠클릭 = 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, V1_V2_TECH).
-/// - 외부 주행 뷰(ExteriorView, 40~60% 공용): 불투명 유지, 좌상단 호버 [◀ 패널] 버튼, 우클릭 뷰 메뉴로 전환.
-/// - 확장 5탭(구역 상세 | 일지 | 승무원 | 자원 효율 | 도감): 40~60% 공용 높이(기본 45%) + 하단 HUD 숨김. 패널 밖 여백도 클릭을 받는다(2026-11-27, 클릭 투과는 최소화 뷰 미니 탭 바깥에만).
-/// - 최소화 뷰(접힘 미니 탭, 208×64dp): 좌측 4구역 스펙트럼 + 우측 다음 역 진행 막대·자원 현황. 드래그 이동(위치 저장), 좌클릭 일반 뷰, 휠클릭 중간 뷰.
-/// - 중간 뷰(Medium, 480×160dp): 기관차 앞부분 중심 + 정류장 역명판 전체 표시 + 기차 앞쪽 여백 말풍선 사연 알림. 드래그 이동(위치 저장), 배경 좌클릭 무시(오너 결정 D-V1-1 B), 휠클릭 일반 뷰.
-/// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class Main : Node2D
 {
     private enum DockState { Collapsed, Medium, Docked, Expanded }
     private enum ActiveView { NormalBar, ExteriorView, InteriorView, JournalView, CrewView, ResourceView, CodexView }
 
-    // PopupMenu.AddSeparator / AddSubmenuNodeItem 기본 자동 ID(0..20)와 충돌을 원천 차단하기 위해
-    // 메뉴 ID를 100/200/300번대 고유 대역으로 분리한다(오너 실기 피드백 1차 #1).
-    private enum TrayMenuId
+      private enum TrayMenuId
     {
         ViewNormal = 101,
         ViewExpanded,
@@ -171,7 +160,7 @@ public partial class Main : Node2D
     private bool _panelOpenedFromExterior;
     private ViewSnapshot? _preCutsceneState;
     private static readonly int[] ExteriorHeightOptions = { 40, 45, 50, 55, 60 };
-    private int _exteriorHeightPercent = 45; // 확장 창 높이(패널 5탭·외부 주행 뷰 공용, 기본 45%, 5% 간격)
+    private int _exteriorHeightPercent = 45;
     private bool _hideHudInExterior;
     private bool _alwaysOnTop = true;
     private float _scale = 1f;
@@ -185,8 +174,7 @@ public partial class Main : Node2D
     private bool _collapsedHovered;
     private bool _mediumHovered;
 
-    // UI 히트 영역(창 로컬 좌표)
-    private Rect2 _hudRect;
+     private Rect2 _hudRect;
     private Rect2 _mediumRect;
     private Rect2 _expandedRect;
     private Rect2 _expandedContentRect;
@@ -194,8 +182,7 @@ public partial class Main : Node2D
     private Rect2 _exteriorTalkBtnRect;
     private Rect2 _exteriorMemoBtnRect;
     private Rect2 _sceneBadgeRect;
-    /// <summary>15.2절: 확인 대기 스토리 대화 알림 배지(일반 뷰·확장 패널·외부 주행 뷰 공통).</summary>
-    private Rect2 _dialogueBadgeRect;
+     private Rect2 _dialogueBadgeRect;
     private Rect2 _journalBadgeRect;
     private Rect2 _devBtnRect;
     private bool _clickThrough;
@@ -243,11 +230,7 @@ public partial class Main : Node2D
         ActiveView.InteriorView or ActiveView.JournalView or ActiveView.CrewView
         or ActiveView.ResourceView or ActiveView.CodexView;
 
-    /// <summary>
-    /// M-D / 12.1절 / PHASE3D_TECH 4.1절: 자동 저장 안전 모드 판정.
-    /// --no-save 격리 모드, 대본 로드 실패(장 0개), 미래 스키마 읽기 전용 모드에서는 디스크에 쓰지 않는다.
-    /// </summary>
-    public bool CanAutoSave => CanSaveRepositoryWrite(_session);
+        public bool CanAutoSave => CanSaveRepositoryWrite(_session);
 
     public override void _Process(double delta)
     {
@@ -267,12 +250,9 @@ public partial class Main : Node2D
             _buffs[KeyGroup.Workshop].Multiplier(now),
         };
 
-        // H1 프레임 처리 계약: (1) 시스템 이벤트 드레인 → (2) 벽시계 30초/잠금 60분 오프라인 판정 → (3) 5초 상한 실시간 Tick
-        DateTimeOffset utcNow = DateTimeOffset.UtcNow;
+             DateTimeOffset utcNow = DateTimeOffset.UtcNow;
         _session.RecordDailyKeystrokes(totalStrokes, utcNow);
-        // 단위 ②: 프레임 가드를 먼저 돌려 이번 프레임의 배속 미적용 실경과(AppliedWallDeltaSeconds)를 얻은 뒤
-        // 집중 타이머 95% 검증·게임 내 시각·하늘 계산이 같은 값을 쓴다(차고·부재·오프라인 정산 프레임은 0).
-        bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
+                  bool hadReportableOffline = Sim.HasPendingOfflineRewards && Sim.PendingOfflineSeconds >= EconomyRules.OfflineReportMinSeconds;
         double prevPendingOfflineSec = Sim.PendingOfflineSeconds;
 
         var sysEvents = _listener?.DrainSystemEvents();
@@ -285,10 +265,7 @@ public partial class Main : Node2D
             systemEvents: sysEvents,
             autoClaimBelowReportThreshold: true);
 
-        // M-C: WM_QUERYENDSESSION/WM_ENDSESSION 수신 시 차고 진입을 유지한다.
-        // Phase 3D에서 DesktopListener.OnSessionEndingSync + SaveService 동기 저장 핸드셰이크를 연결하며,
-        // 다른 앱이 종료를 취소하면 WM_ENDSESSION(wParam=FALSE) → SessionEndingCancelled로 차고에서 자동 복귀한다.
-        if (frameOutcome.SessionEndingRequested && _devDiag)
+                       if (frameOutcome.SessionEndingRequested && _devDiag)
             GD.Print("session ending: entered garage and awaiting OS shutdown or cancel");
 
         if (frameOutcome.SettledOffline)
@@ -299,8 +276,7 @@ public partial class Main : Node2D
                          $"gears={frameOutcome.Settlement.GearsProduced:0.0} autoClaimed={frameOutcome.AutoClaimedOffline}");
             }
 
-            // L-B: 이전 미수령 밤사이 정산(5분 이상)이 새 짧은 정산에 의해 자동 수령된 경우 토스트 안내
-            if (hadReportableOffline && frameOutcome.AutoClaimedOffline && !Sim.HasPendingOfflineRewards)
+                     if (hadReportableOffline && frameOutcome.AutoClaimedOffline && !Sim.HasPendingOfflineRewards)
             {
                 ShowStatusToast($"이전 밤사이 정산({UiStyle.FormatElapsed(prevPendingOfflineSec)})을 자동 수령했습니다.", now);
             }
@@ -331,8 +307,7 @@ public partial class Main : Node2D
             isCompanionUnlocked: _devWeatherForced || _session.IsCompanionUnlocked,
             isAway: _session.IsAway,
             isInGarage: _session.IsInGarage,
-            // 중간 뷰도 날씨를 그리므로 이미 온 날씨의 타이머·페이드는 흐르게 하고(멈추면 반투명인 채 고정된다), 새 날씨 시작만 막는다.
-            isCompactOrMinimized: _state is DockState.Collapsed
+                     isCompactOrMinimized: _state is DockState.Collapsed
                 || (_state is DockState.Medium && _weatherDirector.ActiveKind == DesktopRail.Core.Companion.WeatherKind.Clear),
             isCutsceneActive: _cutscene.IsActive,
             isAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
@@ -340,24 +315,20 @@ public partial class Main : Node2D
             rng: _rng);
         if (weatherStarted && _session.CompanionSettings.AutonomousChatterEnabled)
             _ambientChatterScheduler.RequestTrigger("weather_start");
-        // 조율 기상 남은 시간을 세션 저장 상태에 맞춘다(dirty 미발행, 60초 주기 저장이 담당).
-        _session.SyncTunedWeather(_weatherDirector.TunedKindForSave, _weatherDirector.ActiveRemainingSeconds);
-        // 단위 ③: 승객 의뢰 타이머도 비배속 실경과로만 흐른다(감상 의뢰는 최소화·중간 뷰에서 멈춤).
-        UpdateQuestsFrame(wallDt);
+             _session.SyncTunedWeather(_weatherDirector.TunedKindForSave, _weatherDirector.ActiveRemainingSeconds);
+             UpdateQuestsFrame(wallDt);
 
         bool sightingExposed = _view is ActiveView.NormalBar or ActiveView.ExteriorView
             && _state is not (DockState.Collapsed or DockState.Medium)
             && !_cutscene.IsActive;
-        // 조율 기상은 크로스페이드 중에도 끊기지 않게 저장용 종류로 넘긴다(에지가 두 번 잡히지 않도록).
-        var tunedKind = _weatherDirector.TunedKindForSave;
+             var tunedKind = _weatherDirector.TunedKindForSave;
         var sightingCtx = new DesktopRail.Core.Companion.SightingUpdateContext(
             DeltaSeconds: delta,
             NowSeconds: now,
             IsCompanionUnlocked: _devSightingForced || _session.IsCompanionUnlocked,
             IsAway: _session.IsAway,
             IsInGarage: _session.IsInGarage,
-            // 중간 뷰도 바깥 풍경을 그리므로, 이미 지나가는 풍경은 시계를 멈추지 않는다(멈추면 그 자리에 얼어붙는다). 새 풍경 시작만 막는다.
-            IsCompactOrMinimized: _state is DockState.Collapsed
+                     IsCompactOrMinimized: _state is DockState.Collapsed
                 || (_state is DockState.Medium && !_rareSightingDirector.IsActive),
             IsCutsceneActive: _cutscene.IsActive,
             IsAnyBubbleOpen: _bubble.IsOpen || _bubble.IsCasualOpen,
@@ -391,8 +362,7 @@ public partial class Main : Node2D
             ctx: BuildGirlChatContext(),
             rng: _rng);
 
-        // Phase 3D-1a: 정산 직후·차고 진입·OS 종료 즉시 저장 + 5초 dirty 디바운스 + 60초 주기 저장
-        ProcessPersistenceFrame(frameOutcome, sysEvents, utcNow);
+             ProcessPersistenceFrame(frameOutcome, sysEvents, utcNow);
 
         if (_log != null && _log.Add(strokes, DateTime.Now) is { } record)
             AppendLog(record);
@@ -400,8 +370,7 @@ public partial class Main : Node2D
         if (_listener?.ConsumeLayoutChanged() == true)
             ApplyState(_state);
 
-        // 강제 컷신(오프닝·튜토리얼) 감지 및 비포커스 자동 확장
-        SyncForcedCutscene();
+             SyncForcedCutscene();
 
         float visualDt = (float)Math.Clamp(delta, 0.0, 0.25);
         if (IsFixedCanvasActive && _revealAnim.Update(visualDt))
@@ -418,14 +387,12 @@ public partial class Main : Node2D
         }
 
         _cutscene.Update(visualDt);
-        // 효과가 꺼진 뒤 한동안 쓰지 않은 pixelfx 시트 텍스처를 내린다. 접힘 상태(그리기 없음)에서도 내리도록 _Process에서 부른다.
-        PixelFxSheet.Sweep();
+             PixelFxSheet.Sweep();
         Vector2 cutWinSize = IsFixedCanvasActive ? new Vector2(_osWinSize.X, _osWinSize.Y) : new Vector2(_winSize.X, _winSize.Y);
         float cutOffsetY = IsFixedCanvasActive ? -_canvasOffsetY : 0f;
         _cutscene.UpdateLayout(cutWinSize, _hudRect, _scale, cutOffsetY);
 
-        // 15.2절: 말풍선은 사용자가 대화 알림을 눌러 연 뒤에만 보인다. 접힘·중간 뷰·컷신 중에는 숨기되 열림 상태는 유지한다(검토 #3).
-        bool canShowBubble = _state is not (DockState.Collapsed or DockState.Medium) && !_cutscene.IsActive;
+             bool canShowBubble = _state is not (DockState.Collapsed or DockState.Medium) && !_cutscene.IsActive;
         _bubble.Update(visualDt, _session, canShowBubble);
 
         UpdateBadgeLayout();
@@ -462,8 +429,7 @@ public partial class Main : Node2D
         }
         else
         {
-            // 3.5절: 접힘 중 평상시 2Hz(0.5s) 절전, 대화/컷신 맥동 알림 활성 시에만 12Hz(0.08s)
-            double redrawInterval = (Story.PendingCutsceneCount > 0 || Story.PendingStoryDialogueCount > 0) ? 0.08 : 0.5;
+                     double redrawInterval = (Story.PendingCutsceneCount > 0 || Story.PendingStoryDialogueCount > 0) ? 0.08 : 0.5;
             if ((_redrawTimer += delta) >= redrawInterval)
             {
                 _redrawTimer = 0;
@@ -475,9 +441,7 @@ public partial class Main : Node2D
 
     private void SyncForcedCutscene()
     {
-        // 측정(--dev-perf)·뷰 순환·스모크 시나리오 중에는 강제 컷신(55% 고정)이 순환·상주 측정·단언을 막지 않게 억제한다.
-        // 최소화·중간 뷰는 작업 방해를 막기 위해 자동 확장을 억제하고 펼칠 때 연다(V1_V2_TECH 3.4절).
-        if (_perf is not null || _devWindowCycle || _devCaptureTimes is not null || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
+                  if (_perf is not null || _devWindowCycle || _devCaptureTimes is not null || (_activeSmokeScenario?.SuppressForcedCutscene ?? false) || _cutscene.IsActive || _state is DockState.Collapsed or DockState.Medium) return;
         if (Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var forced) && forced is not null)
         {
             OpenCutscene(forced, isReplay: false);
@@ -492,14 +456,12 @@ public partial class Main : Node2D
 
         _cutscene.Start(presentation, isReplay);
         ApplyState(DockState.Expanded);
-        // 자동 확장 시 Windows가 예기치 않게 포커스를 주지 않도록 비포커스 안전망
-        WindowStyles.ReleaseForeground(NativeHandle());
+             WindowStyles.ReleaseForeground(NativeHandle());
     }
 
     private void FinishCutsceneSession()
     {
-        // 대기 중인 다음 강제 컷신이 있으면 창을 접지 않고 이어서 재생
-        if (_state != DockState.Collapsed
+             if (_state != DockState.Collapsed
             && Story.TryPeekCutscene(CutsceneDisplayMode.Forced, out var nextForced)
             && nextForced is not null)
         {
@@ -582,8 +544,7 @@ public partial class Main : Node2D
         _visualizerActive = anyActive;
     }
 
-    // ---- 종료 ----
-
+ 
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest)
@@ -594,8 +555,7 @@ public partial class Main : Node2D
     {
         if (save)
         {
-            // 예열 중 종료면 비용을 낸 조율 기상을 확정한 뒤 저장한다(평상시 자동 저장은 확정하지 않음, 2.3절 5항).
-            _session?.FinalizePendingWeatherTunerForOffline();
+                     _session?.FinalizePendingWeatherTunerForOffline();
             SaveNow(DateTimeOffset.UtcNow, "quit");
         }
         if (_log?.Flush() is { } last) AppendLog(last);

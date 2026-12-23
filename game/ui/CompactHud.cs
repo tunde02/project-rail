@@ -4,13 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 일반 뷰 컴팩트 HUD(476×114dp) Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-03).
-/// - 상단: 도트 PNG 아이콘(금화·톱니·연료) + 운행 상태 + 우상단 확장/복귀 손잡이 버튼(좌클릭 확장/복귀, 우클릭 접기).
-/// - 하단 좌측: 4구역 오디오 스펙트럼 비주얼라이저 + 구역별 배율 라벨.
-/// - 하단 우측: [머무름] / [외부뷰] 버튼.
-/// - 모든 버튼은 FocusMode=None(NOACTIVATE 유지).
-/// </summary>
 public partial class CompactHud : Control
 {
     public event Action? HandleLeftPressed;
@@ -451,8 +444,7 @@ public partial class CompactHud : Control
 
     private bool _talkPromptShown;
 
-    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 컬러 이모지 대신 글꼴 점과 황동색 글자로 표시한다.</summary>
-    public void SetTalkPrompt(bool pending)
+     public void SetTalkPrompt(bool pending)
     {
         if (_talkButton is null || pending == _talkPromptShown) return;
         _talkPromptShown = pending;

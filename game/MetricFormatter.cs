@@ -3,9 +3,6 @@ using DesktopRail.Core;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Core의 MetricId / MetricDelta 원시 수치를 한국어 UI 문자열로 포맷하는 전담 포매터(docs/PHASE3B2_TECH.md 5.2절, L1).
-/// </summary>
 public static class MetricFormatter
 {
     public static string FormatLabel(MetricId id) => id switch
@@ -77,12 +74,10 @@ public static class MetricFormatter
         };
     }
 
-    /// <summary>버튼 2행에 들어갈 간결한 전후 수치 문자열(예: "좌석 7.0→12.0석 (+5.0)").</summary>
-    public static string FormatCompactChange(MetricDelta delta) =>
+     public static string FormatCompactChange(MetricDelta delta) =>
         $"{FormatShortLabel(delta.Id)} {FormatValueBare(delta.Id, delta.Before)}→{FormatValue(delta.Id, delta.After)} ({FormatDeltaSigned(delta.Id, delta.Delta)})";
 
-    /// <summary>칸 증설 Lv.10 미만 예상 변화 표시용 간결 증감 문자열(예: "+4.0석").</summary>
-    public static string FormatExpectedDeltaOnly(MetricDelta delta)
+     public static string FormatExpectedDeltaOnly(MetricDelta delta)
     {
         string sign = delta.Delta >= 0 ? "+" : "-";
         double abs = Math.Abs(delta.Delta);
@@ -97,8 +92,7 @@ public static class MetricFormatter
         };
     }
 
-    /// <summary>호버 툴팁 한 줄 상세 표시(예: "연료 소비: 100/분 → 105/분 (+5/분)").</summary>
-    public static string FormatDetailLine(MetricDelta delta) =>
+     public static string FormatDetailLine(MetricDelta delta) =>
         $"{FormatLabel(delta.Id)}: {FormatValue(delta.Id, delta.Before)} → {FormatValue(delta.Id, delta.After)} ({FormatDeltaSigned(delta.Id, delta.Delta)})";
 
     private static string FormatValueBare(MetricId id, double value) => id switch

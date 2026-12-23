@@ -5,7 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>Control UI 장면 프레임 배치·상태 동기화(Main.ControlUi.cs에서 분리, 동작 변경 없음).</summary>
 public partial class Main
 {
     private void UpdateControlUiLayout(float dt = 0f)
@@ -66,8 +65,7 @@ public partial class Main
             }
         }
 
-        // UI-03: 컴팩트 HUD (일반 뷰·컷신 중 표시, 최소화/중간/확장 5탭/순수 외부 뷰에서 숨김)
-        UpdateRoomDetailLayout();
+             UpdateRoomDetailLayout();
         bool showCompactHud = isStandardOrCutscene && _hudRect.Size.X > 1f;
         if (_compactHud is not null)
         {
@@ -94,8 +92,7 @@ public partial class Main
             }
         }
 
-        // UI-08: 통합 중앙 팝업(4탭 슬림 허브 [열차 | 자원 | 승무원 | 기록]) + [기록] 하위 칩 바
-        Vector2 popupOverlayPos = IsFixedCanvasActive ? new Vector2(0, -_canvasOffsetY) : Vector2.Zero;
+             Vector2 popupOverlayPos = IsFixedCanvasActive ? new Vector2(0, -_canvasOffsetY) : Vector2.Zero;
         Vector2 popupOverlaySize = IsFixedCanvasActive
             ? new Vector2(_osWinSize.X, _osWinSize.Y)
             : winVec;
@@ -105,8 +102,7 @@ public partial class Main
         {
             if (showExpandedShell)
             {
-                // 미확인 승차권 스탬프는 일지/기록 배지에 합산한다(COMPANION_V2_TECH 7.2절).
-                int unreadDialogue = UnreadDialogueBadgeCount();
+                             int unreadDialogue = UnreadDialogueBadgeCount();
                 int unseenStamps = _session.UnseenMilestoneCount;
                 int unreadCodex = _session.Codex.CountUnread(Story);
                 int unassignedCrew = 0;
@@ -225,8 +221,7 @@ public partial class Main
                 _tunerCard.Visible = false;
         }
 
-        // UI-07: 공통 호버 툴팁 Control (일반 뷰 중앙 팝업 위에서도 음수 Y 클램핑이 되지 않도록 OS 캔버스 전체 영역 기준 배치)
-        if (_tooltipPanel is not null)
+             if (_tooltipPanel is not null)
         {
             if (canShowStandardLayer && _tooltip.IsVisible)
                 _tooltipPanel.UpdateState(_tooltip, popupOverlayPos, popupOverlaySize, _scale);
@@ -234,8 +229,7 @@ public partial class Main
                 _tooltipPanel.Visible = false;
         }
 
-        // UI-04: 알림 배지 3종 + 토스트/오류 배너 + 외부 뷰 [◀ 패널] + [DEV] 버튼
-        if (_hudOverlays is not null)
+             if (_hudOverlays is not null)
         {
             _hudOverlays.Visible = isStandardOrCutscene;
             if (isStandardOrCutscene)
@@ -288,8 +282,7 @@ public partial class Main
             }
         }
 
-        // UI-05: 스토리 대화 말풍선 (Collapsed/Medium/컷신 활성 시 Visible=false 보장)
-        if (_bubblePanel is not null)
+             if (_bubblePanel is not null)
         {
             if (canShowStandardLayer && _bubble.IsVisible)
             {
@@ -310,8 +303,7 @@ public partial class Main
             }
         }
 
-        // UI-06: 컷신 오버레이 카드 + 2D 무대 클릭 차단기 (중앙 별도 팝업)
-        if (_cutscenePanel is not null)
+             if (_cutscenePanel is not null)
         {
             if (_cutscene.IsActive && isStandardOrCutscene)
                 _cutscenePanel.UpdateState(_cutscene, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale);
@@ -381,8 +373,7 @@ public partial class Main
                 Vector2 size = _offlineBadge.GetCombinedMinimumSize();
                 float x = MathF.Max(Px(8), _winSize.X - size.X - Px(10));
                 float y = Px(10);
-                // 말풍선이 우측에 떠 있을 때 오프라인 배지와 겹치지 않도록 말풍선 왼쪽으로 밀어 배치한다(교차 검토 3-5).
-                if (_bubblePanel is { Visible: true })
+                             if (_bubblePanel is { Visible: true })
                 {
                     Rect2 bRect = _bubblePanel.BubbleRect;
                     var candidate = new Rect2(x, y, size.X, size.Y);
@@ -405,8 +396,7 @@ public partial class Main
                 _session.CompanionSettings.UnlockedTrackIds,
                 _session.CompanionSettings.SelectedTrackId,
                 Sim.Coins);
-            // 확장 5탭 뷰에서는 탭 내용 영역 안에, 확장 외부 뷰·일반 바는 창 높이 안에 맞춘다(단위 ②).
-            Rect2? soundContentRect = !compact && IsPanelExpandedView && _expandedContentRect.Size.Y > 1f
+                     Rect2? soundContentRect = !compact && IsPanelExpandedView && _expandedContentRect.Size.Y > 1f
                 ? _expandedContentRect
                 : null;
             _soundPanel.UpdateSlideAndLayout(dt, winVec, _scale, compact, soundContentRect);

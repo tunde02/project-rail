@@ -5,11 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 구역 상세 탭 UI Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-09a).
-/// - 상단 2D 차량 단면(InteriorView) 위는 투명(MouseFilter=Ignore)으로 통과시키고,
-///   안내 라벨·[뷰 리셋] 버튼·피드백 라벨·하단 관리 푸터(4개 액션 버튼 + 구역 헤더 호버 툴팁)만 Control 노드로 전담한다.
-/// </summary>
 public partial class InteriorPanel : Control
 {
     public event Action? ResetViewRequested;
@@ -229,8 +224,7 @@ public partial class InteriorPanel : Control
             _zoneHeaderLabel.AddThemeColorOverride("font_color", look.Accent.Lightened(0.3f));
         }
 
-        // 1) 효율 업그레이드
-        var upPrev = interior.GetCachedUpgradePreview(sim, sel);
+             var upPrev = interior.GetCachedUpgradePreview(sim, sel);
         string upText;
         if (upPrev.IsAtMaxLevel)
             upText = $"구간 최대 레벨 (Lv.{upPrev.MaxLevel}/{upPrev.MaxLevel})";
@@ -242,8 +236,7 @@ public partial class InteriorPanel : Control
         }
         StyleActionBtn(_upgradeBtn, upText, upPrev.CanAfford);
 
-        // 2) 선실 증설 (기관실 숨김)
-        bool showAddCabin = sel != ZoneType.Engine;
+             bool showAddCabin = sel != ZoneType.Engine;
         if (_addCabinBtn is not null)
         {
             _addCabinBtn.Visible = showAddCabin;
@@ -280,15 +273,13 @@ public partial class InteriorPanel : Control
             }
         }
 
-        // 3) 역 연료 구매 (1회 2,000 = 20분분, ×100 정수 스케일)
-        bool atStation = sim.IsDockedAtStation;
+             bool atStation = sim.IsDockedAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
         string fuelText = (atStation ? $"연료 +2,000 구매 ({sim.CurrentFuelBuyPrice * 2_000:N0}G)" : "연료 구매 (역 정차 시)")
             + $"\n단가 {sim.CurrentFuelBuyPrice:N0}G/연료 · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0}";
         StyleActionBtn(_buyFuelBtn, fuelText, canBuyFuel);
 
-        // 4) 역 톱니 판매
-        bool canSellGear = atStation && sim.Gears >= 1.0;
+             bool canSellGear = atStation && sim.Gears >= 1.0;
         string gearL1 = !atStation ? "톱니 판매 (역 정차 시)" : canSellGear ? "톱니 판매 (100 / Shift:500 / Ctrl:전량)" : "톱니 판매 (보유 부족)";
         string gearText = $"{gearL1}\n단가 {sim.CurrentGearSellPrice:N0}G/톱니 · 보유 {sim.Gears:N0}/{sim.GearStorageCapacity:N0}";
         StyleActionBtn(_sellGearBtn, gearText, canSellGear);

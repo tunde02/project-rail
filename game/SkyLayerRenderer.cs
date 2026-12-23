@@ -6,12 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 외부 주행 다층 하늘(docs/VIEW_RENDER_STUDY.md 12절). 하늘 그라데이션 + 5개 패럴랙스 층 = 6층.
-/// 각 층은 코드로 도트를 찍어 반복 타일 텍스처로 한 번 굽고(배율이 바뀔 때만 다시), 매 프레임에는
-/// 아트 픽셀 격자에 맞춘 정수 위치에 타일을 이어 그리기만 한다. 새 이미지 에셋은 쓰지 않는다.
-/// 반복은 Main의 TextureRepeat를 켜지 않고 타일을 여러 장 이어 그려 다른 그림에 영향을 주지 않는다(검토 9번).
-/// </summary>
 public sealed class SkyLayerRenderer
 {
     private sealed class BakedLayer
@@ -19,11 +13,10 @@ public sealed class SkyLayerRenderer
         public ParallaxLayers.Layer Def;
         public ImageTexture Texture = null!;
         public int HeightPx;
-        public int BottomOffsetPx; // 레일 기준선에서 타일 아래 끝까지(아래가 양수)
+        public int BottomOffsetPx;
     }
 
-    /// <summary>아트 픽셀 좌표(아래에서 위로)로 찍는 타일 캔버스. x는 타일 폭으로 감싸 이음새가 없다.</summary>
-    private sealed class ArtTile
+     private sealed class ArtTile
     {
         public readonly Image Image;
         private readonly int _p, _wArt, _hArt;
@@ -62,10 +55,7 @@ public sealed class SkyLayerRenderer
     private int _tileWPx;
     private BiomeTheme _activeTheme = BiomeTheme.TwilightDefault;
 
-    /// <param name="cameraShiftX">중간 뷰 크롭처럼 일반 뷰 화면 전체를 평행 이동할 오프셋(px). 각 층의 패럴랙스 배율을 곱하지 않고 1:1 적용해야 뷰 전환 시 뒷배경이 어긋나지 않는다.</param>
-    /// <param name="afterFarRidge">먼 산등성이 층 바로 뒤(도시 실루엣 앞)에 그릴 것. 도착 예고의 원경 역 실루엣에 쓴다.</param>
-    /// <returns>이번 프레임에 낸 그리기 명령 수(콜백이 그린 것은 제외).</returns>
-    public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
+       public int Draw(CanvasItem canvas, float x, float windowTop, float railY, float w, double scroll, float scale,
         float cameraShiftX = 0f, Action<CanvasItem>? afterFarRidge = null, BiomeTheme? theme = null,
         AtmosphereTint? atmosphere = null, double animTime = 0.0)
     {
@@ -81,10 +71,7 @@ public sealed class SkyLayerRenderer
         int commands = 0;
         int overlap = SkyLayout.RailOverlapArtPixels * _p;
 
-        // 0층: 하늘 도트 배경(BiomeTheme.SkySprite 우선, 없으면 코드 그라데이션 폴백).
-        // Morning/Day에서는 저휘도 코드 그라데이션을 ProceduralSkyBlend로 부드럽게 교체/블렌딩하고
-        // 위쪽 채우기(SkyTopColor)도 같은 톤으로 맞춰 띠(seam)와 눈부심을 방지한다(교차 검토 #2).
-        var skySprite = ArtAssets.LoadWorldSprite(t.SkySprite);
+                       var skySprite = ArtAssets.LoadWorldSprite(t.SkySprite);
         float procBlend = Mathf.Clamp(atmo.ProceduralSkyBlend, 0f, 1f);
         if (skySprite is not null && procBlend < 0.995f)
         {
@@ -134,8 +121,7 @@ public sealed class SkyLayerRenderer
         if (atmo.StarOpacity > 0.25f)
             commands += DrawNightStars(canvas, x, windowTop, railY, w, scale, atmo.StarOpacity, animTime);
 
-        // 1~5층: 반복 타일. 오프셋은 아트 픽셀 격자로 내리고, 창 위로 완전히 벗어난 층은 그리지 않는다.
-        int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
+             int tiles = ParallaxLayers.TilesNeeded(Mathf.CeilToInt(w), _tileWPx);
         var cloudPool = LoadPcgClouds(t);
         var cloudsFallback = cloudPool is null ? ArtAssets.LoadWorldSprite(t.CloudsFallbackSprite) : null;
         var farHorizonSprite = ArtAssets.LoadWorldSprite(t.FarHorizonSprite) ?? ArtAssets.LoadWorldSprite(t.FarHorizonFallbackSprite);
@@ -288,8 +274,7 @@ public sealed class SkyLayerRenderer
         return result;
     }
 
-    /// <summary>온전한 AI 도트 구름 6종을 소수 주기(263dp) 월드 슬롯마다 크기·2단 높이·좌우 반전·빈 여백으로 PCG 배치한다.</summary>
-    private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale, Color tint)
+     private int DrawPcgClouds(CanvasItem canvas, Texture2D[] pool, float x, float w, float railY, double scrollPx, float scale, Color tint)
     {
         double slotW = Math.Max(140.0, 263.0 * scale);
         long firstSlot = (long)Math.Floor((scrollPx - slotW) / slotW);
@@ -299,15 +284,14 @@ public sealed class SkyLayerRenderer
         for (long slot = firstSlot; slot <= lastSlot; slot++)
         {
             uint h = HashSlot(slot + 19);
-            // 약 20% 슬롯을 비워 하늘 숨통 확보
-            if ((h % 10) is 0 or 5) continue;
+                     if ((h % 10) is 0 or 5) continue;
 
             int kind = (int)((h >> 4) % (uint)pool.Length);
             bool flip = ((h >> 9) & 1) == 1;
             Texture2D tex = flip ? GetFlipped(pool[kind]) : pool[kind];
             Vector2 sz = tex.GetSize();
 
-            float sizeMul = 0.78f + ((h >> 11) % 38) / 100f; // 0.78 ~ 1.15
+            float sizeMul = 0.78f + ((h >> 11) % 38) / 100f;
             float drawW = (sz.X / 440f) * 188f * scale * sizeMul;
             float drawH = drawW * (sz.Y / MathF.Max(1f, sz.X));
 
@@ -327,8 +311,7 @@ public sealed class SkyLayerRenderer
         return cmds;
     }
 
-    /// <summary>원경 산맥·수도교·비행선 타일을 짝/홀 좌우 반전으로 교차해 실효 주기를 2배로 넓힌다.</summary>
-    private int DrawAlternatingHorizon(CanvasItem canvas, Texture2D sprite, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)
+     private int DrawAlternatingHorizon(CanvasItem canvas, Texture2D sprite, float x, float w, float bottomY, float drawH, double scrollPx, Color modulate)
     {
         Vector2 sz = sprite.GetSize();
         int tileW = Mathf.RoundToInt(Mathf.Max(128f, drawH * (sz.X / MathF.Max(1f, sz.Y))));
@@ -361,8 +344,7 @@ public sealed class SkyLayerRenderer
         return list.Count > 0 ? list.ToArray() : null;
     }
 
-    /// <summary>산맥에서 분리된 스팀펑크 비행선들을 소수 주기(1187dp)로 드문드문(화면당 1~2척) 띄운다.</summary>
-    private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale, Color tint)
+     private int DrawSparseAirships(CanvasItem canvas, float x, float w, float railY, double scrollPx, float scale, Color tint)
     {
         var s0 = _activeTheme.AirshipSprites.Length > 0 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[0]) : null;
         var s1 = _activeTheme.AirshipSprites.Length > 1 ? ArtAssets.LoadWorldSprite(_activeTheme.AirshipSprites[1]) : null;
@@ -376,8 +358,7 @@ public sealed class SkyLayerRenderer
         for (long slot = firstSlot; slot <= lastSlot; slot++)
         {
             uint h = HashSlot(slot + 313);
-            // 약 35% 슬롯은 비워 비행선이 너무 자주 보이지 않게 유지
-            if ((h % 10) is 0 or 3 or 7) continue;
+                     if ((h % 10) is 0 or 3 or 7) continue;
 
             Texture2D baseTex = ((h & 1) == 0 && s0 is not null) ? s0 : (s1 ?? s0!);
             bool flip = ((h >> 4) & 1) == 1;
@@ -399,8 +380,7 @@ public sealed class SkyLayerRenderer
         return cmds;
     }
 
-    /// <summary>구시가지·주택가·산업 지구 3종 완성 도트 타일을 PCG 조합하고, 타일 경계선 위에 독립 건물(Seam Masking)을 겹쳐 이음새를 완전히 가린다.</summary>
-    private int DrawPcgCities(CanvasItem canvas, Texture2D[] pool, float x, float w, float bottomY, float targetTileW, double scrollPx, float scale, Color modulate)
+     private int DrawPcgCities(CanvasItem canvas, Texture2D[] pool, float x, float w, float bottomY, float targetTileW, double scrollPx, float scale, Color modulate)
     {
         int tileW = Mathf.RoundToInt(Mathf.Max(160f, targetTileW));
         long firstTile = (long)Math.Floor(scrollPx / tileW);
@@ -414,8 +394,7 @@ public sealed class SkyLayerRenderer
             if (tx >= x + w) break;
             long ti = firstTile + i;
             uint h = HashSlot(ti + 109);
-            // 시계탑/천문대 구시가지(0)는 4타일당 1회, 나머지는 주택가(1)와 산업 지구(2) 교차
-            int pick = ((ti % 4 + 4) % 4 == 1) ? 0 : (1 + (int)((ti + (h & 1)) & 1));
+                     int pick = ((ti % 4 + 4) % 4 == 1) ? 0 : (1 + (int)((ti + (h & 1)) & 1));
             bool flip = ((h >> 5) & 1) == 1;
             Texture2D tex = flip ? GetFlipped(pool[pick]) : pool[pick];
             Vector2 sz = tex.GetSize();
@@ -425,8 +404,7 @@ public sealed class SkyLayerRenderer
             cmds++;
         }
 
-        // Seam Masking: 타일 경계선(tx) 바로 위에 사방이 온전한 독립 스팀펑크 건물 4종 중 1채를 앞줄에 겹쳐 반쪽 지붕 절단선을 완전히 숨긴다.
-        var seamPool = LoadSeamBuildings();
+             var seamPool = LoadSeamBuildings();
         if (seamPool is not null)
         {
             for (int i = 0; i <= count; i++)
@@ -439,8 +417,7 @@ public sealed class SkyLayerRenderer
                 bool flip = ((h >> 6) & 1) == 1;
                 Texture2D bTex = flip ? GetFlipped(seamPool[pick]) : seamPool[pick];
                 Vector2 bsz = bTex.GetSize();
-                // 뒤 타일 좌우 끝 반쪽 지붕(최대 ~165dp)보다 넉넉히 높고 넓게 덮어 절단선 노출을 완전히 차단한다.
-                float bH = (166f + ((h >> 10) % 22)) * scale; // 166~187dp
+                             float bH = (166f + ((h >> 10) % 22)) * scale;
                 float bW = bH * (bsz.X / MathF.Max(1f, bsz.Y));
                 float bx = Mathf.Floor(seamX - bW * 0.5f);
                 float by = Mathf.Floor(bottomY - bH);
@@ -477,8 +454,7 @@ public sealed class SkyLayerRenderer
         _p = SkyLayout.ArtPixel(scale);
         int overlapArt = SkyLayout.RailOverlapArtPixels;
 
-        // 0층: 1px 폭 세로 그라데이션(레일 위 600dp + 레일 아래 겹침)
-        int skyPx = SkyLayout.DpToSnappedPx(600, scale);
+             int skyPx = SkyLayout.DpToSnappedPx(600, scale);
         _gradientH = skyPx + overlapArt * _p;
         var grad = Image.CreateEmpty(1, _gradientH, false, Image.Format.Rgba8);
         SkyLayout.ComputeBands(skyPx, 0, scale, _bands);
@@ -500,10 +476,9 @@ public sealed class SkyLayerRenderer
             int baseArt = ground ? overlapArt : 0;
             int hArt = A(def.TopDp, scale) - bottomArt + baseArt;
             var tile = new ArtTile(wArt, hArt, _p);
-            // dp(레일 위 거리) → 타일 안 아트 y
-            int Y(double dp) => A(dp, scale) - bottomArt + baseArt;
+                     int Y(double dp) => A(dp, scale) - bottomArt + baseArt;
             int S(double dp) => A(dp, scale);
-            var rng = new Random(1009 + li * 7919); // 실행마다 같은 풍경(문자열 해시는 실행마다 달라 쓰지 않는다)
+            var rng = new Random(1009 + li * 7919);
 
             switch (def.Name)
             {
@@ -526,8 +501,7 @@ public sealed class SkyLayerRenderer
 
     private static Color ToColor(SkyLayout.Rgb c) => new(c.R, c.G, c.B, 1f);
 
-    // 1층(0.05배, 레일 위 250~600dp): 가려져도 손해가 적은 별과 엷은 높은 구름.
-    private static void PaintStarsAndWisps(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s)
+     private static void PaintStarsAndWisps(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s)
     {
         int w = t.WidthArt;
         for (int i = 0; i < 7; i++)
@@ -542,8 +516,7 @@ public sealed class SkyLayerRenderer
         for (int i = 0; i < stars; i++)
         {
             int x = rng.Next(w);
-            // 위로 갈수록(어두운 하늘) 촘촘하게
-            double dp = 600 - Math.Pow(rng.NextDouble(), 1.8) * 330;
+                     double dp = 600 - Math.Pow(rng.NextDouble(), 1.8) * 330;
             float a = 0.35f + (float)rng.NextDouble() * 0.5f;
             var c = new Color(1f, 0.93f, 0.78f, a);
             int yy = y(dp);
@@ -559,8 +532,7 @@ public sealed class SkyLayerRenderer
         }
     }
 
-    // 2층(0.14배, 110~300dp): 노을빛 구름 바다.
-    private static void PaintCloudSea(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s)
+     private static void PaintCloudSea(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s)
     {
         var shade = new Color(0.30f, 0.20f, 0.34f, 0.34f);
         var body = new Color(0.92f, 0.70f, 0.54f, 0.30f);
@@ -584,8 +556,7 @@ public sealed class SkyLayerRenderer
         }
     }
 
-    // 3층(0.22배, 0~150dp): 먼 산등성이(계단식 실루엣)와 작은 비행선. 주기 함수라 타일 이음새가 맞는다.
-    private static void PaintFarRidge(ArtTile t, Func<double, int> y, Func<double, int> s, int baseArt)
+     private static void PaintFarRidge(ArtTile t, Func<double, int> y, Func<double, int> s, int baseArt)
     {
         var ridge = new Color(0.25f, 0.17f, 0.30f, 0.80f);
         var ridgeRim = new Color(0.42f, 0.28f, 0.37f, 0.80f);
@@ -600,8 +571,7 @@ public sealed class SkyLayerRenderer
             t.Fill(x, top - 1, step, 1, ridgeRim);
         }
 
-        // 비행선(레일 위 약 118~136dp)
-        var hull = new Color(0.15f, 0.11f, 0.19f, 0.92f);
+             var hull = new Color(0.15f, 0.11f, 0.19f, 0.92f);
         var lamp = new Color(0.95f, 0.74f, 0.36f, 0.90f);
         int ax = w * 3 / 5;
         int ay = y(122);
@@ -613,8 +583,7 @@ public sealed class SkyLayerRenderer
         t.Fill(ax - s(3), ay + hh / 3, s(3), Math.Max(1, hh / 3), hull);
     }
 
-    // 4층(0.30배, 0~80dp): 스팀펑크 도시·첨탑 실루엣(이전 원경을 180dp 묶음 6개로 옮김, 높이를 조금씩 다르게).
-    private static void PaintCity(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s, int baseArt)
+     private static void PaintCity(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s, int baseArt)
     {
         var sil = new Color(0.16f, 0.13f, 0.23f, 0.78f);
         var lamp = new Color(0.95f, 0.74f, 0.36f, 0.82f);
@@ -636,13 +605,12 @@ public sealed class SkyLayerRenderer
             if (rng.Next(2) == 0)
             {
                 Rect(156, 14, 30, 0, sil);
-                Rect(161, 3, 40, 30, sil); // 굴뚝
+                Rect(161, 3, 40, 30, sil);
             }
         }
     }
 
-    // 5층(0.6배, 0~112dp): 레일 가까운 안개 띠와 새 떼.
-    private static void PaintMistAndBirds(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s, int baseArt)
+     private static void PaintMistAndBirds(ArtTile t, Random rng, Func<double, int> y, Func<double, int> s, int baseArt)
     {
         int w = t.WidthArt;
         int step = Math.Max(1, s(14));
@@ -655,8 +623,7 @@ public sealed class SkyLayerRenderer
             t.Fill(x, y(dp), step, Math.Max(1, y(hi) - y(dp)), new Color(0.74f, 0.58f, 0.66f, 0.08f));
         }
 
-        // 새 떼(레일 위 75~104dp): V자 5칸 도트
-        var bird = new Color(0.13f, 0.10f, 0.17f, 0.85f);
+             var bird = new Color(0.13f, 0.10f, 0.17f, 0.85f);
         int fx = w / 4 + rng.Next(w / 2);
         for (int i = 0; i < 6; i++)
         {

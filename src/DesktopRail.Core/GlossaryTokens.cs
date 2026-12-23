@@ -3,14 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace DesktopRail.Core;
 
-/// <summary>
-/// ui_glossary.json 설명 문구 안의 경제 상수 플레이스홀더({fuelStepPct} 등)를
-/// EconomyRules / BuffGauge 단일 원본에서 치환·검증하는 순수 헬퍼(M7·D5).
-/// </summary>
 public static partial class GlossaryTokens
 {
-    /// <summary>ui_glossary.json에 반드시 존재해야 하는 필수 설명 키 15종(자원 7 + 구역 4 + 키보드 그룹 4).</summary>
-    public static readonly IReadOnlyList<string> RequiredKeys =
+     public static readonly IReadOnlyList<string> RequiredKeys =
     [
         "res_fuel",
         "res_steam",
@@ -43,8 +38,7 @@ public static partial class GlossaryTokens
     [GeneratedRegex(@"\{([A-Za-z0-9_]+)\}", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
 
-    /// <summary>등록된 경제 상수 토큰을 실제 수치 문자열로 치환한다.</summary>
-    public static string Format(string template)
+     public static string Format(string template)
     {
         if (string.IsNullOrEmpty(template))
             return string.Empty;
@@ -56,11 +50,7 @@ public static partial class GlossaryTokens
         });
     }
 
-    /// <summary>
-    /// 템플릿에 미등록 토큰이나 짝이 맞지 않는 중괄호가 없는지 검증한다.
-    /// 오류가 없으면 true를 반환하고, 있으면 errors에 사유 목록을 담는다.
-    /// </summary>
-    public static bool ValidateTemplate(string template, out IReadOnlyList<string> errors)
+        public static bool ValidateTemplate(string template, out IReadOnlyList<string> errors)
     {
         var list = new List<string>();
         if (!string.IsNullOrEmpty(template))
@@ -72,8 +62,7 @@ public static partial class GlossaryTokens
                     list.Add($"알 수 없는 플레이스홀더: {{{key}}}");
             }
 
-            // 정상 치환 후에도 '{' 또는 '}'가 남아 있으면 문법 오류 또는 미등록 토큰
-            string formatted = Format(template);
+                     string formatted = Format(template);
             if (formatted.Contains('{') || formatted.Contains('}'))
             {
                 if (list.Count == 0)

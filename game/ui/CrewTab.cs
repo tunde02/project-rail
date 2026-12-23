@@ -5,10 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 확장 5탭 '승무원 관리' 탭 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-11).
-/// 0구간 도트 초상화 TextureRect 적용 + 좌측 승무원 목록 + 우측 상세·4구역 배치 보드.
-/// </summary>
 public partial class CrewTab : Control
 {
     public event Action? ContextMenuRequested;
@@ -222,8 +218,7 @@ public partial class CrewTab : Control
 
         var selected = ResolveSelectedCrew(sim);
 
-        // 상태 변경 시그니처가 바뀔 때만 목록/보드 재구축
-        var sb = new System.Text.StringBuilder();
+             var sb = new System.Text.StringBuilder();
         sb.Append(sim.Crew.Count).Append('|').Append(_selectedCrewId).Append('|').Append((int)sim.Coins / 10).Append('|').Append(_scale.ToString("0.00"));
         for (int i = 0; i < sim.Crew.Count; i++)
             sb.Append('|').Append(sim.Crew[i].Id).Append(':').Append(sim.Crew[i].AssignedZone).Append(':').Append(sim.Crew[i].IsPlacementSettled);
@@ -392,8 +387,7 @@ public partial class CrewTab : Control
         if (_zonesVBox is null) return;
         ClearChildren(_zonesVBox);
 
-        // 승무원은 어느 구역에 배치하든 효과가 동일하므로 복잡한 효과 미리보기 대신 2×2 단순 슬롯 보드로 표시한다.
-        var grid = new GridContainer
+             var grid = new GridContainer
         {
             Columns = 2,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,

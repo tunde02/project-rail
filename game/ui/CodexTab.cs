@@ -7,10 +7,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 확장 5탭 '도감' 탭 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-13).
-/// 카테고리 필터·페이지 전환·도트 PNG TextureRect(미매핑 시 CodexIconDrawer 폴백)·상세 감상문(ScrollContainer).
-/// </summary>
 public partial class CodexTab : Control
 {
     public event Action? ContextMenuRequested;
@@ -303,8 +299,7 @@ public partial class CodexTab : Control
             else artCount++;
         }
 
-        // 불필요한 재료/물건 분리를 제거하고 성격이 다른 [수집품]과 [풍경 엽서] 2개 카테고리만 유지한다.
-        if (_filter is FilterMaterial or FilterArtifact)
+             if (_filter is FilterMaterial or FilterArtifact)
             _filter = FilterAll;
 
         int postcardTotal = PostcardCatalog.All.Length;
@@ -576,11 +571,7 @@ public partial class CodexTab : Control
         if (_detailCloseBtn is not null) { _detailCloseBtn.AddThemeStyleboxOverride("normal", _btnActiveStyle); _detailCloseBtn.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.80f)); }
     }
 
-    /// <summary>
-    /// 첫 목격 관찰 대화를 감상문 뒤에 붙일 문단으로 만든다(없으면 빈 문자열).
-    /// 상세는 수집한 엽서만 열리므로, 단위 ④ 이전에 모은 엽서도 여기서 관찰 기록을 읽을 수 있다.
-    /// </summary>
-    private static string FormatObservationRecord(PostcardDefinition pc, GameSession session)
+        private static string FormatObservationRecord(PostcardDefinition pc, GameSession session)
     {
         var script = session.SightingScripts.FindByPostcardId(pc.Id);
         if (script is null) return "";
@@ -590,16 +581,14 @@ public partial class CodexTab : Control
         return sb.ToString();
     }
 
-    /// <summary>개발 캡처용: 풍경 엽서 필터로 바꾼다.</summary>
-    public void SelectPostcardFilter()
+     public void SelectPostcardFilter()
     {
         CloseDetail();
         _filter = FilterPostcard;
         _page = 0;
     }
 
-    /// <summary>개발 캡처용: 수집한 엽서의 상세를 연다.</summary>
-    public void OpenPostcardDetail(string postcardId)
+     public void OpenPostcardDetail(string postcardId)
     {
         SelectPostcardFilter();
         _detailPostcardId = postcardId;

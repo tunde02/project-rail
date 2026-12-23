@@ -3,25 +3,16 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>첫 목격 관찰 대화 한 편(엽서 1장당 1편).</summary>
 public sealed record SightingScriptDef(string Id, string PostcardId, string Title, List<DialogueLine> Lines);
 
-/// <summary>sighting_scripts.json 루트.</summary>
 public sealed record SightingScriptData(int SchemaVersion, List<SightingScriptDef> Scripts);
 
-/// <summary>
-/// 희귀 풍경 첫 목격 관찰 대화 카탈로그(game/data/sighting_scripts.json, COMPANION_V2_TECH 3.4절) 로드·검증.
-/// - 엽서 카탈로그의 모든 풍경과 1:1로 짝지어야 하며, 대화는 소녀·과학자 3~5줄이다.
-/// - 일지 기록은 새 NarrativeKind 없이 Ambient + SourceId "sighting:{id}"로 남기고,
-///   중복 재생은 CompanionStateSnapshot.ObservedSightingScriptIds로만 막는다(1.4절 계약).
-/// </summary>
 public sealed class SightingScriptCatalog
 {
     public const int SupportedSchemaVersion = 1;
     public const int MinLines = 3;
     public const int MaxLines = 5;
-    /// <summary>대사 한 줄 상한(일반 바 말풍선 폭 기준, 승객 의뢰와 같다).</summary>
-    public const int MaxLineLength = PassengerQuestCatalog.MaxLineLength;
+     public const int MaxLineLength = PassengerQuestCatalog.MaxLineLength;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

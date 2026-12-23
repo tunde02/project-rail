@@ -6,13 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 간이 메모(To-Do) 팝업 Control 장면(COMPANION_V2_TECH 5.1·5.2·6.4절).
-/// - [메모] 여는 버튼(집중 타이머 칩 옆)과 우측 도킹 팝업 본문을 함께 가진다. 도트 아이콘 텍스처만 쓴다(컬러 이모지 금지).
-/// - 입력칸(LineEdit)만 키보드 포커스를 받는다. [추가]·체크박스·[×]·[완료 비우기]·[닫기]는 모두 FocusMode=None이라
-///   눌러도 입력칸 포커스를 빼앗지 않는다(한글 IME 마지막 음절 유실 방지, #9). 입력칸 우클릭 메뉴는 끈다.
-/// - 포그라운드 전환·이탈 판정은 Main.Todo.cs가 맡고, 이 장면은 편집 시작/끝 신호와 입력 문자열만 넘긴다.
-/// </summary>
 public partial class TodoPopupPanel : Control
 {
     public event Action? OpenTogglePressed;
@@ -21,8 +14,7 @@ public partial class TodoPopupPanel : Control
     public event Action<string, bool>? CompletedToggled;
     public event Action<string>? RemoveRequested;
     public event Action? ClearCompletedRequested;
-    /// <summary>입력칸이 편집 모드에 들어가거나(true) 나올 때(false). LineEdit.EditingToggled 기준.</summary>
-    public event Action<bool>? EditingToggled;
+     public event Action<bool>? EditingToggled;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
 
@@ -102,8 +94,7 @@ public partial class TodoPopupPanel : Control
 
         if (_input is not null)
         {
-            // 5.2절: 우클릭 팝업 창으로 포커스가 새지 않게 끄고, Enter 확정 후에도 입력칸에 커서를 유지해 연속 입력 실수를 막는다.
-            _input.ContextMenuEnabled = false;
+                     _input.ContextMenuEnabled = false;
             _input.EmojiMenuEnabled = false;
             _input.VirtualKeyboardEnabled = false;
             _input.KeepEditingOnTextSubmit = true;
@@ -117,8 +108,7 @@ public partial class TodoPopupPanel : Control
         ApplyScale(1f);
     }
 
-    /// <summary>메모 전용 도트 아이콘(ui_memo.png).</summary>
-    public const string MemoIconName = "ui_memo";
+     public const string MemoIconName = "ui_memo";
 
     public override void _ExitTree()
     {
@@ -152,16 +142,14 @@ public partial class TodoPopupPanel : Control
         if (_scroll is not null) _scroll.ScrollVertical = 0;
     }
 
-    /// <summary>팝업을 닫는다. 편집 중이면 먼저 편집을 끝낸다(EditingToggled(false)가 나간다).</summary>
-    public void Close()
+     public void Close()
     {
         EndEditing();
         IsOpen = false;
         if (_panel is not null) _panel.Visible = false;
     }
 
-    /// <summary>입력칸 편집을 코드로 시작한다(스모크·[메모] 직후 입력 유도용). EditingToggled(true)가 나간다.</summary>
-    public void BeginEditing()
+     public void BeginEditing()
     {
         if (_input is null || !IsOpen) return;
         _input.GrabFocus();
@@ -169,8 +157,7 @@ public partial class TodoPopupPanel : Control
             _input.Edit();
     }
 
-    /// <summary>편집 모드를 끝내고 입력칸 포커스를 놓는다. 조합 중인 글자는 버린다(확정 경로는 TakeInputText).</summary>
-    public void EndEditing()
+     public void EndEditing()
     {
         if (_input is null) return;
         if (_input.HasImeText()) _input.CancelIme();
@@ -178,10 +165,7 @@ public partial class TodoPopupPanel : Control
         if (_input.HasFocus()) _input.ReleaseFocus();
     }
 
-    /// <summary>
-    /// 조합 중인 한글 마지막 음절을 먼저 확정(ApplyIme)한 뒤 입력 문자열을 꺼내고 입력칸을 비운다(5.2절 3).
-    /// </summary>
-    public string TakeInputText()
+       public string TakeInputText()
     {
         if (_input is null) return "";
         if (_input.HasImeText()) _input.ApplyIme();
@@ -190,8 +174,7 @@ public partial class TodoPopupPanel : Control
         return text;
     }
 
-    /// <summary>스모크 전용: 키보드를 건드리지 않고 입력칸 내용을 채운다.</summary>
-    public void SetInputTextForTest(string text)
+     public void SetInputTextForTest(string text)
     {
         if (_input is null) return;
         _input.Text = text;
@@ -204,8 +187,7 @@ public partial class TodoPopupPanel : Control
         _statusUntil = now + seconds;
     }
 
-    /// <summary>메모 추가 직후 입력칸에 커서를 유지한다.</summary>
-    public void KeepEditingAfterSubmit()
+     public void KeepEditingAfterSubmit()
     {
         if (_input is null || !IsOpen) return;
         _input.GrabFocus();
@@ -259,8 +241,7 @@ public partial class TodoPopupPanel : Control
         _headerRow?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         _inputRow?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         _listVBox?.AddThemeConstantOverride("separation", Math.Max(2, Mathf.RoundToInt(3f * scale)));
-        // 스크롤바가 나타날 때 우측 [×] 삭제 버튼과 겹치지 않도록 우측 여백을 확보한다.
-        _listMargin?.AddThemeConstantOverride("margin_right", Math.Max(10, Mathf.RoundToInt(14f * scale)));
+             _listMargin?.AddThemeConstantOverride("margin_right", Math.Max(10, Mathf.RoundToInt(14f * scale)));
 
         if (_iconRect is not null)
             _iconRect.CustomMinimumSize = new Vector2(MathF.Max(12f, 14f * scale), MathF.Max(12f, 14f * scale));
@@ -300,12 +281,7 @@ public partial class TodoPopupPanel : Control
         }
     }
 
-    /// <summary>
-    /// 매 프레임 상태·배치를 맞춘다.
-    /// </summary>
-    /// <param name="openButtonRightX">[메모] 버튼 오른쪽 끝 x(px). 숨기려면 showOpenButton=false.</param>
-    /// <param name="dockArea">팝업 본문을 놓을 영역(px). 오른쪽 위에 붙여 놓고 높이는 maxHeight로 자른다.</param>
-    public void UpdateState(
+         public void UpdateState(
         IReadOnlyList<TodoItemSnapshot> items,
         Vector2 winSize,
         float scale,
@@ -374,11 +350,9 @@ public partial class TodoPopupPanel : Control
             _clearBtn.Disabled = !anyCompleted;
 
         SyncRows(items, scale);
-        // 720p·125% 일반 바처럼 낮은 팝업에서는 [완료 비우기]를 머리줄로 올리고 안내 줄을 접어 목록 높이를 확보한다.
-        SetCompactLayout(maxHeight < 150f * scale);
+             SetCompactLayout(maxHeight < 150f * scale);
 
-        // 6.4절: 폭 300dp·높이 maxHeight로 자르고, 넘치는 목록은 ScrollContainer가 받는다.
-        float w = Mathf.Round(MathF.Min(panelWidth, MathF.Max(160f * scale, dockArea.Size.X)));
+             float w = Mathf.Round(MathF.Min(panelWidth, MathF.Max(160f * scale, dockArea.Size.X)));
         if (_scroll is not null) _scroll.CustomMinimumSize = Vector2.Zero;
         _panel.Size = new Vector2(w, 0f);
         float baseH = _panel.GetCombinedMinimumSize().Y;
@@ -415,8 +389,7 @@ public partial class TodoPopupPanel : Control
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(4f * scale)));
 
-            // 공용 테마에 CheckBox 아이콘이 없어 보이지 않으므로, 글꼴 기호(○/✓) 토글 버튼으로 완료를 표시한다.
-            bool completed = item.IsCompleted;
+                     bool completed = item.IsCompleted;
             var check = new Button
             {
                 Text = completed ? "✓" : "○",
@@ -426,8 +399,7 @@ public partial class TodoPopupPanel : Control
             };
             StyleButton(check, UiStyle.FontPx(9.5f, scale, 8));
             check.AddThemeColorOverride("font_color", completed ? UiStyle.SuccessMint : UiStyle.TextPrimary);
-            // 목록을 다시 만들며 눌린 버튼을 떼어 내므로, 버튼 신호 처리 중이 아닌 프레임 끝에 넘긴다.
-            check.Pressed += () => Callable.From(() => CompletedToggled?.Invoke(id, !completed)).CallDeferred();
+                     check.Pressed += () => Callable.From(() => CompletedToggled?.Invoke(id, !completed)).CallDeferred();
             row.AddChild(check);
 
             var label = new Label

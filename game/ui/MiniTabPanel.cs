@@ -4,12 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// V2 최소화 뷰(208×64dp) Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-01 완료).
-/// - 좌측: 4구역 버프 세로 막대 + 긴급 알림 시 "새 대화"/"새 장면" 라벨.
-/// - 우측: 다음 역 진행 막대 + 상태/퍼센트 + 도트 아이콘(coin/gear/fuel PNG) 기반 자원 현황.
-/// - 모든 노드는 FocusMode=None, MouseFilter=Ignore로 두어 드래그·좌클릭·우클릭·휠클릭과 Win32 클릭 투과가 Main에서 그대로 동작한다.
-/// </summary>
 public partial class MiniTabPanel : Control
 {
     private PanelContainer? _bgPanel;
@@ -259,8 +253,7 @@ public partial class MiniTabPanel : Control
 
         if (_alertLabel is not null)
         {
-            // 긴급 알림이 없을 때만 승객 의뢰 수를 보인다(passiveCount에는 Main이 이미 합산해 넘긴다).
-            bool questAlert = !urgentAlert && questAlertCount > 0;
+                     bool questAlert = !urgentAlert && questAlertCount > 0;
             _alertLabel.Visible = urgentAlert || questAlert;
             if (urgentAlert)
                 _alertLabel.Text = pendingDialogue > 0 ? "새 대화" : "새 장면";
@@ -271,8 +264,7 @@ public partial class MiniTabPanel : Control
         if (_badgeSpacer is not null)
             _badgeSpacer.Visible = hasAnyBadge;
 
-        // 상단 행: 다음 역 진행 막대
-        if (_legBar is not null && _legLabel is not null)
+             if (_legBar is not null && _legLabel is not null)
         {
             Color fillCol;
             Color txtCol = UiStyle.TextPrimary;
@@ -306,8 +298,7 @@ public partial class MiniTabPanel : Control
             _legLabel.AddThemeColorOverride("font_color", txtCol);
         }
 
-        // 하단 행: 도트 아이콘 + 압축 자원 숫자
-        if (_coinsLabel is not null)
+             if (_coinsLabel is not null)
             _coinsLabel.Text = ViewCycle.FormatCompactNumber(sim.Coins);
         if (_gearsLabel is not null)
             _gearsLabel.Text = ViewCycle.FormatCompactNumber(sim.Gears);
@@ -321,8 +312,7 @@ public partial class MiniTabPanel : Control
             _fuelLabel.AddThemeColorOverride("font_color", fuelCol);
         }
 
-        // 우상단 알림 배지
-        if (_badgeDot is not null)
+             if (_badgeDot is not null)
         {
             _badgeDot.Visible = hasAnyBadge;
             if (hasAnyBadge)

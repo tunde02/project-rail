@@ -6,17 +6,11 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 2 외부 주행 뷰 렌더러(docs/PHASE2_TECH.md 5절).
-/// 황혼 스팀펑크 팔레트의 불투명 다층 패럴랙스 배경, 석조 아치 고가선, 화면 중앙 편성 열차,
-/// 정류장 원거리 접근·감속 정차·가속 출발·통과 연출 및 증기 파티클을 그린다.
-/// </summary>
 public sealed partial class ExteriorView
 {
     private struct SteamPuff
     {
-        /// <summary>x는 창 왼쪽 기준, y는 레일 기준선 기준(위가 음수). 창 높이가 바뀌어도 굴뚝과 이어진 채 남는다.</summary>
-        public Vector2 Pos;
+             public Vector2 Pos;
         public Vector2 Vel;
         public float Age;
         public float Life;
@@ -32,8 +26,7 @@ public sealed partial class ExteriorView
     private readonly List<(Rect2 Rect, ZoneType Zone, int VisualIndex)> _carHitboxes = new();
     private readonly Random _rng = new(42);
 
-    /// <summary>외부 열차 칸 호버 시 테두리 UI 강조 대상(구역·칸 인덱스). null이면 숨김.</summary>
-    public (ZoneType Zone, int VisualIndex)? HoveredCar { get; set; }
+     public (ZoneType Zone, int VisualIndex)? HoveredCar { get; set; }
 
     public (ZoneType Zone, int VisualIndex, Rect2 Rect)? HitTestCar(Vector2 canvasPos)
     {
@@ -51,35 +44,28 @@ public sealed partial class ExteriorView
     private double _scroll;
     private float _wheelPhase;
     private float _puffTimer;
-    private double _animTime; // 장시간 실행에도 위상이 뭉개지지 않게 double(float 가수 24비트면 수 일 뒤 프레임이 튄다)
+    private double _animTime;
 
     private bool _initialized;
     private int _lastTotalStops;
     private TrainMotionState _prevMotion = TrainMotionState.Running;
-    private float _departBurstTimer; // 출발 시 진한 증기 분출 시간(순수 시각 효과)
+    private float _departBurstTimer;
 
     private TrackProjection.Snapshot _snapshot;
 
     public Rect2 TrainBounds { get; private set; }
 
-    /// <summary>--dev-perf 측정용: 마지막 Update의 선로 스크롤 속도(px/s). 0이면 화면이 멈춰 있다.</summary>
-    public float LastSpeedPx { get; private set; }
+     public float LastSpeedPx { get; private set; }
 
-    /// <summary>마지막으로 그린 레일 기준선(창 로컬 y). 증기 입자처럼 프레임을 넘어 위치를 들고 있는 효과의 기준이다.</summary>
-    private float _railY;
+     private float _railY;
 
     private float _referenceWidth;
-    private Vector2 _chimneyPos; // x는 창 로컬, y는 레일 기준선 상대 좌표
+    private Vector2 _chimneyPos;
     private bool _hasChimneyPos;
 
-    /// <summary>--dev-perf 측정용: 이번 프레임에 배경(하늘·구름·원경) 그리기에 쓴 명령 수. Draw 시작 때 0으로 되돌린다.</summary>
-    public int BackgroundCommandCount { get; private set; }
+     public int BackgroundCommandCount { get; private set; }
 
-    /// <summary>
-    /// 뷰 전환·오프라인 복귀·다중 역 통과 시 Core의 현재 진행도를 기준으로 투영 스냅샷을 즉시 맞춘다.
-    /// 좌표는 <see cref="TrackProjection"/> 순수 함수로 계산되므로 별도 연출 상태 머신 리셋이 필요 없다.
-    /// </summary>
-    public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize, float referenceWidth = 0f)
+        public void SnapToCurrentState(TrainSimulation sim, float scale, Vector2 viewportSize, float referenceWidth = 0f)
     {
         _initialized = true;
         _lastTotalStops = sim.TotalStops;
@@ -108,21 +94,18 @@ public sealed partial class ExteriorView
 
         if (deltaStops == 1)
         {
-            // 직전 구간 길이를 누적해 도착 프레임에서도 고가선·배경·바퀴가 1px도 튀지 않게 연속 유지한다.
-            _completedWorldScrollDp += _lastLegLengthDp;
+                     _completedWorldScrollDp += _lastLegLengthDp;
         }
         else if (deltaStops > 1 || deltaStops < 0)
         {
-            // 오프라인 복귀·리셋 등으로 여러 역을 한 번에 건너뛴 경우
-            _completedWorldScrollDp = Math.Max(0.0, sim.TotalStops) * TrackProjection.DpPerDistanceUnit;
+                     _completedWorldScrollDp = Math.Max(0.0, sim.TotalStops) * TrackProjection.DpPerDistanceUnit;
             _departBurstTimer = 0f;
         }
 
         if (wasAtStation && motion == TrainMotionState.Running)
             _departBurstTimer = 1.8f;
 
-        // Core의 DistanceProgress 단일 진실 소스로부터 모든 화면 좌표와 순간 속도 비율을 순수 계산
-        _snapshot = TrackProjection.Project(
+             _snapshot = TrackProjection.Project(
             sim.DistanceProgress, sim.CurrentLegDistance, scale, profileWidth, StationWidthDp, SilhouetteWidthDp);
         _lastLegLengthDp = _snapshot.LegLengthDp;
 
@@ -137,8 +120,7 @@ public sealed partial class ExteriorView
         if (_departBurstTimer > 0f)
             _departBurstTimer = Mathf.Max(0f, _departBurstTimer - dt);
 
-        // 굴뚝 증기 파티클 업데이트
-        for (int i = _puffs.Count - 1; i >= 0; i--)
+             for (int i = _puffs.Count - 1; i >= 0; i--)
         {
             var p = _puffs[i];
             p.Age += dt;
@@ -167,8 +149,7 @@ public sealed partial class ExteriorView
         if (_puffTimer >= spawnInterval && _puffs.Count < 36 && (_hasChimneyPos || TrainBounds.Size.X > 1f))
         {
             _puffTimer = 0f;
-            // 굴뚝 위치를 레일 기준 상대 좌표로 저장한다(뷰 전환으로 창 높이가 바뀌어도 연기가 하늘로 떨어져 나가지 않게).
-            Vector2 chimney = _hasChimneyPos
+                     Vector2 chimney = _hasChimneyPos
                 ? _chimneyPos
                 : new Vector2(TrainBounds.End.X - 46f * scale, TrainBounds.Position.Y + 2f * scale - _railY);
             float boost = _departBurstTimer > 0f ? 1.45f : 1.0f;
@@ -189,8 +170,7 @@ public sealed partial class ExteriorView
         _lastTotalStops = sim.TotalStops;
     }
 
-    /// <summary>창 폭이 크게 바뀔 때(중간 뷰 진입·이탈 등) 이전 창 좌표의 증기 파티클과 TrainBounds를 비운다(V1_V2_TECH 3.2절, 검토 #20).</summary>
-    public void ClearSteamPuffs()
+     public void ClearSteamPuffs()
     {
         _puffs.Clear();
         ClearDynamicEffects();
@@ -223,29 +203,19 @@ public sealed partial class ExteriorView
         BackgroundCommandCount = 0;
         float w = viewport.Size.X;
         float h = viewport.Size.Y;
-        // B1(docs/VIEW_RENDER_STUDY.md 10절): 레일 기준선은 정수이고 배경·고가선·열차가 공유한다.
-        // 하늘과 원경은 창 높이가 아니라 레일 위 거리(dp)로 놓아, 창 높이가 바뀌어도 같은 화면 위치에 같은 색이 보인다.
-        int railLocal = SkyLayout.RailBaselineY(Mathf.RoundToInt(h), scale);
+                  int railLocal = SkyLayout.RailBaselineY(Mathf.RoundToInt(h), scale);
         float railY = viewport.Position.Y + railLocal;
         _railY = railY;
         float skyTop = viewport.Position.Y;
 
-        // 중간 뷰(focusLocomotive)는 일반 뷰 세계(기준 폭 _referenceWidth)를 기관차 앞부분(0.84w) 기준으로
-        // 평행 이동해 잘라 보여 주는 단일 카메라(cameraShiftX)로 동작한다.
-        // 원경 역 실루엣·정류장·고가선·열차가 모두 동일한 cameraShiftX를 공유하므로 뷰 전환 시 1픽셀도 어긋나지 않는다.
-        float refW = _referenceWidth > 1f ? _referenceWidth : w;
+                       float refW = _referenceWidth > 1f ? _referenceWidth : w;
         float totalTrainW = ComputeTrainTotalWidth(sim, scale);
         float worldTrainStartX = ComputeWorldTrainStartX(totalTrainW, refW, scale);
         float cameraShiftX = focusLocomotive
             ? (viewport.Position.X + w * 0.84f) - (viewport.Position.X + worldTrainStartX + totalTrainW)
             : 0f;
 
-        // 1~3. 다층 하늘 6층(그라데이션 + 별·엷은 구름 0.05x, 구름 바다 0.14x, 먼 산등성이·비행선 0.22x,
-        //      도시 실루엣 0.30x, 가까운 안개·새 떼 0.6x) + 상단 황동 테두리선(가림 경계 장식)
-        // 3.5. 하늘 효과(유성우, 시계탑 너머 불꽃놀이) — railY·worldOriginX·refW 기준 독립 좌표(배치는 Core *FxLayout).
-        //      확대 뷰는 도시 실루엣 뒤(SkyBackdrop)에 그린다. 일반·중간 뷰는 지붕이 창 위 끝까지 차서 트인 하늘이 거의 없으므로
-        //      (1920 폭 일반 뷰의 천장 약 78도트, 2026-12-09 캡처) 하늘 바로 뒤·실루엣 앞(SkyFront)에 그린다.
-        float worldOriginX = viewport.Position.X + cameraShiftX;
+                                 float worldOriginX = viewport.Position.X + cameraShiftX;
         var fxViewport = new FxViewport(viewport.Position.X, skyTop, viewport.End.X, viewport.End.Y, worldOriginX, refW,
             railY, visibleTopY ?? skyTop, scale, RareFxMath.FxPx(scale));
         CollectRareFx(fxViewport, weather, weatherIntensity, rareSighting, rareSightingProgress);
@@ -260,26 +230,19 @@ public sealed partial class ExteriorView
         float borderTop = visibleTopY ?? skyTop;
         canvas.DrawRect(new Rect2(viewport.Position.X, borderTop, w, Mathf.Max(1.5f, 2f * scale)), new Color(0.75f, 0.58f, 0.30f, 0.90f));
 
-        // 3.6. 도시 실루엣 앞 희귀 풍경(C-6: 비행선·철새·급행열차)
-        DrawForegroundSighting(canvas);
+             DrawForegroundSighting(canvas);
 
-        // 4. 정류장 승강장 (출발 통과 중인 역 & 접근/정차 중인 역 모두 시인성 좋게 표시)
-        DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
+             DrawStations(canvas, viewport, railY, sim, scale, cameraShiftX);
 
-        // 5. 석조 아치 고가선 & 침목 레일 (1.0x)
-        DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll - cameraShiftX, scale, _theme);
+             DrawViaduct(canvas, viewport.Position.X, railY, w, viewport.End.Y - railY, _scroll - cameraShiftX, scale, _theme);
 
-        // 6. 증기 파티클
-        DrawSteamPuffs(canvas, railY);
+             DrawSteamPuffs(canvas, railY);
 
-        // 7. 편성 열차 (일반 뷰 세계 좌표 + 단일 cameraShiftX)
-        DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale, visibleTopY ?? skyTop);
+             DrawTrain(canvas, viewport.Position.X + worldTrainStartX + cameraShiftX, totalTrainW, railY, sim, buffs, now, scale, visibleTopY ?? skyTop);
 
-        // 8. 전경 동적 파티클(하부 실린더 증기, 제동 스파크, 굴뚝 불티)
-        DrawDynamicParticles(canvas, railY);
+             DrawDynamicParticles(canvas, railY);
 
-        // 9. 전경 희귀 기상(가랑비 / 반딧불이) — railY·worldOriginX·refW 기준 독립 좌표
-        DrawForegroundWeather(canvas);
+             DrawForegroundWeather(canvas);
     }
 
     private static float GetCarRenderWidth(ZoneType zone, bool hasSprites, float scale)
@@ -328,23 +291,17 @@ public sealed partial class ExteriorView
         float stationMargin = 140f * scale;
         bool atStation = sim.MotionState is TrainMotionState.DockedAtStation or TrainMotionState.StayingAtStation;
 
-        // Core DistanceProgress 순수 투영:
-        // - 이전 정류장(정차 중이면 현재 역, 주행 중이면 방금 출발한 역): _snapshot.PrevStationX
-        // - 다음 정류장(주행 중 접근하는 역): _snapshot.NextStationX
-        float prevX = ox + (float)_snapshot.PrevStationX;
+                       float prevX = ox + (float)_snapshot.PrevStationX;
         float nextX = ox + (float)_snapshot.NextStationX;
 
-        // 0) 선로 예고 소품(정류장 왼쪽 끝 기준 고정 오프셋, 화면 밖 자동 컬링)
-        DrawTrackProps(canvas, prevX, railY, sim.CurrentStationName, viewLeft, viewRight, scale, stopped: atStation, _theme);
+             DrawTrackProps(canvas, prevX, railY, sim.CurrentStationName, viewLeft, viewRight, scale, stopped: atStation, _theme);
         if (!atStation)
             DrawTrackProps(canvas, nextX, railY, sim.NextStationName, viewLeft, viewRight, scale, stopped: false, _theme);
 
-        // 1) 이전(또는 현재 정차 중인) 정류장 승강장
-        if (prevX + sw + stationMargin >= viewLeft && prevX - stationMargin <= viewRight)
+             if (prevX + sw + stationMargin >= viewLeft && prevX - stationMargin <= viewRight)
             DrawSingleStation(canvas, prevX, railY, sw, sim.CurrentStationName, scale, _theme);
 
-        // 2) 다음 정류장 승강장(주행 중 화면 오른쪽 밖에서 자연스럽게 진입)
-        if (!atStation && nextX + sw + stationMargin >= viewLeft && nextX - stationMargin <= viewRight)
+             if (!atStation && nextX + sw + stationMargin >= viewLeft && nextX - stationMargin <= viewRight)
             DrawSingleStation(canvas, nextX, railY, sw, sim.NextStationName, scale, _theme);
     }
 
@@ -382,8 +339,7 @@ public sealed partial class ExteriorView
         var plate = new Rect2(x, railY - postH - ph, pw, ph);
         canvas.DrawRect(plate, new Color(0.13f, 0.11f, 0.17f, 0.97f));
         canvas.DrawRect(plate, PreviewBrass, filled: false, width: Mathf.Max(1f, S(1, scale)));
-        // 오른쪽 화살촉(진행 방향): 도트 3칸 계단
-        float a = S(3, scale);
+             float a = S(3, scale);
         for (int i = 0; i < 3; i++)
             canvas.DrawRect(new Rect2(plate.End.X - S(10, scale) + i * a, plate.Position.Y + ph * 0.5f - a * (2 - i) * 0.5f - a * 0.5f, a, a * (3 - i)), PreviewBrass);
         canvas.DrawString(ArtAssets.LoadUiFont(), new Vector2(plate.Position.X + S(4, scale), plate.Position.Y + ph - S(5, scale)),
@@ -463,8 +419,7 @@ public sealed partial class ExteriorView
         canvas.DrawRect(new Rect2(x, railY - S(5, scale), w + S(2, scale), S(2, scale)), PreviewIron);
     }
 
-    /// <summary>원경 역 건물 실루엣(시계탑 + 양 날개). 원경 산등성이와 도시 실루엣 사이 깊이에 그린다(아래는 도시·안개 층이 가린다).</summary>
-    private void DrawStationSilhouette(CanvasItem canvas, Rect2 viewport, float cameraShiftX, float railY, TrainSimulation sim, float scale)
+     private void DrawStationSilhouette(CanvasItem canvas, Rect2 viewport, float cameraShiftX, float railY, TrainSimulation sim, float scale)
     {
         float ox = viewport.Position.X + cameraShiftX;
         float silW = S(SilhouetteWidthDp * 1.18f, scale);
@@ -505,15 +460,9 @@ public sealed partial class ExteriorView
         var win = new Color(0.95f, 0.72f, 0.38f, 0.55f * alpha);
         float baseY = railY - S(30, scale);
         float W = S(SilhouetteWidthDp, scale);
-        canvas.DrawRect(new Rect2(x, baseY - S(70, scale), W, S(70, scale)), sil);                                  // 본관
-        canvas.DrawRect(new Rect2(x + S(10, scale), baseY - S(84, scale), W - S(20, scale), S(14, scale)), sil);    // 지붕
-        float tx = x + W * 0.5f - S(22, scale);
-        canvas.DrawRect(new Rect2(tx, baseY - S(150, scale), S(44, scale), S(70, scale)), sil);                     // 시계탑
-        canvas.DrawRect(new Rect2(tx + S(8, scale), baseY - S(168, scale), S(28, scale), S(18, scale)), sil);       // 탑 지붕
-        canvas.DrawRect(new Rect2(tx + S(20, scale), baseY - S(182, scale), S(4, scale), S(14, scale)), sil);       // 첨탑
-        canvas.DrawRect(new Rect2(tx + S(14, scale), baseY - S(132, scale), S(16, scale), S(16, scale)), new Color(0.98f, 0.86f, 0.55f, 0.75f * alpha)); // 시계(도트 사각)
-        for (int i = 0; i < 6; i++)                                                                                // 아치 창
-            canvas.DrawRect(new Rect2(x + S(18 + i * 40, scale), baseY - S(52, scale), S(10, scale), S(16, scale)), win);
+        canvas.DrawRect(new Rect2(x, baseY - S(70, scale), W, S(70, scale)), sil);                                       canvas.DrawRect(new Rect2(x + S(10, scale), baseY - S(84, scale), W - S(20, scale), S(14, scale)), sil);         float tx = x + W * 0.5f - S(22, scale);
+        canvas.DrawRect(new Rect2(tx, baseY - S(150, scale), S(44, scale), S(70, scale)), sil);                          canvas.DrawRect(new Rect2(tx + S(8, scale), baseY - S(168, scale), S(28, scale), S(18, scale)), sil);            canvas.DrawRect(new Rect2(tx + S(20, scale), baseY - S(182, scale), S(4, scale), S(14, scale)), sil);            canvas.DrawRect(new Rect2(tx + S(14, scale), baseY - S(132, scale), S(16, scale), S(16, scale)), new Color(0.98f, 0.86f, 0.55f, 0.75f * alpha));
+        for (int i = 0; i < 6; i++)                                                                                         canvas.DrawRect(new Rect2(x + S(18 + i * 40, scale), baseY - S(52, scale), S(10, scale), S(16, scale)), win);
     }
 
     private void DrawSingleStation(CanvasItem canvas, float stationX, float railY, float sw, string name, float scale, BiomeTheme theme)
@@ -521,9 +470,7 @@ public sealed partial class ExteriorView
         var stationTex = ArtAssets.LoadWorldSprite(theme.StationSprite);
         if (stationTex is not null)
         {
-            // 실기 피드백 A-2: 중간 뷰(196dp)에서도 역명판이 세로로 잘리지 않게 높이를 144dp로 유지하고,
-            // 정차 시 기관차 앞머리가 승강장을 지나쳐 보이지 않도록 가로폭을 넉넉히(최소 380dp) 잡고 앞쪽으로 +38dp 정렬한다.
-            Vector2 texSize = stationTex.GetSize();
+                              Vector2 texSize = stationTex.GetSize();
             float drawH = 144f * scale;
             float aspectW = drawH * (texSize.X / MathF.Max(1f, texSize.Y));
             float drawW = MathF.Max(aspectW, 380f * scale);
@@ -532,8 +479,7 @@ public sealed partial class ExteriorView
             var destRect = new Rect2(Mathf.Floor(drawX), Mathf.Floor(drawY), Mathf.Floor(drawW), Mathf.Floor(drawH));
             canvas.DrawTextureRect(stationTex, destRect, tile: false, modulate: _nearTint);
 
-            // 상단 역명판은 실제 렌더링 폰트 크기(textSz) 기준으로 넉넉히 감싸 글자가 표지판 밖으로 튀어나오지 않게 한다.
-            var font = ArtAssets.LoadUiFont();
+                     var font = ArtAssets.LoadUiFont();
             int signFs = UiStyle.FontPx(9.5f, scale);
             Vector2 textSz = font.GetStringSize(name, HorizontalAlignment.Left, -1, signFs);
             float padX = 18f * scale;
@@ -562,15 +508,12 @@ public sealed partial class ExteriorView
         var glow = new Color(0.98f, 0.78f, 0.38f, 0.92f);
         var halo = new Color(0.98f, 0.74f, 0.30f, 0.22f);
 
-        // 승강장 바닥
-        canvas.DrawRect(new Rect2(stationX - 10f * scale, railY - 8f * scale, sw + 20f * scale, 8f * scale), platform);
+             canvas.DrawRect(new Rect2(stationX - 10f * scale, railY - 8f * scale, sw + 20f * scale, 8f * scale), platform);
 
-        // 캐노피 지붕 & 황동 장식
-        canvas.DrawRect(new Rect2(stationX, topY, sw, 11f * scale), roof);
+             canvas.DrawRect(new Rect2(stationX, topY, sw, 11f * scale), roof);
         canvas.DrawRect(new Rect2(stationX - 6f * scale, topY + 9f * scale, sw + 12f * scale, 3f * scale), brass);
 
-        // 기둥 4개 + 가스등
-        for (int i = 0; i < 4; i++)
+             for (int i = 0; i < 4; i++)
         {
             float px = stationX + 20f * scale + i * ((sw - 40f * scale) / 3f);
             canvas.DrawRect(new Rect2(px, topY + 12f * scale, 5f * scale, sh - 20f * scale), iron);
@@ -578,8 +521,7 @@ public sealed partial class ExteriorView
             canvas.DrawRect(new Rect2(px - 1f * scale, topY + 17f * scale, 7f * scale, 6f * scale), glow);
         }
 
-        // 역명판
-        var fbFont = ArtAssets.LoadUiFont();
+             var fbFont = ArtAssets.LoadUiFont();
         int fbFs = UiStyle.FontPx(10.5f, scale);
         Vector2 fbTextSz = fbFont.GetStringSize(name, HorizontalAlignment.Left, -1, fbFs);
         float fbW = MathF.Max(sw * 0.56f, fbTextSz.X + 32f * scale);
@@ -645,8 +587,7 @@ public sealed partial class ExteriorView
 
     private void DrawSteamPuffs(CanvasItem canvas, float railY)
     {
-        // v2 6프레임 시트 우선 사용(v1 4프레임 에셋은 되돌릴 수 있도록 보존)
-        Texture2D[]? frames = LoadSteamFrames(SteamPuffV2Names) ?? LoadSteamFrames(SteamPuffV1Names);
+             Texture2D[]? frames = LoadSteamFrames(SteamPuffV2Names) ?? LoadSteamFrames(SteamPuffV1Names);
         bool hasSprites = frames is not null;
 
         foreach (var p in _puffs)
@@ -695,8 +636,7 @@ public sealed partial class ExteriorView
             _orderedCarsScratch.Add(entry);
         _carHitboxes.Clear();
 
-        // 스프라이트 적용 시 고속 수직 떨림(bob)을 제거해 레일 위를 묵직하고 안정적으로 주행하게 한다(2026-11-28 오너 실기 피드백).
-        float bob = hasSprites ? 0f : (LastSpeedPx > 1f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f);
+             float bob = hasSprites ? 0f : (LastSpeedPx > 1f ? Mathf.Round(Mathf.Sin(_wheelPhase * 2f)) * 0.8f * scale : 0f);
         float baseY = hasSprites ? (railY - carH + 1f * scale + bob) : (railY - wheelR * 1.4f - carH + bob);
         float cursorX = startX;
 
@@ -719,22 +659,19 @@ public sealed partial class ExteriorView
             {
                 if (hasSprites)
                 {
-                    // 실제 인접 스프라이트 끝(prevEndX ~ cursorX)을 차체 안쪽까지 깊이 물리는 철제 연결기 + 흔들리는 하단 호스
-                    float couplerY = railY - 13.5f * scale + bob + carDip * 0.5f;
+                                     float couplerY = railY - 13.5f * scale + bob + carDip * 0.5f;
                     float leftX = prevEndX - 5f * scale;
                     float rightX = cursorX + 5f * scale;
                     float linkW = Mathf.Max(4f * scale, rightX - leftX);
                     float midX = (leftX + rightX) * 0.5f;
                     float sway = ComputeHoseSway(i, scale);
 
-                    // 아래쪽 처진 브레이크 호스(주행 속도 비례 미세 출렁임)
-                    var hoseCol = new Color(0.17f, 0.14f, 0.20f, 1.0f);
+                                     var hoseCol = new Color(0.17f, 0.14f, 0.20f, 1.0f);
                     var sag = new Vector2(midX + sway * 0.45f, couplerY + 5.5f * scale + sway);
                     canvas.DrawLine(new Vector2(leftX + 1f * scale, couplerY + 2f * scale), sag, hoseCol, Mathf.Max(1.2f, 1.5f * scale));
                     canvas.DrawLine(sag, new Vector2(rightX - 1f * scale, couplerY + 2f * scale), hoseCol, Mathf.Max(1.2f, 1.5f * scale));
 
-                    // 중앙 철제 연결 바(어두운 외곽 + 강철 본체 + 황동 연결 핀)
-                    canvas.DrawRect(new Rect2(leftX, couplerY - 2.2f * scale, linkW, 4.8f * scale), new Color(0.09f, 0.08f, 0.12f, 1.0f));
+                                     canvas.DrawRect(new Rect2(leftX, couplerY - 2.2f * scale, linkW, 4.8f * scale), new Color(0.09f, 0.08f, 0.12f, 1.0f));
                     canvas.DrawRect(new Rect2(leftX + 0.8f * scale, couplerY - 1.1f * scale, linkW - 1.6f * scale, 2.5f * scale), new Color(0.42f, 0.38f, 0.42f, 1.0f));
                     canvas.DrawRect(new Rect2(midX - 1.8f * scale, couplerY - 2.4f * scale, 3.6f * scale, 5.2f * scale), new Color(0.09f, 0.08f, 0.12f, 1.0f));
                     canvas.DrawRect(new Rect2(midX - 1.0f * scale, couplerY - 1.6f * scale, 2.0f * scale, 3.6f * scale), brass);
@@ -754,8 +691,7 @@ public sealed partial class ExteriorView
                 var destRect = new Rect2(Mathf.Round(cursorX), Mathf.Round(drawY), Mathf.Round(w), Mathf.Round(targetH));
                 carHitRect = destRect;
 
-                // 버프 활성 시 은은한 온기 하이라이트
-                var look = TrainSkin.Active[zone];
+                             var look = TrainSkin.Active[zone];
                 Color tint = Colors.White.Lerp(look.WindowLit.Lightened(0.45f), buffLevel * 0.14f);
                 tint = new Color(tint.R * _nearTint.R, tint.G * _nearTint.G, tint.B * _nearTint.B, tint.A);
                 canvas.DrawTextureRect(sprite, destRect, tile: false, modulate: tint);
@@ -764,8 +700,7 @@ public sealed partial class ExteriorView
 
                 if (zone == ZoneType.Engine)
                 {
-                    // car_engine.png 실측 굴뚝 입구 정중앙(u = 0.7159) 및 하부 실린더 배출구
-                    _chimneyPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.7159f, destRect.Position.Y + 2f * scale - railY);
+                                     _chimneyPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.7159f, destRect.Position.Y + 2f * scale - railY);
                     _hasChimneyPos = true;
                     _cylinderPos = new Vector2(destRect.Position.X + destRect.Size.X * 0.78f, -11f * scale);
                     _hasCylinderPos = true;
@@ -809,13 +744,11 @@ public sealed partial class ExteriorView
     {
         var r = rect.Grow(Mathf.Round(2f * scale));
         var bright = UiStyle.BrassBright;
-        // 은은한 안쪽 하이라이트 + 외곽 글로우 + 메인 황동 테두리
-        canvas.DrawRect(r, new Color(bright.R, bright.G, bright.B, 0.12f));
+             canvas.DrawRect(r, new Color(bright.R, bright.G, bright.B, 0.12f));
         canvas.DrawRect(r.Grow(Mathf.Max(1f, 2f * scale)), new Color(bright.R, bright.G, bright.B, 0.30f), filled: false, width: Mathf.Max(2f, 2.5f * scale));
         canvas.DrawRect(r, new Color(bright.R, bright.G, bright.B, 0.96f), filled: false, width: Mathf.Max(1.5f, 2f * scale));
 
-        // 4모서리 스팀펑크 ㄱ자 강조 브래킷
-        float tick = Mathf.Round(8f * scale);
+             float tick = Mathf.Round(8f * scale);
         float tw = Mathf.Max(2f, 2.5f * scale);
         var tickCol = new Color(1f, 0.95f, 0.78f, 1f);
         canvas.DrawLine(r.Position, r.Position + new Vector2(tick, 0), tickCol, tw);
@@ -827,8 +760,7 @@ public sealed partial class ExteriorView
         canvas.DrawLine(r.End, r.End - new Vector2(tick, 0), tickCol, tw);
         canvas.DrawLine(r.End, r.End - new Vector2(0, tick), tickCol, tw);
 
-        // 차체 상단 중앙 작은 이름 배지(창 위쪽 밖으로 잘리지 않게 클램프)
-        var font = ArtAssets.LoadUiFont();
+             var font = ArtAssets.LoadUiFont();
         string label = TrainSkin.Active[zone].Name;
         int fs = UiStyle.FontPx(9f, scale);
         float twText = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs).X;

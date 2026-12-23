@@ -7,21 +7,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 동반자 v2 단위 ① 개발 검증 도구(COMPANION_V2_TECH 10절).
-/// - --dev-smoke=todo-input : 메모 입력 모드 진입/종료를 코드로 호출해 포그라운드 전환·복귀, 오버레이 확장 스타일 유지,
-///                            클릭 투과 비트 불변, 우측 도킹 슬롯 배타, 이탈 조건(Enter·뷰 전환·Esc)을 단언한다.
-///                            사용자 마우스·키보드 입력은 만들지 않는다(Esc는 Godot 입력 이벤트 객체를 처리 함수에 직접 넘긴다).
-/// - --dev-ui=todo|todo-expanded|choice|choice-dot|stamps|lifetime : --dev-capture 캡처용 화면 준비(--no-save에서만).
-/// - --dev-ui=sound-mixer|sound-mixer-expanded|weather-tuner : 단위 ② 믹서 펼침(일반 바·확장 5탭)·기상 조율 탭(예열 중) 캡처.
-/// - --dev-ui=quest-popup|quest-popup-expanded|quest-story : 단위 ③ 승객 의뢰 팝업(일반 바·확대 외부 뷰)·이야기 말풍선 캡처.
-/// - --dev-ui=quest-medium|quest-mini : 단위 ③ 중간 뷰 [의뢰 N] 배지·최소화 탭 "의뢰 N" 확인.
-/// - --dev-ui=weather-tuner : 단위 ④부터 6종 중 4종 해금 + 예열 상태.
-/// - --dev-ui=codex-postcards|codex-postcard-detail|sighting-obs : 단위 ④ 도감 엽서(수집 4 + 미수집 단서)·
-///   엽서 상세(감상문 + 첫 목격 관찰 기록)·일반 바 [관찰] 말풍선 캡처.
-/// - --dev-weather / --dev-sighting 값 해석(TryParseDevWeatherKind·ResolveDevSightingId)도 여기 둔다.
-/// - --dev-screen=1280x720@1.25 : 주 모니터 해상도·배율을 흉내 내 720p·125% 배치를 이 PC에서 캡처한다.
-/// </summary>
 public partial class Main
 {
     private string? _devUiMode;
@@ -47,8 +32,7 @@ public partial class Main
 
     private void TryParseDevScreen(string value)
     {
-        // 형식: 1280x720@1.25
-        string[] atParts = value.Split('@');
+             string[] atParts = value.Split('@');
         string[] wh = atParts[0].Split('x', 'X');
         if (wh.Length != 2 || !int.TryParse(wh[0], out int w) || !int.TryParse(wh[1], out int h) || w < 640 || h < 360) return;
         float scale = 1f;
@@ -57,8 +41,7 @@ public partial class Main
         _devScreenScale = Math.Clamp(scale, 1f, 3f);
     }
 
-    /// <summary>ApplyState에서 화면 정보를 읽은 직후 부른다. --dev-screen이 없으면 아무것도 바꾸지 않는다.</summary>
-    private void ApplyDevScreenOverride(ref Rect2I usable, ref Vector2I screenSize)
+     private void ApplyDevScreenOverride(ref Rect2I usable, ref Vector2I screenSize)
     {
         if (_devScreenSize.X <= 0) return;
         _scale = _devScreenScale;
@@ -67,10 +50,7 @@ public partial class Main
         usable = new Rect2I(usable.Position, _devScreenSize.X, _devScreenSize.Y - taskbar);
     }
 
-    /// <summary>
-    /// 단위 ② 캡처용 무저장 세션: 기상 조율 탭은 「기쁨」 해금 뒤에만 보이므로 해금 상태 세션을 만든다(--no-save 전용).
-    /// </summary>
-    private DesktopRail.Core.GameSession CreateDevUiSession(DesktopRail.Core.GameSession fresh, IReadOnlyList<DesktopRail.Core.Story.StoryChapterData> chapters,
+       private DesktopRail.Core.GameSession CreateDevUiSession(DesktopRail.Core.GameSession fresh, IReadOnlyList<DesktopRail.Core.Story.StoryChapterData> chapters,
         DesktopRail.Core.Codex.CodexCatalog? codex, DateTimeOffset utcNow)
     {
         if (_devUiMode is not ("weather-tuner" or "quest-popup" or "quest-popup-expanded" or "quest-story" or "quest-medium" or "quest-mini"
@@ -154,7 +134,7 @@ public partial class Main
                 _preCutsceneState = null;
                 SeedDevQuests(utcNow);
                 if (_devUiMode == "quest-medium") { SwitchToMediumView(); break; }
-                DrainAllPendingNarrative(); // 긴급 알림이 없을 때만 "의뢰 N"이 보이므로 대기 서사를 비운다.
+                DrainAllPendingNarrative();
                 CollapseToMiniTab();
                 break;
             case "quest-popup":
@@ -203,15 +183,13 @@ public partial class Main
         GD.Print($"dev-ui: applied {_devUiMode} state={_state} view={_view} scale={_scale:0.00} win={_winSize}");
     }
 
-    /// <summary>캡처용 수집 엽서 4장(기본 2 + 변종 1 + 오로라). 나머지 5장은 미수집 단서로 보인다.</summary>
-    private static readonly string[] DevPostcardSeed =
+     private static readonly string[] DevPostcardSeed =
     {
         PostcardCatalog.AirshipFleetId, PostcardCatalog.SunsetBirdsId,
         PostcardCatalog.ClocktowerFireworksEtherId, PostcardCatalog.EtherAuroraId,
     };
 
-    /// <summary>--dev-weather 값 → 기상(맑음이면 false).</summary>
-    private static bool TryParseDevWeatherKind(string value, out WeatherKind kind)
+     private static bool TryParseDevWeatherKind(string value, out WeatherKind kind)
     {
         kind = value.ToLowerInvariant() switch
         {
@@ -226,8 +204,7 @@ public partial class Main
         return kind != WeatherKind.Clear;
     }
 
-    /// <summary>--dev-sighting 별칭 → 엽서 ID(별칭이 아니면 그대로 ID로 본다).</summary>
-    private static string ResolveDevSightingId(string value) => value.ToLowerInvariant() switch
+     private static string ResolveDevSightingId(string value) => value.ToLowerInvariant() switch
     {
         "airship" => PostcardCatalog.AirshipFleetId,
         "birds" => PostcardCatalog.SunsetBirdsId,
@@ -241,11 +218,7 @@ public partial class Main
         _ => value,
     };
 
-    /// <summary>
-    /// 캡처용 의뢰 시드: 집중 2건(뒤쪽은 동종 대기)·완료 가능(타자)·진행(타자)·납품·이야기를 수락하고 감상 1건을 제안으로 둔다.
-    /// 이야기 의뢰 인스턴스 id를 돌려준다.
-    /// </summary>
-    private string? SeedDevQuests(DateTimeOffset utcNow)
+        private string? SeedDevQuests(DateTimeOffset utcNow)
     {
         string? Accept(string questId)
         {
@@ -329,7 +302,7 @@ public partial class Main
                     _granted = host._textInputForegroundGranted;
                     _firstGranted = _granted;
                     _prev = host._prevForeground;
-                    _nextAt = elapsedSeconds + 0.15; // 포그라운드 이탈 유예(0.25초) 안에 상태를 본다
+                    _nextAt = elapsedSeconds + 0.15;
                     return SmokeStepResult.Continue;
 
                 case 3:
@@ -383,9 +356,7 @@ public partial class Main
                 case 6:
                     host.ToggleTodoPanel();
                     host._todoPanel!.BeginEditing();
-                    // 포그라운드를 돌려준 뒤에는 사용자 입력 없이 다시 얻지 못할 수 있다(Windows 포그라운드 잠금).
-                    // 그때는 다음 프레임 판정으로 안전하게 정리되는지만 본다.
-                    _granted = host._textInputForegroundGranted;
+                                                      _granted = host._textInputForegroundGranted;
                     _nextAt = elapsedSeconds + 0.1;
                     return SmokeStepResult.Continue;
 
@@ -440,7 +411,7 @@ public partial class Main
         private bool CheckRestored(Main host, string label, out string? error)
         {
             error = null;
-            if (!_granted) return true; // 포그라운드를 얻지 못했으면 되돌릴 것도 없다.
+            if (!_granted) return true;
             IntPtr fg = WindowStyles.GetForegroundWindow();
             if (WindowStyles.IsWindowInCurrentProcess(fg))
             {

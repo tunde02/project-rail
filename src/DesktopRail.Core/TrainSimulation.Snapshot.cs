@@ -1,10 +1,8 @@
 namespace DesktopRail.Core;
 
-/// <summary>TrainSimulation 상태와 TrainStateSnapshot 사이의 변환(캡처와 손상 값 보정 복원).</summary>
 public sealed partial class TrainSimulation
 {
-    /// <summary>현재 시뮬레이션 상태를 직렬화 가능한 스냅샷으로 캡처한다.</summary>
-    public TrainStateSnapshot CaptureSnapshot()
+     public TrainStateSnapshot CaptureSnapshot()
     {
         var zones = new List<ZoneSnapshot>();
         foreach (ZoneType zone in Enum.GetValues<ZoneType>())
@@ -53,8 +51,7 @@ public sealed partial class TrainSimulation
         };
     }
 
-    /// <summary>스냅샷으로부터 새 TrainSimulation을 안전하게 복원한다(경계·손상 값 보정 포함).</summary>
-    public static TrainSimulation FromSnapshot(TrainStateSnapshot snapshot)
+     public static TrainSimulation FromSnapshot(TrainStateSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -95,8 +92,7 @@ public sealed partial class TrainSimulation
         int stationCount = EconomyRules.SectionStationCounts[section];
         sim.CurrentStationIndex = ((snapshot.CurrentStationIndex % stationCount) + stationCount) % stationCount;
 
-        // 구역 복원 (4대 구역 각 최소 1레벨·1선실, 기관실은 항상 1선실, 레벨·선실 상한 클램프)
-        if (snapshot.Zones is not null)
+             if (snapshot.Zones is not null)
         {
             foreach (var z in snapshot.Zones)
             {
@@ -118,8 +114,7 @@ public sealed partial class TrainSimulation
             }
         }
 
-        // 승무원 복원 (null/중복 ID 제외, 범위·자리 초과 배치는 미배치로 안전 강등)
-        var seenCrew = new HashSet<string>(StringComparer.Ordinal);
+             var seenCrew = new HashSet<string>(StringComparer.Ordinal);
         if (snapshot.Crew is not null)
         {
             foreach (var c in snapshot.Crew)
@@ -144,8 +139,7 @@ public sealed partial class TrainSimulation
             }
         }
 
-        // 예열 상태는 (남은 초 > 0, 기상 있음)이 짝을 이룰 때만 살린다. 남은 초는 예열 길이(60초)를 넘지 않는다.
-        if (sim.PendingTunedWeather is null || sim.OverloadRemainingSeconds <= 0.0)
+             if (sim.PendingTunedWeather is null || sim.OverloadRemainingSeconds <= 0.0)
         {
             sim.PendingTunedWeather = null;
             sim.OverloadRemainingSeconds = 0.0;
@@ -156,10 +150,7 @@ public sealed partial class TrainSimulation
         }
 
         sim._roster.RecalculateZoneCrewCounts();
-        // COMPANION_V2_TECH 2.1·8.2절 + 단위 ① 지시: 탱크 용량을 넘는 보유량은 버리지 않고 SurplusFuel로 옮겨 다음 역에서 판매한다.
-        // 버전 조건을 두지 않는 이유: 단위 ①이 v3로 올린 뒤 단위 ②가 탱크를 8h→2h로 줄이므로, v3 세이브도 이관이 필요하다.
-        // (이전에는 초과분을 잘라 버렸다. 정상 운행 세이브는 FuelTank ≤ TankCapacity라 동작 차이가 없다.)
-        double savedFuel = SnapshotJson.SanitizeNonNegative(snapshot.FuelTank);
+                       double savedFuel = SnapshotJson.SanitizeNonNegative(snapshot.FuelTank);
         double tankCap = sim.TankCapacity;
         sim.FuelTank = Math.Min(savedFuel, tankCap);
         if (savedFuel > tankCap)

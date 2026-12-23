@@ -4,17 +4,10 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// V1 중간 뷰(480×160dp) 전용 Control 장면(UI-02 완료 + 2026-11-28 오너 피드백: 거리·버프·자원 현황 HUD).
-/// - 배경 ExteriorView(2D) 위에 하단 고가선 띠(y ≈ 132..158dp)로 거리·버프·자원 현황 바를 표시해 열차·증기·역명판을 가리지 않는다.
-/// - 기차 앞쪽 여백 말풍선 알림 버튼과 우상단 정적 알림 점(밤사이 정산·미확인 대사)을 Control 노드로 제공한다.
-/// - 모든 Control은 FocusMode = None(NOACTIVATE 유지), 배경 영역은 MouseFilter = Ignore로 드래그·우클릭·휠클릭을 Main에 통과시킨다.
-/// </summary>
 public partial class MediumOverlay : Control
 {
     public event Action? AlertBubblePressed;
-    /// <summary>우상단 [의뢰 N] 배지 클릭(Main이 일반 뷰로 돌린 뒤 의뢰 팝업을 연다).</summary>
-    public event Action? QuestBadgePressed;
+     public event Action? QuestBadgePressed;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
 
@@ -292,8 +285,7 @@ public partial class MediumOverlay : Control
         Position = Vector2.Zero;
         Size = winSize;
 
-        // 1. 하단 거리·버프·자원 바 (고가선 아치 영역 y = winSize.Y - barH - 2dp)
-        if (_bottomHud is not null)
+             if (_bottomHud is not null)
         {
             float pad = Mathf.Max(2f, 2f * scale);
             float barH = Mathf.Max(22f, 26f * scale);
@@ -317,8 +309,7 @@ public partial class MediumOverlay : Control
             _buffLabel.AddThemeColorOverride("font_color", avgMult > 1.02 ? UiStyle.BrassBright : UiStyle.TextSecondary);
         }
 
-        // 다음 역 거리 진행 막대
-        if (_legBar is not null && _legLabel is not null)
+             if (_legBar is not null && _legLabel is not null)
         {
             Color fillCol;
             Color txtCol = UiStyle.TextPrimary;
@@ -352,8 +343,7 @@ public partial class MediumOverlay : Control
             _legLabel.AddThemeColorOverride("font_color", txtCol);
         }
 
-        // 자원 현황 3종 (도트 아이콘 PNG + 압축 숫자)
-        if (_coinsLabel is not null)
+             if (_coinsLabel is not null)
             _coinsLabel.Text = ViewCycle.FormatCompactNumber(sim.Coins);
         if (_gearsLabel is not null)
             _gearsLabel.Text = ViewCycle.FormatCompactNumber(sim.Gears);
@@ -367,15 +357,13 @@ public partial class MediumOverlay : Control
             _fuelLabel.AddThemeColorOverride("font_color", fuelCol);
         }
 
-        // 2. 기차 앞쪽 여백 말풍선 알림 버튼 (UI-02)
-        bool showAlert = urgentCount > 0 && trainBounds.Size.X > 1f;
+             bool showAlert = urgentCount > 0 && trainBounds.Size.X > 1f;
         if (_alertButton is not null)
         {
             _alertButton.Visible = showAlert;
             if (showAlert)
             {
-                // 실기 피드백 B-5: 중간 뷰 기차 앞 알림은 `! 1` 대신 깔끔한 `...`으로 통일한다.
-                _alertButton.Text = "...";
+                             _alertButton.Text = "...";
                 Vector2 sz = _alertButton.GetCombinedMinimumSize();
                 float bx = Mathf.Clamp(trainBounds.End.X + 8f * scale, 8f * scale, winSize.X - sz.X - 6f * scale);
                 float maxBottom = winSize.Y - 34f * scale;
@@ -391,8 +379,7 @@ public partial class MediumOverlay : Control
             }
         }
 
-        // 3. 우상단 정적 알림 점 (밤사이 정산·일반 미확인 대사)
-        bool showPassive = !showAlert && passiveCount > 0;
+             bool showPassive = !showAlert && passiveCount > 0;
         if (_passiveDot is not null)
         {
             _passiveDot.Visible = showPassive;
@@ -406,8 +393,7 @@ public partial class MediumOverlay : Control
             }
         }
 
-        // 4. 우상단 [의뢰 N] 배지(해금 후 제안·완료 가능 의뢰가 있을 때). 알림 점이 있으면 그 왼쪽에 붙인다.
-        if (_questBadge is not null)
+             if (_questBadge is not null)
         {
             bool showQuest = questAlertCount > 0;
             _questBadge.Visible = showQuest;

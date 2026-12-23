@@ -8,11 +8,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// UI 정적 설명 문구 로더(docs/PHASE3B2_TECH.md 4.4절, D5·M7).
-/// game/data/ui_glossary.json 단일 원본을 읽어 로드 시 1회 EconomyRules 토큰을 치환해 캐싱한다.
-/// 중복 C# 전체 폴백 테이블을 두지 않으며, 파일 로드 실패 시 경고 로그와 단문 폴백만 반환한다(CanAutoSave 비유발).
-/// </summary>
 public sealed class UiGlossary
 {
     private const string GlossaryResPath = "res://data/ui_glossary.json";
@@ -66,8 +61,7 @@ public sealed class UiGlossary
         }
     }
 
-    /// <summary>키에 해당하는 호버 툴팁 콘텐츠를 반환한다. 미등록·로드 실패 시 단문 폴백을 반환한다.</summary>
-    public TooltipContent GetTooltip(string key, string? liveLine = null, string? fallbackTitle = null)
+     public TooltipContent GetTooltip(string key, string? liveLine = null, string? fallbackTitle = null)
     {
         if (_entries.TryGetValue(key, out var item))
             return new TooltipContent(key, item.Title, item.Tag, item.Body, item.Meta, liveLine);

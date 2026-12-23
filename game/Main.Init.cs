@@ -13,9 +13,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 시작 처리: 명령행 인자 해석, GameSession·대본·도감 로드, 단일 인스턴스, 전역 키보드 감지 시작.
-/// </summary>
 public partial class Main
 {
     public override void _Ready()
@@ -35,15 +32,13 @@ public partial class Main
         bool devFastMode = userArgs.Contains("--dev-fast");
         if (devFastMode) _simSpeedScale = 20.0;
         if (_devStoryMode) _simSpeedScale = 40.0;
-        // L-3: --dev-speed는 --dev-story 또는 --dev-fast와 함께 전달된 개발 실행에서만 허용
-        if ((_devStoryMode || devFastMode) && TryParseDevSpeed(userArgs, out double customSpeed))
+             if ((_devStoryMode || devFastMode) && TryParseDevSpeed(userArgs, out double customSpeed))
             _simSpeedScale = customSpeed;
         if (userArgs.Contains("--dev-log")) ToggleInputLog();
         if (userArgs.Contains("--dev-steal-raw"))
             GetTree().CreateTimer(5).Timeout += () => { DesktopListener.SimulateForeignRegistration(); GD.Print($"raw input: simulated foreign registration, now {_listener?.Describe()}"); };
 
-        // --dev-ui는 무저장 세션 생성(CreateDevUiSession)에 쓰이므로 세션 초기화보다 먼저 읽는다(인자 파싱만 한다).
-        InitDevCompanion(userArgs);
+             InitDevCompanion(userArgs);
         InitializeSession(userArgs);
         _glossary = UiGlossary.Load();
 
@@ -109,19 +104,14 @@ public partial class Main
         return false;
     }
 
-    /// <summary>
-    /// 스토리 대본 로드 및 GameSession 파사드 초기화.
-    /// Phase 3D 세이브/로드(SaveService → GameSession.LoadAndSettle)가 이 메서드 경계에 바로 결합된다.
-    /// </summary>
-    private void InitializeSession(string[] userArgs)
+        private void InitializeSession(string[] userArgs)
     {
         var chapters = LoadStoryChapters(out _storyLoadError);
         var codexChapters = LoadCodexChapters();
         _girlChat = LoadGirlChatCatalog();
         _ambientChatter = LoadAmbientChatterCatalog();
         _ambientChatterScheduler = new DesktopRail.Core.Companion.AmbientChatterScheduler(_ambientChatter, _rng);
-        // L-4: 시작 시 스토리-도감 교차 검증 결과를 경고 로그로 남기고, 중복 ID 등 생성 예외 시 빈 도감으로 안전 폴백
-        var codexValidationErrors = CodexLoader.Validate(codexChapters, chapters);
+             var codexValidationErrors = CodexLoader.Validate(codexChapters, chapters);
         for (int i = 0; i < codexValidationErrors.Count; i++)
             GD.PushWarning($"도감 교차 검증 경고: {codexValidationErrors[i]}");
 
@@ -148,8 +138,7 @@ public partial class Main
         _alwaysOnTop = _session.UiSettings.AlwaysOnTop;
         _frameGuard = new SessionFrameGuard(utcNow);
 
-        // --dev-rich / --dev-story 초기 자원 지급은 새 게임에서만(PHASE3D_TECH 4.4절)
-        if (isFreshGame)
+             if (isFreshGame)
         {
             if (userArgs.Contains("--dev-rich"))
                 Sim.GrantResources(50_000_000, 500_000);
@@ -169,21 +158,18 @@ public partial class Main
 
     private static string? TryReadResOrAdjacentJson(string resPath, string fileName)
     {
-        // 1순위: Godot 리소스 경로(개발 프로젝트 및 Export PCK 내부 모두 지원)
-        if (Godot.FileAccess.FileExists(resPath))
+             if (Godot.FileAccess.FileExists(resPath))
         {
             using var file = Godot.FileAccess.Open(resPath, Godot.FileAccess.ModeFlags.Read);
             if (file is not null)
                 return file.GetAsText();
         }
 
-        // 2순위(개발 폴백): 프로젝트 실제 파일 경로
-        string globalPath = ProjectSettings.GlobalizePath(resPath);
+             string globalPath = ProjectSettings.GlobalizePath(resPath);
         if (!string.IsNullOrWhiteSpace(globalPath) && File.Exists(globalPath))
             return File.ReadAllText(globalPath);
 
-        // 3순위(Export 외부 파일 폴백, M-D): 실행 파일 옆 data/<fileName>
-        string? exeDir = Path.GetDirectoryName(OS.GetExecutablePath());
+             string? exeDir = Path.GetDirectoryName(OS.GetExecutablePath());
         if (!string.IsNullOrWhiteSpace(exeDir))
         {
             string adjacentPath = Path.Combine(exeDir, "data", fileName);

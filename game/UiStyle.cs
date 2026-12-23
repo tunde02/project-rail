@@ -7,10 +7,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3B 공통 스팀펑크 UI 팔레트·텍스트 줄바꿈·화자/구역 라벨 포매터.
-/// CutsceneOverlay, DialogueBubble, JournalView, CrewView, Main에서 시각 톤을 일관되게 유지한다.
-/// </summary>
 public static class UiStyle
 {
     public static readonly Color Brass = new(0.75f, 0.58f, 0.30f);
@@ -25,29 +21,18 @@ public static class UiStyle
     public static readonly Color TextSecondary = new(0.78f, 0.76f, 0.82f);
     public static readonly Color TextMuted = new(0.55f, 0.54f, 0.62f);
 
-    /// <summary>
-    /// 오너 실기 피드백 2차: 게임 UI 전체 글자 크기 가산값(dp). 모든 텍스트 크기는 <see cref="FontPx"/>를 거쳐 이 값만큼 커진다.
-    /// 호버 툴팁(HoverTooltip)은 피드백 1차에서 이미 +2pt를 반영했으므로 이 헬퍼를 쓰지 않는다(이중 가산 방지).
-    /// </summary>
-    public const float FontBoostDp = 2f;
+        public const float FontBoostDp = 2f;
 
-    /// <summary>
-    /// Galmuri14 도트 한글 폰트의 네이티브 픽셀 격자 크기(16px).
-    /// 비안티앨리어싱 렌더링에서 16의 배수(16, 32, 48…)가 아니면 획 굵기가 불균일하게 깨져 보이므로
-    /// 모든 UI 글자 크기를 이 격자의 정수 배수로 스냅한다.
-    /// </summary>
-    public const int PixelFontNativePx = 16;
+         public const int PixelFontNativePx = 16;
 
-    /// <summary>임의의 픽셀 크기를 도트 폰트 네이티브 격자(16의 배수)로 스냅한다. 26px 미만은 16px, 이후 16px 단위.</summary>
-    public static int SnapFontPx(int rawPx)
+     public static int SnapFontPx(int rawPx)
     {
         if (rawPx < 26) return PixelFontNativePx;
         int mult = Math.Max(2, (rawPx + 6) / PixelFontNativePx);
         return mult * PixelFontNativePx;
     }
 
-    /// <summary>기준 글자 크기(dp)에 <see cref="FontBoostDp"/>를 더한 뒤 도트 폰트 정수 배수(12, 24…)로 맞춘다.</summary>
-    public static int FontPx(float baseDp, float scale, int minPx = 7)
+     public static int FontPx(float baseDp, float scale, int minPx = 7)
     {
         int raw = Mathf.Max(minPx + (int)FontBoostDp, Mathf.RoundToInt((baseDp + FontBoostDp) * scale));
         return SnapFontPx(raw);
@@ -175,11 +160,7 @@ public static class UiStyle
             HorizontalAlignment.Center, Mathf.Max(4f, rect.Size.X - 8f * scale), fontSize, fg);
     }
 
-    /// <summary>
-    /// 한국어·영문 혼합 문장을 maxWidth 폭에 맞춰 안전하게 줄바꿈한다.
-    /// maxLines > 0이면 최대 줄 수로 제한하고 말줄임표(…)를 붙인다.
-    /// </summary>
-    public static List<string> WrapText(Font font, string text, int fontSize, float maxWidth, int maxLines = 0)
+        public static List<string> WrapText(Font font, string text, int fontSize, float maxWidth, int maxLines = 0)
     {
         var lines = new List<string>();
         if (string.IsNullOrEmpty(text) || maxWidth <= 10f)
@@ -215,8 +196,7 @@ public static class UiStyle
                     current.Clear();
                 }
 
-                // 단어 하나가 maxWidth보다 길면 문자 단위로 분할(한국어 조사·긴 문장 대응)
-                if (MeasureWidth(font, word, fontSize) <= maxWidth)
+                             if (MeasureWidth(font, word, fontSize) <= maxWidth)
                 {
                     current.Append(word);
                 }

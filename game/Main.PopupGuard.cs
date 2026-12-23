@@ -4,13 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 통일 별도 팝업(객실 내부 UI · 비강제 컷신 · 자원/열차 4탭 허브 팝업) 포커스 및 외부/타 앱 이탈 닫기 코디네이터.
-/// - 오프닝·강제 컷신(_cutscene.IsForcedActive)은 오너 결정(2026-12-22)에 따라 외부 클릭·타 앱 전환 닫기 예외.
-/// - Windows 포그라운드 잠금으로 SetForegroundWindow가 거부된 경우, 실제로 포커스를 얻은 적(_modalFocusWasOurs)이 있을 때만
-///   타 앱 이탈로 닫아 시작 직후 자동 닫힘을 방지한다.
-/// - 메모 텍스트 입력(_isTextInputFocused)이 활성화된 동안에는 Main.Todo.cs가 포커스를 전담하므로 간섭하지 않는다.
-/// </summary>
 public partial class Main
 {
     private const double ModalForegroundGraceSec = 0.25;
@@ -84,11 +77,9 @@ public partial class Main
             ExitModalFocus(restoreForeground);
     }
 
-    /// <summary>매 프레임 호출: 모달 진입/이탈 추적 및 다른 앱 클릭(포그라운드 이탈) 시 즉시 닫기.</summary>
-    private void UpdateModalPopupGuard()
+     private void UpdateModalPopupGuard()
     {
-        // 스모크 테스트·캡처 실행 및 메모 직접 입력 중에는 자동 닫기를 하지 않는다.
-        if (_activeSmokeScenario is not null || _devShot is not null || _devCaptureTimes is not null || _isTextInputFocused)
+             if (_activeSmokeScenario is not null || _devShot is not null || _devCaptureTimes is not null || _isTextInputFocused)
             return;
 
         ModalKind current = GetActiveDismissibleModal();
@@ -127,8 +118,7 @@ public partial class Main
             DismissActiveModal(current, restoreForeground: false);
     }
 
-    /// <summary>Esc 키로 최상위 닫기 가능 팝업을 닫는다. 소비했으면 true.</summary>
-    private bool HandleModalEscapeKey(InputEvent e)
+     private bool HandleModalEscapeKey(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
             return false;

@@ -4,10 +4,6 @@ using DesktopRail.Core.Companion;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 오르골 악보 ID → Godot 리소스 경로 매핑 표(Game 표현 계층, 교차 검토 #15).
-/// Core의 MusicBoxCatalog.All과 1:1 일치해야 한다.
-/// </summary>
 public static class MusicTrackPresentation
 {
     public static readonly IReadOnlyDictionary<string, (string OggPath, string WavFallbackPath)> Paths =

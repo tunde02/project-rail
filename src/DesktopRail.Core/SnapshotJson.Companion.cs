@@ -2,16 +2,11 @@ using DesktopRail.Core.Companion;
 
 namespace DesktopRail.Core;
 
-/// <summary>동반자 스냅샷 정규화·v2→v3 이관(COMPANION_V2_TECH 8.2절).</summary>
 public static partial class SnapshotJson
 {
     private const int MaxIdLength = 64;
 
-    /// <summary>
-    /// 동반자 스냅샷을 정규화한다. 반드시 c with { ... } 복사식으로 써서, 앞으로 필드가 늘어도
-    /// 여기서 빠뜨린 필드가 기본값으로 초기화되지 않게 한다(8.2절 2항, 교차 검토 #7).
-    /// </summary>
-    public static CompanionStateSnapshot SanitizeCompanion(CompanionStateSnapshot? c)
+        public static CompanionStateSnapshot SanitizeCompanion(CompanionStateSnapshot? c)
     {
         c ??= new CompanionStateSnapshot();
 
@@ -93,11 +88,7 @@ public static partial class SnapshotJson
         };
     }
 
-    /// <summary>
-    /// v2 이하 세이브를 처음 읽을 때의 동반자 이관. v2에는 평생 통계가 없으므로 오늘의 통계를 출발점으로 넣는다.
-    /// (이미 충족한 마일스톤은 GameSession 복원 시 알림 없이 일괄 부여된다, 7.2절)
-    /// </summary>
-    internal static CompanionStateSnapshot MigrateCompanionFromV2(CompanionStateSnapshot c)
+        internal static CompanionStateSnapshot MigrateCompanionFromV2(CompanionStateSnapshot c)
     {
         var ls = c.LifetimeStats;
         bool isEmpty = ls.TotalKeystrokes == 0 && ls.TotalFocusSessions == 0 && ls.TotalFocusMinutes == 0;
@@ -113,11 +104,7 @@ public static partial class SnapshotJson
         };
     }
 
-    /// <summary>
-    /// 하늘 모드 정규화(8.2절 3항 + 단위 ② 기본값 변경): 비어 있으면 기본값 game_cycle, 구 real_time·game_cycle은 game_cycle,
-    /// fixed_twilight는 그대로, 그 밖의 손상 문자열은 고정 황혼(fixed_twilight)으로 안전하게 떨어뜨린다.
-    /// </summary>
-    public static string NormalizeSkyMode(string? mode)
+        public static string NormalizeSkyMode(string? mode)
     {
         if (string.IsNullOrWhiteSpace(mode)) return CompanionStateSnapshot.SkyModeGameCycle;
         string trimmed = mode.Trim();

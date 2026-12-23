@@ -4,10 +4,6 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>
-/// 단편 승객 퀘스트 카탈로그(game/data/passenger_quests.json, COMPANION_V2_TECH 6.3절) 로드·검증.
-/// 납품 퀘스트는 보상 가치가 모든 역 시세(0.8~1.3배)에서도 납품 가치보다 작아야 한다(차익거래 차단, #10).
-/// </summary>
 public sealed class PassengerQuestCatalog
 {
     public const int MinDurationMinutes = 20;
@@ -16,18 +12,14 @@ public sealed class PassengerQuestCatalog
     public const int MaxStoryLines = 5;
     public const int MinStoryChoices = 2;
     public const int MaxStoryChoices = 3;
-    /// <summary>대사 한 줄·설명·완료 문구 상한(일반 바 말풍선·팝업 카드 폭 기준).</summary>
-    public const int MaxLineLength = 58;
+     public const int MaxLineLength = 58;
     public const int MaxTitleLength = 16;
     public const int MaxPassengerNameLength = 12;
-    /// <summary>납품 시세 하한 배율(역 시세 0.8배)과 보상 시세 상한 배율(1.3배).</summary>
-    public const double MinStationPriceFactor = 0.8;
+     public const double MinStationPriceFactor = 0.8;
     public const double MaxStationPriceFactor = 1.3;
-    /// <summary>비납품 유형 연료 보상 상한(탱크 비율, 6.3절 연료 20~40% 단독 보상 수용).</summary>
-    public const double MaxRewardFuelRatio = 0.50;
+     public const double MaxRewardFuelRatio = 0.50;
 
-    /// <summary>1레벨 탱크(하중 배율 1) 용량. 납품 검증과 납품 퀘스트 연료 보상 기준으로 쓴다.</summary>
-    public static double TankLv1 => EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours;
+     public static double TankLv1 => EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -77,16 +69,14 @@ public sealed class PassengerQuestCatalog
         return LoadFromJson(File.ReadAllText(path));
     }
 
-    /// <summary>납품 가치 하한(가장 싼 역 시세 기준 금화 환산).</summary>
-    public static double MinDeliverCoins(PassengerQuestDef q) => q.DeliverResource switch
+     public static double MinDeliverCoins(PassengerQuestDef q) => q.DeliverResource switch
     {
         DeliverResourceKind.Gears => q.DeliverAmount * EconomyRules.GearSellBasePrice * MinStationPriceFactor,
         DeliverResourceKind.Fuel => q.DeliverAmount * TankLv1 * EconomyRules.FuelSellPrice,
         _ => 0.0,
     };
 
-    /// <summary>보상 가치 상한(가장 비싼 역 시세 기준 금화 환산, 1레벨 탱크 기준). 납품 유형은 fuelRatio가 0으로 강제된다.</summary>
-    public static double MaxRewardCoins(PassengerQuestDef q) =>
+     public static double MaxRewardCoins(PassengerQuestDef q) =>
         q.Reward.FixedCoins
         + q.Reward.FuelRatio * TankLv1 * EconomyRules.FuelBuyBasePrice * MaxStationPriceFactor
         + q.Reward.Gears * EconomyRules.GearSellBasePrice * MaxStationPriceFactor;
@@ -128,8 +118,7 @@ public sealed class PassengerQuestCatalog
             throw new InvalidDataException($"Quest '{id}' minSection must be >= 0.");
         ValidateReward(q);
 
-        // 유형별 전용 필드: 다른 유형에서 쓰면 데이터 오류로 본다.
-        bool isWitness = q.Kind == QuestKind.WitnessWeather;
+             bool isWitness = q.Kind == QuestKind.WitnessWeather;
         if (isWitness && (q.WeatherKind is null || q.WeatherKind == WeatherKind.Clear || !Enum.IsDefined(q.WeatherKind.Value)))
             throw new InvalidDataException($"Quest '{id}' (witnessWeather) needs a non-clear weatherKind.");
         if (!isWitness && q.WeatherKind is not null)
@@ -169,11 +158,9 @@ public sealed class PassengerQuestCatalog
             throw new InvalidDataException($"Quest '{id}' deliverAmount must be positive.");
         if (q.DeliverResource == DeliverResourceKind.Fuel && q.DeliverAmount > 1.0)
             throw new InvalidDataException($"Quest '{id}' fuel deliverAmount is a tank ratio and must be <= 1.");
-        // 후반 구간 금화 인플레로 납품→금화 차익이 역전되지 않게 구간 배수 금화를 막는다.
-        if (q.Reward.CoinsMinutes != 0.0)
+             if (q.Reward.CoinsMinutes != 0.0)
             throw new InvalidDataException($"Quest '{id}' (deliverResource) must not use reward.coinsMinutes.");
-        // 연료 비율 보상은 실제 탱크(하중 배율 L배, 최대 609.6)에 비례해 커져 선실 1칸만 늘어도 부등식이 깨진다(교차 검토 18회차 #1).
-        if (q.Reward.FuelRatio != 0.0)
+             if (q.Reward.FuelRatio != 0.0)
             throw new InvalidDataException($"Quest '{id}' (deliverResource) must not use reward.fuelRatio.");
         if (q.DeliverResource == DeliverResourceKind.Gears && q.Reward.Gears != 0.0)
             throw new InvalidDataException($"Quest '{id}' delivers gears and must not reward gears.");
@@ -230,11 +217,7 @@ public sealed class PassengerQuestCatalog
             throw new InvalidDataException($"Quest '{id}' {field} must not contain color emoji.");
     }
 
-    /// <summary>
-    /// 컬러 이모지(보조 평면 그림 문자, U+2600~27BF 기호·딩뱃, 변형 선택자 U+FE0F, ZWJ)를 찾는다.
-    /// 도트 글꼴(Galmuri11)에 없어 두부 상자로 보이거나 OS 컬러 글꼴로 튀기 때문이다(1.5절).
-    /// </summary>
-    public static bool ContainsEmoji(string text)
+        public static bool ContainsEmoji(string text)
     {
         foreach (char ch in text)
         {

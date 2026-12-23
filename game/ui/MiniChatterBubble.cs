@@ -5,12 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 승무원·태엽 소녀 자율 미니 잡담 말풍선 Control 장면(COMPANION_CONTENT_TECH.md 2.3절).
-/// - 완전 클릭 투과(MouseFilter=Ignore, FocusMode=None)로 작업 및 뒤쪽 앱을 방해하지 않는다.
-/// - fixed-canvas 일반 뷰(18% 높이) 잘림 방지: 열차 위 여백이 부족하면 열차 옆 여유 공간에 배치하고
-///   항상 현재 노출 영역(0..winSize) 안으로 클램프한다(교차 검토 #9).
-/// </summary>
 public partial class MiniChatterBubble : Control
 {
     private PanelContainer? _panel;
@@ -161,16 +155,14 @@ public partial class MiniChatterBubble : Control
         float bubbleW = Mathf.Min(maxW, MathF.Max(170f * scale, minSz.X));
         float bubbleH = Mathf.Min(MathF.Max(44f * scale, minSz.Y), MathF.Max(44f * scale, winSize.Y - margin * 2f));
 
-        // 1차 목표: 열차 앞~중앙 위쪽
-        float bx;
+             float bx;
         float by;
         if (trainBounds.Size.X > 1f)
         {
             bx = trainBounds.Position.X + trainBounds.Size.X * 0.58f - bubbleW * 0.5f;
             by = trainBounds.Position.Y - bubbleH - 8f * scale;
 
-            // 일반 뷰(18% 높이) 등에서 열차 위 여백이 부족하면 열차 오른쪽 앞 여백에 배치
-            if (by < margin)
+                     if (by < margin)
             {
                 float rightCandidateX = trainBounds.End.X + 12f * scale;
                 if (rightCandidateX + bubbleW + margin <= winSize.X)
@@ -180,8 +172,7 @@ public partial class MiniChatterBubble : Control
                 }
                 else
                 {
-                    // 오른쪽 공간도 좁으면 상단 여백에 붙이되 노출 영역 안으로 클램프
-                    by = margin;
+                                     by = margin;
                 }
             }
         }
@@ -191,8 +182,7 @@ public partial class MiniChatterBubble : Control
             by = margin;
         }
 
-        // HUD·집중 칩과 겹치면 살짝 회피
-        var candidate = new Rect2(bx, by, bubbleW, bubbleH);
+             var candidate = new Rect2(bx, by, bubbleW, bubbleH);
         if (hudRect.Size.X > 1f && candidate.Intersects(hudRect))
         {
             float afterHudX = hudRect.End.X + 10f * scale;
@@ -209,8 +199,7 @@ public partial class MiniChatterBubble : Control
                 bx = focusChipRect.Position.X - bubbleW - 8f * scale;
         }
 
-        // 최종 노출 영역 클램프(교차 검토 #9)
-        float maxX = MathF.Max(margin, winSize.X - bubbleW - margin);
+             float maxX = MathF.Max(margin, winSize.X - bubbleW - margin);
         float maxY = MathF.Max(margin, winSize.Y - bubbleH - margin);
         bx = Mathf.Clamp(bx, margin, maxX);
         by = Mathf.Clamp(by, margin, maxY);

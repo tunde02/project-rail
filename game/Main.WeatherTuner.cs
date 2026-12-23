@@ -7,25 +7,16 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 동반자 v2 단위 ②: 기상 조율기 연동(COMPANION_V2_TECH 2.3절).
-/// - 세션 이벤트(조율 발동·냉각 정차)를 받아 WeatherDirector에 조율 기상(30분)을 연다.
-/// - 앱 시작 때 저장된 조율 기상(TunedWeatherKind/RemainingSec)을 이어서 연다.
-/// - 감정 조율 카드의 기상 탭 상태를 만들고 해금·가동 요청을 처리한다.
-/// 단위 ④(3.3·3.4절): 조율 시작 에지를 희귀 풍경 감독에 알리고, 풍경 첫 수집 때 3~5줄 관찰 대화를 연다.
-/// </summary>
 public partial class Main
 {
     private void InitWeatherTuner()
     {
         _session.WeatherTunerTriggered += OnWeatherTunerTriggered;
         _session.WeatherTunerStalled += OnWeatherTunerStalled;
-        // 로드 정산(LoadAndSettle)에서 예열이 확정된 경우도 세션 상태에 이미 반영돼 있다.
-        if (_session.TunedWeatherKind is { } kind)
+             if (_session.TunedWeatherKind is { } kind)
         {
             _weatherDirector.RestoreTunedWeather(kind, _session.TunedWeatherRemainingSec);
-            // 저장에서 이어 연 조율 기상은 새 조율이 아니므로 풍경 대기를 다시 줄이지 않는다.
-            _rareSightingDirector.MarkTunedWeatherRestored(kind);
+                     _rareSightingDirector.MarkTunedWeatherRestored(kind);
         }
         _session.AttachSightingScripts(LoadSightingScripts());
     }
@@ -49,11 +40,7 @@ public partial class Main
         }
     }
 
-    /// <summary>
-    /// 풍경을 처음 수집했을 때 관찰 대화를 한 번 기록하고, 말풍선을 열 수 있으면 [관찰] 대화로 연다.
-    /// 열지 못했어도 본 것으로 기록해 도감 상세에서 읽게 한다. 대화를 열었으면 true.
-    /// </summary>
-    private bool TryPlaySightingObservationScript(PostcardDefinition postcard, bool fromUserClick)
+        private bool TryPlaySightingObservationScript(PostcardDefinition postcard, bool fromUserClick)
     {
         var script = _session.SightingScripts.FindByPostcardId(postcard.Id);
         if (script is null || _session.HasObservedSightingScript(script.Id)) return false;
@@ -91,8 +78,7 @@ public partial class Main
     {
         _weatherDirector.ForceWeather(kind, WeatherTunerCatalog.DurationSeconds, isTunedByPlayer: true);
         _rareSightingDirector.OnPlayerWeatherTuned(kind, _rng);
-        // 냉각 정차로 열린 경우는 OnWeatherTunerStalled가 안내한다(역 도착·종료 확정만 여기서 안내).
-        if (Sim.CurrentStallReason == StallReason.WeatherTuner) return;
+             if (Sim.CurrentStallReason == StallReason.WeatherTuner) return;
         string name = WeatherNameOf(kind);
         ShowStatusToast($"조율 기상 「{name}」{SubjectParticle(name)} 열렸습니다 (30분).", _clock.Elapsed.TotalSeconds, 5.0);
     }

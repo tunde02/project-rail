@@ -3,10 +3,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// HUD 알림 배지 3종(새 대화·새 장면·놓친 대사) + 토스트/오류 배너 + 외부 뷰 [◀ 패널] + [DEV] 버튼 Control 장면(UI-04).
-/// - 배경은 MouseFilter=Ignore, 모든 버튼은 FocusMode=None(NOACTIVATE 유지).
-/// </summary>
 public partial class HudOverlays : Control
 {
     public event Action? DialogueBadgePressed;
@@ -243,8 +239,7 @@ public partial class HudOverlays : Control
         Position = Vector2.Zero;
         Size = winSize;
 
-        // 1. 새 대화 배지
-        if (_dialogueBtn is not null)
+             if (_dialogueBtn is not null)
         {
             bool vis = showDialogueBadge && dialogueBadgeRect.Size.X > 1f && pendingDialogueCount > 0;
             _dialogueBtn.Visible = vis;
@@ -261,8 +256,7 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 2. 새 장면 배지
-        if (_sceneBtn is not null)
+             if (_sceneBtn is not null)
         {
             bool vis = sceneBadgeRect.Size.X > 1f && pendingSceneCount > 0;
             _sceneBtn.Visible = vis;
@@ -279,8 +273,7 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 3. 놓친 대사 배지
-        if (_journalBtn is not null)
+             if (_journalBtn is not null)
         {
             bool vis = journalBadgeRect.Size.X > 1f && unreadDialogueCount > 0;
             _journalBtn.Visible = vis;
@@ -292,8 +285,7 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 4. 외부 뷰 호버 [◀ 패널] 복귀 + [💬 대화] 버튼
-        if (_exteriorReturnBtn is not null)
+             if (_exteriorReturnBtn is not null)
         {
             bool vis = showExteriorReturn && exteriorReturnRect.Size.X > 1f && exteriorReturnAlpha > 0.02f;
             _exteriorReturnBtn.Visible = vis;
@@ -330,12 +322,10 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 5. 순수 외부 뷰 우측 하단 조작 힌트 제거(UI 정보 절제 규칙)
-        if (_exteriorHintLabel is not null)
+             if (_exteriorHintLabel is not null)
             _exteriorHintLabel.Visible = false;
 
-        // 6. --dev-story 전용 [DEV] 버튼
-        if (_devBtn is not null)
+             if (_devBtn is not null)
         {
             bool vis = showDevBtn && devBtnRect.Size.X > 1f;
             _devBtn.Visible = vis;
@@ -347,8 +337,7 @@ public partial class HudOverlays : Control
             }
         }
 
-        // 7. 토스트/오류 배너
-        if (_statusBanner is not null && _statusLabel is not null)
+             if (_statusBanner is not null && _statusLabel is not null)
         {
             bool vis = !string.IsNullOrEmpty(bannerText) && bannerRect.Size.X > 1f;
             _statusBanner.Visible = vis;
@@ -408,6 +397,5 @@ public partial class HudOverlays : Control
 
     private bool _talkPromptPending;
 
-    /// <summary>선택지 대화 대기 알림 점(COMPANION_V2_TECH 5.4절). 다음 UpdateState에서 외부 뷰 [대화] 버튼에 반영한다.</summary>
-    public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;
+     public void SetTalkPrompt(bool pending) => _talkPromptPending = pending;
 }

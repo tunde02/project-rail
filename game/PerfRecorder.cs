@@ -7,10 +7,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// --dev-perf 측정 기록기(docs/VIEW_RENDER_STUDY.md 11절).
-/// user://perf/ 아래에 프레임별 CSV, 뷰 전환 CSV, 깜빡임 판정 CSV, 종료 요약 txt를 남긴다.
-/// </summary>
 public sealed class PerfRecorder : IDisposable
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -38,8 +34,7 @@ public sealed class PerfRecorder : IDisposable
     private int _logicalResizeCount;
     private int _flickerTransitions;
     private readonly Dictionary<int, bool> _transitionMoving = new();
-    private readonly int[] _probedBy = new int[2];   // [정지, 주행]
-    private readonly int[] _flashBy = new int[2];
+    private readonly int[] _probedBy = new int[2];    private readonly int[] _flashBy = new int[2];
     private readonly int[] _resizeProbedBy = new int[2];
     private readonly Dictionary<int, bool> _transitionResized = new();
     private readonly Dictionary<int, bool> _transitionLogicalResized = new();
@@ -54,8 +49,7 @@ public sealed class PerfRecorder : IDisposable
     private int _transitionsWithFlash;
     private readonly long _startEpochMs;
 
-    // 진행 중인 전환: 직후 3프레임 간격을 모아 한 줄로 쓴다.
-    private string? _pendingRow;
+     private string? _pendingRow;
     private readonly List<double> _pendingPost = new(3);
 
     public string Directory { get; }
@@ -113,8 +107,7 @@ public sealed class PerfRecorder : IDisposable
         }
     }
 
-    /// <returns>전환 번호.</returns>
-    public int NoteTransition(double t, string from, string to, Vector2I oldSize, Vector2I newSize,
+     public int NoteTransition(double t, string from, string to, Vector2I oldSize, Vector2I newSize,
         bool logicalBoundsChanged, string direction, string resizeMode, double applyMs,
         string motion, float speedPx)
     {
@@ -138,8 +131,7 @@ public sealed class PerfRecorder : IDisposable
 
     public void RecordFlicker(int transitionId, FlickerAnalysis.Report r, IReadOnlyList<FlickerAnalysis.ProbeFrame> frames, double transitionMs)
     {
-        // 원자료: 캡처 프레임마다 평균 휘도, 직전 프레임과의 차, 전환 직전 프레임과의 차
-        byte[]? anchor = null;
+             byte[]? anchor = null;
         for (int i = 0; i < frames.Count && frames[i].TimeMs < transitionMs; i++) anchor = frames[i].Luma;
         for (int i = 0; i < frames.Count; i++)
         {

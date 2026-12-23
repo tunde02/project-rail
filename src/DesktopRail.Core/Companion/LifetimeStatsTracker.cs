@@ -1,10 +1,5 @@
 namespace DesktopRail.Core.Companion;
 
-/// <summary>
-/// 평생 누적 동반자 통계의 실행 중 상태(COMPANION_V2_TECH 7.1절). DailyStatsTracker처럼 GameSession이 들고,
-/// 저장할 때만 스냅샷으로 만든다(타자처럼 자주 오는 증가마다 레코드를 새로 만들지 않기 위해서).
-/// 증가 메서드는 GameSession 진입점에서만 부른다(단일 증가 지점, #18).
-/// </summary>
 public sealed class LifetimeStatsTracker
 {
     public long TotalKeystrokes { get; private set; }

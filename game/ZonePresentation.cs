@@ -3,10 +3,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 구역 1개의 표시 정보(이름·용어집 키·강조색·외부 차체·실내 단면 팔레트).
-/// docs/PHASE3D_TECH.md 3절(C3) — 실내 소품 그리기 switch는 옮기지 않는다.
-/// </summary>
 public sealed record ZoneLook(
     string Name,
     string ShortName,
@@ -26,10 +22,6 @@ public sealed record ZoneLook(
             InteriorLightBaseAlpha + buffLevel * InteriorLightBuffAlpha);
 }
 
-/// <summary>
-/// 열차 구역 표시 표(GDD 6.1 스킨 교체 대비).
-/// 인덱스는 (int)ZoneType(Fuel=0, Engine=1, Inn=2, Workshop=3)과 일치한다.
-/// </summary>
 public sealed class TrainSkin
 {
     private readonly ZoneLook[] _looks;
@@ -97,6 +89,5 @@ public sealed class TrainSkin
             InteriorLightBuffAlpha: 0.15f,
             Shell: new Color(0.20f, 0.45f, 0.45f)));
 
-    /// <summary>현재 활성 스킨. 추후 바이옴 스킨 교체 시 이 참조만 바꾼다.</summary>
-    public static TrainSkin Active { get; set; } = TwilightDefault;
+     public static TrainSkin Active { get; set; } = TwilightDefault;
 }

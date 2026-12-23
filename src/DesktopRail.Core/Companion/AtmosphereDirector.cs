@@ -2,16 +2,12 @@ using System.Globalization;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>현실 시각 하늘 4구간(GirlChatCatalog.TimeBandToken 06/12/18/22 경계와 단일화, 교차 검토 #6).</summary>
 public enum DayPhase
 {
-    Morning,  // 06:00 ~ 11:59
-    Day,      // 12:00 ~ 17:59
-    Twilight, // 18:00 ~ 21:59
-    Night,    // 22:00 ~ 05:59
-}
+    Morning, 
+    Day,       Twilight,
+    Night, }
 
-/// <summary>Godot 비의존 선형 RGB 색.</summary>
 public readonly record struct RgbColor(float R, float G, float B)
 {
     public static readonly RgbColor White = new(1f, 1f, 1f);
@@ -28,9 +24,6 @@ public readonly record struct RgbColor(float R, float G, float B)
     }
 }
 
-/// <summary>
-/// 하늘 0층부터 근경(열차·고가교·정류장)까지 일괄 전달하는 대기 조명 틴트(교차 검토 #2).
-/// </summary>
 public readonly record struct AtmosphereTint(
     DayPhase Phase,
     RgbColor SkyTop,
@@ -78,31 +71,16 @@ public readonly record struct AtmosphereTint(
     }
 }
 
-/// <summary>
-/// 4구간 하늘·조명 계산기(COMPANION_CONTENT_TECH.md 2.1절, D-C1).
-/// - 경계(06/12/18/22시) ±30분 선형 보간(자정 넘는 Night 구간 포함).
-/// - Morning/Day는 하늘 0층을 저휘도 코드 그라데이션으로 교체하고 나머지 층은 15% 이하 중성 보간.
-/// - v2 단위 ②(D-V2-3): 현실 시계 연동을 없애고 게임 내 하루(24시간) = 실시간 90분으로 흐른다(16배속).
-///   시간대 실시간 길이: 아침·낮 22.5분, 황혼 15분, 밤 30분, 경계 보간 3.75분.
-/// </summary>
 public static class AtmosphereDirector
 {
-    public const double TransitionHalfWindowHours = 0.5; // ±30분
+    public const double TransitionHalfWindowHours = 0.5;
 
-    /// <summary>게임 내 하루 24시간이 흐르는 실시간 길이(초). 오너 범위 1~2시간의 가운데(90분).</summary>
-    public const double GameDayRealSeconds = 5400.0;
+     public const double GameDayRealSeconds = 5400.0;
 
-    /// <summary>
-    /// 배속 미적용 실경과(wallDeltaSeconds, 0~5초 클램프)만큼 게임 시각을 흘리고 [0, 24)로 감는다.
-    /// 부재·차고·해금 전 정지 여부는 호출 쪽(GameSession.AdvanceGameTime)이 판단한다.
-    /// </summary>
-    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds) =>
+        public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds) =>
         AdvanceGameHours(currentHours, wallDeltaSeconds, 1.0);
 
-    /// <summary>
-    /// 개발 배속(speedScale, 1~100)을 반영해 게임 시각을 흘린다. 실경과를 먼저 0~5초로 클램프한 뒤 배속을 곱한다.
-    /// </summary>
-    public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds, double speedScale)
+       public static double AdvanceGameHours(double currentHours, double wallDeltaSeconds, double speedScale)
     {
         double start = double.IsNaN(currentHours) || double.IsInfinity(currentHours)
             ? CompanionStateSnapshot.DefaultGameTimeHours
@@ -198,8 +176,7 @@ public static class AtmosphereDirector
         double h = ((localHours % 24.0) + 24.0) % 24.0;
         DayPhase dominant = ClassifyPhase((int)Math.Floor(h));
 
-        // 4개 경계(06:00, 12:00, 18:00, 22:00) 전후 ±30분 선형 보간
-        if (TryBlendBoundary(h, 6.0, NightPreset, MorningPreset, dominant, out var blended)) return blended;
+             if (TryBlendBoundary(h, 6.0, NightPreset, MorningPreset, dominant, out var blended)) return blended;
         if (TryBlendBoundary(h, 12.0, MorningPreset, DayPreset, dominant, out blended)) return blended;
         if (TryBlendBoundary(h, 18.0, DayPreset, TwilightPreset, dominant, out blended)) return blended;
         if (TryBlendBoundary(h, 22.0, TwilightPreset, NightPreset, dominant, out blended)) return blended;
@@ -207,8 +184,7 @@ public static class AtmosphereDirector
         return GetPreset(dominant);
     }
 
-    /// <summary>--dev-time=HH:mm 형식 문자열을 로컬 시각(0..24 실수)으로 파싱한다.</summary>
-    public static bool TryParseDevTime(string? text, out double localHours)
+     public static bool TryParseDevTime(string? text, out double localHours)
     {
         localHours = 0.0;
         if (string.IsNullOrWhiteSpace(text)) return false;

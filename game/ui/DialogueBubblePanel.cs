@@ -5,24 +5,15 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 스토리 대화 전용 대형 패널 Control 장면(docs/ART_AND_CONTROL_UI_PLAN.md UI-05 + 2026-11-28 오너 결정 A안).
-/// - 창 리사이즈(확대 뷰 강제) 없이 현재 창 우측 하단(또는 여유 공간)에 가로형 대형 대화 카드를 도킹해
-///   화자 초상화(최대 100×100dp, 낮은 창에서는 높이에 맞춰 72~96dp 자동 조절)를 선명하게 보여 준다.
-/// - Collapsed/Medium 또는 컷신 활성 시 Visible=false로 클릭 차단을 보장한다(V1 검토 #3).
-/// </summary>
 public partial class DialogueBubblePanel : Control
 {
-    /// <summary>승객 의뢰 이야기 말풍선의 SourceId 접두사(헤더 태그를 [승객 의뢰]로 바꾼다).</summary>
-    public const string QuestStorySourcePrefix = "quest:";
-    /// <summary>희귀 풍경 첫 목격 관찰 대화의 SourceId 접두사(헤더 태그를 [관찰]로 바꾼다).</summary>
-    public const string SightingScriptSourcePrefix = "sighting:";
+     public const string QuestStorySourcePrefix = "quest:";
+     public const string SightingScriptSourcePrefix = "sighting:";
 
     public event Action? AdvanceRequested;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
-    /// <summary>선택지 일상 대화의 마지막 줄에서 선택지 버튼을 눌렀을 때(선택지 id).</summary>
-    public event Action<string>? ChoiceSelected;
+     public event Action<string>? ChoiceSelected;
 
     private PanelContainer? _bubblePanel;
     private HBoxContainer? _hbox;
@@ -160,7 +151,7 @@ public partial class DialogueBubblePanel : Control
         _choiceHoverStyle = ChoiceBox(new Color(0.34f, 0.26f, 0.15f, 0.98f), UiStyle.BrassBright);
         _choiceRow?.AddThemeConstantOverride("separation", Math.Max(4, Mathf.RoundToInt(6f * scale)));
         _choiceColumn?.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(4f * scale)));
-        _choiceKey = null; // 다음 갱신에서 새 배율로 버튼을 다시 만든다.
+        _choiceKey = null;
     }
 
     public void UpdateState(
@@ -207,16 +198,14 @@ public partial class DialogueBubblePanel : Control
         if (_hintLabel is not null)
             _hintLabel.Text = isLastLine ? "닫기 ✕" : "다음 ▶";
 
-        // 5.4절: 선택지 대화의 마지막 줄은 힌트 대신 선택지 버튼을 보여 주고 본문 클릭 진행을 막는다.
-        var choices = bubble.PendingChoices;
+             var choices = bubble.PendingChoices;
         _choicesActive = choices is { Count: > 0 };
         SyncChoiceButtons(current.EntryId, choices, scale);
         if (_hintLabel is not null)
             _hintLabel.Visible = !_choicesActive;
         SetChoiceLayout(useColumn: false);
 
-        // A안: 창 높이에 맞춰 초상화 크기를 최대한 크게(일반 1080p 100dp, 720p·125% 76~88dp) 확보
-        float margin = 12f * scale;
+             float margin = 12f * scale;
         float maxPanelH = Mathf.Max(92f * scale, winSize.Y - margin * 2f);
         float portraitPx = Mathf.Round(Mathf.Clamp(maxPanelH - 28f * scale, 68f * scale, 104f * scale));
 
@@ -259,8 +248,7 @@ public partial class DialogueBubblePanel : Control
         }
         else if (hudRect.Size.X > 1f)
         {
-            // 일반 뷰(18% 바): 좌측 CompactHud와 겹치지 않는 우측 공간에 가로형 대형 대화 패널 배치
-            float rightAvail = winSize.X - hudRect.End.X - 28f * scale;
+                     float rightAvail = winSize.X - hudRect.End.X - 28f * scale;
             maxBubbleW = rightAvail >= 320f * scale
                 ? Mathf.Clamp(rightAvail, 320f * scale, 560f * scale)
                 : Mathf.Min(winSize.X - 24f * scale, 520f * scale);
@@ -271,11 +259,9 @@ public partial class DialogueBubblePanel : Control
         }
 
         float bubbleW = Mathf.Clamp(540f * scale, Mathf.Min(320f * scale, maxBubbleW), maxBubbleW);
-        // 폭 확정 후 autowrap 3줄 이상 긴 대사가 아래로 넘치지 않도록 최소 높이를 반영한다(교차 검토 3-3).
-        _bubblePanel.Size = new Vector2(Mathf.Round(bubbleW), 0f);
+             _bubblePanel.Size = new Vector2(Mathf.Round(bubbleW), 0f);
         float minNeededH = _bubblePanel.GetCombinedMinimumSize().Y;
-        // 낮은 일반 바(720p·125%)에서 선택지 행까지 세로로 쌓으면 넘치므로 패널 오른쪽 세로 열로 옮긴다.
-        if (_choicesActive && minNeededH > maxPanelH)
+             if (_choicesActive && minNeededH > maxPanelH)
         {
             SetChoiceLayout(useColumn: true);
             minNeededH = _bubblePanel.GetCombinedMinimumSize().Y;
@@ -299,15 +285,13 @@ public partial class DialogueBubblePanel : Control
         }
         else if (hudRect.Size.X > 1f)
         {
-            // 일반 뷰: CompactHud 바로 오른쪽에 배치하고 상하 높이를 CompactHud와 정확히 맞춘다.
-            bubbleH = Mathf.Clamp(MathF.Max(hudRect.Size.Y, minNeededH), hudRect.Size.Y, maxPanelH);
+                     bubbleH = Mathf.Clamp(MathF.Max(hudRect.Size.Y, minNeededH), hudRect.Size.Y, maxPanelH);
             bx = Mathf.Clamp(hudRect.End.X + 10f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
             by = Mathf.Clamp(hudRect.Position.Y, 4f * scale, MathF.Max(4f * scale, winSize.Y - bubbleH - 4f * scale));
         }
         else
         {
-            // 확대 외부 뷰: 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 좌측 정렬
-            bx = Mathf.Clamp(12f * scale, 8f * scale, winSize.X - bubbleW - 10f * scale);
+                     bx = Mathf.Clamp(12f * scale, 8f * scale, winSize.X - bubbleW - 10f * scale);
             by = Mathf.Clamp(42f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
         }
 
@@ -339,8 +323,7 @@ public partial class DialogueBubblePanel : Control
         }
     }
 
-    /// <summary>선택지 세로 열 배치 여부(테스트·캡처 확인용).</summary>
-    public bool ChoiceColumnActive => _choicesActive && _choiceColumn is { Visible: true };
+     public bool ChoiceColumnActive => _choicesActive && _choiceColumn is { Visible: true };
 
     private void SyncChoiceButtons(string entryId, IReadOnlyList<GirlChatChoice>? choices, float scale)
     {
@@ -393,8 +376,7 @@ public partial class DialogueBubblePanel : Control
         foreach (var btn in _choiceButtons)
         {
             if (!IsInstanceValid(btn)) continue;
-            // 같은 프레임 최소 크기 계산에 남지 않도록 바로 떼어 낸 뒤 해제한다.
-            btn.GetParent()?.RemoveChild(btn);
+                     btn.GetParent()?.RemoveChild(btn);
             btn.QueueFree();
         }
         _choiceButtons.Clear();

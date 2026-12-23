@@ -6,12 +6,8 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>기상 조율기 탭 한 모듈의 표시 상태.</summary>
 public sealed record WeatherTunerModuleView(WeatherTunerModule Module, bool Unlocked);
 
-/// <summary>
-/// 기상 조율기 탭 표시 상태(COMPANION_V2_TECH 2.3절). Available=false(「기쁨」 해금 전)면 탭 줄 자체를 숨긴다.
-/// </summary>
 public sealed record WeatherTunerCardState(
     bool Available,
     IReadOnlyList<WeatherTunerModuleView> Modules,
@@ -24,10 +20,6 @@ public sealed record WeatherTunerCardState(
     WeatherKind? ActiveTunedKind,
     double ActiveRemainingSec);
 
-/// <summary>
-/// 감정 조율 카드의 [감정 조율 | 기상 조율] 탭(동반자 v2 단위 ②).
-/// 기상 탭: 모듈 3종 해금(20/25/30톱니)·가동(정비 10톱니 + 연료 80%) 버튼, 예열 카운트다운, 열린 조율 기상 표시.
-/// </summary>
 public partial class EmotionTunerCard
 {
     public event Action<WeatherKind>? WeatherUnlockRequested;
@@ -45,14 +37,11 @@ public partial class EmotionTunerCard
     private bool _weatherTabActive;
     private WeatherTunerCardState? _weatherState;
 
-    /// <summary>지금 카드가 기상 조율 탭을 보여 주는지.</summary>
-    public bool IsWeatherTabActive => _weatherTabActive && (_weatherState?.Available ?? false);
+     public bool IsWeatherTabActive => _weatherTabActive && (_weatherState?.Available ?? false);
 
-    /// <summary>UpdateState 직전에 호출해 기상 탭 상태를 넘긴다. null이면 탭을 숨긴다.</summary>
-    public void SetWeatherState(WeatherTunerCardState? state) => _weatherState = state;
+     public void SetWeatherState(WeatherTunerCardState? state) => _weatherState = state;
 
-    /// <summary>개발 캡처용: 기상 탭을 바로 연다.</summary>
-    public void SelectWeatherTab(bool weather) => _weatherTabActive = weather;
+     public void SelectWeatherTab(bool weather) => _weatherTabActive = weather;
 
     private void ReadyWeatherTab()
     {
@@ -137,12 +126,10 @@ public partial class EmotionTunerCard
         }
     }
 
-    /// <summary>탭 줄을 갱신하고, 기상 탭을 그려야 하면 true(감정 조율 내용은 숨긴다).</summary>
-    private bool UpdateTabs(EmotionTunerPhase phase)
+     private bool UpdateTabs(EmotionTunerPhase phase)
     {
         bool available = _weatherState?.Available ?? false;
-        // 감정 조율 장치가 더 보여 줄 것이 없으면(마지막 구간 이후 등) 기상 탭만 쓴다.
-        if (available && phase == EmotionTunerPhase.None) _weatherTabActive = true;
+             if (available && phase == EmotionTunerPhase.None) _weatherTabActive = true;
         bool weather = available && _weatherTabActive;
 
         if (_tabRow is not null) _tabRow.Visible = available;
@@ -261,8 +248,7 @@ public partial class EmotionTunerCard
         }
     }
 
-    /// <summary>받침 유무로 주격 조사 이/가를 고른다(한글 음절이 아니면 "이(가)").</summary>
-    internal static string SubjectParticle(string word)
+     internal static string SubjectParticle(string word)
     {
         if (string.IsNullOrEmpty(word)) return "이";
         char last = word[^1];

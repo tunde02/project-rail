@@ -2,14 +2,8 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>알림 점으로 대기 중인 대화를 열 때 쓸 대화와 묶인 메모.</summary>
 public sealed record ChatPromptResolution(GirlChatEntry Entry, TodoItemSnapshot? Task);
 
-/// <summary>
-/// 선택지 대화의 조용한 알림 배지(COMPANION_V2_TECH 5.4절). 일정 간격으로 말 걸 대화 하나를 골라 대기시키고,
-/// 사용자가 [대화] 버튼을 누를 때 묶어 둔 메모(boundTaskId)를 다시 확인한다(삭제·완료됐으면 다시 묶거나 비메모 대화로 폴백, #16).
-/// 대기 상태는 저장하지 않는다(재실행하면 다시 간격을 센다).
-/// </summary>
 public sealed class ChatPromptScheduler
 {
     public const double MinIntervalSeconds = 15 * 60.0;
@@ -29,12 +23,10 @@ public sealed class ChatPromptScheduler
     public bool HasPending => PendingEntryId is not null;
     public double CooldownSeconds => _cooldownSec;
 
-    /// <summary>실시간 델타만큼 간격을 줄이고, 다 되면 후보 중 하나를 대기시킨다. 부재·차고 중에는 멈춘다.</summary>
-    public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos) =>
+     public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos) =>
         Update(dtSeconds, paused, catalog, () => ctx, todos);
 
-    /// <summary>문맥은 간격이 다 됐을 때만 만든다(매 프레임 승무원 목록 집합을 만들지 않기 위해서).</summary>
-    public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, Func<GirlChatContext> ctxFactory, IReadOnlyList<TodoItemSnapshot> todos)
+     public bool Update(double dtSeconds, bool paused, GirlChatCatalog catalog, Func<GirlChatContext> ctxFactory, IReadOnlyList<TodoItemSnapshot> todos)
     {
         if (HasPending || paused || dtSeconds <= 0.0) return false;
         _cooldownSec -= dtSeconds;
@@ -43,8 +35,7 @@ public sealed class ChatPromptScheduler
         return Arm(catalog, ctxFactory(), todos);
     }
 
-    /// <summary>지금 바로 후보 하나를 대기시킨다(개발 캡처·시험용). 후보가 없으면 false.</summary>
-    public bool Arm(GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos, string? preferEntryId = null)
+     public bool Arm(GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos, string? preferEntryId = null)
     {
         var firstTodo = TodoMemoStore.FirstIncomplete(todos);
         var candidates = catalog.GetPromptCandidates(ctx, firstTodo is not null);
@@ -57,12 +48,7 @@ public sealed class ChatPromptScheduler
         return true;
     }
 
-    /// <summary>
-    /// 대기 중인 대화를 연다. 묶인 메모가 아직 미완료로 남아 있는지 다시 확인하고, 아니면 지금 미완료 목록에서 다시 묶는다.
-    /// 메모가 하나도 없으면 비메모 선택지 대화로 폴백하고, 그것도 없으면 null(일반 대화로).
-    /// 대기 상태는 이 호출로 비운다.
-    /// </summary>
-    public ChatPromptResolution? Consume(GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos)
+         public ChatPromptResolution? Consume(GirlChatCatalog catalog, GirlChatContext ctx, IReadOnlyList<TodoItemSnapshot> todos)
     {
         if (!HasPending) return null;
         string entryId = PendingEntryId!;

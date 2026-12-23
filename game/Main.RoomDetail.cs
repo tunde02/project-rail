@@ -4,9 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 객실 클릭(외부 열차 칸 · 구역 상세 패널) 시 열리는 별개의 객실 내부 확대 UI 연결부.
-/// </summary>
 public partial class Main
 {
     private const string RoomDetailOverlayScenePath = "res://ui/RoomDetailOverlay.tscn";
@@ -82,9 +79,7 @@ public partial class Main
             return;
         }
 
-        // ControlOverlayLayer.Offset.Y = _canvasOffsetY이므로,
-        // fixed-canvas 전체 영역(0.._osWinSize)을 덮으려면 Overlay Position.Y = -_canvasOffsetY로 맞춘다.
-        Vector2 overlayPos = IsFixedCanvasActive ? new Vector2(0, -_canvasOffsetY) : Vector2.Zero;
+                  Vector2 overlayPos = IsFixedCanvasActive ? new Vector2(0, -_canvasOffsetY) : Vector2.Zero;
         Vector2 overlaySize = IsFixedCanvasActive
             ? new Vector2(_osWinSize.X, _osWinSize.Y)
             : new Vector2(_winSize.X, _winSize.Y);

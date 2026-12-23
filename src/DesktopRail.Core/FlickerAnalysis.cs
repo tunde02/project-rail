@@ -3,17 +3,9 @@ using System.Collections.Generic;
 
 namespace DesktopRail.Core;
 
-/// <summary>
-/// 뷰 전환 깜빡임 판정(docs/VIEW_RENDER_STUDY.md 11절, 검토 6번).
-/// 화면에 실제로 합성된 결과(DWM 이후)를 하단 공통 띠에서 짧은 간격으로 캡처한 프레임 열을 받아,
-/// "A → B → A"처럼 잠깐 다른 모습이 끼었다가 원래대로 돌아오는 구간(섬광)을 센다.
-/// 전환으로 내용이 정상적으로 바뀌는 경우(A → B 유지)는 섬광으로 세지 않는다.
-/// 창 크기 변경 방식(B2)과 창 고정 방식(B4)에 같은 기준을 쓴다.
-/// </summary>
 public static class FlickerAnalysis
 {
-    /// <summary>한 캡처 시점. Luma는 축소한 회색조 화소(0~255), 길이는 모든 프레임에서 같다.</summary>
-    public readonly record struct ProbeFrame(double TimeMs, byte[] Luma);
+     public readonly record struct ProbeFrame(double TimeMs, byte[] Luma);
 
     public sealed record Report(
         int SampleCount,
@@ -25,14 +17,11 @@ public static class FlickerAnalysis
         double MaxDiffAfter,
         double SettleMs);
 
-    /// <summary>섬광으로 볼 최대 길이(ms). 이보다 오래 다른 모습이면 정상적인 내용 변화로 본다.</summary>
-    public const double MaxFlashMs = 120.0;
+     public const double MaxFlashMs = 120.0;
 
-    /// <summary>"전환 뒤 안정된 모습"으로 비교할 프레임까지의 거리(ms). 스크롤 변화가 문턱을 넘지 않을 만큼 짧게 둔다.</summary>
-    public const double LookaheadMs = 200.0;
+     public const double LookaheadMs = 200.0;
 
-    /// <summary>두 프레임의 평균 절대 휘도 차(0~255).</summary>
-    public static double Diff(byte[] a, byte[] b)
+     public static double Diff(byte[] a, byte[] b)
     {
         int n = Math.Min(a.Length, b.Length);
         if (n == 0) return 0;
@@ -42,10 +31,7 @@ public static class FlickerAnalysis
         return (double)sum / n;
     }
 
-    /// <param name="frames">시간순 캡처 프레임.</param>
-    /// <param name="transitionMs">창 상태를 바꾼 시각(같은 시계).</param>
-    /// <param name="minThreshold">스크롤 등 정상 변화에 흔들리지 않게 하는 최소 문턱(휘도 단위).</param>
-    public static Report Analyze(IReadOnlyList<ProbeFrame> frames, double transitionMs, double minThreshold = 6.0)
+       public static Report Analyze(IReadOnlyList<ProbeFrame> frames, double transitionMs, double minThreshold = 6.0)
     {
         int n = frames.Count;
         var pre = new List<double>();
@@ -68,9 +54,7 @@ public static class FlickerAnalysis
                 settle = Math.Max(settle, frames[i].TimeMs - transitionMs);
         }
 
-        // 섬광: 급변으로 시작해, 전환 직전 모습(A)과도 200ms 뒤의 안정된 모습(B)과도 다른 프레임이 MaxFlashMs 이하로 이어진 구간.
-        // A → B로 정상 변화하면 각 프레임이 B와 비슷하므로 세지 않고, A → X → B(또는 A → X → A)의 X만 센다.
-        int anchorIdx = -1;
+                  int anchorIdx = -1;
         for (int i = 0; i < n && frames[i].TimeMs < transitionMs; i++) anchorIdx = i;
         if (anchorIdx >= 0)
         {
@@ -86,8 +70,7 @@ public static class FlickerAnalysis
                     transient = Diff(anchor, frames[j].Luma) > threshold && Diff(frames[ahead].Luma, frames[j].Luma) > threshold;
                 }
 
-                // 섬광은 급변으로 시작한다. 천천히 바뀌는 페이드(연속 프레임 차가 문턱 이하)는 세지 않는다.
-                if (transient && runStart < 0 && Diff(frames[j - 1].Luma, frames[j].Luma) <= threshold)
+                             if (transient && runStart < 0 && Diff(frames[j - 1].Luma, frames[j].Luma) <= threshold)
                     transient = false;
 
                 if (transient)
@@ -120,7 +103,6 @@ public static class FlickerAnalysis
     }
 }
 
-/// <summary>--dev-perf 요약 통계(평균·백분위).</summary>
 public static class PerfStats
 {
     public static double Mean(IReadOnlyList<double> values)
@@ -131,8 +113,7 @@ public static class PerfStats
         return s / values.Count;
     }
 
-    /// <summary>최근접 순위 방식 백분위(p는 0~100).</summary>
-    public static double Percentile(IReadOnlyList<double> values, double p)
+     public static double Percentile(IReadOnlyList<double> values, double p)
     {
         if (values.Count == 0) return 0;
         var sorted = new double[values.Count];

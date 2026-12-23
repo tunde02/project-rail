@@ -6,14 +6,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 단편 승객 퀘스트 팝업 Control 장면(COMPANION_V2_TECH 6.4절).
-/// - [의뢰] 여는 버튼(메모 버튼 왼쪽)과 우측 도킹 팝업 본문을 함께 가진다. 도트 아이콘 텍스처만 쓴다(컬러 이모지 금지).
-/// - 제안 카드: 남은 제안 시간·기한·보상과 [수락]/[거절]. 진행 카드: 진행 바·남은 시간·동종 대기 안내와 유형별 버튼.
-/// - 모든 버튼은 FocusMode=None이다(WS_EX_NOACTIVATE 유지). 우클릭·휠클릭은 Main 메뉴로 넘긴다.
-/// - 카드 순서는 완료 가능 → 제안 → 진행 중이다.
-/// - 카드는 구조 키(인스턴스·상태·대기 여부)가 바뀔 때만 다시 만들고, 진행·남은 시간은 제자리에서 갱신한다.
-/// </summary>
 public partial class QuestPopupPanel : Control
 {
     public event Action? OpenTogglePressed;
@@ -21,15 +13,12 @@ public partial class QuestPopupPanel : Control
     public event Action<string>? AcceptRequested;
     public event Action<string>? DeclineRequested;
     public event Action<string>? AbandonRequested;
-    /// <summary>[완료]·[납품 &amp; 완료].</summary>
-    public event Action<string>? CompleteRequested;
-    /// <summary>[이야기 듣기].</summary>
-    public event Action<string>? StoryRequested;
+     public event Action<string>? CompleteRequested;
+     public event Action<string>? StoryRequested;
     public event Action? ContextMenuRequested;
     public event Action? MiddleClickRequested;
 
-    /// <summary>의뢰 아이콘(편지 묶음 도트 아이콘).</summary>
-    public const string QuestIconName = "art_mail_bundle";
+     public const string QuestIconName = "art_mail_bundle";
 
     private Button? _openBtn;
     private PanelContainer? _panel;
@@ -64,8 +53,7 @@ public partial class QuestPopupPanel : Control
     private StyleBoxFlat? _barBgStyle;
     private StyleBoxFlat? _barFillStyle;
     private double _statusUntil;
-    /// <summary>낮은 팝업(일반 바)에서는 카드 설명 줄을 접고 툴팁으로 돌린다.</summary>
-    private bool _compactCards;
+     private bool _compactCards;
 
     public bool IsOpen { get; private set; }
 
@@ -138,8 +126,7 @@ public partial class QuestPopupPanel : Control
         if (_panel is not null) _panel.Visible = false;
     }
 
-    /// <summary>해금 전·숨김 뷰에서 여는 버튼과 본문을 모두 감춘다.</summary>
-    public void HideAll()
+     public void HideAll()
     {
         Close();
         if (_openBtn is not null) _openBtn.Visible = false;
@@ -232,10 +219,7 @@ public partial class QuestPopupPanel : Control
         }
     }
 
-    /// <summary>매 프레임 상태·배치를 맞춘다(TodoPopupPanel.UpdateState와 같은 규칙).</summary>
-    /// <param name="openButtonRightX">[의뢰] 버튼 오른쪽 끝 x(px). 숨기려면 showOpenButton=false.</param>
-    /// <param name="dockArea">팝업 본문을 놓을 영역(px). 오른쪽 위에 붙이고 높이는 maxHeight로 자른다.</param>
-    public void UpdateState(
+       public void UpdateState(
         IReadOnlyList<QuestViewItem> offered,
         IReadOnlyList<QuestViewItem> active,
         int alertCount,
@@ -279,8 +263,7 @@ public partial class QuestPopupPanel : Control
         if (_statusLabel is not null && _statusLabel.Visible && now > _statusUntil)
             _statusLabel.Visible = false;
 
-        // 720p·125%·1080p 일반 바처럼 낮은 팝업에서는 카드 설명을 접어 버튼까지 한눈에 보이게 한다.
-        bool compact = maxHeight < 220f * scale;
+             bool compact = maxHeight < 220f * scale;
         if (compact != _compactCards) { _compactCards = compact; _rowsKey = ""; }
         SyncCards(offered, active, scale);
         RefreshCardValues(offered);
@@ -316,8 +299,7 @@ public partial class QuestPopupPanel : Control
         if (_emptyLabel is not null) _emptyLabel.Visible = offered.Count == 0 && active.Count == 0;
         if (_listVBox is null) return;
 
-        // 바로 눌러야 할 것을 위에: 완료 가능 → 제안 → 진행 중(수락 순, 동종 대기 포함).
-        foreach (var q in active)
+             foreach (var q in active)
             if (q.State == QuestState.ReadyToComplete) AddCard(q, scale);
         foreach (var q in offered)
             AddCard(q, scale);
@@ -388,8 +370,7 @@ public partial class QuestPopupPanel : Control
             vb.AddChild(queued);
         }
 
-        // 접힌 카드는 남은 시간·보상 줄과 버튼을 한 줄에 둔다(넘치는 글자는 잘리고 설명은 툴팁).
-        var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+             var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", Math.Max(3, Mathf.RoundToInt(5f * scale)));
         refs.InfoLabel = MakeLabel("", UiStyle.FontPx(8.8f, scale, 8), UiStyle.TextSecondary);
         if (_compactCards)
@@ -452,8 +433,7 @@ public partial class QuestPopupPanel : Control
         _ => ("진행 중", UiStyle.BrassBright),
     };
 
-    /// <summary>진행 바 옆 숫자. 감상은 초 단위로 센다.</summary>
-    internal static string ProgressText(QuestViewItem q) => q.Kind switch
+     internal static string ProgressText(QuestViewItem q) => q.Kind switch
     {
         QuestKind.Keystrokes => $"타자 {q.Current}/{q.Target}",
         QuestKind.FocusSession => $"집중 {q.Current}/{q.Target}회",
@@ -461,8 +441,7 @@ public partial class QuestPopupPanel : Control
         _ => "",
     };
 
-    /// <summary>남은 시간·목표·보상 한 줄.</summary>
-    internal static string InfoText(QuestViewItem q)
+     internal static string InfoText(QuestViewItem q)
     {
         var parts = new List<string>(4);
         switch (q.State)
@@ -527,8 +506,7 @@ public partial class QuestPopupPanel : Control
     {
         var btn = new Button { Text = text, FocusMode = FocusModeEnum.None };
         StyleButton(btn, fs, accent);
-        // 카드를 다시 만들며 눌린 버튼을 떼어 내므로, 버튼 신호 처리 중이 아닌 프레임 끝에 넘긴다.
-        btn.Pressed += () => Callable.From(onPressed).CallDeferred();
+             btn.Pressed += () => Callable.From(onPressed).CallDeferred();
         btn.GuiInput += OnPassthroughGuiInput;
         row.AddChild(btn);
     }

@@ -9,9 +9,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3D-1a 저장·복구·OS 종료 핸드셰이크·오프라인 정산 수령 처리(docs/PHASE3D_TECH.md 4절).
-/// </summary>
 public partial class Main
 {
     private SaveRepository? _saveRepo;
@@ -25,7 +22,6 @@ public partial class Main
     private double _startupRestoredCoins;
     private double _startupRestoredGears;
     private int _runtimeOfflineSettleCount;
-
 
     private static string? TryParseSaveDir(string[] userArgs)
     {
@@ -97,8 +93,7 @@ public partial class Main
 
                 if (settlement.AppliedSeconds > 0.0 && CanSaveRepositoryWrite(loadedSession))
                 {
-                    // 정산 직후 즉시 저장해 재실행 시 이중 정산을 차단한다(PHASE3D_TECH 4.2절)
-                    TrySaveSnapshot(loadedSession, utcNow, "startup_settle");
+                                     TrySaveSnapshot(loadedSession, utcNow, "startup_settle");
                 }
                 return loadedSession;
 
@@ -112,7 +107,7 @@ public partial class Main
                 GD.PushWarning($"세이브 손상 격리({loadResult.QuarantinedAs}): {loadResult.Detail}");
                 return GameSession.CreateNew(chapters, codex);
 
-            default: // Fresh
+            default:
                 var fresh = GameSession.CreateNew(chapters, codex);
                 var legacyUi = _saveRepo.TryReadLegacyUiSettings();
                 if (legacyUi is not null)

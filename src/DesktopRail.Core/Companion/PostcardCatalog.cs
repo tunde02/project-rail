@@ -2,11 +2,6 @@ using System.Collections.Immutable;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>
-/// 희귀 풍경 엽서 메타데이터(Core 비표현 계층 — res:// 경로·텍스처 없음, 교차 검토 #15).
-/// 단위 ④ 복합 조건부 변종은 시간대에 더해 기상(AllowedWeathers 중 하나)과 오르골 곡(RequiredTrackId)까지 맞아야 나온다.
-/// 비어 있으면(기본값) 그 조건은 따지지 않는다.
-/// </summary>
 public sealed record PostcardDefinition(
     string Id,
     string Title,
@@ -19,21 +14,14 @@ public sealed record PostcardDefinition(
     ImmutableArray<WeatherKind> AllowedWeathers = default,
     string? RequiredTrackId = null)
 {
-    /// <summary>기상·오르골 조건이 하나라도 붙은 엽서(PickForContext가 미수집이면 85% 우선 고른다).</summary>
-    public bool IsConditionalVariant => !AllowedWeathers.IsDefaultOrEmpty || !string.IsNullOrWhiteSpace(RequiredTrackId);
+     public bool IsConditionalVariant => !AllowedWeathers.IsDefaultOrEmpty || !string.IsNullOrWhiteSpace(RequiredTrackId);
 
-    /// <summary>시간대·기상·오르골 3조건이 지금 상황과 맞는지(COMPANION_V2_TECH 3.3절).</summary>
-    public bool Matches(DayPhase phase, WeatherKind activeWeather, string? activeMusicTrackId) =>
+     public bool Matches(DayPhase phase, WeatherKind activeWeather, string? activeMusicTrackId) =>
         AllowedPhases.Contains(phase)
         && (AllowedWeathers.IsDefaultOrEmpty || AllowedWeathers.Contains(activeWeather))
         && (string.IsNullOrWhiteSpace(RequiredTrackId) || string.Equals(RequiredTrackId, activeMusicTrackId, StringComparison.Ordinal));
 }
 
-/// <summary>
-/// 희귀 풍경 엽서 카탈로그(COMPANION_CONTENT_TECH.md 2.5절, 교차 검토 #13).
-/// 기존 상시 비행선과 명확히 구분되는 4종 희귀 풍경과, 단위 ④의 복합 조건부 변종 4종 + 에테르 오로라(총 9종)를 정의한다
-/// (COMPANION_V2_TECH 3.2절).
-/// </summary>
 public static class PostcardCatalog
 {
     public const string AirshipFleetId = "postcard_airship_fleet";

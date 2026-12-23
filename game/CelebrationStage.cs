@@ -5,14 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3C 감정 해금 클라이맥스(「기쁨」 작은 생일 파티) 무대 연출. 컷신 카드 양옆에 그린다(GDD 5.3).
-/// - 1막(조율): 왼쪽 무대의 조율 장치로 재료 조각 4개가 모여 호박빛으로 녹아들고, 오른쪽은 닫힌 객차 문 틈으로 빛이 샌다.
-/// - 2막(파티): 대본의 두 번째 해설 줄(문을 여는 장면)부터 문이 열리며 종이 장식·황동 촛대·초가 켜진 케이크가 드러난다.
-///   두 번째 해설 줄이 없으면 대사 절반 지점에서 연다(대본 문구는 건드리지 않고 구조로만 박자를 잡는다).
-/// - 마지막 줄: 따뜻한 빛 알갱이가 떠오른다.
-/// 창이 좁아 양옆 공간이 모자라면 카드 위쪽 테두리에 종이 장식만 건다.
-/// </summary>
 public sealed class CelebrationStage
 {
     private static readonly Color Amber = new(1.0f, 0.74f, 0.36f);
@@ -30,8 +22,7 @@ public sealed class CelebrationStage
 
     public bool Applies(NarrativePresentation? p) => p is not null && _eventIds.Contains(p.SourceId);
 
-    /// <summary>새 컷신을 시작할 때 무대를 1막으로 되돌린다(같은 장면을 다시 열어도 2막에 머물지 않게, 교차 검토 H2).</summary>
-    public void Reset()
+     public void Reset()
     {
         _activeEntryId = null;
         _time = 0;
@@ -56,11 +47,7 @@ public sealed class CelebrationStage
             _revealAt = _time;
     }
 
-    /// <summary>
-    /// 카드 양옆 무대 영역. 창이 좁아 양옆 공간이 모자라면 false(카드 위 종이 장식만 건다).
-    /// 그리기와 클릭 차단 판정(교차 검토 L5)이 같은 영역을 쓰도록 한곳에서 계산한다.
-    /// </summary>
-    public static bool TryGetStageRects(Rect2 panel, float scale, out Rect2 left, out Rect2 right)
+        public static bool TryGetStageRects(Rect2 panel, float scale, out Rect2 left, out Rect2 right)
     {
         float margin = 16f * scale;
         float room = panel.Position.X - margin * 2f;
@@ -122,12 +109,10 @@ public sealed class CelebrationStage
         if (tunerTex is not null)
         {
             DrawAspectCover(canvas, tunerTex, inner, Colors.White);
-            // stage_tuner.png 기준 황동 톱니 링 코어 중심
-            c = new Vector2(inner.Position.X + inner.Size.X * 0.50f, inner.Position.Y + inner.Size.Y * 0.39f);
+                     c = new Vector2(inner.Position.X + inner.Size.X * 0.50f, inner.Position.Y + inner.Size.Y * 0.39f);
             ring = MathF.Min(inner.Size.X, inner.Size.Y) * 0.24f;
 
-            // 코어 내부 맥동 글로우 + 재료 조각 흡수 애니메이션
-            float pulse = 0.88f + 0.12f * MathF.Sin(t * 3.5f);
+                     float pulse = 0.88f + 0.12f * MathF.Sin(t * 3.5f);
             canvas.DrawCircle(c, ring * (0.48f + 0.26f * glow) * pulse, new Color(Amber.R, Amber.G, Amber.B, 0.16f + 0.38f * glow + 0.14f * reveal));
             canvas.DrawCircle(c, ring * 0.25f * pulse, new Color(1.0f, 0.88f, 0.56f, 0.35f + 0.55f * glow));
         }
@@ -136,8 +121,7 @@ public sealed class CelebrationStage
             c = r.GetCenter() + new Vector2(0f, -6f * scale);
             ring = MathF.Min(r.Size.X, r.Size.Y) * 0.30f;
 
-            // 바깥 톱니 링(천천히 회전) + 받침대
-            canvas.DrawRect(new Rect2(c.X - ring * 0.6f, c.Y + ring + 6f * scale, ring * 1.2f, 10f * scale), new Color(0.30f, 0.24f, 0.18f));
+                     canvas.DrawRect(new Rect2(c.X - ring * 0.6f, c.Y + ring + 6f * scale, ring * 1.2f, 10f * scale), new Color(0.30f, 0.24f, 0.18f));
             int teeth = 14;
             for (int i = 0; i < teeth; i++)
             {
@@ -150,8 +134,7 @@ public sealed class CelebrationStage
             canvas.DrawCircle(c, ring * 0.22f, new Color(Amber.R, Amber.G, Amber.B, 0.4f + 0.6f * glow));
         }
 
-        // 재료 조각 4개가 가운데로 모여 녹아든다
-        Color[] shard = { new(0.98f, 0.62f, 0.30f), new(0.92f, 0.90f, 0.80f), new(0.62f, 0.80f, 0.98f), new(1.0f, 0.86f, 0.52f) };
+             Color[] shard = { new(0.98f, 0.62f, 0.30f), new(0.92f, 0.90f, 0.80f), new(0.62f, 0.80f, 0.98f), new(1.0f, 0.86f, 0.52f) };
         for (int i = 0; i < 4; i++)
         {
             float a = -Mathf.Pi / 2f + i * Mathf.Tau / 4f + t * 0.8f * (1f - tune);
@@ -182,8 +165,7 @@ public sealed class CelebrationStage
             if (reveal > 0f)
             {
                 DrawAspectCover(canvas, partyTex, inner, new Color(1f, 1f, 1f, reveal));
-                // 촛불 흔들림(케이크 3개 + 좌우 황동 촛대 2개) 오버레이
-                float[] cakeCandleU = { 0.456f, 0.499f, 0.542f };
+                             float[] cakeCandleU = { 0.456f, 0.499f, 0.542f };
                 for (int i = 0; i < cakeCandleU.Length; i++)
                 {
                     var flamePos = new Vector2(inner.Position.X + inner.Size.X * cakeCandleU[i], inner.Position.Y + inner.Size.Y * 0.552f);
@@ -199,8 +181,7 @@ public sealed class CelebrationStage
         }
         else
         {
-            // 객차 벽·바닥
-            canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, floorY - r.Position.Y), new Color(0.22f, 0.14f, 0.12f));
+                     canvas.DrawRect(new Rect2(r.Position.X + 2f, r.Position.Y + 2f, r.Size.X - 4f, floorY - r.Position.Y), new Color(0.22f, 0.14f, 0.12f));
             canvas.DrawRect(new Rect2(r.Position.X + 2f, floorY, r.Size.X - 4f, r.End.Y - floorY - 2f), new Color(0.30f, 0.20f, 0.14f));
             for (float x = r.Position.X + 14f * scale; x < r.End.X; x += 22f * scale)
                 canvas.DrawLine(new Vector2(x, floorY - 30f * scale), new Vector2(x, floorY), new Color(0.17f, 0.10f, 0.09f), Mathf.Max(1f, scale));
@@ -239,8 +220,7 @@ public sealed class CelebrationStage
             }
         }
 
-        // 객차 문: 1막에는 닫힌 채 틈으로 빛이 새고, 2막에서 양쪽으로 열린다
-        float doorW = r.Size.X * 0.5f - 6f * scale;
+             float doorW = r.Size.X * 0.5f - 6f * scale;
         float open = reveal;
         float doorH = floorY - r.Position.Y - 8f * scale;
         var doorL = new Rect2(r.Position.X + 6f * scale - open * doorW, r.Position.Y + 6f * scale, doorW, doorH);

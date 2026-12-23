@@ -8,14 +8,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3D-2 3채널 오디오 컨트롤러(docs/PHASE3D_TECH.md 6.2절).
-/// - Master 아래 ASMR / BGM / SFX 3개 버스를 제어한다.
-/// - GameSession의 6개 도메인 이벤트를 구독하고 _ExitTree에서 해제한다.
-/// - ASMR은 주행 중 반복 재생, 정차·연료 정지·차고·부재 시 1초 페이드아웃한다.
-/// - BGM(bgm_main.ogg)은 빈 자리로, 파일이 없으면 경고 로그 1회 후 조용히 건너뛴다.
-/// - SFX는 SfxCooldownTracker(0.3초)로 같은 소리의 중복 재생을 막는다.
-/// </summary>
 public partial class AudioController : Node
 {
     public const string BusAsmr = "ASMR";
@@ -78,8 +70,7 @@ public partial class AudioController : Node
 
         ApplySettings(_session.AudioSettings);
 
-        // 시작 시 주행 중이면 페이드 1로 바로 시작할 수 있게 준비
-        _asmrFade = AmbientPlaybackPolicy.ShouldPlayAsmr(
+             _asmrFade = AmbientPlaybackPolicy.ShouldPlayAsmr(
             _session.Simulation.MotionState,
             _session.IsInGarage,
             _session.IsAway) ? 1f : 0f;
@@ -98,8 +89,7 @@ public partial class AudioController : Node
     {
         if (_session is null) return;
 
-        // ASMR: 주행 중 반복 재생, 정차·연료 정지·차고·부재면 1초 페이드아웃
-        if (_asmrPlayer is not null && _asmrStream is not null)
+             if (_asmrPlayer is not null && _asmrStream is not null)
         {
             bool wantAsmr = AmbientPlaybackPolicy.ShouldPlayAsmr(
                 _session.Simulation.MotionState,
@@ -111,19 +101,15 @@ public partial class AudioController : Node
             else
                 _asmrFade = MathF.Max(0f, _asmrFade - dt / AsmrFadeOutSeconds);
 
-            // 단위 ②: 레일 채널 = 주행 페이드 × 레일 슬라이더(0이면 정지)
-            ApplyLayerVolume(_asmrPlayer, RailLayerVolume());
+                     ApplyLayerVolume(_asmrPlayer, RailLayerVolume());
         }
 
-        // 빗소리 채널: 기상 연동이면 가랑비 세기 × 0.65와 슬라이더 중 큰 값, 아니면 슬라이더만
-        if (_rainAsmrPlayer is not null && _rainAsmrStream is not null)
+             if (_rainAsmrPlayer is not null && _rainAsmrStream is not null)
             ApplyLayerVolume(_rainAsmrPlayer, RainLayerVolume(rainIntensity));
 
-        // 화실·시계탑·밤바람 채널
-        UpdateExtraAsmrLayers();
+             UpdateExtraAsmrLayers();
 
-        // BGM: 부재·차고 중 정지, 복귀 시 재개 + 오르골/구간 전환 크로스페이드(교차 검토 #7)
-        if (_bgmPlayer is not null && _bgmStream is not null)
+             if (_bgmPlayer is not null && _bgmStream is not null)
         {
             bool wantBgm = AmbientPlaybackPolicy.ShouldPlayBgm(_session.IsInGarage, _session.IsAway);
             if (wantBgm && !_bgmPlayer.Playing)
@@ -392,8 +378,7 @@ public partial class AudioController : Node
             }
         }
 
-        // 최종 .ogg가 없으면 임시 합성 WAV를 폴백 루프로 로드한다(docs/AUDIO_SFX_CHECKLIST.md AUD-02).
-        var wavFallback = LoadWavStream(wavFallbackPath, loop: true);
+             var wavFallback = LoadWavStream(wavFallbackPath, loop: true);
         if (wavFallback is not null)
             return wavFallback;
 
@@ -405,11 +390,7 @@ public partial class AudioController : Node
         return null;
     }
 
-    /// <summary>
-    /// 디스크 WAV 직접 파싱을 우선(에디터 재임포트 없이 최신 WAV 즉시 반영)하고,
-    /// Export PCK 등 디스크 경로가 없을 때 ResourceLoader로 폴백하는 WAV 로더.
-    /// </summary>
-    private static AudioStream? LoadWavStream(string resPath, bool loop)
+        private static AudioStream? LoadWavStream(string resPath, bool loop)
     {
         string? filePath = ResolveAudioFilePath(resPath);
         if (filePath is not null)

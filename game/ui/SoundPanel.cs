@@ -8,14 +8,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3D-2 일반·확장·외부 뷰용 3채널 사운드 슬라이더 패널(Control 장면, docs/PHASE3D_TECH.md 4.6·6.4절).
-/// - 모든 Control은 FocusMode = None(NOACTIVATE 창에서 키보드 포커스를 빼앗지 않음).
-/// - 일반 바(compact=true)에서는 채널 3개를 가로 한 줄로, 확장 뷰(compact=false)에서는 세로 3줄로 배치한다.
-/// - 창 오른쪽 끝에서 0.2초 슬라이드인 등장.
-/// - 슬라이더 드래그 중에는 SettingsPreviewed로 버스에 즉시 반영하고, 놓을 때 SettingsCommitted로 저장한다.
-/// - 동반자 v2 단위 ②: 스크롤 컨테이너·높이 상한 + [설비 환경음 믹서 ▾] 5채널(SoundPanel.AsmrMixer.cs).
-/// </summary>
 public partial class SoundPanel : PanelContainer
 {
     private const float SlideDurationSeconds = 0.2f;
@@ -53,14 +45,13 @@ public partial class SoundPanel : PanelContainer
     private Button _compactCloseBtn = null!;
     private ChannelRow[] _rows = Array.Empty<ChannelRow>();
 
-    // B-5 오르골 주크박스 1줄 UI
-    private HBoxContainer _musicBoxRow = null!;
+     private HBoxContainer _musicBoxRow = null!;
     private Label _musicPrefixLabel = null!;
     private Button _musicPrevBtn = null!;
     private Label _musicTitleLabel = null!;
     private Button _musicNextBtn = null!;
     private Button _musicActionBtn = null!;
-    private int _musicCursor; // 0 = 기본 구간 BGM, 1..N = MusicBoxCatalog.All[i-1]
+    private int _musicCursor;
     private bool _musicUnlocked;
     private IReadOnlyCollection<string> _unlockedTrackIds = Array.Empty<string>();
     private string? _selectedTrackId;
@@ -88,8 +79,7 @@ public partial class SoundPanel : PanelContainer
         if (_layoutBuilt) return;
         _layoutBuilt = true;
 
-        // 단위 ②: 믹서를 펼치면 창보다 길어질 수 있어 스크롤 안에 담고 높이를 창·내용 영역에 맞춰 자른다.
-        _scroll = new ScrollContainer
+             _scroll = new ScrollContainer
         {
             Name = "Scroll",
             FocusMode = FocusModeEnum.None,
@@ -102,8 +92,7 @@ public partial class SoundPanel : PanelContainer
         _rootBox.AddThemeConstantOverride("separation", 6);
         _scroll.AddChild(_rootBox);
 
-        // 헤더(확장 뷰 세로 모드 전용)
-        _headerBox = new HBoxContainer { Name = "Header" };
+             _headerBox = new HBoxContainer { Name = "Header" };
         _headerBox.AddThemeConstantOverride("separation", 6);
         _rootBox.AddChild(_headerBox);
 
@@ -117,8 +106,7 @@ public partial class SoundPanel : PanelContainer
         _headerCloseBtn = CreateCloseButton();
         _headerBox.AddChild(_headerCloseBtn);
 
-        // 채널 컨테이너(확장=세로 3줄, 일반 바=2줄: 1행 환경음·배경음 / 2행 효과음·키 입력 클릭음·닫기)
-        _channelsBox = new VBoxContainer { Name = "Channels" };
+             _channelsBox = new VBoxContainer { Name = "Channels" };
         _channelsBox.AddThemeConstantOverride("separation", 6);
         _rootBox.AddChild(_channelsBox);
 
@@ -137,8 +125,7 @@ public partial class SoundPanel : PanelContainer
             CreateChannelRow(AudioChannel.Sfx, "효과음"),
         };
 
-        // 푸터(확장 뷰 세로 모드 전용)
-        _footerBox = new HBoxContainer { Name = "Footer" };
+             _footerBox = new HBoxContainer { Name = "Footer" };
         _footerBox.AddThemeConstantOverride("separation", 6);
         _rootBox.AddChild(_footerBox);
 
@@ -157,8 +144,7 @@ public partial class SoundPanel : PanelContainer
 
         BuildAsmrMixer();
 
-        // B-5 오르골 주크박스 1줄(「기쁨」 해금 후 노출, COMPANION_CONTENT_TECH.md 2.4절)
-        _musicBoxRow = new HBoxContainer { Name = "MusicBoxRow", Visible = false };
+             _musicBoxRow = new HBoxContainer { Name = "MusicBoxRow", Visible = false };
         _musicBoxRow.AddThemeConstantOverride("separation", 5);
         _rootBox.AddChild(_musicBoxRow);
 
@@ -309,11 +295,7 @@ public partial class SoundPanel : PanelContainer
         }
     }
 
-    /// <summary>
-    /// 슬라이드인 위치와 높이를 갱신한다. 높이 상한: 일반 바 = 창 높이 − 12dp, 확장 외부 뷰 = 창 높이 − 54dp,
-    /// 확장 5탭(contentRect) = 내용 영역 안(위 8dp, 높이 − 16dp). 넘치면 안쪽이 세로 스크롤된다.
-    /// </summary>
-    public void UpdateSlideAndLayout(float dt, Vector2 winSize, float scale, bool compact, Rect2? contentRect = null)
+        public void UpdateSlideAndLayout(float dt, Vector2 winSize, float scale, bool compact, Rect2? contentRect = null)
     {
         if (!IsOpen) return;
 
@@ -341,8 +323,7 @@ public partial class SoundPanel : PanelContainer
         Size = size;
     }
 
-    /// <summary>내용 높이와 상한 중 작은 값으로 스크롤 높이를 잡는다(패널 여백 제외).</summary>
-    private void FitScrollHeight(float maxPanelH)
+     private void FitScrollHeight(float maxPanelH)
     {
         float marginV = GetThemeStylebox("panel")?.GetMinimumSize().Y ?? 0f;
         float contentH = _rootBox.GetCombinedMinimumSize().Y;
@@ -370,9 +351,7 @@ public partial class SoundPanel : PanelContainer
             target.AddChild(child);
         }
 
-        // 일반 바(compact): 2줄 배치 (1행 환경음·배경음 / 2행 효과음·키 입력 클릭음·닫기)
-        // 확장 뷰(!compact): 세로 3줄 + 푸터
-        if (compact)
+                  if (compact)
         {
             _compactRow1.Visible = true;
             _compactRow2.Visible = true;
@@ -616,8 +595,7 @@ public partial class SoundPanel : PanelContainer
         }
 
         SettingsPreviewed?.Invoke(_current);
-        // 드래그 없이 클릭 점프한 경우에도 저장되도록 보장
-        if (!IsDragging)
+             if (!IsDragging)
             SettingsCommitted?.Invoke(_current);
     }
 

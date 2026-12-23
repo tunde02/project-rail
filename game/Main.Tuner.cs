@@ -3,15 +3,11 @@ using DesktopRail.Core.Story;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// Phase 3C 공방 감정 조율 장치 연동(UI-09b EmotionTunerCard Control 이벤트 처리).
-/// </summary>
 public partial class Main
 {
     private bool IsTunerCardVisible => _view == ActiveView.InteriorView && _interior.SelectedZone == ZoneType.Workshop;
 
-    /// <summary>조율 조건이 모두 갖춰졌는지(구역 상세 탭 알림 점 표시용).</summary>
-    private bool IsTunerReady() =>
+     private bool IsTunerReady() =>
         _session is not null && EmotionTunerPanel.Evaluate(Story, Sim).Phase == EmotionTunerPhase.Ready;
 
     private void OnTunerTuneRequested()

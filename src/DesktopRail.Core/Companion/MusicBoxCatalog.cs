@@ -2,17 +2,12 @@ using System.Collections.Immutable;
 
 namespace DesktopRail.Core.Companion;
 
-/// <summary>오르골 악보 메타데이터(Core 비표현 계층 — res:// 경로 없음, 금화 전용, 교차 검토 #3·#15).</summary>
 public sealed record MusicTrackDefinition(
     string Id,
     string Title,
     string Subtitle,
     int CoinCost);
 
-/// <summary>
-/// 오르골 악보 카탈로그(COMPANION_CONTENT_TECH.md 2.4절, D-C3).
-/// 가격은 tools/economy_sim.py 0구간 말 시간당 금화 수입(~2,000~5,000/h) × 1~2시간 기준으로 금화 전용 책정.
-/// </summary>
 public static class MusicBoxCatalog
 {
     public const string TwilightWaltzId = "musicbox_twilight_waltz";

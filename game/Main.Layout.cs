@@ -13,13 +13,9 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 창 상태 전환·레이아웃·배지 배치·뷰 전환, 호버 반투명·클릭 투과·툴팁.
-/// </summary>
 public partial class Main
 {
-    // ---- 창 상태 & 레이아웃 ----
-
+ 
     private void ApplyState(DockState state)
     {
         long applyStart = Stopwatch.GetTimestamp();
@@ -44,13 +40,11 @@ public partial class Main
         var collapsedSize = new Vector2I(Px(CollapsedSizeDp.X), Px(CollapsedSizeDp.Y));
         var legacyCollapsedSize = new Vector2I(Px(LegacyCollapsedDp), Px(LegacyCollapsedDp));
         var mediumSize = new Vector2I(Px(MediumSizeDp.X), Px(MediumSizeDp.Y));
-        // L-C: 720p·125% 등 작은 화면·고DPI에서 18% 높이가 HUD(108dp+여백)보다 작아 _hudRect.Y가 음수가 되지 않게 최소 높이 보장
-        int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
+             int minDockedH = Mathf.CeilToInt((HudDp.Y + 16f) * _scale);
         int dockedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * DockedHeightRatio), minDockedH));
         _dockedHeightPx = dockedH;
 
-        // D2/M6/D6: 강제 컷신은 55% 고정 유지, 패널 5탭과 외부 주행 뷰는 40~60%(기본 45%) 공용 설정 적용
-        int expandedH;
+             int expandedH;
         if (_cutscene.IsActive)
         {
             expandedH = Mathf.Min(usable.Size.Y, Mathf.Max((int)(screenSize.Y * ExpandedHeightRatio), minDockedH));
@@ -64,8 +58,7 @@ public partial class Main
             _expandedHeightPx = Math.Max(_expandedHeightPx, expandedH);
         }
 
-        // 교차 검토 #5: 논리 뷰 크기(logicalRect)와 OS 창 크기(osRect)를 명시적으로 분리한다.
-        Rect2I logicalRect = state switch
+             Rect2I logicalRect = state switch
         {
             DockState.Collapsed => ResolveCompactWindowRect(collapsedSize, usable, _session.UiSettings.CollapsedTabX, _session.UiSettings.CollapsedTabY, legacyCollapsedSize),
             DockState.Medium => ResolveCompactWindowRect(mediumSize, usable, _session.UiSettings.MediumViewX, _session.UiSettings.MediumViewY),
@@ -76,8 +69,7 @@ public partial class Main
         Rect2I osRect;
         if (IsFixedCanvasMode && state is DockState.Docked or DockState.Expanded)
         {
-            // 교차 검토 #11: 상태와 무관한 고정 캔버스 높이 계산
-            int fixedCanvasH = FixedCanvasPolicy.ComputeFixedCanvasHeight(
+                     int fixedCanvasH = FixedCanvasPolicy.ComputeFixedCanvasHeight(
                 usable.Size.Y, screenSize.Y, ExpandedHeightRatio, _exteriorHeightPercent, Px(340), minDockedH);
             osRect = BottomStrip(usable, fixedCanvasH);
             _expandedHeightPx = Math.Max(_expandedHeightPx, fixedCanvasH);
@@ -93,8 +85,7 @@ public partial class Main
         _fullViewportWidthPx = usable.Size.X;
         ApplyWindowRect(osRect);
 
-        // 교차 검토 #1·#16: 위치 오프셋은 상태 전환 시 1회 고정하고, 노출(클립) 높이만 애니메이션한다.
-        Position = new Vector2(0, _canvasOffsetY);
+             Position = new Vector2(0, _canvasOffsetY);
         if (_controlLayer is not null)
             _controlLayer.Offset = new Vector2(0, _canvasOffsetY);
 
@@ -109,10 +100,7 @@ public partial class Main
         }
         ApplyFixedCanvasClipAndFade();
 
-        // 10.3절: 오래 접혀 있던 뒤(5초 이상) 펼칠 때만 누적 연출 없이 현재 상태로 스냅한다.
-        // 휠클릭 4단계 순환(일반→확대→최소화→중간)으로 최소화를 잠깐 통과할 때는 스냅하지 않아
-        // 도착 연출 진행도가 순간이동하지 않고 100% 연속된다(실기 피드백 B-5).
-        if (state == DockState.Collapsed && !wasCollapsed)
+                       if (state == DockState.Collapsed && !wasCollapsed)
         {
             _collapsedEnteredSec = _clock.Elapsed.TotalSeconds;
         }
@@ -132,8 +120,7 @@ public partial class Main
             _exterior.ClearSteamPuffs();
         }
 
-        // 모든 확장/외부/중간/보조 히트박스를 매 전환마다 명시적으로 초기화(H4·검토 #2 유령 클릭 차단)
-        _expandedRect = _expandedContentRect = new Rect2();
+             _expandedRect = _expandedContentRect = new Rect2();
         _exteriorReturnBtnRect = _exteriorTalkBtnRect = _exteriorMemoBtnRect = _devBtnRect = _mediumRect = new Rect2();
 
         if (state == DockState.Collapsed)
@@ -142,8 +129,7 @@ public partial class Main
         }
         else if (state == DockState.Medium)
         {
-            // 검토 #2: 중간 뷰는 전용 _mediumRect를 쓰고 일반/확장/외부 HUD 히트박스를 전부 비워 유령 클릭을 원천 차단한다
-            _mediumRect = new Rect2(0, 0, _winSize.X, _winSize.Y);
+                     _mediumRect = new Rect2(0, 0, _winSize.X, _winSize.Y);
             _hudRect = new Rect2();
         }
         else
@@ -159,14 +145,12 @@ public partial class Main
             }
             else
             {
-                // H4: 컴팩트 HUD 숨김 시 _hudRect를 비워 CompactHud Control과 배치 기준을 숨긴다
-                _hudRect = new Rect2();
+                             _hudRect = new Rect2();
             }
 
             if (isPanelExpanded)
             {
-                // 통일 중앙 별도 팝업: OS 캔버스(_osWinSize) 중앙에 배치한다(Main 로컬 좌표로 _canvasOffsetY 보정).
-                float osW = IsFixedCanvasActive ? _osWinSize.X : _winSize.X;
+                             float osW = IsFixedCanvasActive ? _osWinSize.X : _winSize.X;
                 float osH = IsFixedCanvasActive ? _osWinSize.Y : _winSize.Y;
                 float marginX = Px(24);
                 float marginY = Px(18);
@@ -177,8 +161,7 @@ public partial class Main
                 float popupLocalY = IsFixedCanvasActive ? (popupOsY - _canvasOffsetY) : popupOsY;
                 _expandedRect = new Rect2(popupX, popupLocalY, Mathf.Round(panelW), Mathf.Round(panelH));
 
-                // [기록] 탭은 하위 칩 바([일지 | 도감 | 스탬프]) 높이(30dp)를 추가로 확보한다.
-                bool hasSubBar = _view is ActiveView.JournalView or ActiveView.CodexView;
+                             bool hasSubBar = _view is ActiveView.JournalView or ActiveView.CodexView;
                 float contentTopOffset = Px(42) + (hasSubBar ? Px(30) : 0f) + (HasPersistentError ? Px(24) : 0f);
                 _expandedContentRect = new Rect2(
                     _expandedRect.Position.X + Px(2),
@@ -199,8 +182,7 @@ public partial class Main
                 float devW = Px(64), devH = Px(22);
                 if (isPanelExpanded)
                 {
-                    // 초기 폴백 위치(실제 렌더링 시 ExpandedShell.DevSpacerRect 실좌표로 정밀 동기화, 교차 검토 #5)
-                    float devX = _expandedRect.End.X - Px(312);
+                                     float devX = _expandedRect.End.X - Px(312);
                     _devBtnRect = new Rect2(devX, _expandedRect.Position.Y + Px(9), devW, devH);
                 }
                 else if (state == DockState.Expanded || (!_cutscene.IsActive && _view == ActiveView.ExteriorView))
@@ -235,8 +217,7 @@ public partial class Main
         if (!_unreadCacheDirty)
             return _cachedUnreadDialogueCount;
 
-        // 15.2절: 대화 알림(확인 대기 스토리 대화)·새 장면으로 이미 알리는 항목은 놓친 대사에서 빼 중복 집계를 막는다.
-        int count = 0;
+             int count = 0;
         var journal = Story.Journal;
         var pending = Story.PendingCutsceneIds;
         _pendingCutsceneIdScratch.Clear();
@@ -256,12 +237,7 @@ public partial class Main
         return count;
     }
 
-    /// <summary>
-    /// L-C / H4: 컴팩트 HUD 표시 중에는 HUD 우측에 3종 배지를 배치하고,
-    /// 패널형 확장 뷰에서 HUD가 숨겨진 경우에는 패널 우측 하단(여유 부족 시 패널 우측 하단 안쪽 폴백)에
-    /// 밤사이 정산·새 장면 배지를 배치한다(놓친 대사는 상단 일지 탭 배지로 대체).
-    /// </summary>
-    private void UpdateBadgeLayout()
+         private void UpdateBadgeLayout()
     {
         _sceneBadgeRect = _journalBadgeRect = _dialogueBadgeRect = new Rect2();
         if (_state is DockState.Collapsed or DockState.Medium) return;
@@ -271,8 +247,7 @@ public partial class Main
         bool showDialogueBadge = ShouldShowDialogueBadge;
         if (!hasHud && !isPanelExpanded)
         {
-            // 외부 주행 뷰(HUD 숨김): 좌측 상단 [◀ 패널][대화][메모] 바로 아래에 대화 알림을 띄워 시선 이동을 줄인다.
-            if (showDialogueBadge && !_cutscene.IsActive && _view == ActiveView.ExteriorView)
+                     if (showDialogueBadge && !_cutscene.IsActive && _view == ActiveView.ExteriorView)
             {
                 float w = Mathf.Min(Px(150), _winSize.X - Px(24));
                 float badgeY = Px(40);
@@ -289,8 +264,7 @@ public partial class Main
 
         Rect2 anchor = hasHud ? _hudRect : _expandedRect;
         float rightStartX = anchor.End.X + Px(8);
-        // 720p 등 좁은 화면에서 일반 뷰 말풍선(우측 하단 도킹)이 배지를 덮지 않도록 배지 우측 한계를 말풍선 왼쪽으로 제한한다(교차 검토 3-4).
-        float maxRightX = _winSize.X - Px(8);
+             float maxRightX = _winSize.X - Px(8);
         if (hasHud && _bubblePanel is { Visible: true })
         {
             float bubbleLeft = _bubblePanel.BubbleRect.Position.X;
@@ -334,21 +308,18 @@ public partial class Main
 
             if (isPanelExpanded)
             {
-                // H4: 패널 우측 여유가 부족하면 패널 우측 하단 안쪽 플로팅 배지로 폴백
-                float w = Mathf.Min(preferredW, _expandedRect.Size.X - Px(24));
+                             float w = Mathf.Min(preferredW, _expandedRect.Size.X - Px(24));
                 var rect = new Rect2(_expandedRect.End.X - w - Px(10), Mathf.Max(_expandedContentRect.Position.Y + Px(4), innerFallbackY), w, bh);
                 innerFallbackY -= bh + rowGap;
                 return rect;
             }
 
-            // 극단적으로 좁은 창 폴백: HUD 좌측 상단 위로 배치
-            float fallbackY = Mathf.Max(Px(4), _hudRect.Position.Y - bh - rowGap);
+                     float fallbackY = Mathf.Max(Px(4), _hudRect.Position.Y - bh - rowGap);
             float fallbackW = Mathf.Min(preferredW, _winSize.X - Px(16));
             return new Rect2(Px(MarginDp), fallbackY, fallbackW, bh);
         }
 
-        // 15.2절: 열차를 세워 두는 대화 알림을 가장 먼저 배치한다
-        if (showDialogueBadge)
+             if (showDialogueBadge)
             _dialogueBadgeRect = PlaceBadge(Px(150));
 
         if (PendingNotificationCutsceneCount() > 0)
@@ -358,11 +329,7 @@ public partial class Main
             _journalBadgeRect = PlaceBadge(Px(112));
     }
 
-    /// <summary>
-    /// [▶ 새 장면] 배지가 열 알림 컷신. 지금 재생 중인 장면은 큐에 남아 있어도 빼서,
-    /// 재생 중 배지를 눌러 같은 장면이 1줄부터 다시 시작되지 않게 한다(교차 검토 H2).
-    /// </summary>
-    private NarrativePresentation? NextNotificationCutscene()
+        private NarrativePresentation? NextNotificationCutscene()
     {
         foreach (var item in Story.PendingCutscenes)
         {
@@ -388,11 +355,9 @@ public partial class Main
         && (string.Equals(cur.EntryId, item.EntryId, StringComparison.Ordinal)
             || string.Equals(cur.SourceId, item.SourceId, StringComparison.Ordinal));
 
-    /// <summary>확인 대기 스토리 대화가 있고 말풍선을 아직 열지 않았으면 대화 알림을 띄운다.</summary>
-    private bool ShouldShowDialogueBadge => Story.PendingStoryDialogueCount > 0 && !_bubble.IsOpen;
+     private bool ShouldShowDialogueBadge => Story.PendingStoryDialogueCount > 0 && !_bubble.IsOpen;
 
-    /// <summary>대기 중인 스토리 대화 말풍선을 연다(대화 알림 클릭). 비강제 컷신이 열려 있으면 먼저 닫는다.</summary>
-    private void OpenStoryDialogue()
+     private void OpenStoryDialogue()
     {
         DismissNonForcedCutsceneIfOpen();
         if (_bubble.Open(Story))
@@ -447,8 +412,7 @@ public partial class Main
         _lastPanelView = panelView;
         _lastExpandedTarget = ExpandedViewTarget.Panel;
         _hideHudInExterior = false;
-        // 일반 뷰에서 패널을 열면 배경 뷰 높이(Docked)를 그대로 유지한 채 중앙 별도 팝업만 띄운다.
-        ApplyState(_panelOpenedFromExterior ? DockState.Expanded : DockState.Docked);
+             ApplyState(_panelOpenedFromExterior ? DockState.Expanded : DockState.Docked);
     }
 
     private void OnExpandedPanelCloseLeft()
@@ -459,8 +423,7 @@ public partial class Main
             SwitchToNormalBar();
     }
 
-    /// <summary>휠클릭 4단계 순환(일반 → 확대 → 최소화 → 중간 → 일반, docs/V1_V2_TECH.md 2.2·3.5절).</summary>
-    private void CycleViewByMiddleClick()
+     private void CycleViewByMiddleClick()
     {
         var current = _state switch
         {
@@ -484,8 +447,7 @@ public partial class Main
         switch (decision.TargetStage)
         {
             case ViewCycleStage.Expanded:
-                // 오너 피드백(2026-11-29): 휠클릭 순환(일반 → 확대)은 직전 패널 열림 여부를 유지하지 않고 항상 확대 외부 주행 뷰를 연다.
-                SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
+                             SwitchToExteriorView(expanded: true, hideHud: _lastExteriorHideHud);
                 break;
             case ViewCycleStage.Collapsed:
                 CollapseToMiniTab();
@@ -517,24 +479,16 @@ public partial class Main
 
     private int Px(float dp) => Mathf.RoundToInt(dp * _scale);
 
-    /// <summary>글자 크기(기준 dp + 피드백 2차 +2pt)를 픽셀로 바꾼다.</summary>
-    private int Fs(float baseDp) => UiStyle.FontPx(baseDp, _scale);
+     private int Fs(float baseDp) => UiStyle.FontPx(baseDp, _scale);
 
-    /// <summary>사각형 안에서 글자를 세로 가운데에 두는 기준선 Y(글자 크기와 무관하게 잘림 방지).</summary>
-    private static float CenteredBaseline(Rect2 r, int fontSize) => r.Position.Y + (r.Size.Y + fontSize * 0.72f) * 0.5f;
+     private static float CenteredBaseline(Rect2 r, int fontSize) => r.Position.Y + (r.Size.Y + fontSize * 0.72f) * 0.5f;
 
     private static Rect2I BottomStrip(Rect2I usable, int height) =>
         new(usable.Position.X, usable.End.Y - height, usable.Size.X, height);
 
     private void ApplyOverlayStyle() => WindowStyles.ApplyOverlayStyle(NativeHandle());
 
-    /// <summary>
-    /// 창 상태 × 뷰 모드 × 클릭 투과 규칙(PHASE3B2_TECH 3.3·3.5·12.2절, 2026-11-26 반투명 제거). 창은 늘 불투명이다.
-    /// - 최소화 뷰(Collapsed): 64×64 미니 탭 위만 클릭 수신(드래그 중에는 계속 수신).
-    /// - 일반 뷰(NormalBar)·외부 주행 뷰(ExteriorView)·확장 5탭·컷신 재생 중: 창 전체 클릭 수신(외부 뷰는 커서 진입 시 좌상단 [◀ 패널] 페이드인).
-    ///   패널·컷신 카드 바깥 여백도 불투명한 풍경이 그려지므로 투과하지 않는다(2026-11-27 오너 버그 보고, 반투명 시절 규칙의 잔재).
-    /// </summary>
-    private void UpdateHoverAndClickThrough(float dt, bool force = false)
+          private void UpdateHoverAndClickThrough(float dt, bool force = false)
     {
         Vector2 osLocal = DisplayServer.MouseGetPosition() - DisplayServer.WindowGetPosition();
         Vector2 local = osLocal - new Vector2(0, _canvasOffsetY);
@@ -562,8 +516,7 @@ public partial class Main
         }
         else if (HasAnyModalPopup)
         {
-            // 통일 별도 팝업(객실 내부 UI · 컷신 · 자원/열차 4탭 허브)이 열린 동안에는 바깥 클릭 닫기 수신을 위해 전체 OS 캔버스를 활성화한다.
-            clickThrough = false;
+                     clickThrough = false;
         }
         else if (IsFixedCanvasActive)
         {
@@ -590,8 +543,7 @@ public partial class Main
         _clickThrough = clickThrough;
         UpdateModalPopupGuard();
 
-        // 외부 열차 칸 호버 테두리 UI 강조 갱신
-        bool canHoverTrain = cursorInWindow
+             bool canHoverTrain = cursorInWindow
             && !_clickThrough
             && !IsRoomDetailOpen
             && !_cutscene.IsActive
@@ -626,8 +578,7 @@ public partial class Main
             return;
         }
 
-        // 컴팩트 HUD의 [머무르기] 버튼 호버 안내(PHASE3E_TECH 3.5절: 스토리 대화는 정차를 늘리지 않는다)
-        Rect2 compactStayRect = _compactHud?.StayButtonRect ?? new Rect2();
+             Rect2 compactStayRect = _compactHud?.StayButtonRect ?? new Rect2();
         bool overStayBtn = compactStayRect.Size.X > 1f && compactStayRect.HasPoint(localMouse);
         if (overStayBtn)
         {

@@ -5,7 +5,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>사운드 패널 열기·닫기와 오디오·오르골 설정 반영(Main.ControlUi.cs에서 분리, 동작 변경 없음).</summary>
 public partial class Main
 {
     private void ToggleSoundPanel()

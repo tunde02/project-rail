@@ -4,11 +4,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 포모도로 "집중 주행" 소형 타이머 칩 Control 장면(COMPANION_CONTENT_TECH.md 2.2절).
-/// - 도트 아이콘 텍스처 사용(컬러 이모지 금지, 교차 검토 #16).
-/// - FocusMode=None(NOACTIVATE 유지), 우클릭·휠클릭 전달.
-/// </summary>
 public partial class FocusTimerChip : Control
 {
     public event Action? PauseResumePressed;

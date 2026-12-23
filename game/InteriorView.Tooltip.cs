@@ -3,9 +3,6 @@ using Godot;
 
 namespace DesktopRail.Game;
 
-/// <summary>
-/// 2D 차량 단면 제목([?]) 호버 툴팁 판정(하단 관리 버튼·푸터 헤더 툴팁은 InteriorPanel Control이 전담).
-/// </summary>
 public sealed partial class InteriorView
 {
     public bool TryGetHoverTooltip(
@@ -20,8 +17,7 @@ public sealed partial class InteriorView
         if (_dragging || !_lastContentRect.HasPoint(localMouse))
             return false;
 
-        // 구역 경계 칸 전체(_carHitboxes)를 기준으로 호버 툴팁을 판정한다.
-        for (int i = 0; i < _carHitboxes.Count; i++)
+             for (int i = 0; i < _carHitboxes.Count; i++)
         {
             var hit = _carHitboxes[i];
             if (hit.Rect.HasPoint(localMouse))
