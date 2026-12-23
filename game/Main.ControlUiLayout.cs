@@ -157,7 +157,8 @@ public partial class Main
                 _expandedShell.UpdateState(
                     _expandedRect, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale,
                     activeTabIdx, activeSubIdx, tabLabels, tabDots, subLabels, subDots,
-                    summary, activeToast, _devStoryMode, errText, errCol);
+                    summary, activeToast, _devStoryMode, errText, errCol,
+                    showDim: !IsRoomDetailOpen);
             }
             else
             {

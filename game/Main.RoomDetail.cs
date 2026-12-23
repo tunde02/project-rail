@@ -45,7 +45,7 @@ public partial class Main
         AudioController.TryPlaySfx("ui_click");
         _interior.SelectZone(zone);
         _roomDetailOverlay.Open(zone);
-        UpdateRoomDetailLayout();
+        UpdateControlUiLayout(0f);
         UpdateHoverAndClickThrough(0f, force: true);
         QueueWorldRedraw();
     }
@@ -56,6 +56,7 @@ public partial class Main
             return;
         AudioController.TryPlaySfx("ui_click");
         _roomDetailOverlay.Close();
+        UpdateControlUiLayout(0f);
         UpdateHoverAndClickThrough(0f, force: true);
         QueueWorldRedraw();
     }

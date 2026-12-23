@@ -312,7 +312,8 @@ public partial class ExpandedShell : Control
         string? activeToastText,
         bool devButtonInHeader,
         string? persistentErrorText,
-        Color persistentErrorColor)
+        Color persistentErrorColor,
+        bool showDim = true)
     {
         if (expandedRect.Size.X <= 1f)
         {
@@ -336,7 +337,7 @@ public partial class ExpandedShell : Control
             float clampedH = Mathf.Clamp(visibleWorldHeight, 0f, overlaySize.Y);
             _dimRect.Position = new Vector2(overlayPos.X, overlayPos.Y + (overlaySize.Y - clampedH));
             _dimRect.Size = new Vector2(overlaySize.X, clampedH);
-            _dimRect.Visible = clampedH > 1f;
+            _dimRect.Visible = showDim && clampedH > 1f;
         }
 
         if (_framePanel is not null)
