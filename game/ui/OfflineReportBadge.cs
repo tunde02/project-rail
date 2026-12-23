@@ -65,8 +65,8 @@ public partial class OfflineReportBadge : PanelContainer
             _titleLabel.Text = $"🌙 밤사이 정산 ({UiStyle.FormatElapsed(appliedSeconds)})";
         if (_summaryLabel is not null)
             _summaryLabel.Text = coinsProduced > 0.5
-                ? $"금화 +{coinsProduced:N0}G  ·  연료 +{fuelProduced:0.0}  ·  톱니 +{gearsProduced:0.0}"
-                : $"연료 +{fuelProduced:0.0}  ·  톱니 +{gearsProduced:0.0}";
+                ? $"금화 +{coinsProduced:N0}G  ·  연료 +{fuelProduced:N0}  ·  톱니 +{gearsProduced:N0}"
+                : $"연료 +{fuelProduced:N0}  ·  톱니 +{gearsProduced:N0}";
         Visible = true;
         ResetSize();
     }

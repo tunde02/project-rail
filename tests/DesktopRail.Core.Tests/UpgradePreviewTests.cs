@@ -65,7 +65,7 @@ public sealed class UpgradePreviewTests
         foreach (var zone in new[] { ZoneType.Inn, ZoneType.Workshop })
         {
             var sim = new TrainSimulation(0);
-            sim.GrantResources(100_000, 100_000);
+            sim.GrantResources(10_000_000, 10_000_000);
 
             for (int i = 0; i < 3; i++)
                 Assert.True(sim.TryUpgrade(zone)); // Lv.1 -> Lv.4
@@ -84,7 +84,7 @@ public sealed class UpgradePreviewTests
 
         // 연료실·기관실은 5레벨 마일스톤이 아님
         var fuelSim = new TrainSimulation(0);
-        fuelSim.GrantResources(100_000, 100_000);
+        fuelSim.GrantResources(10_000_000, 10_000_000);
         for (int i = 0; i < 3; i++)
         {
             Assert.True(fuelSim.TryUpgrade(ZoneType.Fuel));
@@ -105,14 +105,14 @@ public sealed class UpgradePreviewTests
         Assert.Equal(1.05, preview.Primary.After, precision: 9);
 
         var burn = Assert.Single(preview.SecondaryEffects, e => e.Id == MetricId.FuelBurnPerMin);
-        Assert.Equal(1.0, burn.Before, precision: 9);
-        Assert.Equal(1.05, burn.After, precision: 9);
-        Assert.Equal(0.05, burn.Delta, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin, burn.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * 1.05, burn.After, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * 0.05, burn.Delta, precision: 9);
 
         var restart = Assert.Single(preview.SecondaryEffects, e => e.Id == MetricId.RestartFuelThreshold);
-        Assert.Equal(EconomyRules.RestartMinutes, restart.Before, precision: 9);
-        Assert.Equal(EconomyRules.RestartMinutes * 1.05, restart.After, precision: 9);
-        Assert.Equal(EconomyRules.RestartMinutes * 0.05, restart.Delta, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * EconomyRules.RestartMinutes, restart.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * EconomyRules.RestartMinutes * 1.05, restart.After, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * EconomyRules.RestartMinutes * 0.05, restart.Delta, precision: 9);
     }
 
     [Fact]
@@ -143,11 +143,11 @@ public sealed class UpgradePreviewTests
         var buffedPreview = sim.GetUpgradePreview(ZoneType.Fuel, zoneBuff: 1.3);
 
         double crewMult = 1.0 + EconomyRules.StoryCrewBonus; // 1.2
-        Assert.Equal(1.0 * crewMult, basePreview.Primary.Before, precision: 9);
-        Assert.Equal(1.15 * crewMult, basePreview.Primary.After, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * crewMult, basePreview.Primary.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * 1.15 * crewMult, basePreview.Primary.After, precision: 9);
 
-        Assert.Equal(1.0 * crewMult * 1.3, buffedPreview.Primary.Before, precision: 9);
-        Assert.Equal(1.15 * crewMult * 1.3, buffedPreview.Primary.After, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * crewMult * 1.3, buffedPreview.Primary.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelPerMin * 1.15 * crewMult * 1.3, buffedPreview.Primary.After, precision: 9);
 
         Assert.True(sim.TryUpgrade(ZoneType.Fuel));
         Assert.Equal(sim.FuelProductionPerMin(1.0), basePreview.Primary.After, precision: 9);

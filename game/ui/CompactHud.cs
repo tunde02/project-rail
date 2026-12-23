@@ -345,8 +345,8 @@ public partial class CompactHud : Control
             _bgPanel.Size = hudRect.Size;
         }
 
-        if (_coinsLabel is not null) _coinsLabel.Text = $"{sim.Coins:0}G";
-        if (_gearsLabel is not null) _gearsLabel.Text = $"{sim.Gears:0}";
+        if (_coinsLabel is not null) _coinsLabel.Text = $"{sim.Coins:N0}G";
+        if (_gearsLabel is not null) _gearsLabel.Text = $"{sim.Gears:N0}";
         if (_fuelLabel is not null)
         {
             _fuelLabel.Text = $"{sim.TankRatio * 100:0}%";

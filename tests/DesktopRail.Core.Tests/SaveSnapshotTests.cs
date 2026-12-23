@@ -21,7 +21,7 @@ public class SaveSnapshotTests
         var session = GameSession.CreateNew(ch0);
         session.Start();
 
-        session.Simulation.GrantResources(50_000, 5_000);
+        session.Simulation.GrantResources(50_000_000, 500_000);
         for (int i = 0; i < 9; i++) Assert.True(session.Simulation.TryUpgrade(ZoneType.Inn));
         session.Advance(241.0, new[] { 1.2, 1.1, 1.3, 1.0 }); // 첫 역 도착(정차 중)
         Assert.True(session.Simulation.TryAddCabin(ZoneType.Inn)); // 정차 중 선실 증설

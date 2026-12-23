@@ -62,13 +62,13 @@ public static class EconomyRules
     /// </summary>
     public static readonly IReadOnlyList<SectionDefinition> Sections = Array.AsReadOnly(new SectionDefinition[]
     {
-        new(0, 1.00, 3,  3, 3, "joy",           35.0),
-        new(1, 2.40, 4,  7, 5, "curiosity",   1770.0),
-        new(2, 3.00, 4,  9, 5, "delight",     4780.0),
-        new(3, 3.60, 5,  9, 6, "sadness",     7030.0),
-        new(4, 4.20, 5, 12, 6, "anger",      14450.0),
-        new(5, 4.80, 6, 11, 7, "fear",       28330.0),
-        new(6, 5.40, 6, 11, 8, "love",       36680.0),
+        new(0, 1.00, 3,  3, 3, "joy",            3_500.0),
+        new(1, 2.40, 4,  7, 5, "curiosity",    177_200.0),
+        new(2, 3.00, 4,  9, 5, "delight",      478_000.0),
+        new(3, 3.60, 5,  9, 6, "sadness",      702_780.0),
+        new(4, 4.20, 5, 12, 6, "anger",      1_444_700.0),
+        new(5, 4.80, 6, 11, 7, "fear",       2_833_380.0),
+        new(6, 5.40, 6, 11, 8, "love",       3_667_760.0),
     });
 
     /// <summary>구간 k(0~6)의 정의를 범위 보정(Clamp)해 반환한다.</summary>
@@ -85,7 +85,7 @@ public static class EconomyRules
 
     public const int MaxStoryCrewPerCar = 2;
     public const int MaxGeneralCrewPerCar = 1;
-    public const double CrewBaseCoinCost = 100.0;
+    public const double CrewBaseCoinCost = 100_000.0;
     public const double CrewCostGrowth = 1.6;
     public const int FirstCrewSectionStop = 3; // 0구간 2번째 정류장에서 만나고, 만남 대화를 읽은 다음 정류장(제때 읽으면 3번째)에서 합류(GDD 4.4.6, 2026-11-27 오너 실기 피드백. 이전: 2번째 정류장 도착 즉시)
     public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
@@ -97,12 +97,13 @@ public static class EconomyRules
     public const double LockGraceSeconds = 3600.0;            // 화면 잠금 60분 이하는 실행 중 간주
     public const double AlertCooldownSeconds = 300.0;         // 일반 도착 알림 최소 간격 5분(0구간 5분 정차 맞춰 단축, 이전 600초)
 
-    public const double FuelPerMin = 1.0;           // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량
-    public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1)
-    public const double LoadPerExtraCabin = 0.04;   // 기본 3선실(연료·여관·공방 각 1) 초과 선실당 소비 +4% (확정, PHASE3E_TECH 5.1절)
-    public const double FuelSellPrice = 0.5;        // 남는 연료 판매가
-    public const double FuelBuyBasePrice = 2.0;     // 역 연료 기준 매입가
-    public const double GearSellBasePrice = 2.0;    // 역 톱니 기준 판매가 (역 시세 배율 적용, 2026-11-27 오너 피드백)
+    // 정수 스케일 기준(2026-12-24 오너 결정): 연료 ×100, 톱니 ×100, 금화 ×1000으로 모든 자원·생산량·단가를 정수화.
+    public const double FuelPerMin = 100.0;         // 1레벨 연료실 생산량 = 1레벨 빈 열차 소비량 (정수)
+    public const double FuelStep = 0.15;            // 연료실 배율 = 1 + 0.15(L-1) → 레벨당 +15/분 정수
+    public const double LoadPerExtraCabin = 0.04;   // 기본 3선실 초과 선실당 소비 +4% → 선실당 +4/분 정수
+    public const double FuelSellPrice = 5.0;        // 남는 연료 판매가 (5G/연료, 정수)
+    public const double FuelBuyBasePrice = 20.0;    // 역 연료 기준 매입가 (역 시세 0.8~1.3 → 16~26G 정수)
+    public const double GearSellBasePrice = 20.0;   // 역 톱니 기준 판매가 (역 시세 0.8~1.3 → 16~26G 정수)
     public const double TankHours = 2.0;            // 연료 탱크 용량: 1레벨 소비의 2시간분 × 하중(COMPANION_V2_TECH 2.1절, 이전 8시간분)
     public const double RestartMinutes = 10.0;      // 연료 부족 정지 후 재출발 기준(현재 속도 10분분, 2026-11-28 오너 결정. 이전 30분)
     /// <summary>
@@ -115,10 +116,10 @@ public static class EconomyRules
 
     public const double BaseSeats = 4.0;
     public const double BaseOccupancy = 0.75;
-    public const double UnitFare = 2.8;             // 0구간 5분 정차 단축 비례 보정(결정 2-A: 5 -> 2.8)
-    public const double StopBonusBase = 2.5;        // 거리 1.0당 금화 2.5, 구간마다 ×2 (결정 2-A: 5 -> 2.5 동시 보정)
+    public const double UnitFare = 2_800.0;         // 0구간 5분 정차 단축 비례 보정 ×1000 정수화
+    public const double StopBonusBase = 2_500.0;    // 거리 1.0당 금화 2,500, 구간마다 ×2
 
-    public const double GearsPerMin = 0.28;
+    public const double GearsPerMin = 28.0;         // 1레벨 공방 생산량 28/분 (레벨당 +7/분 정수)
     public const double StoreHours = 3.0;           // 공방 창고: 버프 제외 생산의 3시간분(PHASE3E_TECH 6절 재보정)
 
     public const double StoryCrewBonus = 0.2;
@@ -127,7 +128,7 @@ public static class EconomyRules
     public const double UpgradeGrowth = 1.22;
     public const double EngineUpgradeGrowth = 1.42;
     public const double CabinGrowth = 1.32;         // 선실 증설 비용 증가율 (④ 재보정 확정)
-    public const double CabinBaseGear = 24.0;       // 선실 증설 전용 톱니 기본값 (2026-11-28 오너 실기 피드백 A-6: 34→24, 약 30% 인하)
+    public const double CabinBaseGear = 2_400.0;    // 선실 증설 전용 톱니 기본값 (×100 정수화)
     public const int CabinsPerVisualCar = 5;        // 선실 5개마다 그림 칸 +1 (최대 +3 → 총 4칸, A4)
     public const int MaxExtraVisualCars = 3;
 
@@ -137,10 +138,10 @@ public static class EconomyRules
 
     public static double UpgradeBaseCoin(ZoneType zone) => zone switch
     {
-        ZoneType.Fuel => 12.0,
-        ZoneType.Engine => 30.0,
-        ZoneType.Inn => 15.0,
-        ZoneType.Workshop => 12.0,
+        ZoneType.Fuel => 12_000.0,
+        ZoneType.Engine => 30_000.0,
+        ZoneType.Inn => 15_000.0,
+        ZoneType.Workshop => 12_000.0,
         _ => throw new ArgumentOutOfRangeException(nameof(zone)),
     };
 
@@ -201,22 +202,22 @@ public static class EconomyRules
     public static double CrewMultiplier(ZoneType zone, int cabins, int storyCrew, int generalCrew) =>
         1.0 + (StoryCrewBonus * storyCrew + GeneralCrewBonus * generalCrew) / CrewDivisor(zone, cabins);
 
-    /// <summary>효율 업그레이드 비용(금화, 톱니). 구역 단일 레벨 트랙(PHASE3E_TECH 5.2절).</summary>
+    /// <summary>효율 업그레이드 비용(금화, 톱니). 구역 단일 레벨 트랙(PHASE3E_TECH 5.2절). 정수 반올림.</summary>
     public static (double Coins, double Gears) UpgradeCost(ZoneType zone, int currentLevel)
     {
         if (currentLevel < 1) throw new ArgumentOutOfRangeException(nameof(currentLevel));
         double growth = zone == ZoneType.Engine ? EngineUpgradeGrowth : UpgradeGrowth;
         double factor = Math.Pow(growth, currentLevel - 1);
-        return (UpgradeBaseCoin(zone) * factor, UpgradeBaseGear(zone) * factor);
+        return (Math.Round(UpgradeBaseCoin(zone) * factor), Math.Round(UpgradeBaseGear(zone) * factor));
     }
 
-    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 기본의 2배, 기본 톱니는 CabinBaseGear(24).</summary>
+    /// <summary>선실 증설 비용(금화, 톱니). currentCabins는 현재 해당 구역 선실 수(1 이상). 기본 금화는 효율 기본의 2배, 기본 톱니는 CabinBaseGear(2,400). 정수 반올림.</summary>
     public static (double Coins, double Gears) AddCabinCost(ZoneType zone, int currentCabins)
     {
         if (zone == ZoneType.Engine) throw new ArgumentOutOfRangeException(nameof(zone), "Engine does not support cabins.");
         if (currentCabins < 1) throw new ArgumentOutOfRangeException(nameof(currentCabins));
         double factor = Math.Pow(CabinGrowth, currentCabins - 1);
-        return (UpgradeBaseCoin(zone) * 2.0 * factor, CabinBaseGear * factor);
+        return (Math.Round(UpgradeBaseCoin(zone) * 2.0 * factor), Math.Round(CabinBaseGear * factor));
     }
 
     /// <summary>역별 탑승률 배율(구간 평균 1.0 = 탑승률 75%, GDD 4.4.5).</summary>
@@ -234,18 +235,18 @@ public static class EconomyRules
         return pattern[idx];
     }
 
-    /// <summary>역별 연료 매입 단가(금화/연료 1).</summary>
+    /// <summary>역별 연료 매입 단가(금화/연료 1, 정수).</summary>
     public static double FuelBuyPrice(int stationIndex)
     {
         int idx = ((stationIndex % StationPriceMultipliers.Length) + StationPriceMultipliers.Length) % StationPriceMultipliers.Length;
-        return FuelBuyBasePrice * StationPriceMultipliers[idx];
+        return Math.Round(FuelBuyBasePrice * StationPriceMultipliers[idx]);
     }
 
-    /// <summary>역별 톱니 판매 단가(금화/톱니 1). 정류장 정차 중 톱니를 판매해 금화로 바꿀 때 적용한다.</summary>
+    /// <summary>역별 톱니 판매 단가(금화/톱니 1, 정수). 정류장 정차 중 톱니를 판매해 금화로 바꿀 때 적용한다.</summary>
     public static double GearSellPrice(int stationIndex)
     {
         int idx = ((stationIndex % StationPriceMultipliers.Length) + StationPriceMultipliers.Length) % StationPriceMultipliers.Length;
-        return GearSellBasePrice * StationPriceMultipliers[idx];
+        return Math.Round(GearSellBasePrice * StationPriceMultipliers[idx]);
     }
 
     /// <summary>구간·역 인덱스별 표시 이름(0구간 황혼의 구름 고가선 외 확장 가능).</summary>

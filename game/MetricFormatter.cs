@@ -42,18 +42,18 @@ public static class MetricFormatter
 
     public static string FormatValue(MetricId id, double value) => id switch
     {
-        MetricId.FuelProductionPerMin => $"{value:0.00}/분",
+        MetricId.FuelProductionPerMin => $"{value:N0}/분",
         MetricId.ZoneProductionMultiplier => $"×{value:0.00}",
         MetricId.TrainSpeedMultiplier => $"×{value:0.00}",
-        MetricId.FuelBurnPerMin => $"{value:0.00}/분",
-        MetricId.RestartFuelThreshold => $"{value:0.0}",
+        MetricId.FuelBurnPerMin => $"{value:N0}/분",
+        MetricId.RestartFuelThreshold => $"{value:N0}",
         MetricId.TotalSeats => $"{value:0.0}석",
-        MetricId.FarePerStop => $"{value:0.0}G/정차",
-        MetricId.GearProductionPerMin => $"{value:0.00}/분",
-        MetricId.GearStorageCapacity => $"{value:0}",
+        MetricId.FarePerStop => $"{value:N0}G/정차",
+        MetricId.GearProductionPerMin => $"{value:N0}/분",
+        MetricId.GearStorageCapacity => $"{value:N0}",
         MetricId.LoadMultiplier => $"×{value:0.00}",
-        MetricId.FuelTankCapacity => $"{value:0}",
-        _ => $"{value:0.##}",
+        MetricId.FuelTankCapacity => $"{value:N0}",
+        _ => $"{value:N0}",
     };
 
     public static string FormatDeltaSigned(MetricId id, double delta)
@@ -62,18 +62,18 @@ public static class MetricFormatter
         double abs = Math.Abs(delta);
         return id switch
         {
-            MetricId.FuelProductionPerMin => $"{sign}{abs:0.00}/분",
+            MetricId.FuelProductionPerMin => $"{sign}{abs:N0}/분",
             MetricId.ZoneProductionMultiplier => $"{sign}{abs:0.00}",
             MetricId.TrainSpeedMultiplier => $"{sign}{abs:0.00}",
-            MetricId.FuelBurnPerMin => $"{sign}{abs:0.00}/분",
-            MetricId.RestartFuelThreshold => $"{sign}{abs:0.0}",
+            MetricId.FuelBurnPerMin => $"{sign}{abs:N0}/분",
+            MetricId.RestartFuelThreshold => $"{sign}{abs:N0}",
             MetricId.TotalSeats => $"{sign}{abs:0.0}",
-            MetricId.FarePerStop => $"{sign}{abs:0.0}G",
-            MetricId.GearProductionPerMin => $"{sign}{abs:0.00}/분",
-            MetricId.GearStorageCapacity => $"{sign}{abs:0}",
+            MetricId.FarePerStop => $"{sign}{abs:N0}G",
+            MetricId.GearProductionPerMin => $"{sign}{abs:N0}/분",
+            MetricId.GearStorageCapacity => $"{sign}{abs:N0}",
             MetricId.LoadMultiplier => $"{sign}{abs:0.00}",
-            MetricId.FuelTankCapacity => $"{sign}{abs:0}",
-            _ => $"{sign}{abs:0.##}",
+            MetricId.FuelTankCapacity => $"{sign}{abs:N0}",
+            _ => $"{sign}{abs:N0}",
         };
     }
 
@@ -88,32 +88,32 @@ public static class MetricFormatter
         double abs = Math.Abs(delta.Delta);
         return delta.Id switch
         {
-            MetricId.FuelProductionPerMin => $"{sign}{abs:0.00}/분",
+            MetricId.FuelProductionPerMin => $"{sign}{abs:N0}/분",
             MetricId.TotalSeats => $"{sign}{abs:0.0}석",
-            MetricId.FarePerStop => $"{sign}{abs:0.0}G/정차",
-            MetricId.GearProductionPerMin => $"{sign}{abs:0.00}/분",
+            MetricId.FarePerStop => $"{sign}{abs:N0}G/정차",
+            MetricId.GearProductionPerMin => $"{sign}{abs:N0}/분",
             MetricId.LoadMultiplier => $"{sign}{abs:0.00}",
             _ => FormatDeltaSigned(delta.Id, delta.Delta),
         };
     }
 
-    /// <summary>호버 툴팁 한 줄 상세 표시(예: "연료 소비: 1.00/분 → 1.05/분 (+0.05/분)").</summary>
+    /// <summary>호버 툴팁 한 줄 상세 표시(예: "연료 소비: 100/분 → 105/분 (+5/분)").</summary>
     public static string FormatDetailLine(MetricDelta delta) =>
         $"{FormatLabel(delta.Id)}: {FormatValue(delta.Id, delta.Before)} → {FormatValue(delta.Id, delta.After)} ({FormatDeltaSigned(delta.Id, delta.Delta)})";
 
     private static string FormatValueBare(MetricId id, double value) => id switch
     {
-        MetricId.FuelProductionPerMin => $"{value:0.00}",
+        MetricId.FuelProductionPerMin => $"{value:N0}",
         MetricId.ZoneProductionMultiplier => $"×{value:0.00}",
         MetricId.TrainSpeedMultiplier => $"×{value:0.00}",
-        MetricId.FuelBurnPerMin => $"{value:0.00}",
-        MetricId.RestartFuelThreshold => $"{value:0.0}",
+        MetricId.FuelBurnPerMin => $"{value:N0}",
+        MetricId.RestartFuelThreshold => $"{value:N0}",
         MetricId.TotalSeats => $"{value:0.0}",
-        MetricId.FarePerStop => $"{value:0.0}",
-        MetricId.GearProductionPerMin => $"{value:0.00}",
-        MetricId.GearStorageCapacity => $"{value:0}",
+        MetricId.FarePerStop => $"{value:N0}",
+        MetricId.GearProductionPerMin => $"{value:N0}",
+        MetricId.GearStorageCapacity => $"{value:N0}",
         MetricId.LoadMultiplier => $"×{value:0.00}",
-        MetricId.FuelTankCapacity => $"{value:0}",
-        _ => $"{value:0.##}",
+        MetricId.FuelTankCapacity => $"{value:N0}",
+        _ => $"{value:N0}",
     };
 }

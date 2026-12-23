@@ -32,8 +32,8 @@ public class TrainSimulationTests
         Assert.Equal(1, sim.TotalStops);
         Assert.NotNull(sim.LastArrival);
 
-        // 운임 = 4석 * (0.75 * 1.0) * 0.80 * 2.8 * 1.0 + 2.5 * 0.80 * 1 = 6.72 + 2.00 = 8.72
-        Assert.Equal(8.72, sim.LastArrival!.FareEarned, 1e-3);
+        // 운임 = 4석 * (0.75 * 1.0) * 0.80 * 2,800 * 1.0 + 2,500 * 0.80 * 1 = 6,720 + 2,000 = 8,720
+        Assert.Equal(8_720.0, sim.LastArrival!.FareEarned, 1e-3);
         Assert.Equal(sim.LastArrival.TotalCoins, sim.Coins, 1e-3);
         Assert.InRange(sim.DwellRemainingSeconds, 58.0, 60.0);
     }
@@ -67,8 +67,8 @@ public class TrainSimulationTests
     public void OutOfFuel_StallsAndRestartsAtTenMinutesReserve()
     {
         var sim = new TrainSimulation();
-        // 기관실을 5레벨(속도 1.2)로 올려 소비(1.2/분) > 생산(1.0/분) 상황을 만든다
-        sim.GrantResources(100_000, 100_000);
+        // 기관실을 5레벨(속도 1.2)로 올려 소비(120/분) > 생산(100/분) 상황을 만든다
+        sim.GrantResources(10_000_000, 10_000_000);
         for (int i = 0; i < 4; i++)
             Assert.True(sim.TryUpgrade(ZoneType.Engine));
 
@@ -77,12 +77,12 @@ public class TrainSimulationTests
         Assert.Equal(TrainMotionState.StalledOutOfFuel, sim.MotionState);
         Assert.Equal(1, sim.StallCount);
 
-        // 현재 속도 1.2 → 재출발 기준 10분분 = 12 연료. 초기 1분(1.0) + 10분 = 11 연료까지는 아직 정지
+        // 현재 속도 1.2 → 재출발 기준 10분분 = 1,200 연료. 초기 1분(100) + 10분 = 1,100 연료까지는 아직 정지
         for (int m = 0; m < 10; m++)
             sim.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.StalledOutOfFuel, sim.MotionState);
 
-        // 12분째(누적 12 연료)에 재출발
+        // 12분째(누적 1,200 연료)에 재출발
         sim.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, sim.MotionState);
     }
@@ -91,7 +91,7 @@ public class TrainSimulationTests
     public void UpgradeAndAddCabin_EnforceStationDockAndContinuousLoadAndVisualCars()
     {
         var sim = new TrainSimulation();
-        sim.GrantResources(100_000, 100_000);
+        sim.GrantResources(10_000_000, 10_000_000);
 
         // 달리는 중에는 선실 증설 불가, 기관실은 영구 증설 불가
         Assert.False(sim.IsDockedAtStation);
@@ -166,22 +166,22 @@ public class TrainSimulationTests
     public void BuyFuelAtStation_RespectsStatePriceAndTankCap()
     {
         var sim = new TrainSimulation();
-        sim.GrantResources(500, 0);
-        // 탱크 2시간분(COMPANION_V2_TECH 2.1절)에서도 50을 살 빈 공간이 남도록 용량보다 70 적게 둔다.
-        sim.SetFuelTank(sim.TankCapacity - 70.0);
+        sim.GrantResources(500_000, 0);
+        // 탱크 2시간분(12,000)에서도 5,000을 살 빈 공간이 남도록 용량보다 7,000 적게 둔다.
+        sim.SetFuelTank(sim.TankCapacity - 7_000.0);
 
         // 주행 중에는 역 연료 구매 불가
-        Assert.Equal(0.0, sim.TryBuyFuel(50), Tol);
+        Assert.Equal(0.0, sim.TryBuyFuel(5_000), Tol);
 
-        // 첫 역 도착 후 정차 중 구매 가능 (0번 역 시세 1.0 → 단가 2.0)
+        // 첫 역 도착 후 정차 중 구매 가능 (0번 역 시세 1.0 → 단가 20G)
         for (int s = 0; s < 241; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
         double beforeCoins = sim.Coins;
-        double bought = sim.TryBuyFuel(50);
-        Assert.Equal(50.0, bought, Tol);
-        Assert.Equal(beforeCoins - 100.0, sim.Coins, Tol);
+        double bought = sim.TryBuyFuel(5_000);
+        Assert.Equal(5_000.0, bought, Tol);
+        Assert.Equal(beforeCoins - 100_000.0, sim.Coins, Tol);
     }
 
     [Fact]
@@ -236,10 +236,10 @@ public class TrainSimulationTests
     public void TrySellGears_OnlySucceedsWhileDocked_AndConvertsToCoinsAtStationPrice()
     {
         var sim = new TrainSimulation();
-        sim.GrantResources(0, 30);
+        sim.GrantResources(0, 3_000);
 
         // 주행 중에는 판매 불가
-        var running = sim.TrySellGears(10);
+        var running = sim.TrySellGears(1_000);
         Assert.Equal(0.0, running.GearsSold);
         Assert.Equal(0.0, running.CoinsEarned);
 
@@ -251,15 +251,15 @@ public class TrainSimulationTests
         double gearsBefore = sim.Gears;
         double price = sim.CurrentGearSellPrice;
 
-        var docked = sim.TrySellGears(20);
-        Assert.Equal(20.0, docked.GearsSold, 1e-6);
-        Assert.Equal(20.0 * price, docked.CoinsEarned, 1e-6);
-        Assert.Equal(gearsBefore - 20.0, sim.Gears, 1e-6);
-        Assert.Equal(coinsBefore + 20.0 * price, sim.Coins, 1e-6);
+        var docked = sim.TrySellGears(2_000);
+        Assert.Equal(2_000.0, docked.GearsSold, 1e-6);
+        Assert.Equal(2_000.0 * price, docked.CoinsEarned, 1e-6);
+        Assert.Equal(gearsBefore - 2_000.0, sim.Gears, 1e-6);
+        Assert.Equal(coinsBefore + 2_000.0 * price, sim.Coins, 1e-6);
 
         // 보유량보다 많이 요청하면 남은 양만 판매
         double remaining = sim.Gears;
-        var rest = sim.TrySellGears(100);
+        var rest = sim.TrySellGears(10_000);
         Assert.Equal(remaining, rest.GearsSold, 1e-6);
         Assert.Equal(0.0, sim.Gears, 1e-6);
     }
@@ -289,7 +289,7 @@ public class TrainSimulationTests
     public void CabinQueue_AutoExecutesOnNextStationArrival()
     {
         var sim = new TrainSimulation();
-        sim.GrantResources(500, 200);
+        sim.GrantResources(500_000, 20_000);
 
         // 주행 중 선실 증설 예약
         Assert.False(sim.IsDockedAtStation);
@@ -332,8 +332,8 @@ public class TrainSimulationTests
     public void CabinQueue_DeterministicOrder_AndCancelWhileDockedWhenInsufficientResources()
     {
         var sim = new TrainSimulation();
-        // 여관(30G, 34톱니) 1회분만 지급하고 공방·여관 둘 다 예약 → 고정 순서(Inn > Workshop)대로 여관만 증설되고 공방은 보류
-        sim.GrantResources(35, 40);
+        // 여관(30,000G, 2,400톱니) 1회분만 지급하고 공방·여관 둘 다 예약 → 고정 순서(Inn > Workshop)대로 여관만 증설되고 공방은 보류
+        sim.GrantResources(35_000, 3_000);
         Assert.True(sim.ToggleCabinQueue(ZoneType.Workshop));
         Assert.True(sim.ToggleCabinQueue(ZoneType.Inn));
 

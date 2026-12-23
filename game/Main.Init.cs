@@ -152,9 +152,9 @@ public partial class Main
         if (isFreshGame)
         {
             if (userArgs.Contains("--dev-rich"))
-                Sim.GrantResources(50_000, 5_000);
+                Sim.GrantResources(50_000_000, 500_000);
             else if (_devStoryMode)
-                Sim.GrantResources(3_000, 200);
+                Sim.GrantResources(3_000_000, 20_000);
         }
 
         _session.Start();

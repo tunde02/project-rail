@@ -14,13 +14,13 @@ public class CoreCleanupTests
     {
         var expected = new SectionDefinition[]
         {
-            new(0, 1.00, 3,  3, 3, "joy",           35.0),
-            new(1, 2.40, 4,  7, 5, "curiosity",   1770.0),
-            new(2, 3.00, 4,  9, 5, "delight",     4780.0),
-            new(3, 3.60, 5,  9, 6, "sadness",     7030.0),
-            new(4, 4.20, 5, 12, 6, "anger",      14450.0),
-            new(5, 4.80, 6, 11, 7, "fear",       28330.0),
-            new(6, 5.40, 6, 11, 8, "love",       36680.0),
+            new(0, 1.00, 3,  3, 3, "joy",            3_500.0),
+            new(1, 2.40, 4,  7, 5, "curiosity",    177_200.0),
+            new(2, 3.00, 4,  9, 5, "delight",      478_000.0),
+            new(3, 3.60, 5,  9, 6, "sadness",      702_780.0),
+            new(4, 4.20, 5, 12, 6, "anger",      1_444_700.0),
+            new(5, 4.80, 6, 11, 7, "fear",       2_833_380.0),
+            new(6, 5.40, 6, 11, 8, "love",       3_667_760.0),
         };
 
         Assert.Equal(expected.Length, EconomyRules.Sections.Count);

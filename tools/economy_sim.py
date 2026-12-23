@@ -55,7 +55,7 @@ STORY_LEN = [3, 5, 5, 6, 6, 7, 8]  # 핵심 사연 하나의 정차 수
 STORY_CYCLE = 2  # 사연 하나 뒤에 같은 길이의 일반 승객 정차가 이어진다
 TRAILING_GENERAL_GAP = False  # 마지막 사연 뒤 일반 정차 대기 여부 (False: 마지막 사연 완료 즉시 조율, 0구간 정준 15정차)
 LOCKED_STORIES = {0: 3}  # 0구간 확정(2026-11-29): 핵심 사연 3개 × 3정차(2·3정차 브람 만남·합류에 2정차 밀려 제때 읽으면 17정차)
-LOCKED_TUNER = {0: 35}  # 0구간 조율 톱니 고정(결정 2-A: 평균 기준 사연 완료 후 대기 1정차 이내·기관실 Lv2·선실 1회 증설)
+LOCKED_TUNER = {0: 3500}  # 0구간 조율 톱니 고정(×100 정수 스케일)
 SECTION_STATIONS = [3, 4, 4, 5, 5, 6, 6]  # 구간별 고유 역 수(총 33)
 DWELL_MIN = 1
 # 방치 사용자가 사연 단계가 전달된 뒤 그 대화를 확인하기까지의 실행 시간(분). 0이면 도착한 정차에서 바로 확인한다.
@@ -150,18 +150,18 @@ def section_stops_needed(story_count, story_len):
         return story_count * story_len * STORY_CYCLE
     return (story_count * STORY_CYCLE - 1) * story_len
 
-# ---- 생산 (GDD 4.4.5) ----
-FUEL_PER_MIN = 1.0  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비량
+# ---- 생산 (GDD 4.4.5, 정수 스케일: 연료 ×100 · 톱니 ×100 · 금화 ×1000) ----
+FUEL_PER_MIN = 100  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비량
 FUEL_STEP = 0.15  # 연료실 배율 = 1 + 0.15(L-1)
 LOAD_PER_CABIN = 0.04  # 기본 3선실(연료·여관·공방 각 1) 초과 선실당 연료 소비 +4% (임시값, ④에서 확정)
-FUEL_PRICE = 0.5
+FUEL_PRICE = 5
 TANK_HOURS = 2  # 동반자 v2 단위 ②: 탱크는 1레벨 소비 2시간분(이전 8시간). 조율기 연료 80% 비용이 중후반 주 소모원이 되게 한다
 ENGINE_STEP = 0.05  # 기관실 속도 배율 = 1 + 0.05(L-1)
 SEATS = 4
 OCCUPANCY = 0.75
-FARE = 2.8  # 0구간 5분 정차 단축 비례 보정(결정 2-A: 5 -> 2.8)
-STOP_BONUS = 2.5  # 거리 1.0당, 구간마다 x2 (결정 2-A: 5 -> 2.5 동시 보정)
-GEARS_PER_MIN = 0.28
+FARE = 2800  # 0구간 5분 정차 단축 비례 보정 ×1000 정수화
+STOP_BONUS = 2500  # 거리 1.0당, 구간마다 x2 (×1000 정수화)
+GEARS_PER_MIN = 28
 STORE_HOURS = 3  # 공방 창고: 버프 없는 생산량의 3시간분(PHASE3E_TECH 6절, 목표 2~3시간분)
 CREW_BONUS = 0.2
 CREW_PER_CAR = 2
@@ -175,10 +175,10 @@ CREW_ORDER = ["engine", "inn", "workshop", "fuel"]
 # ---- 비용 (GDD 4.4.6, PHASE3E_TECH 6절 재보정) ----
 COST_GROWTH = 1.22
 ENGINE_COST_GROWTH = 1.42
-UPGRADE_COIN = {"fuel": 12, "engine": 30, "inn": 15, "workshop": 12}
+UPGRADE_COIN = {"fuel": 12000, "engine": 30000, "inn": 15000, "workshop": 12000}
 UPGRADE_GEAR = {"fuel": 0, "engine": 0, "inn": 0, "workshop": 0}  # 오너 결정(11-27): 효율 업그레이드는 금화만, 선실 증설은 금화+톱니
 CABIN_GROWTH = 1.32
-CABIN_BASE_GEAR = 24  # 선실 증설 전용 톱니 비용(2026-11-28 오너 실기 피드백 A-6: 34→24, 약 30% 인하)
+CABIN_BASE_GEAR = 2400  # 선실 증설 전용 톱니 비용(×100 정수화)
 TUNER_HOURS_OF_GEARS = 0.5
 ENGINE_CAP = lambda k: 7 + 3 * k  # 7 → 25
 ZONE_CAP = lambda k: 15 + 3 * k  # 15 → 33
@@ -187,7 +187,7 @@ VISUAL_CARS = lambda z, c: 1 if z == "engine" else 1 + min(3, c // 5)
 CREW_DIVISOR = lambda z, c: 1.0 if z == "engine" else 1.0 + (c - 1) / 5.0
 
 # ---- 연료 시장 (GDD 4.4.6) ----
-FUEL_BUY_PRICE = 2.0  # 연료 1당 기준 매입가. 판매가(0.5)보다 높게 두어 사고팔기 차익을 막는다
+FUEL_BUY_PRICE = 20  # 연료 1당 기준 매입가(정수). 판매가(5)보다 높게 두어 사고팔기 차익을 막는다
 STATION_PRICE = [1.0, 0.8, 1.2, 0.9, 1.3, 1.1]  # 구간 안 역 순서별 시세 배율
 AUTO_BUY_BELOW = 0.25  # 자동 구매: 탱크가 이 비율 아래로 내려가면
 AUTO_BUY_TO = 0.5  # 이 비율까지 채운다. 다음 업그레이드에 쓸 금화는 남긴다
@@ -197,13 +197,13 @@ MIN_STALL_MIN = 3  # 동반자 v2 단위 ②: 정지하면 연료가 차도 최�
 
 # ---- 동반자 v2 단위 ② (--companion, COMPANION_V2_TECH 2.3·4절) ----
 COMPANION = "--companion" in sys.argv
-TUNER_UNLOCK_GEARS = 20  # 첫 모듈(가랑비) 해금 톱니. 「기쁨」 해금 뒤에만 쓴다
-TUNER_MAINT_GEARS = 10  # 가동마다 정비 톱니
+TUNER_UNLOCK_GEARS = 2000  # 첫 모듈(가랑비) 해금 톱니(×100 정수화). 「기쁨」 해금 뒤에만 쓴다
+TUNER_MAINT_GEARS = 1000  # 가동마다 정비 톱니(×100 정수화)
 TUNER_FUEL_RATIO = 0.80  # 가동 조건·즉시 비용: 탱크 용량의 80%. 남은 연료도 60초 예열 동안 모두 태우고 냉각 정차한다
 TUNINGS_PER_DAY = (1, 2, 3)  # 비교할 하루 조율 횟수
 POMODORO_EVERY_MIN = 60  # 실행 시간 1시간마다 25분 집중 1회 완료로 본다
 POMODORO_MIN = 25
-GEAR_SELL_BASE_PRICE = 2.0  # 톱니 1개당 기준 판매가(역 시세 배율 적용, 창고 초과분 자동 판매 및 정류장 수동 판매)
+GEAR_SELL_BASE_PRICE = 20  # 톱니 1개당 기준 판매가(정수, 역 시세 배율 적용)
 
 # ---- 역별 탑승률 (GDD 4.4.5) ----
 # 구간 안 역 순서별 탑승률 배율. 구간 평균은 1.0(= 탑승률 75%)이고, 역마다 60~90%가 된다.
@@ -215,8 +215,8 @@ GEN_CREW_BONUS = 0.05  # 칸마다 1명, 그 칸 산출 +5%. 장식품 상점에
 
 # ---- 장식품 (GDD 4.4.6 후반 소비처) ----
 DECOR_PER_SECTION = 5  # 구간이 열릴 때마다 그 바이옴 장식품이 이만큼 상점에 추가된다
-DECOR_COIN = [500, 3000, 10000, 20000, 40000, 50000, 90000]  # 구간별 장식품 1개 가격(금화)
-DECOR_GEAR = [100, 350, 700, 1200, 2400, 2800, 4800]  # 구간별 장식품 1개 가격(톱니)
+DECOR_COIN = [500000, 3000000, 10000000, 20000000, 40000000, 50000000, 90000000]  # 구간별 장식품 1개 가격(금화, ×1000 정수화)
+DECOR_GEAR = [10000, 35000, 70000, 120000, 240000, 280000, 480000]  # 구간별 장식품 1개 가격(톱니, ×100 정수화)
 
 # ---- 가상 입력 패턴 (GDD 4.4.5·PHASE3E_TECH 4절: 무작위 1/4 분배, 게이지당 40타, 공용 유지 5초+3초) ----
 CAP_STROKES = (40, 40, 40, 40)  # 게이지별 상한까지 필요한 입력 수 (D6)

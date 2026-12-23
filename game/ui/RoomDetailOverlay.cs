@@ -262,10 +262,10 @@ public partial class RoomDetailOverlay : Control
 
             string metricPart = _currentZone switch
             {
-                ZoneType.Workshop => $"톱니 {sim.CurrentGearProdPerMin:0.00}/분 · 창고 {sim.Gears:0}/{sim.GearStorageCapacity:0}",
-                ZoneType.Inn => $"예상 수입 {sim.BaseCoinIncomePerMin():0.0}G/분 (정차 보너스 포함)",
-                ZoneType.Fuel => $"탱크 {sim.TankRatio * 100:0}% ({sim.FuelTank:0}/{sim.TankCapacity:0}) · 생산 {sim.CurrentFuelProdPerMin:0.0}/분",
-                ZoneType.Engine => $"주행 속도 ×{sim.CurrentSpeedMultiplier:0.00} · 소모 {sim.CurrentFuelBurnPerMin:0.0}/분",
+                ZoneType.Workshop => $"톱니 {sim.CurrentGearProdPerMin:N0}/분 · 창고 {sim.Gears:N0}/{sim.GearStorageCapacity:N0}",
+                ZoneType.Inn => $"예상 수입 {sim.BaseCoinIncomePerMin():N0}G/분 (정차 보너스 포함)",
+                ZoneType.Fuel => $"탱크 {sim.TankRatio * 100:0}% ({sim.FuelTank:N0}/{sim.TankCapacity:N0}) · 생산 {sim.CurrentFuelProdPerMin:N0}/분",
+                ZoneType.Engine => $"주행 속도 ×{sim.CurrentSpeedMultiplier:0.00} · 소모 {sim.CurrentFuelBurnPerMin:N0}/분",
                 _ => string.Empty,
             };
             _infoLabel.Text = $"{crewPart}   |   {metricPart}";

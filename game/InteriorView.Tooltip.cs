@@ -39,10 +39,10 @@ public sealed partial class InteriorView
         var look = TrainSkin.Active[zone];
         string live = zone switch
         {
-            ZoneType.Fuel => $"현재 구역 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}",
-            ZoneType.Engine => $"현재 속도 ×{sim.SpeedMultiplier(buff):0.00} (버프 ×{buff:0.00}) · 소비 {sim.FuelBurnPerMin(buff):0.00}/분 · 하중 ×{sim.LoadMultiplier:0.00}",
+            ZoneType.Fuel => $"현재 구역 생산 {sim.FuelProductionPerMin(buff):N0}/분 (버프 ×{buff:0.00}) · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0}",
+            ZoneType.Engine => $"현재 속도 ×{sim.SpeedMultiplier(buff):0.00} (버프 ×{buff:0.00}) · 소비 {sim.FuelBurnPerMin(buff):N0}/분 · 하중 ×{sim.LoadMultiplier:0.00}",
             ZoneType.Inn => $"선실 {sim.ZoneOf(ZoneType.Inn).Cabins}개 ({sim.ZoneOf(ZoneType.Inn).VisualCarCount}칸) · 현재 버프 ×{buff:0.00} · 역 정차 시 운임 정산",
-            _ => $"현재 톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (버프 ×{buff:0.00}) · 창고 {sim.Gears:0}/{sim.GearStorageCapacity:0}",
+            _ => $"현재 톱니 생산 {sim.GearProductionPerMin(buff):N0}/분 (버프 ×{buff:0.00}) · 창고 {sim.Gears:N0}/{sim.GearStorageCapacity:N0}",
         };
         return glossary.GetTooltip(look.GlossaryKey, live, look.Name);
     }

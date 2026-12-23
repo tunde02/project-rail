@@ -10,7 +10,7 @@ public class WeatherTunerAndStallTests
     private static readonly DateTimeOffset T0 = new(2026, 12, 9, 3, 0, 0, TimeSpan.Zero);
     private static readonly double[] NoBuff = { 1.0, 1.0, 1.0, 1.0 };
 
-    private static GameSession NewSession(bool unlocked = true, double gears = 200.0)
+    private static GameSession NewSession(bool unlocked = true, double gears = 20_000.0)
     {
         var baseSession = new GameSession(new TrainSimulation(), new StoryEngine(Array.Empty<StoryChapterData>()), initialUtcNow: T0);
         var snap = baseSession.CaptureSnapshot(T0);
@@ -44,8 +44,8 @@ public class WeatherTunerAndStallTests
         Assert.Equal(new[] { WeatherKind.LightRain, WeatherKind.Fireflies, WeatherKind.MeteorShower,
                 WeatherKind.FrostSnow, WeatherKind.GoldenSteamMist, WeatherKind.SunshowerSparkle },
             WeatherTunerCatalog.All.Select(m => m.Kind));
-        Assert.Equal(new[] { 20.0, 25.0, 30.0, 40.0, 45.0, 50.0 }, WeatherTunerCatalog.All.Select(m => (double)m.UnlockGears));
-        Assert.Equal(10.0, WeatherTunerCatalog.MaintenanceGears);
+        Assert.Equal(new[] { 2_000.0, 2_500.0, 3_000.0, 4_000.0, 4_500.0, 5_000.0 }, WeatherTunerCatalog.All.Select(m => (double)m.UnlockGears));
+        Assert.Equal(1_000.0, WeatherTunerCatalog.MaintenanceGears);
         Assert.Equal(0.80, WeatherTunerCatalog.FuelRatio);
         Assert.Equal(60.0, WeatherTunerCatalog.WarmupSeconds);
         Assert.Equal(1800.0, WeatherTunerCatalog.DurationSeconds);
@@ -83,9 +83,9 @@ public class WeatherTunerAndStallTests
         Assert.False(locked.TryUnlockWeatherModule(WeatherKind.LightRain, out var lockedFail));
         Assert.NotNull(lockedFail);
 
-        var s = NewSession(gears: 26.0);
+        var s = NewSession(gears: 2_600.0);
         Assert.True(s.TryUnlockWeatherModule(WeatherKind.Fireflies, out _));
-        Assert.Equal(1.0, s.Simulation.Gears, 6);
+        Assert.Equal(100.0, s.Simulation.Gears, 6);
         Assert.True(s.IsWeatherModuleUnlocked(WeatherKind.Fireflies));
         Assert.False(s.TryUnlockWeatherModule(WeatherKind.Fireflies, out _));
         Assert.False(s.TryUnlockWeatherModule(WeatherKind.MeteorShower, out var poorFail));
@@ -102,7 +102,7 @@ public class WeatherTunerAndStallTests
 
         Assert.True(s.TryStartWeatherTuner(WeatherKind.Fireflies, out var fail), fail);
 
-        Assert.Equal(gears - 10.0, s.Simulation.Gears, 6);
+        Assert.Equal(gears - WeatherTunerCatalog.MaintenanceGears, s.Simulation.Gears, 6);
         Assert.Equal(cap * 0.2, s.Simulation.FuelTank, 6);
         Assert.True(s.Simulation.IsWeatherTunerWarmingUp);
         Assert.Equal(60.0, s.Simulation.OverloadRemainingSeconds);
@@ -119,7 +119,7 @@ public class WeatherTunerAndStallTests
         Assert.False(lowFuel.TryStartWeatherTuner(WeatherKind.Fireflies, out var fuelFail));
         Assert.Contains("연료", fuelFail);
 
-        var lowGears = NewSession(gears: 25.0);
+        var lowGears = NewSession(gears: 2_500.0);
         Assert.True(lowGears.TryUnlockWeatherModule(WeatherKind.Fireflies, out _));
         Assert.False(lowGears.TryStartWeatherTuner(WeatherKind.Fireflies, out var gearFail));
         Assert.Contains("톱니", gearFail);

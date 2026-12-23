@@ -213,10 +213,10 @@ public partial class InteriorPanel : Control
 
         string stat = sel switch
         {
-            ZoneType.Fuel => $"연료 생산 {sim.FuelProductionPerMin(buff):0.00}/분 (탱크 {sim.FuelTank:0}/{sim.TankCapacity:0})",
-            ZoneType.Engine => $"주행 속도 ×{sim.SpeedMultiplier(buff):0.00} (소비 {sim.FuelBurnPerMin(buff):0.00}/분, 하중 ×{sim.LoadMultiplier:0.00})",
+            ZoneType.Fuel => $"연료 생산 {sim.FuelProductionPerMin(buff):N0}/분 (탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0})",
+            ZoneType.Engine => $"주행 속도 ×{sim.SpeedMultiplier(buff):0.00} (소비 {sim.FuelBurnPerMin(buff):N0}/분, 하중 ×{sim.LoadMultiplier:0.00})",
             ZoneType.Inn => $"총 좌석 {EconomyRules.BaseSeats * zs.OutputFactor:0.0}석 (구간 버프 ×{buff:0.00})",
-            _ => $"톱니 생산 {sim.GearProductionPerMin(buff):0.00}/분 (창고 {sim.Gears:0}/{sim.GearStorageCapacity:0})",
+            _ => $"톱니 생산 {sim.GearProductionPerMin(buff):N0}/분 (창고 {sim.Gears:N0}/{sim.GearStorageCapacity:N0})",
         };
         string? crewNames = FormatAssignedCrewNames(sim.Crew, sel);
         string crewSuffix = crewNames is not null ? $"  |  승무원: {crewNames} (×{zs.CrewMultiplier:0.00})" : "";
@@ -237,7 +237,7 @@ public partial class InteriorPanel : Control
         else
         {
             string star = upPrev.IsMilestoneLevel ? " ★" : "";
-            string cost = upPrev.GearCost > 0 ? $"{upPrev.CoinCost:0}G, {upPrev.GearCost:0}톱니" : $"{upPrev.CoinCost:0}G";
+            string cost = upPrev.GearCost > 0 ? $"{upPrev.CoinCost:N0}G, {upPrev.GearCost:N0}톱니" : $"{upPrev.CoinCost:N0}G";
             string sub = upPrev.IsMilestoneLevel
                 ? $"{MetricFormatter.FormatCompactChange(upPrev.Primary)} · ★×{EconomyRules.MilestoneMultiplier:0.#}"
                 : MetricFormatter.FormatCompactChange(upPrev.Primary);
@@ -265,12 +265,12 @@ public partial class InteriorPanel : Control
                     bool queued = sim.IsCabinQueued(sel);
                     addText = queued
                         ? $"★ 증설 예약됨 ✓ ({addPrev.CurrentCabins}→{addPrev.NextCabins})\n다음 역 도착 시 자동 증설 (클릭: 취소)"
-                        : $"증설 예약 {addPrev.CurrentCabins}→{addPrev.NextCabins} ({addPrev.CoinCost:0}G, {addPrev.GearCost:0}톱니)\n다음 역 자동 증설 · {MetricFormatter.FormatExpectedDeltaOnly(addPrev.Primary)}";
+                        : $"증설 예약 {addPrev.CurrentCabins}→{addPrev.NextCabins} ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n다음 역 자동 증설 · {MetricFormatter.FormatExpectedDeltaOnly(addPrev.Primary)}";
                     addEnabled = true;
                 }
                 else if (sim.IsCabinQueued(sel) && !addPrev.CanAfford)
                 {
-                    addText = $"★ 증설 예약 보류 ({addPrev.CoinCost:0}G, {addPrev.GearCost:0}톱니)\n자원 부족 · 클릭하면 예약을 취소합니다";
+                    addText = $"★ 증설 예약 보류 ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n자원 부족 · 클릭하면 예약을 취소합니다";
                     addEnabled = true;
                 }
                 else
@@ -278,24 +278,24 @@ public partial class InteriorPanel : Control
                     string vBonus = addPrev.NextVisualCars > addPrev.CurrentVisualCars ? " ★칸+1" : "";
                     string loadText = TryFindSecondary(addPrev.SecondaryEffects, MetricId.LoadMultiplier, out var ls)
                         ? $" · 하중 ×{ls.Before:0.00}→×{ls.After:0.00}" : "";
-                    addText = $"선실 증설 {addPrev.CurrentCabins}→{addPrev.NextCabins}{vBonus} ({addPrev.CoinCost:0}G, {addPrev.GearCost:0}톱니)\n{MetricFormatter.FormatCompactChange(addPrev.Primary)}{loadText}";
+                    addText = $"선실 증설 {addPrev.CurrentCabins}→{addPrev.NextCabins}{vBonus} ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n{MetricFormatter.FormatCompactChange(addPrev.Primary)}{loadText}";
                     addEnabled = addPrev.CanAfford;
                 }
                 StyleActionBtn(_addCabinBtn, addText, addEnabled);
             }
         }
 
-        // 3) 역 연료 구매
+        // 3) 역 연료 구매 (1회 2,000 = 20분분, ×100 정수 스케일)
         bool atStation = sim.IsDockedAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
-        string fuelText = (atStation ? $"연료 +20 구매 ({sim.CurrentFuelBuyPrice * 20:0}G)" : "연료 구매 (역 정차 시)")
-            + $"\n단가 {sim.CurrentFuelBuyPrice:0.0}G/연료 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0}";
+        string fuelText = (atStation ? $"연료 +2,000 구매 ({sim.CurrentFuelBuyPrice * 2_000:N0}G)" : "연료 구매 (역 정차 시)")
+            + $"\n단가 {sim.CurrentFuelBuyPrice:N0}G/연료 · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0}";
         StyleActionBtn(_buyFuelBtn, fuelText, canBuyFuel);
 
         // 4) 역 톱니 판매
         bool canSellGear = atStation && sim.Gears >= 1.0;
-        string gearL1 = !atStation ? "톱니 판매 (역 정차 시)" : canSellGear ? "톱니 판매 (1 / Shift:5 / Ctrl:전량)" : "톱니 판매 (보유 부족)";
-        string gearText = $"{gearL1}\n단가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0}";
+        string gearL1 = !atStation ? "톱니 판매 (역 정차 시)" : canSellGear ? "톱니 판매 (100 / Shift:500 / Ctrl:전량)" : "톱니 판매 (보유 부족)";
+        string gearText = $"{gearL1}\n단가 {sim.CurrentGearSellPrice:N0}G/톱니 · 보유 {sim.Gears:N0}/{sim.GearStorageCapacity:N0}";
         StyleActionBtn(_sellGearBtn, gearText, canSellGear);
     }
 
@@ -375,14 +375,14 @@ public partial class InteriorPanel : Control
 
         if (_buyFuelBtn is { Visible: true } && _buyFuelBtn.GetGlobalRect().HasPoint(localMouse))
         {
-            string live = $"현재 역 단가 {sim.CurrentFuelBuyPrice:0.0}G/연료 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0} (여유 {Math.Max(0, sim.TankCapacity - sim.FuelTank):0})";
+            string live = $"현재 역 단가 {sim.CurrentFuelBuyPrice:N0}G/연료 · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0} (여유 {Math.Max(0, sim.TankCapacity - sim.FuelTank):N0})";
             content = glossary.GetTooltip("res_fuel", live, "연료 (석탄)");
             return true;
         }
 
         if (_sellGearBtn is { Visible: true } && _sellGearBtn.GetGlobalRect().HasPoint(localMouse))
         {
-            string live = $"현재 역 매입가 {sim.CurrentGearSellPrice:0.0}G/톱니 · 보유 {sim.Gears:0}/{sim.GearStorageCapacity:0} · 일반 1개 / Shift 5개 / Ctrl 전량 판매";
+            string live = $"현재 역 매입가 {sim.CurrentGearSellPrice:N0}G/톱니 · 보유 {sim.Gears:N0}/{sim.GearStorageCapacity:N0} · 일반 100개 / Shift 500개 / Ctrl 전량 판매";
             content = glossary.GetTooltip("res_gears", live, "톱니 판매");
             return true;
         }
@@ -456,10 +456,10 @@ public partial class InteriorPanel : Control
     private void OnBuyFuelPressed()
     {
         if (_lastSim is null) return;
-        double bought = _lastSim.TryBuyFuel(20.0);
+        double bought = _lastSim.TryBuyFuel(2_000.0);
         AudioController.TryPlaySfx(bought > 0.01 ? "coin" : "denied");
         ShowFeedback(bought > 0.01
-            ? $"연료 {bought:0.0} 구매 완료 (단가 {_lastSim.CurrentFuelBuyPrice:0.0}G)"
+            ? $"연료 {bought:N0} 구매 완료 (단가 {_lastSim.CurrentFuelBuyPrice:N0}G)"
             : "정류장 정차 중이고 탱크 여유·금화가 있어야 구매할 수 있습니다.", _lastNow);
     }
 
@@ -476,11 +476,11 @@ public partial class InteriorPanel : Control
             ShowFeedback("정류장 정차 중이고 톱니 1개 이상 보유 시 판매할 수 있습니다.", _lastNow);
             return;
         }
-        double req = mb.CtrlPressed ? _lastSim.Gears : (mb.ShiftPressed ? 5.0 : 1.0);
+        double req = mb.CtrlPressed ? _lastSim.Gears : (mb.ShiftPressed ? 500.0 : 100.0);
         var (sold, earned) = _lastSim.TrySellGears(req);
         AudioController.TryPlaySfx(sold > 0.01 ? "coin" : "denied");
         ShowFeedback(sold > 0.01
-            ? $"톱니 {sold:0.0}개 판매 완료 (+{earned:0}G, 단가 {_lastSim.CurrentGearSellPrice:0.0}G)"
+            ? $"톱니 {sold:N0}개 판매 완료 (+{earned:N0}G, 단가 {_lastSim.CurrentGearSellPrice:N0}G)"
             : "정류장 정차 중이고 보유 톱니가 있어야 판매할 수 있습니다.", _lastNow);
     }
 

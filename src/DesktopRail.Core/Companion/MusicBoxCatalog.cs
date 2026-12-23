@@ -24,17 +24,17 @@ public static class MusicBoxCatalog
             Id: TwilightWaltzId,
             Title: "황혼의 왈츠",
             Subtitle: "3/4박자 황동 오르골",
-            CoinCost: 3000),
+            CoinCost: 3_000_000),
         new MusicTrackDefinition(
             Id: NightRailId,
             Title: "별밤의 선로",
             Subtitle: "잔잔한 밤열차 자장가",
-            CoinCost: 5000),
+            CoinCost: 5_000_000),
         new MusicTrackDefinition(
             Id: BrassMorningId,
             Title: "황동 아침의 종소리",
             Subtitle: "경쾌한 아침 아르페지오",
-            CoinCost: 8000));
+            CoinCost: 8_000_000));
 
     public static MusicTrackDefinition? FindById(string? id)
     {

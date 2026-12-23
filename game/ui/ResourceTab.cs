@@ -413,10 +413,10 @@ public partial class ResourceTab : Control
             _buffChargeLbls[g].Text = $"충전 {level * 100:0}%";
             _buffFooterLbls[g].Text = g switch
             {
-                0 => $"연료 {sim.FuelProductionPerMin(mult):0.00}/분",
+                0 => $"연료 {sim.FuelProductionPerMin(mult):N0}/분",
                 1 => $"속도 ×{sim.SpeedMultiplier(mult):0.00}",
                 2 => $"운임 배율 ×{mult:0.00}",
-                _ => $"톱니 {sim.GearProductionPerMin(mult):0.00}/분",
+                _ => $"톱니 {sim.GearProductionPerMin(mult):N0}/분",
             };
             _buffSpecs[g].QueueRedraw();
         }
@@ -451,11 +451,11 @@ public partial class ResourceTab : Control
         int reqMatCount = story.GetChapterForSection(sim.Section)?.Emotion?.RequiredMaterials?.Count ?? 2;
         int collectedMatCount = CountCollectedMaterialsForSection(session);
 
-        _resValLbls[0].Text = $"{sim.FuelTank:0}/{sim.TankCapacity:0} ({sim.TankRatio * 100:0}%)";
-        _resSubLbls[0].Text = $"수지 {(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분 · 초과 {sim.SurplusFuel:0}";
+        _resValLbls[0].Text = $"{sim.FuelTank:N0}/{sim.TankCapacity:N0} ({sim.TankRatio * 100:0}%)";
+        _resSubLbls[0].Text = $"수지 {(fuelNet >= 0 ? "+" : "")}{fuelNet:N0}/분 · 초과 {sim.SurplusFuel:N0}";
 
         _resValLbls[1].Text = $"속도 ×{speed:0.00}";
-        _resSubLbls[1].Text = $"하중 ×{sim.LoadMultiplier:0.0} · 소비 {fuelBurn:0.00}/분";
+        _resSubLbls[1].Text = $"하중 ×{sim.LoadMultiplier:0.00} · 소비 {fuelBurn:N0}/분";
 
         string remainText;
         if (sim.IsDockedAtStation)
@@ -471,10 +471,10 @@ public partial class ResourceTab : Control
         _resSubLbls[2].Text = $"다음 역: {sim.NextStationName}";
 
         _resValLbls[3].Text = $"{sim.Coins:N0} G";
-        _resSubLbls[3].Text = sim.LastArrival is { } arr ? $"직전 정산 +{arr.TotalCoins:0}G" : "첫 역 도착 대기 중";
+        _resSubLbls[3].Text = sim.LastArrival is { } arr ? $"직전 정산 +{arr.TotalCoins:N0}G" : "첫 역 도착 대기 중";
 
-        _resValLbls[4].Text = $"{sim.Gears:0}/{sim.GearStorageCapacity:0}";
-        _resSubLbls[4].Text = $"생산 {gearProd:0.00}/분";
+        _resValLbls[4].Text = $"{sim.Gears:N0}/{sim.GearStorageCapacity:N0}";
+        _resSubLbls[4].Text = $"생산 {gearProd:N0}/분";
 
         _resValLbls[5].Text = $"{story.MemoryFragments}개";
         _resSubLbls[5].Visible = false;
@@ -486,7 +486,7 @@ public partial class ResourceTab : Control
         string balanceTag = fuelNet >= -0.005 ? "연료 흑자" : "연료 적자";
         Color effColor = fuelNet >= -0.005 ? UiStyle.SuccessMint : UiStyle.AlertAmber;
         _resTitleLbls[7].AddThemeColorOverride("font_color", effColor.Lightened(0.25f));
-        _resValLbls[7].Text = $"{balanceTag} ({(fuelNet >= 0 ? "+" : "")}{fuelNet:0.00}/분)";
+        _resValLbls[7].Text = $"{balanceTag} ({(fuelNet >= 0 ? "+" : "")}{fuelNet:N0}/분)";
         _resSubLbls[7].Text = $"역 간격 약 {avgMinPerStop:0.0}분 · 선실 {sim.TotalCabinCount}";
 
         Color[] resAccents =
@@ -578,10 +578,10 @@ public partial class ResourceTab : Control
             double mult = buffs[group].Multiplier(now);
             string live = g switch
             {
-                0 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 연료 {sim.FuelProductionPerMin(mult):0.00}/분",
+                0 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 연료 {sim.FuelProductionPerMin(mult):N0}/분",
                 1 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 속도 ×{sim.SpeedMultiplier(mult):0.00}",
                 2 => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 역 도착 운임 반영",
-                _ => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 톱니 {sim.GearProductionPerMin(mult):0.00}/분",
+                _ => $"현재 배율 ×{mult:0.00} (충전 {lvl * 100:0}%) · 톱니 {sim.GearProductionPerMin(mult):N0}/분",
             };
             content = glossary.GetTooltip(GroupGlossaryKeys[g], live, TrainSkin.Active[g].Name);
             return true;
@@ -599,13 +599,13 @@ public partial class ResourceTab : Control
             _hoveredResIdx = i;
             string live = i switch
             {
-                0 => $"생산 {fuelProd:0.00}/분 · 소비 {fuelBurn:0.00}/분 · 탱크 {sim.FuelTank:0}/{sim.TankCapacity:0} (재출발 기준 {sim.RestartFuelThreshold:0})",
-                1 => $"현재 속도 ×{sim.SpeedMultiplier(engBuff):0.00} · 하중 ×{sim.LoadMultiplier:0.0} · 소비 {fuelBurn:0.00}/분",
-                2 => $"진행 {sim.DistanceProgress:0.0}/{sim.CurrentLegDistance:0.0} ({sim.LegProgressRatio * 100:0}%) · 다음 역: {sim.NextStationName}",
+                0 => $"생산 {fuelProd:N0}/분 · 소비 {fuelBurn:N0}/분 · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0} (재출발 기준 {sim.RestartFuelThreshold:N0})",
+                1 => $"현재 속도 ×{sim.SpeedMultiplier(engBuff):0.00} · 하중 ×{sim.LoadMultiplier:0.00} · 소비 {fuelBurn:N0}/분",
+                2 => $"진행 {sim.LegProgressRatio * 100:0}% · 다음 역: {sim.NextStationName}",
                 3 => sim.LastArrival is { } arr
-                    ? $"보유 {sim.Coins:N0}G · 직전 역 +{arr.TotalCoins:0}G (운임 {arr.FareEarned:0} + 연료 {arr.FuelSoldCoins:0} + 톱니 {arr.GearSoldCoins:0})"
+                    ? $"보유 {sim.Coins:N0}G · 직전 역 +{arr.TotalCoins:N0}G (운임 {arr.FareEarned:N0} + 연료 {arr.FuelSoldCoins:N0} + 톱니 {arr.GearSoldCoins:N0})"
                     : $"보유 {sim.Coins:N0}G · 첫 역 도착 정산 대기 중",
-                4 => $"보유 {sim.Gears:0}/{sim.GearStorageCapacity:0} · 현재 생산 {sim.GearProductionPerMin(workBuff):0.00}/분",
+                4 => $"보유 {sim.Gears:N0}/{sim.GearStorageCapacity:N0} · 현재 생산 {sim.GearProductionPerMin(workBuff):N0}/분",
                 5 => $"보유 {story.MemoryFragments}개 · 완료 사연 {story.CompletedStoryIds.Count}건",
                 _ => $"현재 구간 수집 {CountCollectedMaterialsForSection(session)} / {story.GetChapterForSection(sim.Section)?.Emotion?.RequiredMaterials?.Count ?? 2}종",
             };
@@ -628,7 +628,7 @@ public partial class ResourceTab : Control
                 "실시간 진단",
                 statusDesc,
                 $"하중 배율 ×{sim.LoadMultiplier:0.00} (선실 {sim.TotalCabinCount}개 · {sim.TotalVisualCarCount}칸)  |  구간 {sim.Section} 정차 {sim.SectionStops}회",
-                $"연료 수지 {(net >= 0 ? "+" : "")}{net:0.00}/분 · 현재 속도 기준 역 간격 약 {avgMin:0.0}분");
+                $"연료 수지 {(net >= 0 ? "+" : "")}{net:N0}/분 · 현재 속도 기준 역 간격 약 {avgMin:0.0}분");
             return true;
         }
 

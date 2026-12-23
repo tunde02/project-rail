@@ -365,7 +365,7 @@ public partial class Main
         menu.AddItem("다음 역 즉시 도착", (int)DevMenuId.NextStation);
         menu.AddItem("다음 사연/이벤트 정류장으로 점프", (int)DevMenuId.NextStoryStop);
         menu.AddItem("+1시간 경과", (int)DevMenuId.Plus1Hour);
-        menu.AddItem("자원 지급 (+5,000G / +500톱니)", (int)DevMenuId.GrantResources);
+        menu.AddItem("자원 지급 (+5,000,000G / +50,000톱니)", (int)DevMenuId.GrantResources);
         menu.AddItem("연료 부족 정지 유발", (int)DevMenuId.TriggerFuelStall);
         menu.AddItem("0구간 사연 4 완료 직전 점프 (28정차)", (int)DevMenuId.SectionClimaxReady);
         menu.IdPressed += OnDevMenu;
@@ -761,7 +761,7 @@ public partial class Main
                 ShowStatusToast($"[DEV] +1시간 경과 (누적 {UiStyle.FormatElapsed(Sim.ElapsedSeconds)})", now, 3.5);
                 break;
             case DevMenuId.GrantResources:
-                Sim.GrantResources(5_000, 500);
+                Sim.GrantResources(5_000_000, 50_000);
                 ShowStatusToast($"[DEV] +5,000G / +500톱니 지급 (보유 {Sim.Coins:0}G, {Sim.Gears:0}톱니)", now, 3.0);
                 break;
             case DevMenuId.TriggerFuelStall:

@@ -43,16 +43,16 @@ public class MusicBoxTests
         Assert.NotNull(lockedReason);
 
         var unlocked = CreateSession(unlockJoy: true);
-        unlocked.Simulation.GrantResources(1_000, 500);
+        unlocked.Simulation.GrantResources(1_000_000, 50_000);
         Assert.False(unlocked.TryPurchaseMusicTrack(MusicBoxCatalog.TwilightWaltzId, out var poorReason));
         Assert.NotNull(poorReason);
-        Assert.Equal(500.0, unlocked.Simulation.Gears, 3); // 톱니 무침해
+        Assert.Equal(50_000.0, unlocked.Simulation.Gears, 3); // 톱니 무침해
 
-        unlocked.Simulation.GrantResources(4_000, 0); // 총 5,000 금화
+        unlocked.Simulation.GrantResources(4_000_000, 0); // 총 5,000,000 금화
         Assert.True(unlocked.TryPurchaseMusicTrack(MusicBoxCatalog.TwilightWaltzId, out var okReason));
         Assert.Null(okReason);
-        Assert.Equal(2_000.0, unlocked.Simulation.Coins, 3);
-        Assert.Equal(500.0, unlocked.Simulation.Gears, 3); // 톱니 변동 0
+        Assert.Equal(2_000_000.0, unlocked.Simulation.Coins, 3);
+        Assert.Equal(50_000.0, unlocked.Simulation.Gears, 3); // 톱니 변동 0
         Assert.Contains(MusicBoxCatalog.TwilightWaltzId, unlocked.CompanionSettings.UnlockedTrackIds);
         Assert.Equal(MusicBoxCatalog.TwilightWaltzId, unlocked.CompanionSettings.SelectedTrackId);
 

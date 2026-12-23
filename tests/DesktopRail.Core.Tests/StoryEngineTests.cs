@@ -198,7 +198,7 @@ public class StoryEngineTests
         Assert.Equal(0, restored.Story.UnreadJournalCount);
 
         // 첫 연료 부족 정지 튜토리얼도 Forced 컷신
-        restored.Simulation.GrantResources(100_000, 100_000);
+        restored.Simulation.GrantResources(10_000_000, 10_000_000);
         for (int i = 0; i < 4; i++) Assert.True(restored.Simulation.TryUpgrade(ZoneType.Engine));
         restored.Simulation.SetFuelTank(0);
         restored.Advance(60.0, NoBuff);

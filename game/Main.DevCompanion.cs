@@ -138,7 +138,7 @@ public partial class Main
             case "weather-tuner":
                 if (_cutscene.IsActive) _cutscene.CloseWithoutComplete();
                 _preCutsceneState = null;
-                Sim.GrantResources(0, 300);
+                Sim.GrantResources(0, 30_000);
                 DesktopRail.Core.Dev.DevJumps.SetLegProgressRatio(_session, 0.1);
                 Sim.SetFuelTank(Sim.TankCapacity);
                 foreach (var k in new[] { WeatherKind.Fireflies, WeatherKind.LightRain, WeatherKind.FrostSnow, WeatherKind.SunshowerSparkle })
@@ -255,7 +255,7 @@ public partial class Main
             return id;
         }
 
-        Sim.GrantResources(0, 40);
+        Sim.GrantResources(0, 4_000);
         Accept("q_focus_watchmaker");
         Accept("q_focus_cartographer");
         Accept("q_key_stenographer");
