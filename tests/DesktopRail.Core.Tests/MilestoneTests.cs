@@ -30,19 +30,19 @@ public class MilestoneTests
         var expected = new (string Id, string Gate, string Metric, long Threshold)[]
         {
             ("focus_1", "core", "focus_sessions", 1),
-            ("focus_5", "core", "focus_sessions", 5),
-            ("focus_15", "core", "focus_sessions", 15),
-            ("focus_30", "core", "focus_sessions", 30),
-            ("keys_10k", "core", "keystrokes", 10_000),
-            ("keys_50k", "core", "keystrokes", 50_000),
-            ("keys_150k", "core", "keystrokes", 150_000),
+            ("focus_5", "core", "focus_sessions", 3),
+            ("focus_15", "core", "focus_sessions", 7),
+            ("focus_30", "core", "focus_sessions", 15),
+            ("keys_10k", "core", "keystrokes", 2_000),
+            ("keys_50k", "core", "keystrokes", 10_000),
+            ("keys_150k", "core", "keystrokes", 30_000),
             ("todo_1", "core", "todos_completed", 1),
-            ("todo_10", "core", "todos_completed", 10),
+            ("todo_10", "core", "todos_completed", 5),
             ("weather_1", "weather", "weather_tunings", 1),
             ("quest_1", "quest", "quests_completed", 1),
-            ("quest_5", "quest", "quests_completed", 5),
-            ("postcards_4", "variant", "postcards_collected", 4),
-            ("postcards_all", "variant", "postcards_collected", 9),
+            ("quest_5", "quest", "quests_completed", 3),
+            ("postcards_4", "variant", "postcards_collected", 3),
+            ("postcards_all", "variant", "postcards_collected", 6),
         };
         Assert.Equal(14, catalog.Entries.Count);
         foreach (var (id, gate, metric, threshold) in expected)
@@ -129,7 +129,7 @@ public class MilestoneTests
         var fired = new List<string>();
         s.MilestoneUnlocked += m => fired.Add(m.Id);
 
-        s.RecordDailyKeystrokes(9_999, T0);
+        s.RecordDailyKeystrokes(1_999, T0);
         Assert.Empty(fired);
         s.RecordDailyKeystrokes(1, T0);
         Assert.Equal(new[] { "keys_10k" }, fired);
@@ -157,22 +157,21 @@ public class MilestoneTests
     }
 
     [Fact]
-    public void PostcardStamps_GrantAtFourAndNineButNotBefore()
+    public void PostcardStamps_GrantAtThreeAndSixButNotBefore()
     {
         var s = NewSession(LoadReal());
         var all = PostcardCatalog.All;
-        for (int i = 0; i < 3; i++) s.DiscoverPostcard(all[i].Id);
+        for (int i = 0; i < 2; i++) s.DiscoverPostcard(all[i].Id);
         Assert.DoesNotContain("postcards_4", s.CompanionSettings.UnlockedMilestones.Keys);
 
-        s.DiscoverPostcard(all[3].Id);
+        s.DiscoverPostcard(all[2].Id);
         Assert.Contains("postcards_4", s.CompanionSettings.UnlockedMilestones.Keys);
         Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys);
 
-        for (int i = 4; i < all.Length - 1; i++) s.DiscoverPostcard(all[i].Id);
-        Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys); // 8장
-        s.DiscoverPostcard(all[^1].Id);
+        for (int i = 3; i < 5; i++) s.DiscoverPostcard(all[i].Id);
+        Assert.DoesNotContain("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys); // 5장
+        s.DiscoverPostcard(all[5].Id);
         Assert.Contains("postcards_all", s.CompanionSettings.UnlockedMilestones.Keys);
-        // weather_1은 조율 0회라 아직 받지 않는다(해금 판정은 WeatherTunerAndStallTests).
         Assert.DoesNotContain("weather_1", s.CompanionSettings.UnlockedMilestones.Keys);
     }
 
@@ -196,10 +195,10 @@ public class MilestoneTests
         Assert.Empty(fired); // 에피소드 알림 폭주 없음
         Assert.Equal(0, s.UnseenMilestoneCount);
         var got = s.CompanionSettings.UnlockedMilestones.Keys.OrderBy(x => x).ToArray();
-        Assert.Equal(new[] { "focus_1", "focus_5", "keys_10k" }, got);
+        Assert.Equal(new[] { "focus_1", "focus_5", "keys_10k", "keys_50k" }, got);
 
         // 이후 실행 중 달성은 정상 알림
-        s.RecordDailyKeystrokes(40_000, T0);
-        Assert.Equal(new[] { "keys_50k" }, fired);
+        s.RecordDailyKeystrokes(20_000, T0);
+        Assert.Equal(new[] { "keys_150k" }, fired);
     }
 }

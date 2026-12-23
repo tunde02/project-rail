@@ -619,7 +619,7 @@ public partial class Main
 
     private void UpdateHoverTooltip(float dt, Vector2 localMouse, bool cursorInWindow, double now)
     {
-        if (!cursorInWindow || _clickThrough || _state is DockState.Collapsed or DockState.Medium || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
+        if (!cursorInWindow || _clickThrough || IsRoomDetailOpen || _state is DockState.Collapsed or DockState.Medium || _cutscene.IsActive || _interior.IsDragging || (_soundPanel?.IsDragging ?? false))
         {
             _resourceTab?.ClearHoverHighlight();
             _tooltip.Hide();

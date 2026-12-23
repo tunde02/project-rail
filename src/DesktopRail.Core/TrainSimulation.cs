@@ -531,7 +531,12 @@ public sealed partial class TrainSimulation : IStoryHost
             return TryAddCabin(zone);
 
         if (!_queuedCabinZones.Remove(zone))
+        {
+            var (coinCost, gearCost) = EconomyRules.AddCabinCost(zone, zs.Cabins);
+            if (Coins + 1e-9 < coinCost || Gears + 1e-9 < gearCost)
+                return false;
             _queuedCabinZones.Add(zone);
+        }
         StateMutated?.Invoke();
         return true;
     }

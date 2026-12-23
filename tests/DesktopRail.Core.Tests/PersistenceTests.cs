@@ -417,7 +417,7 @@ public sealed class PersistenceTests
     {
         var session = GameSession.CreateNew(Array.Empty<StoryChapterData>());
         var sim = session.Simulation;
-        sim.GrantResources(100, sim.GearStorageCapacity);
+        sim.GrantResources(100_000, sim.GearStorageCapacity);
         sim.ToggleCabinQueue(ZoneType.Workshop);
         sim.Tick(483.0, NoBuff); // 첫 역 도착(초과 톱니 자동 판매 → LastArrival.GearSoldCoins > 0)
         sim.GrantResources(0, sim.GearStorageCapacity); // 창고를 다시 채운 뒤 초과 톱니 발생 유도

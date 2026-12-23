@@ -356,7 +356,16 @@ public partial class CodexTab : Control
         for (int slot = 0; slot < pageSize; slot++)
         {
             int idx = start + slot;
-            if (idx >= filtered.Count) break;
+            if (idx >= filtered.Count)
+            {
+                _cardGrid.AddChild(new Control
+                {
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    SizeFlagsVertical = SizeFlags.ExpandFill,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                });
+                continue;
+            }
             var entry = filtered[idx];
             bool unlocked = codex.IsUnlocked(entry, story);
             bool unread = unlocked && codex.IsUnread(entry.Id, story);
@@ -459,7 +468,16 @@ public partial class CodexTab : Control
         for (int slot = 0; slot < pageSize; slot++)
         {
             int idx = start + slot;
-            if (idx >= all.Length) break;
+            if (idx >= all.Length)
+            {
+                _cardGrid.AddChild(new Control
+                {
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    SizeFlagsVertical = SizeFlags.ExpandFill,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                });
+                continue;
+            }
             var pc = all[idx];
             bool unlocked = discovered.Contains(pc.Id);
 

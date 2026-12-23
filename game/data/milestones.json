@@ -59,9 +59,9 @@
       "id": "focus_5",
       "featureGate": "core",
       "title": "익숙한 보폭",
-      "description": "집중 주행 5회 완료",
+      "description": "집중 주행 3회 완료",
       "metric": "focus_sessions",
-      "threshold": 5,
+      "threshold": 3,
       "episode": [
         {
           "speaker": "girl",
@@ -112,9 +112,9 @@
       "id": "focus_15",
       "featureGate": "core",
       "title": "꾸준한 선로",
-      "description": "집중 주행 15회 완료",
+      "description": "집중 주행 7회 완료",
       "metric": "focus_sessions",
-      "threshold": 15,
+      "threshold": 7,
       "episode": [
         {
           "speaker": "girl",
@@ -165,9 +165,9 @@
       "id": "focus_30",
       "featureGate": "core",
       "title": "오랜 동행의 박자",
-      "description": "집중 주행 30회 완료",
+      "description": "집중 주행 15회 완료",
       "metric": "focus_sessions",
-      "threshold": 30,
+      "threshold": 15,
       "episode": [
         {
           "speaker": "girl",
@@ -227,10 +227,10 @@
     {
       "id": "keys_10k",
       "featureGate": "core",
-      "title": "만 번의 두드림",
-      "description": "누적 타자 10,000타",
+      "title": "이천 타의 첫걸음",
+      "description": "누적 타자 2,000타",
       "metric": "keystrokes",
-      "threshold": 10000,
+      "threshold": 2000,
       "episode": [
         {
           "speaker": "girl",
@@ -280,10 +280,10 @@
     {
       "id": "keys_50k",
       "featureGate": "core",
-      "title": "오만 타의 궤적",
-      "description": "누적 타자 50,000타",
+      "title": "만 타의 궤적",
+      "description": "누적 타자 10,000타",
       "metric": "keystrokes",
-      "threshold": 50000,
+      "threshold": 10000,
       "episode": [
         {
           "speaker": "girl",
@@ -333,10 +333,10 @@
     {
       "id": "keys_150k",
       "featureGate": "core",
-      "title": "십오만 타의 서사",
-      "description": "누적 타자 150,000타",
+      "title": "삼만 타의 서사",
+      "description": "누적 타자 30,000타",
       "metric": "keystrokes",
-      "threshold": 150000,
+      "threshold": 30000,
       "episode": [
         {
           "speaker": "girl",
@@ -449,10 +449,10 @@
     {
       "id": "todo_10",
       "featureGate": "core",
-      "title": "열 번의 매듭",
-      "description": "메모 10개 완료",
+      "title": "다섯 번의 매듭",
+      "description": "메모 5개 완료",
       "metric": "todos_completed",
-      "threshold": 10,
+      "threshold": 5,
       "episode": [
         {
           "speaker": "girl",
@@ -570,9 +570,9 @@
       "id": "quest_5",
       "featureGate": "quest",
       "title": "믿음직한 열차",
-      "description": "단편 승객 의뢰 5건 완료",
+      "description": "단편 승객 의뢰 3건 완료",
       "metric": "quests_completed",
-      "threshold": 5,
+      "threshold": 3,
       "episode": [
         {
           "speaker": "girl",
@@ -605,10 +605,10 @@
     {
       "id": "postcards_4",
       "featureGate": "variant",
-      "title": "네 장의 풍경",
-      "description": "풍경 엽서 4종 수집",
+      "title": "세 장의 풍경",
+      "description": "풍경 엽서 3종 수집",
       "metric": "postcards_collected",
-      "threshold": 4,
+      "threshold": 3,
       "episode": [
         {
           "speaker": "girl",
@@ -636,10 +636,10 @@
     {
       "id": "postcards_all",
       "featureGate": "variant",
-      "title": "아홉 빛깔 하늘",
-      "description": "풍경 엽서 9종 전부 수집",
+      "title": "여섯 빛깔 하늘",
+      "description": "풍경 엽서 6종 수집",
       "metric": "postcards_collected",
-      "threshold": 9,
+      "threshold": 6,
       "episode": [
         {
           "speaker": "girl",

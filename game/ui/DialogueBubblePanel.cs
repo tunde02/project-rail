@@ -299,9 +299,10 @@ public partial class DialogueBubblePanel : Control
         }
         else if (hudRect.Size.X > 1f)
         {
-            // 일반 뷰: 좌측 컴팩트 HUD([대화] 버튼) 바로 오른쪽에 배치해 시선 이동 최소화
+            // 일반 뷰: CompactHud 바로 오른쪽에 배치하고 상하 높이를 CompactHud와 정확히 맞춘다.
+            bubbleH = Mathf.Clamp(MathF.Max(hudRect.Size.Y, minNeededH), hudRect.Size.Y, maxPanelH);
             bx = Mathf.Clamp(hudRect.End.X + 10f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
-            by = Mathf.Clamp(winSize.Y - bubbleH - 12f * scale, 8f * scale, winSize.Y - bubbleH - 8f * scale);
+            by = Mathf.Clamp(hudRect.Position.Y, 4f * scale, MathF.Max(4f * scale, winSize.Y - bubbleH - 4f * scale));
         }
         else
         {

@@ -233,15 +233,12 @@ public partial class InteriorPanel : Control
         var upPrev = interior.GetCachedUpgradePreview(sim, sel);
         string upText;
         if (upPrev.IsAtMaxLevel)
-            upText = $"구간 최대 레벨 (Lv.{upPrev.MaxLevel}/{upPrev.MaxLevel})\n다음 감정 해금 시 상한 확장";
+            upText = $"구간 최대 레벨 (Lv.{upPrev.MaxLevel}/{upPrev.MaxLevel})";
         else
         {
             string star = upPrev.IsMilestoneLevel ? " ★" : "";
             string cost = upPrev.GearCost > 0 ? $"{upPrev.CoinCost:N0}G, {upPrev.GearCost:N0}톱니" : $"{upPrev.CoinCost:N0}G";
-            string sub = upPrev.IsMilestoneLevel
-                ? $"{MetricFormatter.FormatCompactChange(upPrev.Primary)} · ★×{EconomyRules.MilestoneMultiplier:0.#}"
-                : MetricFormatter.FormatCompactChange(upPrev.Primary);
-            upText = $"효율 Lv.{upPrev.CurrentLevel}→{upPrev.NextLevel}{star} ({cost})\n{sub}";
+            upText = $"효율 Lv.{upPrev.CurrentLevel}→{upPrev.NextLevel}{star}\n{cost}";
         }
         StyleActionBtn(_upgradeBtn, upText, upPrev.CanAfford);
 
@@ -257,28 +254,26 @@ public partial class InteriorPanel : Control
                 bool addEnabled;
                 if (addPrev.IsAtMaxCabins)
                 {
-                    addText = $"선실 상한 ({addPrev.MaxCabins}개)\n다음 감정 해금 시 증설 상한 확장";
+                    addText = $"선실 상한 ({addPrev.MaxCabins}개)";
                     addEnabled = false;
                 }
                 else if (!addPrev.IsDocked)
                 {
                     bool queued = sim.IsCabinQueued(sel);
                     addText = queued
-                        ? $"★ 증설 예약됨 ✓ ({addPrev.CurrentCabins}→{addPrev.NextCabins})\n다음 역 도착 시 자동 증설 (클릭: 취소)"
-                        : $"증설 예약 {addPrev.CurrentCabins}→{addPrev.NextCabins} ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n다음 역 자동 증설 · {MetricFormatter.FormatExpectedDeltaOnly(addPrev.Primary)}";
-                    addEnabled = true;
+                        ? $"★ 증설 예약됨 ✓ ({addPrev.CurrentCabins}→{addPrev.NextCabins})\n다음 역 도착 시 자동 증설"
+                        : $"증설 예약 {addPrev.CurrentCabins}→{addPrev.NextCabins}\n{addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니";
+                    addEnabled = queued || addPrev.HasEnoughResources;
                 }
                 else if (sim.IsCabinQueued(sel) && !addPrev.CanAfford)
                 {
-                    addText = $"★ 증설 예약 보류 ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n자원 부족 · 클릭하면 예약을 취소합니다";
+                    addText = $"★ 증설 예약 보류\n{addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니";
                     addEnabled = true;
                 }
                 else
                 {
                     string vBonus = addPrev.NextVisualCars > addPrev.CurrentVisualCars ? " ★칸+1" : "";
-                    string loadText = TryFindSecondary(addPrev.SecondaryEffects, MetricId.LoadMultiplier, out var ls)
-                        ? $" · 하중 ×{ls.Before:0.00}→×{ls.After:0.00}" : "";
-                    addText = $"선실 증설 {addPrev.CurrentCabins}→{addPrev.NextCabins}{vBonus} ({addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니)\n{MetricFormatter.FormatCompactChange(addPrev.Primary)}{loadText}";
+                    addText = $"선실 증설 {addPrev.CurrentCabins}→{addPrev.NextCabins}{vBonus}\n{addPrev.CoinCost:N0}G, {addPrev.GearCost:N0}톱니";
                     addEnabled = addPrev.CanAfford;
                 }
                 StyleActionBtn(_addCabinBtn, addText, addEnabled);

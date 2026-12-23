@@ -329,6 +329,14 @@ public class TrainSimulationTests
     }
 
     [Fact]
+    public void CabinQueue_RejectsWhenInsufficientResources()
+    {
+        var sim = new TrainSimulation();
+        Assert.False(sim.ToggleCabinQueue(ZoneType.Workshop));
+        Assert.False(sim.IsCabinQueued(ZoneType.Workshop));
+    }
+
+    [Fact]
     public void CabinQueue_DeterministicOrder_AndCancelWhileDockedWhenInsufficientResources()
     {
         var sim = new TrainSimulation();

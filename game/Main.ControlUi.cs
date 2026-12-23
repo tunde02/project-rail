@@ -365,11 +365,7 @@ public partial class Main
 
     private void OnCompactExteriorPressed()
     {
-        if (_cutscene.IsForcedActive) return;
-        if (_view == ActiveView.ExteriorView)
-            SwitchToNormalBar();
-        else
-            SwitchToExteriorView(expanded: true, hideHud: true);
+        ToggleTodoPanel();
     }
 
     private void OnDialogueBadgePressed()

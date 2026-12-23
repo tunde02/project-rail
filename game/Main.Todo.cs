@@ -345,9 +345,8 @@ public partial class Main
         bool bubbleShown = _bubblePanel is { Visible: true };
         bool anyDockedPopupOpen = _state is DockState.Docked or DockState.Expanded &&
             (_todoPanel.IsOpen || (_questPanel?.IsOpen ?? false) || (_soundPanel?.IsOpen ?? false));
-        // 일반 뷰에서는 CompactHud 바로 오른쪽 상단에 [메모] 버튼 배치(좌측 시선 통일).
-        // 확대 외부 뷰에서는 좌측 상단 HudOverlays.ExteriorMemoButton을 사용하므로 자체 버튼은 숨긴다.
-        bool showOpenButton = !panelExpanded && _hudRect.Size.X > 1f && !bubbleShown && !anyDockedPopupOpen;
+        // 일반 뷰는 CompactHud 안의 [메모] 버튼, 확대 외부 뷰는 HudOverlays 좌측 상단 [메모] 버튼을 사용하므로 별도 여는 버튼은 숨긴다.
+        bool showOpenButton = false;
         float openAnchorX = _hudRect.Size.X > 1f ? _hudRect.End.X + Px(8) : Px(12);
         float openY = _hudRect.Size.X > 1f ? _hudRect.Position.Y : Px(10);
 

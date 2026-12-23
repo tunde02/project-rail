@@ -128,7 +128,7 @@ public partial class CompactHud : Control
         }
         if (_exteriorButton is not null)
         {
-            _exteriorButton.Visible = false;
+            _exteriorButton.Visible = true;
             _exteriorButton.FocusMode = FocusModeEnum.None;
             _exteriorButton.Pressed += OnExteriorPressed;
             _exteriorButton.GuiInput += OnPassthroughGuiInput;
@@ -250,10 +250,10 @@ public partial class CompactHud : Control
         };
         if (_handleButton is not null)
         {
-            float handleH = Mathf.Round(22f * scale);
-            float handleW = Mathf.Round(42f * scale);
+            float handleH = Mathf.Round(20f * scale);
+            float handleW = Mathf.Round(62f * scale);
             _handleButton.CustomMinimumSize = new Vector2(handleW, handleH);
-            _handleButton.AddThemeFontSizeOverride("font_size", UiStyle.FontPx(9.5f, scale, 8));
+            _handleButton.AddThemeFontSizeOverride("font_size", fs);
             _handleButton.AddThemeColorOverride("font_color", new Color(0.10f, 0.09f, 0.14f));
             _handleButton.AddThemeColorOverride("font_hover_color", new Color(0.06f, 0.05f, 0.09f));
             _handleButton.AddThemeStyleboxOverride("normal", _handleStyle);
@@ -375,7 +375,7 @@ public partial class CompactHud : Control
         if (_talkButton is not null)
             _talkButton.Disabled = !canTalk;
         ApplyButtonVisual(_stayButton, stayLabel, stayHighlighted, ref _lastStayHighlighted);
-        ApplyButtonVisual(_exteriorButton, isExteriorView ? "일반뷰" : "외부뷰", isExteriorView, ref _lastExteriorHighlighted);
+        ApplyButtonVisual(_exteriorButton, "메모", false, ref _lastExteriorHighlighted);
 
         _spectrumCanvas?.QueueRedraw();
     }
