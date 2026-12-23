@@ -486,14 +486,14 @@ public sealed partial class ExteriorView
             float padY = 6f * scale;
             float signW = MathF.Max(destRect.Size.X * 0.36f, textSz.X + padX * 2f);
             float signH = MathF.Max(26f * scale, textSz.Y + padY * 2f);
-            float signX = destRect.Position.X + (destRect.Size.X - signW) * 0.5f;
-            float signY = destRect.Position.Y - (signH - 22f * scale) * 0.5f - 1f * scale;
-            var signRect = new Rect2(Mathf.Floor(signX), Mathf.Floor(signY), Mathf.Ceil(signW), Mathf.Ceil(signH));
+            float signOffsetX = Mathf.Floor((destRect.Size.X - signW) * 0.5f);
+            float signOffsetY = Mathf.Floor(-(signH - 22f * scale) * 0.5f - 1f * scale);
+            var signRect = new Rect2(destRect.Position.X + signOffsetX, destRect.Position.Y + signOffsetY, Mathf.Ceil(signW), Mathf.Ceil(signH));
             canvas.DrawRect(signRect, new Color(0.11f, 0.09f, 0.16f, 0.98f));
             canvas.DrawRect(signRect, new Color(0.80f, 0.62f, 0.32f, 0.96f), filled: false, width: Mathf.Max(1f, 1.5f * scale));
-            float textX = signRect.Position.X + (signRect.Size.X - textSz.X) * 0.5f;
-            float baselineY = signRect.Position.Y + (signRect.Size.Y + font.GetAscent(signFs) - font.GetDescent(signFs)) * 0.5f;
-            canvas.DrawString(font, new Vector2(Mathf.Round(textX), Mathf.Round(baselineY)), name,
+            float textOffsetX = Mathf.Floor((signRect.Size.X - textSz.X) * 0.5f);
+            float textOffsetY = Mathf.Floor((signRect.Size.Y + font.GetAscent(signFs) - font.GetDescent(signFs)) * 0.5f);
+            canvas.DrawString(font, new Vector2(signRect.Position.X + textOffsetX, signRect.Position.Y + textOffsetY), name,
                 HorizontalAlignment.Left, -1, signFs, new Color(0.98f, 0.93f, 0.80f));
             return;
         }
@@ -526,12 +526,14 @@ public sealed partial class ExteriorView
         Vector2 fbTextSz = fbFont.GetStringSize(name, HorizontalAlignment.Left, -1, fbFs);
         float fbW = MathF.Max(sw * 0.56f, fbTextSz.X + 32f * scale);
         float fbH = MathF.Max(26f * scale, fbTextSz.Y + 12f * scale);
-        var sign = new Rect2(Mathf.Floor(stationX + (sw - fbW) * 0.5f), Mathf.Floor(topY - fbH), Mathf.Ceil(fbW), Mathf.Ceil(fbH));
+        float fbBaseX = Mathf.Floor(stationX);
+        float fbBaseTopY = Mathf.Floor(topY);
+        var sign = new Rect2(fbBaseX + Mathf.Floor((sw - fbW) * 0.5f), fbBaseTopY - Mathf.Ceil(fbH), Mathf.Ceil(fbW), Mathf.Ceil(fbH));
         canvas.DrawRect(sign, new Color(0.14f, 0.12f, 0.18f, 0.98f));
         canvas.DrawRect(sign, brass, filled: false, width: Mathf.Max(1f, 1.5f * scale));
-        float fbTextX = sign.Position.X + (sign.Size.X - fbTextSz.X) * 0.5f;
-        float fbBaseY = sign.Position.Y + (sign.Size.Y + fbFont.GetAscent(fbFs) - fbFont.GetDescent(fbFs)) * 0.5f;
-        canvas.DrawString(fbFont, new Vector2(Mathf.Round(fbTextX), Mathf.Round(fbBaseY)), name,
+        float fbTextOffsetX = Mathf.Floor((sign.Size.X - fbTextSz.X) * 0.5f);
+        float fbTextOffsetY = Mathf.Floor((sign.Size.Y + fbFont.GetAscent(fbFs) - fbFont.GetDescent(fbFs)) * 0.5f);
+        canvas.DrawString(fbFont, new Vector2(sign.Position.X + fbTextOffsetX, sign.Position.Y + fbTextOffsetY), name,
             HorizontalAlignment.Left, -1, fbFs, new Color(0.96f, 0.90f, 0.76f));
     }
 
