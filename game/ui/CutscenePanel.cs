@@ -12,10 +12,29 @@ public partial class CutscenePanel : Control
     public event Action? BackdropClicked;
     public event Action? MiddleClickRequested;
 
+    private sealed partial class StageDrawHost : Control
+    {
+        private readonly Action<CanvasItem> _onDraw;
+        public StageDrawHost(Action<CanvasItem> onDraw)
+        {
+            _onDraw = onDraw;
+            Name = "StageCanvas";
+            FocusMode = FocusModeEnum.None;
+            MouseFilter = MouseFilterEnum.Ignore;
+            TextureFilter = TextureFilterEnum.Nearest;
+        }
+        public override void _Draw() => _onDraw(this);
+    }
+
     private ColorRect? _backdrop;
     private ColorRect? _dimRect;
+    private StageDrawHost? _stageCanvas;
     private Control? _stageLeftBlocker;
     private Control? _stageRightBlocker;
+    private CutsceneOverlay? _stageCutscene;
+    private Vector2 _stageOverlaySize;
+    private float _stageScale = 1f;
+    private BiomeTheme? _stageTheme;
     private PanelContainer? _cardPanel;
     private VBoxContainer? _rootVBox;
     private PanelContainer? _headerBar;
@@ -51,6 +70,11 @@ public partial class CutscenePanel : Control
         _dimRect = GetNodeOrNull<ColorRect>("DimRect");
         _stageLeftBlocker = GetNodeOrNull<Control>("StageLeftBlocker");
         _stageRightBlocker = GetNodeOrNull<Control>("StageRightBlocker");
+        _stageCanvas = new StageDrawHost(OnStageCanvasDraw);
+        AddChild(_stageCanvas);
+        if (_dimRect is not null)
+            MoveChild(_stageCanvas, _dimRect.GetIndex() + 1);
+        _stageCanvas.Visible = false;
         _cardPanel = GetNodeOrNull<PanelContainer>("CardPanel");
         _rootVBox = GetNodeOrNull<VBoxContainer>("CardPanel/RootVBox");
         _headerBar = GetNodeOrNull<PanelContainer>("CardPanel/RootVBox/HeaderBar");
@@ -285,11 +309,13 @@ public partial class CutscenePanel : Control
         StyleBtn(_nextBtn, nextBox, nextHoverBox, new Color(1f, 0.95f, 0.80f), 94f);
     }
 
-    public void UpdateState(CutsceneOverlay cutscene, Vector2 overlayPos, Vector2 overlaySize, float visibleWorldHeight, float scale)
+    public void UpdateState(CutsceneOverlay cutscene, Vector2 overlayPos, Vector2 overlaySize, float visibleWorldHeight, float scale, BiomeTheme? theme = null)
     {
         if (!cutscene.IsActive || cutscene.Current is null || cutscene.PanelRect.Size.X <= 1f)
         {
             Visible = false;
+            _stageCutscene = null;
+            if (_stageCanvas is not null) _stageCanvas.Visible = false;
             return;
         }
 
@@ -320,8 +346,23 @@ public partial class CutscenePanel : Control
             _cardPanel.Size = panelRect.Size;
         }
 
-             bool hasStage = cutscene.Stage.Applies(cur)
+        bool appliesStage = cutscene.Stage.Applies(cur);
+        bool hasStage = appliesStage
             && CelebrationStage.TryGetStageRects(panelRect, scale, out var leftStage, out var rightStage);
+        _stageCutscene = appliesStage ? cutscene : null;
+        _stageOverlaySize = overlaySize;
+        _stageScale = scale;
+        _stageTheme = theme;
+        if (_stageCanvas is not null)
+        {
+            _stageCanvas.Visible = appliesStage;
+            if (appliesStage)
+            {
+                _stageCanvas.Position = Vector2.Zero;
+                _stageCanvas.Size = overlaySize;
+                _stageCanvas.QueueRedraw();
+            }
+        }
         if (_stageLeftBlocker is not null && _stageRightBlocker is not null)
         {
             _stageLeftBlocker.Visible = hasStage;
@@ -440,6 +481,12 @@ public partial class CutscenePanel : Control
             AcceptEvent();
             MiddleClickRequested?.Invoke();
         }
+    }
+
+    private void OnStageCanvasDraw(CanvasItem canvas)
+    {
+        if (_stageCutscene is null || !_stageCutscene.IsActive) return;
+        _stageCutscene.DrawStage(canvas, _stageOverlaySize, new Rect2(), _stageScale, _stageTheme);
     }
 
     private void OnNextPressed() { AudioController.TryPlaySfx("page_turn"); AdvanceRequested?.Invoke(); }

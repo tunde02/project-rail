@@ -303,10 +303,10 @@ public partial class Main
             }
         }
 
-             if (_cutscenePanel is not null)
+        if (_cutscenePanel is not null)
         {
             if (_cutscene.IsActive && isStandardOrCutscene)
-                _cutscenePanel.UpdateState(_cutscene, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale);
+                _cutscenePanel.UpdateState(_cutscene, popupOverlayPos, popupOverlaySize, visibleWorldH, _scale, SectionPresentation.ThemeFor(Story, Sim.Section));
             else
                 _cutscenePanel.Visible = false;
         }

@@ -165,15 +165,6 @@ public partial class Main
             weatherIntensity: _weatherDirector.Intensity,
             rareSighting: _rareSightingDirector.Active,
             rareSightingProgress: _rareSightingDirector.Progress);
-
-             if (_cutscene.IsActive)
-        {
-            if (IsFixedCanvasActive)
-                canvas.DrawSetTransform(new Vector2(0, revealH - _winSize.Y));
-            _cutscene.DrawStage(canvas, winVec, _hudRect, _scale, theme);
-            if (IsFixedCanvasActive)
-                canvas.DrawSetTransform(Vector2.Zero);
-        }
     }
 
     private void DrawMediumView(CanvasItem canvas, Color brass, double now)
