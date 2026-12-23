@@ -151,11 +151,12 @@ def section_stops_needed(story_count, story_len):
     return (story_count * STORY_CYCLE - 1) * story_len
 
 # ---- 생산 (GDD 4.4.5, 정수 스케일: 연료 ×100 · 톱니 ×100 · 금화 ×1000) ----
-FUEL_PER_MIN = 100  # 1레벨 연료실 = 1레벨 기관실의 빈 열차 소비량
-FUEL_STEP = 0.15  # 연료실 배율 = 1 + 0.15(L-1)
-LOAD_PER_CABIN = 0.04  # 기본 3선실(연료·여관·공방 각 1) 초과 선실당 연료 소비 +4% (임시값, ④에서 확정)
+FUEL_PER_MIN = 100
+FUEL_PROD_PER_MIN = 70
+FUEL_STEP = 0.20
+LOAD_PER_CABIN = 0.04
 FUEL_PRICE = 5
-TANK_HOURS = 2  # 동반자 v2 단위 ②: 탱크는 1레벨 소비 2시간분(이전 8시간). 조율기 연료 80% 비용이 중후반 주 소모원이 되게 한다
+TANK_HOURS = 0.5
 ENGINE_STEP = 0.05  # 기관실 속도 배율 = 1 + 0.05(L-1)
 SEATS = 4
 OCCUPANCY = 0.75
@@ -372,7 +373,7 @@ class Train:
         return f(self.level[z]) * self.cabins[z] * self.crew_mult(z)
 
     def fuel_prod(self, buff=True):
-        return FUEL_PER_MIN * self.zone_sum("fuel", fuel_mult) * (self.b["fuel"] if buff else 1)
+        return FUEL_PROD_PER_MIN * self.zone_sum("fuel", fuel_mult) * (self.b["fuel"] if buff else 1)
 
     def speed(self, level=None):
         l = level or self.level["engine"]

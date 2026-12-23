@@ -67,22 +67,40 @@ public static class EconomyRules
     public const int FirstCrewSectionStop = 3;
     public static readonly ZoneType[] DefaultCrewZoneOrder = { ZoneType.Engine, ZoneType.Inn, ZoneType.Workshop, ZoneType.Fuel };
 
-    public const double OfflineProductionRate = 0.5;           public const double OfflineMaxHours = 12.0;
+    public const double OfflineProductionRate = 0.5;
+    public const double OfflineMaxHours = 12.0;
     public const double OfflineMaxSeconds = OfflineMaxHours * 3600.0;
-    public const double OfflineReportMinSeconds = 300.0;       public const double LockGraceSeconds = 3600.0;             public const double AlertCooldownSeconds = 300.0;      
-     public const double FuelPerMin = 100.0;          public const double FuelStep = 0.15;             public const double LoadPerExtraCabin = 0.04;    public const double FuelSellPrice = 5.0;         public const double FuelBuyBasePrice = 20.0;     public const double GearSellBasePrice = 20.0;    public const double TankHours = 2.0;             public const double RestartMinutes = 10.0;           public const double MinStallSeconds = 180.0;
+    public const double OfflineReportMinSeconds = 300.0;
+    public const double LockGraceSeconds = 3600.0;
+    public const double AlertCooldownSeconds = 300.0;
 
-    public const double EngineStep = 0.05;       
+    public const double FuelPerMin = 100.0;
+    public const double FuelProdPerMin = 70.0;
+    public const double FuelStep = 0.20;
+    public const double LoadPerExtraCabin = 0.04;
+    public const double FuelSellPrice = 5.0;
+    public const double FuelBuyBasePrice = 20.0;
+    public const double GearSellBasePrice = 20.0;
+    public const double TankHours = 0.5;
+    public const double RestartMinutes = 10.0;
+    public const double MinStallSeconds = 180.0;
+
+    public const double EngineStep = 0.05;
     public const double BaseSeats = 4.0;
     public const double BaseOccupancy = 0.75;
-    public const double UnitFare = 2_800.0;          public const double StopBonusBase = 2_500.0; 
-    public const double GearsPerMin = 28.0;          public const double StoreHours = 3.0;        
+    public const double UnitFare = 2_800.0;
+    public const double StopBonusBase = 2_500.0;
+    public const double GearsPerMin = 28.0;
+    public const double StoreHours = 3.0;
     public const double StoryCrewBonus = 0.2;
     public const double GeneralCrewBonus = 0.05;
 
     public const double UpgradeGrowth = 1.22;
     public const double EngineUpgradeGrowth = 1.42;
-    public const double CabinGrowth = 1.32;          public const double CabinBaseGear = 2_400.0;     public const int CabinsPerVisualCar = 5;         public const int MaxExtraVisualCars = 3;
+    public const double CabinGrowth = 1.32;
+    public const double CabinBaseGear = 2_400.0;
+    public const int CabinsPerVisualCar = 5;
+    public const int MaxExtraVisualCars = 3;
 
     public static readonly double[] StationPriceMultipliers = { 1.0, 0.8, 1.2, 0.9, 1.3, 1.1 };
 

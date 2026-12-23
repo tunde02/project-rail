@@ -133,11 +133,11 @@
         "coinsMinutes": 0.0,
         "fixedCoins": 0.0,
         "fuelRatio": 0.0,
-        "gears": 700.0
+        "gears": 200.0
       },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "약초가 시들지 않겠어요. 고마운 마음을 담아 톱니 700개를 드립니다."
+      "completionNote": "약초가 시들지 않겠어요. 고마운 마음을 담아 톱니 200개를 드립니다."
     },
     {
       "id": "q_deliver_fuel_coins",
@@ -145,7 +145,7 @@
       "title": "난방용 석탄 급매입",
       "passengerName": "상인 빅토르",
       "portraitKey": null,
-      "description": "난방용 석탄이 급하오. 연료 35%를 나눠 주면 시세보다 덜 쳐 주지만 18,000금화를 드리지.",
+      "description": "난방용 석탄이 급하오. 연료 35%를 나눠 주면 시세보다 덜 쳐 주지만 4,500금화를 드리지.",
       "target": 1,
       "maxDurationMinutes": 25,
       "minSection": 0,
@@ -154,13 +154,13 @@
       "deliverAmount": 0.35,
       "reward": {
         "coinsMinutes": 0.0,
-        "fixedCoins": 18000.0,
+        "fixedCoins": 4500.0,
         "fuelRatio": 0.0,
         "gears": 0.0
       },
       "storyLines": null,
       "storyChoices": null,
-      "completionNote": "화력이 좋겠군. 약속한 18,000금화, 깔끔하게 치렀소."
+      "completionNote": "화력이 좋겠군. 약속한 4,500금화, 깔끔하게 치렀소."
     },
     {
       "id": "q_story_old_ticket",

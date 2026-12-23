@@ -34,8 +34,8 @@ internal static class TrainPreviewCalculator
             case ZoneType.Fuel:
                 primary = new MetricDelta(
                     MetricId.FuelProductionPerMin,
-                    EconomyRules.FuelPerMin * curSum * zoneBuff,
-                    EconomyRules.FuelPerMin * nextSum * zoneBuff);
+                    EconomyRules.FuelProdPerMin * curSum * zoneBuff,
+                    EconomyRules.FuelProdPerMin * nextSum * zoneBuff);
                 secondary = new[]
                 {
                     new MetricDelta(MetricId.ZoneProductionMultiplier, curSum, nextSum),
@@ -173,8 +173,8 @@ internal static class TrainPreviewCalculator
         {
             ZoneType.Fuel => new MetricDelta(
                 MetricId.FuelProductionPerMin,
-                EconomyRules.FuelPerMin * curSum * zoneBuff,
-                EconomyRules.FuelPerMin * nextSum * zoneBuff),
+                EconomyRules.FuelProdPerMin * curSum * zoneBuff,
+                EconomyRules.FuelProdPerMin * nextSum * zoneBuff),
             ZoneType.Inn => new MetricDelta(
                 MetricId.FarePerStop,
                 fareUnit * curSum * zoneBuff,

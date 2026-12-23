@@ -142,12 +142,12 @@ public sealed class UpgradePreviewTests
         var basePreview = sim.GetUpgradePreview(ZoneType.Fuel, zoneBuff: 1.0);
         var buffedPreview = sim.GetUpgradePreview(ZoneType.Fuel, zoneBuff: 1.3);
 
-        double crewMult = 1.0 + EconomyRules.StoryCrewBonus; // 1.2
-        Assert.Equal(EconomyRules.FuelPerMin * crewMult, basePreview.Primary.Before, precision: 9);
-        Assert.Equal(EconomyRules.FuelPerMin * 1.15 * crewMult, basePreview.Primary.After, precision: 9);
+        double crewMult = 1.0 + EconomyRules.StoryCrewBonus;
+        Assert.Equal(EconomyRules.FuelProdPerMin * crewMult, basePreview.Primary.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelProdPerMin * (1.0 + EconomyRules.FuelStep) * crewMult, basePreview.Primary.After, precision: 9);
 
-        Assert.Equal(EconomyRules.FuelPerMin * crewMult * 1.3, buffedPreview.Primary.Before, precision: 9);
-        Assert.Equal(EconomyRules.FuelPerMin * 1.15 * crewMult * 1.3, buffedPreview.Primary.After, precision: 9);
+        Assert.Equal(EconomyRules.FuelProdPerMin * crewMult * 1.3, buffedPreview.Primary.Before, precision: 9);
+        Assert.Equal(EconomyRules.FuelProdPerMin * (1.0 + EconomyRules.FuelStep) * crewMult * 1.3, buffedPreview.Primary.After, precision: 9);
 
         Assert.True(sim.TryUpgrade(ZoneType.Fuel));
         Assert.Equal(sim.FuelProductionPerMin(1.0), basePreview.Primary.After, precision: 9);

@@ -130,7 +130,7 @@ public class PassengerQuestTests
         var delivers = catalog.Entries.Where(q => q.Kind == QuestKind.DeliverResource).ToList();
         Assert.NotEmpty(delivers);
         double tankLv1 = EconomyRules.FuelPerMin * 60.0 * EconomyRules.TankHours;
-        Assert.Equal(12_000.0, tankLv1, 6);
+        Assert.Equal(3_000.0, tankLv1, 6);
         foreach (var q in delivers)
         {
             Assert.Equal(0.0, q.Reward.CoinsMinutes);
@@ -195,8 +195,8 @@ public class PassengerQuestTests
         AssertRejected(ValidDeliver.Replace("\"gears\": 0 }", "\"gears\": 1 }").Replace("\"fixedCoins\": 28", "\"fixedCoins\": 1"));
         AssertRejected(ValidDeliver.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 320")); // 20 × 20 × 0.8 = 320
         string fuel = ValidDeliver.Replace("\"deliverResource\": \"gears\", \"deliverAmount\": 20", "\"deliverResource\": \"fuel\", \"deliverAmount\": 0.3");
-        PassengerQuestCatalog.LoadFromJson(Wrap(fuel.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 17999"))); // 0.3 × 12,000 × 5 = 18,000
-        AssertRejected(fuel.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 18000"));
+        PassengerQuestCatalog.LoadFromJson(Wrap(fuel.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 4499"))); // 0.3 × 3,000 × 5 = 4,500
+        AssertRejected(fuel.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 4500"));
         AssertRejected(fuel.Replace("\"fixedCoins\": 28", "\"fixedCoins\": 1").Replace("\"fuelRatio\": 0,", "\"fuelRatio\": 0.05,"));
         AssertRejected(fuel.Replace("\"deliverAmount\": 0.3", "\"deliverAmount\": 1.5"));
         AssertRejected(ValidDeliver.Replace("\"deliverResource\": \"gears\"", "\"deliverResource\": \"none\""));

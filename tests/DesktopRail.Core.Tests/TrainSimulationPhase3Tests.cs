@@ -115,7 +115,7 @@ public class TrainSimulationPhase3Tests
         // 3번째 승무원도 무료 자동 배치 → 연료실 생산 +20%
         Assert.Equal(0.0, sim.NextStoryCrewPlacementCost, Tol);
         Assert.True(sim.AddCrew("c3", "마르타", preferredZone: ZoneType.Fuel));
-        Assert.Equal(EconomyRules.FuelPerMin * 1.2, sim.FuelProductionPerMin(1.0), Tol);
+        Assert.Equal(EconomyRules.FuelProdPerMin * 1.2, sim.FuelProductionPerMin(1.0), Tol);
 
         // 구역 승무원 자리 상한(1칸 = 사연 승무원 최대 2명) 검증
         Assert.True(sim.AddCrew("c4", "테스트4", preferredZone: ZoneType.Fuel));
@@ -151,44 +151,39 @@ public class TrainSimulationPhase3Tests
     public void ApplyOfflineAndClaim_RespectsCapOverflowGearsSurplusFuelAndStallRestart()
     {
         var sim = new TrainSimulation();
-        sim.SetFuelTank(sim.TankCapacity - 5_000.0); // 빈 공간 5,000
-        sim.GrantResources(0, sim.GearStorageCapacity); // 공방 창고 가득 찬 상태
+        sim.SetFuelTank(sim.TankCapacity - 1_000.0);
+        sim.GrantResources(0, sim.GearStorageCapacity);
 
-        // 비정상 음수·NaN 방어
         Assert.Equal(0.0, sim.ApplyOffline(-100).AppliedSeconds, Tol);
         Assert.Equal(0.0, sim.ApplyOffline(double.NaN).AppliedSeconds, Tol);
 
-        // 18시간 오프라인 → 12시간(43,200초) 상한 클램프, ElapsedSeconds·Coins·Stops 불변(L4)
         var s1 = sim.ApplyOffline(18 * 3600.0);
         Assert.True(s1.WasCapped);
         Assert.Equal(12 * 3600.0, s1.AppliedSeconds, Tol);
         Assert.Equal(0.0, sim.ElapsedSeconds, Tol);
         Assert.Equal(0, sim.TotalStops);
         Assert.Equal(0.0, sim.Coins, Tol);
-        // 1레벨 연료 100/분 × 720분 × 0.5 = 36,000, 톱니 GearsPerMin × 720분 × 0.5
+        double expectedOfflineFuel = EconomyRules.FuelProdPerMin * 720.0 * EconomyRules.OfflineProductionRate;
         double expectedOfflineGears = EconomyRules.GearsPerMin * 720.0 * EconomyRules.OfflineProductionRate;
-        Assert.Equal(36_000.0, s1.FuelProduced, Tol);
+        Assert.Equal(expectedOfflineFuel, s1.FuelProduced, Tol);
         Assert.Equal(expectedOfflineGears, s1.GearsProduced, Tol);
 
-        // 미수령 상태에서 추가 호출해도 누적 12시간 상한 초과 불가
         var s2 = sim.ApplyOffline(3600.0);
         Assert.True(s2.WasCapped);
         Assert.Equal(0.0, s2.AppliedSeconds, Tol);
 
-        // 수령: 톱니 창고 상한 초과 지급 + 연료 탱크(5,000) → SurplusFuel(31,000) + PendingOfflineSeconds=0
         double gearCapBefore = sim.GearStorageCapacity;
         var claim = sim.ClaimOfflineRewards();
-        Assert.Equal(5_000.0, claim.FuelToTank, Tol);
-        Assert.Equal(31_000.0, claim.FuelToSurplus, Tol);
+        Assert.Equal(1_000.0, claim.FuelToTank, Tol);
+        Assert.Equal(expectedOfflineFuel - 1_000.0, claim.FuelToSurplus, Tol);
         Assert.Equal(expectedOfflineGears, claim.GearsClaimed, Tol);
         Assert.Equal(gearCapBefore + expectedOfflineGears, sim.Gears, Tol);
         Assert.Equal(0.0, sim.PendingOfflineSeconds, Tol);
         Assert.False(sim.HasPendingOfflineRewards);
 
-        // 다음 Tick에서도 창고 초과 톱니가 깎이지 않고 보존되며, 첫 역에서 SurplusFuel 판매됨
         sim.Tick(241.0, NoBuff);
         Assert.True(sim.Gears >= gearCapBefore + expectedOfflineGears - 1e-6);
-        Assert.True(sim.LastArrival!.FuelSoldCoins >= 31_000.0 * EconomyRules.FuelSellPrice - 1e-3);
+        Assert.True(sim.LastArrival!.FuelSoldCoins >= (expectedOfflineFuel - 1_000.0) * EconomyRules.FuelSellPrice - 1e-3);
 
         // 연료 정지 상태에서 오프라인 수령으로 재출발 기준 이상 채워지면 즉시 Running 복구
         var stalled = new TrainSimulation();

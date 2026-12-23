@@ -11,7 +11,7 @@ public class TrainSimulationTests
     public void FacilityMultipliers_MatchEconomySimFormulas()
     {
         Assert.Equal(1.0, EconomyRules.FacilityMultiplier(ZoneType.Fuel, 1), Tol);
-        Assert.Equal(2.35, EconomyRules.FacilityMultiplier(ZoneType.Fuel, 10), Tol);
+        Assert.Equal(2.8, EconomyRules.FacilityMultiplier(ZoneType.Fuel, 10), Tol);
         Assert.Equal(1.0, EconomyRules.FacilityMultiplier(ZoneType.Engine, 1), Tol);
         Assert.Equal(1.45, EconomyRules.FacilityMultiplier(ZoneType.Engine, 10), Tol);
         // 여관·공방: 5레벨마다 ×1.5 마일스톤
@@ -77,12 +77,11 @@ public class TrainSimulationTests
         Assert.Equal(TrainMotionState.StalledOutOfFuel, sim.MotionState);
         Assert.Equal(1, sim.StallCount);
 
-        // 현재 속도 1.2 → 재출발 기준 10분분 = 1,200 연료. 초기 1분(100) + 10분 = 1,100 연료까지는 아직 정지
-        for (int m = 0; m < 10; m++)
+        // 현재 속도 1.2 → 재출발 기준 10분분 = 1,200 연료. Lv.1 생산 70/분 → 17분(1,190)까지 정지, 18분째(1,260) 재출발
+        for (int m = 0; m < 16; m++)
             sim.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.StalledOutOfFuel, sim.MotionState);
 
-        // 12분째(누적 1,200 연료)에 재출발
         sim.Tick(60.0, NoBuff);
         Assert.Equal(TrainMotionState.Running, sim.MotionState);
     }
@@ -167,21 +166,18 @@ public class TrainSimulationTests
     {
         var sim = new TrainSimulation();
         sim.GrantResources(500_000, 0);
-        // 탱크 2시간분(12,000)에서도 5,000을 살 빈 공간이 남도록 용량보다 7,000 적게 둔다.
-        sim.SetFuelTank(sim.TankCapacity - 7_000.0);
+        sim.SetFuelTank(sim.TankCapacity - 1_500.0);
 
-        // 주행 중에는 역 연료 구매 불가
-        Assert.Equal(0.0, sim.TryBuyFuel(5_000), Tol);
+        Assert.Equal(0.0, sim.TryBuyFuel(1_000), Tol);
 
-        // 첫 역 도착 후 정차 중 구매 가능 (0번 역 시세 1.0 → 단가 20G)
         for (int s = 0; s < 241; s++)
             sim.Tick(1.0, NoBuff);
         Assert.Equal(TrainMotionState.DockedAtStation, sim.MotionState);
 
         double beforeCoins = sim.Coins;
-        double bought = sim.TryBuyFuel(5_000);
-        Assert.Equal(5_000.0, bought, Tol);
-        Assert.Equal(beforeCoins - 100_000.0, sim.Coins, Tol);
+        double bought = sim.TryBuyFuel(1_000);
+        Assert.Equal(1_000.0, bought, Tol);
+        Assert.Equal(beforeCoins - 20_000.0, sim.Coins, Tol);
     }
 
     [Fact]

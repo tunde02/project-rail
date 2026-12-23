@@ -135,7 +135,7 @@ public sealed partial class TrainSimulation : IStoryHost
     public double TankRatio => TankCapacity > 0 ? Math.Clamp(FuelTank / TankCapacity, 0.0, 1.0) : 0.0;
 
     public double FuelProductionPerMin(double fuelBuff = 1.0) =>
-        EconomyRules.FuelPerMin * SumZone(ZoneType.Fuel) * fuelBuff;
+        EconomyRules.FuelProdPerMin * SumZone(ZoneType.Fuel) * fuelBuff;
 
     public double SpeedMultiplier(double engineBuff = 1.0) =>
         SumZone(ZoneType.Engine) * engineBuff;

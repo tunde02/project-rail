@@ -30,12 +30,12 @@ public class WeatherTunerAndStallTests
     }
 
     [Fact]
-    public void EconomyRules_TankIsTwoHoursAndMinimumStallIsThreeMinutes()
+    public void EconomyRules_TankIsHalfHourAndMinimumStallIsThreeMinutes()
     {
-        Assert.Equal(2.0, EconomyRules.TankHours);
+        Assert.Equal(0.5, EconomyRules.TankHours);
         Assert.Equal(180.0, EconomyRules.MinStallSeconds);
         var sim = new TrainSimulation();
-        Assert.Equal(EconomyRules.FuelPerMin * 120.0 * sim.LoadMultiplier, sim.TankCapacity, 6);
+        Assert.Equal(EconomyRules.FuelPerMin * 30.0 * sim.LoadMultiplier, sim.TankCapacity, 6);
     }
 
     [Fact]

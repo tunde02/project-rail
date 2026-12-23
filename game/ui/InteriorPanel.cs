@@ -275,7 +275,7 @@ public partial class InteriorPanel : Control
 
              bool atStation = sim.IsDockedAtStation;
         bool canBuyFuel = atStation && sim.FuelTank < sim.TankCapacity - 0.1 && sim.Coins >= sim.CurrentFuelBuyPrice;
-        string fuelText = (atStation ? $"연료 +2,000 구매 ({sim.CurrentFuelBuyPrice * 2_000:N0}G)" : "연료 구매 (역 정차 시)")
+        string fuelText = (atStation ? $"연료 +500 구매 ({sim.CurrentFuelBuyPrice * 500:N0}G)" : "연료 구매 (역 정차 시)")
             + $"\n단가 {sim.CurrentFuelBuyPrice:N0}G/연료 · 탱크 {sim.FuelTank:N0}/{sim.TankCapacity:N0}";
         StyleActionBtn(_buyFuelBtn, fuelText, canBuyFuel);
 
@@ -442,7 +442,7 @@ public partial class InteriorPanel : Control
     private void OnBuyFuelPressed()
     {
         if (_lastSim is null) return;
-        double bought = _lastSim.TryBuyFuel(2_000.0);
+        double bought = _lastSim.TryBuyFuel(500.0);
         AudioController.TryPlaySfx(bought > 0.01 ? "coin" : "denied");
         ShowFeedback(bought > 0.01
             ? $"연료 {bought:N0} 구매 완료 (단가 {_lastSim.CurrentFuelBuyPrice:N0}G)"

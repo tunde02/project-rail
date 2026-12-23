@@ -86,7 +86,7 @@ public sealed class EconomyIntegerScaleTests
     {
         // 연료실 레벨당 +15/분, 기관실 레벨당 +5/분, 선실 초과당 +4/분 (1레벨 기준)
         for (int lv = 1; lv <= 15; lv++)
-            AssertWholeNumber(EconomyRules.FuelPerMin * EconomyRules.FacilityMultiplier(ZoneType.Fuel, lv), $"FuelProd Lv{lv}");
+            AssertWholeNumber(EconomyRules.FuelProdPerMin * EconomyRules.FacilityMultiplier(ZoneType.Fuel, lv), $"FuelProd Lv{lv}");
         for (int lv = 1; lv <= 15; lv++)
             AssertWholeNumber(EconomyRules.FuelPerMin * EconomyRules.FacilityMultiplier(ZoneType.Engine, lv), $"FuelBurn Lv{lv}");
         for (int lv = 1; lv <= 4; lv++)
