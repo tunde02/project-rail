@@ -207,7 +207,8 @@ public partial class DialogueBubblePanel : Control
 
              float margin = 12f * scale;
         float maxPanelH = Mathf.Max(92f * scale, winSize.Y - margin * 2f);
-        float portraitPx = Mathf.Round(Mathf.Clamp(maxPanelH - 28f * scale, 68f * scale, 104f * scale));
+        float targetH = hudRect.Size.X > 1f ? hudRect.Size.Y : maxPanelH;
+        float portraitPx = Mathf.Round(Mathf.Clamp(targetH - 26f * scale, 68f * scale, 102f * scale));
 
         Texture2D? portrait = ArtAssets.LoadPortrait(line.Speaker, line.Mood, line.SpeakerName, line.PortraitKey);
         if (_portraitFrame is not null && _portraitRect is not null)
@@ -285,9 +286,9 @@ public partial class DialogueBubblePanel : Control
         }
         else if (hudRect.Size.X > 1f)
         {
-                     bubbleH = Mathf.Clamp(MathF.Max(hudRect.Size.Y, minNeededH), hudRect.Size.Y, maxPanelH);
+            bubbleH = Mathf.Clamp(MathF.Max(hudRect.Size.Y, minNeededH), hudRect.Size.Y, maxPanelH);
             bx = Mathf.Clamp(hudRect.End.X + 10f * scale, 12f * scale, winSize.X - bubbleW - 10f * scale);
-            by = Mathf.Clamp(hudRect.Position.Y, 4f * scale, MathF.Max(4f * scale, winSize.Y - bubbleH - 4f * scale));
+            by = Mathf.Clamp(hudRect.End.Y - bubbleH, 4f * scale, MathF.Max(4f * scale, winSize.Y - bubbleH - 4f * scale));
         }
         else
         {
